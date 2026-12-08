@@ -322,7 +322,7 @@ function DownloadApplicationFeed() {
     }
 
     if ( $o['PluginURL'] ?? null ) {
-      $o['Author']        = $o['PluginAuthor'];
+      $o['Author']        = $o['PluginAuthor'] ?? $o['Author'] ?? "";
       $o['Repository']    = $o['PluginURL'];
     }
 
@@ -395,7 +395,7 @@ function DownloadApplicationFeed() {
 
         $subBranch['Repository'] = $masterRepository[0].":". ($branch['Tag'] ?? ""); #This takes place before any xml elements are overwritten by additional entries in the branch, so you can actually change the repo the app draws from
         $subBranch['BranchName'] = $branch['Tag'] ?? "";
-        $subBranch['BranchDescription'] = $branch['TagDescription'] ? $branch['TagDescription'] : $branch['Tag'];
+        $subBranch['BranchDescription'] = ($branch['TagDescription'] ?? null) ? $branch['TagDescription'] : $branch['Tag'];
         $subBranch['Path'] = $caPaths['templates-community']."/".$i.".xml";
         $subBranch['Displayable'] = false;
         $subBranch['ID'] = $i;
@@ -1951,8 +1951,9 @@ function populateAutoComplete() {
       if ( startsWith($autoComplete[$name],"activ ") )
         $autoComplete[$name] = str_replace("activ ","",$autoComplete[$name]);
 
-      if ( ! isset($autoComplete[strtolower($template['Author'])."'s Repository"]) && ! isset($autoComplete[strtolower($template['Author']."' Repository")])) {
-        $autoComplete[strtolower($template['Author'])] = $template['Author'];
+      $author = $template['Author'] ?? "";
+      if ( $author !== "" && ! isset($autoComplete[strtolower($author)."'s Repository"]) && ! isset($autoComplete[strtolower($author."' Repository")])) {
+        $autoComplete[strtolower($author)] = $author;
       }
 
       if ( $template['ExtraSearchTerms'] ) {
