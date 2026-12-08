@@ -1,762 +1,113 @@
-<?
-########################################
-#                                      #
-# Community Applications               #
-# Copyright 2020-2026, Lime Technology #
-# Copyright 2015-2026, Andrew Zawadzki #
-#                                      #
-# Licensed under GPL-2.0-or-later      #
-# SPDX-License-Identifier:             #
-#   GPL-2.0-or-later                   #
-#                                      #
-########################################
-?>
-
-<?
-#############################################################################################################
-# JS to adjust the layout of the DOM and move elements around as needed outside of the Dynamix display area #
-#############################################################################################################
-?>
-<script>
-
-$(function() {
-	// Add the HTML classes to the html element. json_encode escapes any quotes
-	// so this is safe to drop into a JS string literal even if $htmlClasses is
-	// ever sourced from anything beyond the static set in skin.php.
-	$("html").addClass(<?= json_encode($htmlClasses, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>);
-
-<?php if ( ! $responsiveOS ) { ?>
-	// Legacy OS does not set the dynamix --theme-dark-mode flag on html that
-	// 7.2 and newer provide, so set it from the active theme. Black and gray
-	// are dark (1), white and azure are light (0). CA colour vars switch on it.
-	$("html").css("--theme-dark-mode", "<?= ($ca_theme === "black" || $ca_theme === "gray") ? 1 : 0 ?>");
-<?php } ?>
-
-	// Status area placement in the page footer.
-	var $caStatusArea = $(".ca_statusArea");
-<?php if ( ! $responsiveOS ) { ?>
-	// Legacy OS: drop it in as the last item within #statusraid. Falls back to
-	// body if that element is absent.
-	var $caStatusRaid = $("#statusraid");
-	if ($caStatusRaid.length) $caStatusArea.appendTo($caStatusRaid.first());
-	else $caStatusArea.appendTo("body");
-<?php } else { ?>
-	// Modern OS: place it right after the footer-left block (prefer the id, fall
-	// back to the class). Falls back to before the footer spacer, then body.
-	var $caFooterLeft = $("#footer-left");
-	if ( ! $caFooterLeft.length) $caFooterLeft = $(".footer-left");
-	if ($caFooterLeft.length) {
-		$caStatusArea.insertAfter($caFooterLeft.first());
-	} else {
-		var $caFooterSpacer = $(".footer-spacer");
-		if ($caFooterSpacer.length) $caStatusArea.insertBefore($caFooterSpacer.first());
-		else $caStatusArea.appendTo("body");
-	}
-<?php } ?>
-
-	$("body,.content").addClass("menuAdjust");
-
-	// Override the OS switch language function so that CA can save it's current state when switching via the OS
-	const caPreviousLocale = <?= json_encode($previousLocale, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
-	$(".LanguageButton").find("a").off("click.caLang").on("click.caLang", function(e) {
-		e.preventDefault();
-		CAswitchLanguage(caPreviousLocale);
-	});
-
-});
-</script>
-
-<!-- Search Area - This gets moved to body on responsive and black and white themes on legacy OS -->
 <div class="searchAreaHolder menuAdjust">
-	<div class='searchArea'>
-		<!-- Left group: search controls plus the JS-appended results strip (left
-		     caret + the scrolling ul). flex:1 and min-width:0 so the ul scrolls
-		     inside this group instead of pushing the right group off. onlyShowWithFeed
-		     lives here (not on .searchArea) so a failed feed download hides the search
-		     controls while leaving the right group's Info + Settings buttons reachable. -->
-		<div class='caSearchRowMain onlyShowWithFeed'>
-		<div class='mobileMenuButton'>
-			<div class='showMenuButton caButton menuAdjust menuHidden' title="<?tr("Show Menu");?>"></div>
-			<div class='closeMenuButton caButton menuAdjust menuHidden' title="<?tr("Close Menu");?>"></div>
-		</div>
-<? if ($responsiveOS): /* mobile search popup chrome - not emitted on legacy */ ?>
-		<div class="caSearchModalToolbarSpacer" id="caSearchModalToolbarSpacer" aria-hidden="true"></div>
-<? endif; ?>
-		<div id='searchFilter' class='hideWithMenu ca_searchInputCollapsed'>
-			<div class='caSearchModalTopRow'>
-<? if ($responsiveOS): /* mobile modal launcher - not emitted on legacy */ ?>
-				<div class="searchButton caButton"><span class='caBtnLabel'><?tr('SEARCH');?></span></div>
-<? endif; ?>
-				<!-- Desktop-only inline search: replaces .searchButton above 767px.
-				     Always visible on desktop; auto-focused when the user lands
-				     on Home. Debounced live search; on mobile this element is
-				     display:none and the modal launcher takes over instead. -->
-				<div class="caDesktopSearchInline hideWithMenu" role="search">
-					<span class="caInlineSearchIcon" aria-hidden="true">
-						<i class="fa fa-search"></i>
-					</span>
-					<input type="text" id="caInlineSearchBox" maxlength="100"
-						autocomplete="off" spellcheck="false"
-						placeholder="<?tr('Search');?>"
-						aria-label="<?tr('Search');?>">
-					<span class="caInlineSearchClear ca_hide" role="button"
-						tabindex="0" title="<?tr('Clear search');?>"
-						aria-label="<?tr('Clear search');?>">
-						<i class="fa fa-times" aria-hidden="true"></i>
-					</span>
-				</div>
-<? if ($responsiveOS): /* mobile search popup icon controls - not emitted on legacy */ ?>
-				<div class="caSearchModalIconControls">
-					<span class="searchModalQueryBtn" title="<?tr('Search');?>"><i class="fa fa-question fa-lg" aria-hidden="true"></i></span>
-					<span class="searchModalClearBtn ca_hide" title="<?tr('Clear search');?>"><i class="fa fa-remove fa-lg" aria-hidden="true"></i></span>
-				</div>
-<? endif; ?>
-				<input type='text' id='searchBox' class='ca_searchBoxHidden' placeholder='<?tr('Search');?>' aria-label="<?tr('Search');?>">
-			</div>
-		</div>
-		<div id='sortIconArea' class='menuAdjust'>
-			<div class='caButton hideWithMenu' id='sortByButton'></div>
-			<div id='sortIconOptions' class='ca_hide'>
-				<button type='button' id="defaultSort" class='sortIcons enabledIcon' data-sortBy='Name' data-sortDir='Up'><?tr("Name Ascending");?></button>
-				<button type='button' class='sortIcons' data-sortBy='Name' data-sortDir='Down'><?tr("Name Descending");?></button>
-				<button type='button' class='sortIcons' data-sortBy='previousMonthDownloads' data-sortDir='Down'><?tr("Downloads Last Month");?></button>
-				<button type='button' class='sortIcons' data-sortBy='totalDownloads' data-sortDir='Down'><?tr("Downloads Total");?></button>
-				<button type='button' class='sortIcons' data-sortBy='FirstSeen' data-sortDir='Down'><?tr("Date Added");?></button>
-			</div>
-		</div>
-		<div class='dockerSearch caButton hideWithMenu ca_hide' title="<?tr("Search dockerHub for more containers");?>"><span class='caBtnLabel'><?tr("DockerHub");?></span></div>
-		<div class='templateSearch caButton hideWithMenu ca_hide' title="<?tr("Search for applications from");?>"><span class='caBtnLabel'><?tr("Apps");?></span></div>
-		<div class='ca_displayCount hideWithMenu' aria-live='polite'></div>
-		</div>
-		<!-- Right group: pinned to the right. The right scroll caret (injected by JS
-		     when results overflow, leftmost), the info button (opens Credits), and
-		     the settings gear live here, all in-flow. -->
-		<div class='caSearchRowEnd'>
-		<div class='caCreditsInfo caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Credits');?>" aria-label="<?tr('Credits');?>"><i class='fa fa-info-circle' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Info");?></span></div>
-		<div class='caSettingsGear caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Settings');?>" aria-label="<?tr('Settings');?>"><i class='fa fa-cog' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Settings");?></span></div>
-		</div>
-	</div>
+  <div class='searchArea onlyShowWithFeed'>
+    <div class='mobileMenuButton'>
+      <div class='showMenuButton menuAdjust menuHidden' title="<?tr("Show Menu");?>"></div>
+      <div class='closeMenuButton menuAdjust menuHidden' title="<?tr("Close Menu");?>"></div>
+    </div>
+    <div id='searchFilter' class='hideWithMenu'>
+      <input type='text' id='searchBox' placeholder='<?tr('Search');?>'>
+      <span class='searchSubmit'><i id='searchButton' class='fa fa-search fa-lg'></i></span>
+    </div>
+    <div class='caButton maxPerPage hideWithMenu' id='maxPerPage'></div>
+    <div class='dockerSearch caButton hideWithMenu ca_hide' title="<?tr("Search dockerHub for more containers");?>"><?tr("DockerHub");?></div>
+    <div class='templateSearch caButton hideWithMenu ca_hide' title="<?tr("Search for applications from");?>"><?tr("Apps")?></div>
+    <div class='category categoryLine hideWithMenu'></div>
+    <div class='category altCategoryLine hideWithMenu'></div>
+  </div>
 </div>
-
-<!-- Status Bar.   This gets moved to the body -->
-<div class='ca_statusArea'>
-	<span class='caDownloadProgress ca_hide'><span class='caDownloadProgressText'></span></span>
-	<span class='caStatusText'></span>
-</div>
-
-<!-- Main Display Area -->
 <div class='ca_display_area'>
-
-	<div id='caAlphaBar' class='ca_hide hideWithMenu' aria-hidden='true'></div>
-
-	<div class='mainArea menuAdjust'>
-
-		<div id='templates_content' class='menuAdjust'></div>
-		<div class='multi_installDiv'>
-			<? if ( $firstRun !== "true" ): ?>
-				<input class='multi_install multi_installButton' type='button' value='<?tr("Install Selected Applications");?>' disabled>
-			<? endif; ?>
-			<input type='button' class='multi_installAll' value='<?tr("Select all");?>'>
-			<input type='button' class='multi_installClear' value='<?tr("Clear");?>' disabled>
-			<input type='button' class='multi_deleteButton' style='display:none' value='<?tr("Remove");?>'>
-		</div>
-	</div>
+  <div class='mobileOverlay menuAdjust menuHidden' role='modal'><div class='mobileOverlayOutsideClick'></div></div>
+  <div class='mobileMenu' id='mobileMenu'>
+    <div class='menuItems menuAdjust'>
+      <ul class='caMenu '>
+        <li class='startupButton caMenuItem onlyShowWithFeed' data-category='new'><?tr("Home");?></li>
+        <li><hr class='onlyShowWithFeed'/></li>
+        <li class='caMenuItem sectionMenu onlyShowWithFeed' data-category='installed_apps'><?tr("Installed Apps");?>
+        <li class='subCategory onlyShowWithFeed'>
+          <ul class='caMenuItem sectionMenu onlyShowWithFeed dockerSpecific' data-category='inst_docker'><?tr("Docker");?></ul>
+          <ul class='caMenuItem sectionMenu onlyShowWithFeed' data-category='inst_plugins'><?tr("Plugins");?></ul>
+        </li>
+        <li class='caMenuItem sectionMenu onlyShowWithFeed' data-category='previous_apps'><?tr("Previous Apps");?></li>
+        <li class='subCategory onlyShowWithFeed'>
+          <ul class='caMenuItem sectionMenu dockerSpecific' data-category='prev_docker'><?tr("Docker");?></ul>
+          <ul class='caMenuItem sectionMenu' data-category='prev_plugins'><?tr("Plugins");?></ul>
+        </li>
+        <li class='caMenuItem sectionMenu caPinnedMenu onlyShowWithFeed' data-category='pinned_apps'><?tr("Pinned Apps");?></li>
+        <li class='caMenuItem favouriteRepo onlyShowWithFeed'><?tr("Favourite Repo");?></li>
+        <li class='caMenuItem sectionMenu actionCentre onlyShowWithFeed' data-category='action_centre'><?tr("Action Centre");?></li>
+        <li><hr class='onlyShowWithFeed'/></li>
+      </ul>
+        <span id='category_list' class='onlyShowWithFeed'></span>
+      <ul class='caMenu'>
+        <li class='categoryMenu caMenuItem allApps onlyShowWithFeed nonDockerSearch' data-category='All'><?tr("All Apps");?></li>
+        <li class='caMenuItem'><hr class='category_hr onlyShowWithFeed'></li>
+        <li class='categoryMenu caMenuItem caRepositoryMenu onlyShowWithFeed nonDockerSearch' data-category='repos'><?tr("Repositories");?></li>
+        <li><hr class='category_hr onlyShowWithFeed'/></li>
+        <li class='caMenuItem' onclick='window.location="/Apps/ca_settings"'><?tr("Settings");?></li>
+        <li class='caMenuItem showStatistics noSelect'><?tr("Statistics");?></li>
+        <li class='caMenuItem showCredits noSelect'><?tr("Credits");?></li>
+        <li class='caMenuItem'><a class='caMenuItem' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank'><?tr("Support");?></a></li>
+        <li><hr class='category_hr'/></li>
+        <li><?=tr("VERSION");?></li>
+        <li><span id='caInstalledVersion'></span></li>
+        <li class='caMenuItem caChangeLog noSelect'><?tr("Change Log");?></li>
+        <?if ($md5Error):?>
+        <li><span class='modifiedCode'>Modified Code</span></li>
+        <br>
+        <?endif;?>  
+        <li><hr/></li>
+        <li class='caMenuItem debugging noSelect'><?tr("Debugging");?></li>
+      </ul>
+    </div>
+  </div>
+  <div class='mainArea menuAdjust'>
+    <div id='sortIconArea' class='menuAdjust'>
+      <div class="category categoryLineNoMenu"></div>
+      <?tr("Sort By:");?>
+      <a id="defaultSort" class='sortIcons enabledIcon' data-sortBy='Name' data-sortDir='Up'><?tr("Name Ascending");?></a>
+      <a class='sortIcons' data-sortBy='Name' data-sortDir='Down'><?tr("Name Descending");?></a>
+      <a class='sortIcons' data-sortBy='downloads' data-sortDir='Down'><?tr("Downloads");?></a>
+      <a class='sortIcons' data-sortBy='FirstSeen' data-sortDir='Down'><?tr("Date Added");?></a>
+    </div>
+    <div id='templates_content' class='menuAdjust'></div>
+    <div class='multi_installDiv'>
+      <input class='multi_install multi_installButton' type='button' value='<?tr("Install Selected Applications");?>' disabled>
+      <input type='button' class='multi_installAll' value='<?tr("Select all on page");?>'>
+      <input type='button' class='multi_installClear' value='<?tr("Clear");?>' disabled>
+      <input type='button' class='multi_deleteButton ca_hide' value='<?tr("Delete");?>'>
+    </div>
+  </div>
 </div>
-<!-- CA's own scroll controls — visibility & click are handled in
-     caInitInfiniteScroll (Apps.page); independent of dynamix's .back_to_top
-     / .move_to_end so we don't disturb other plugins that bind them. -->
-<div class='ca_back_to_top' title='<?tr("Back to top");?>' aria-label='<?tr("Back to top");?>'></div>
-<div class='ca_move_to_end' title='<?tr("Move to end");?>' aria-label='<?tr("Move to end");?>'></div>
-<div class='ca_bottomBanner ca_hide'>
-	<div class='ca_pageGeometryChange'>
-		<?tr("Page numbering changed due to display size change");?>
-	</div>
-	<div class='ca_fatalReloadBanner ca_hide'></div>
-	<div class='ca_fatalReloadButtons ca_hide'>
-		<button type='button' class='ca_fatalIgnoreBtn'><?tr("Ignore");?></button>
-		<button type='button' class='ca_fatalDownloadBtn'><?tr("Download logs");?></button>
-		<button type='button' class='ca_fatalReloadBtn'><?tr("Reload page");?></button>
-	</div>
+<div id='alternateView'>
+  <div class='caButton alternateViewClose'><?tr("CLOSE");?></div>
+  <div class='alternateViewContent'></div>
 </div>
-<div id="caViewportBlocker" class="ca_viewportBlocker ca_hide" aria-hidden="true"></div>
-
-<? if (($GLOBALS['caSettings']['dev'] ?? "no") == "yes"):?>
-<!-- Dev-mode diff overlay: covers .ca_display_area + the menu while the
-     sidebar stays anchored on the right. Populated lazily by
-     caShowTemplateDiff (diff.js, only loaded in dev mode). -->
-<div id='caDiffView' class='ca_hide' role='dialog' aria-modal='true' aria-label='<?tr("Template diff");?>'>
-	<!-- Standalone close — deliberately NOT class='popUpClose' so the body
-	     delegate that calls closeSidebar() doesn't fire alongside the
-	     diff-only dismissal. A div rather than a button so .caButton styling
-	     applies without fighting the browser's UA button defaults — every
-	     other .caButton in CA is a div. Click handler bound in diff.js;
-	     the Escape-key dismiss in clickHandlers.js synthesizes a click on
-	     this element so both paths run the same code. -->
-	<div class='caButton caDiffClose' aria-label='<?tr("Close");?>' title='<?tr("Close");?>'>&times;</div>
-	<div id='caDiffContent'></div>
-</div>
-<!-- Loading placeholder cloned into #caDiffContent while the feed JSON is
-     being downloaded / parsed. The .caDownloadProgress div below is the
-     same class the page-level nchan subscriber (Apps.page) targets — it
-     sets .html(message), and after 5s of activity it removes .ca_hide,
-     so progress text shows up inside this overlay without any z-index
-     gymnastics. Wrapped in .caDiffLoadingBox so flex auto-margins center
-     the content block inside the flex-column #caDiffContent. -->
 <div class='ca_hide'>
-	<!-- Class-based template marker (no id) so diff.js can clone the inner
-	     HTML into #caDiffContent without risking a duplicate-id DOM (the
-	     template node stays in the hidden wrapper while the clone lives in
-	     the visible overlay). -->
-	<div class='caDiffLoadingTemplate'>
-		<div class='caDiffLoadingBox'>
-			<div class='ca_center caLogoIcon'></div>
-			<div class='ca_center ca_italic'><?tr("Downloading application feed and rendering diff...")?></div>
-			<div class='ca_center caDownloadProgress caDiffDownloadProgress ca_hide'><span class='caDownloadProgressText'></span></div>
-		</div>
-	</div>
+  <div id='caCredits'>
+    <div class='credits'>
+      <div class='ca_center ca_creditTitle caLogoIcon'></div>
+      <div class='ca_center ca_creditTitle'>Community Applications</div>
+      <div class='ca_center ca_creditheader'><?tr("Development");?></div>
+      <div class='ca_center ca_credit'>Andrew Zawadzki</div>
+      <div class='ca_center ca_creditheader'><?tr("Additional Contributions");?></div>
+      <div class='ca_center ca_credit'>bonienl, Lime Technology Inc</div>
+      <div class='ca_center ca_creditheader'><?tr("GUI Layout Design");?></div>
+      <div class='ca_center ca_credit'>Magnus Engø</div>
+      <div class='ca_center ca_creditheader'><?tr("Application Feed");?></div>
+      <div class='ca_center ca_credit'>Andrew Zawadzki, Kode, Lime Technology Inc</div>
+      <div class='ca_center ca_creditheader'><?tr("Additional Testing");?></div>
+      <div class='ca_center ca_credit'>CHBMB, SpaceInvaderOne, Sparklyballs, wgstarks, DJoss, Zer0Nin3r, Mex, prostuff1, bonienl, ljm42, kizer, trurl, Jos, Lime Technology Inc, SimonF, ich777, jimmy898, Alex.b, neruve, Eugeni_CAT, ChaseCares, TheEyeTGuy, dlandon</div>
+      <div class='ca_center ca_creditheader'><?tr("Additional Libraries");?></div>
+      <div class='ca_center ca_credit'>
+        <div class='ca_libraries'>Awesomeplete (Lea Verou)</div>
+        <div class='ca_libraries'>Chart.js (various)</div>
+        <div class='ca_libraries'>chartjs-plugin-trendline (Marcus Alsterfjord)</div>
+        <div class='ca_libraries'>XML2Array/Array2XML (Miles Johnson)</div>
+        <div class='ca_libraries'>Magnific-Popup (Dmytro Semenov)</div>
+      </div>
+      <br>
+      <div class='ca_center ca_italic'><?tr("Copyright");?> &copy; 2020-2025 Lime Technology, 2015-2025 Andrew Zawadzki</div>
+    </div>
+  </div>
 </div>
-<?endif;?>
-<div class='mobileMenu' id='mobileMenu'>
-		<div class='menuItems menuAdjust'>
-			<ul class='caMenu '>
-				<li class='caMenuLogo ca_center<?if (caIsAdmin()):?> caMenuLogoReload<?endif;?>' <?if (caIsAdmin()):?>role='button' tabindex='0' aria-label="<?tr('Reload page');?>" title="<?tr('Reload page');?>"<?else:?>aria-hidden="true"<?endif;?>><div class='caLogoIcon' aria-hidden='true'></div></li>
-				<li class='startupButton caMenuItem onlyShowWithFeed' data-category='new'>
-					<span class='caHomeMenuLabel' data-home-label="<?tr('Home');?>" data-clear-label="<?tr('Clear Search');?>"><?tr("Home");?></span>
-					<div id='ca_homeSearchSubtitle' class='ca_homeSearchSubtitle ca_hide'></div>
-				</li>
-				<!-- Home sections submenu: one item per non-Featured Home row, each
-				     carrying the same des/category/sort the Show More overlay uses.
-				     A real .subCategory of Home, so it auto-shows on the Home view
-				     (CSS, .startupButton.selectedMenu adjacency) and otherwise behaves
-				     like any submenu (caHideUnselectedSubs); the active section is the
-				     .selectedMenu item. Lets you switch between Home sections without
-				     going back Home. Hard-coded (rather than looping caHomeSections)
-				     because tr() echoes during page render — keep these in sync with
-				     caHomeSections() in include/helpers.php. -->
-				<li class='caHomeSectionsMenu subCategory onlyShowWithFeed'>
-					<ul>
-						<!-- Visible label is short; data-des keeps the full section title so it
-						     matches the Show More overlay for active highlighting. -->
-						<li class='caMenuItem caHomeSectionItem' data-cat='All' data-des='<?tr("Recently Added");?>' data-sortby='FirstSeen' data-sortdir='Down'><?tr("Recent");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='spotlight:' data-des='<?tr("Spotlight Apps");?>' data-sortby='RecommendedDate' data-sortdir='Down'><?tr("Spotlight");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='All' data-des='<?tr("Top Trending Apps");?>' data-sortby='topTrending' data-sortdir='Down'><?tr("Trending");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='All' data-des='<?tr("Top New Installs");?>' data-sortby='topPerforming' data-sortdir='Down'><?tr("Top Installs");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='plugins:' data-des='<?tr("Most Popular Plugins");?>' data-sortby='previousMonthDownloads' data-sortdir='Down'><?tr("Popular Plugins");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='All' data-des='<?tr("Random Apps");?>' data-sortby='random' data-sortdir='Down'><?tr("Random");?></li>
-					</ul>
-				</li>
-				<li><hr class='onlyShowWithFeed'/></li>
-				<li class='caMenuItem sectionMenu onlyShowWithFeed' data-category='installed_apps'><?tr("Installed Apps");?></li>
-				<li class='subCategory onlyShowWithFeed'>
-					<ul>
-						<!-- Auto "All" entry: same data-category as the parent so the
-						     section-menu switch dispatches the parent's action. Parent
-						     itself is now peek-only (see clickHandlers.js gating). -->
-						<li class='caMenuItem sectionMenu caCategoryAll onlyShowWithFeed' data-category='installed_apps'><?tr("All");?></li>
-						<li class='caMenuItem sectionMenu onlyShowWithFeed' data-category='inst_docker'><?tr("Docker");?></li>
-						<li class='caMenuItem sectionMenu onlyShowWithFeed' data-category='inst_plugins'><?tr("Plugins");?></li>
-					</ul>
-				</li>
-				<li class='caMenuItem sectionMenu onlyShowWithFeed' data-category='previous_apps'><?tr("Previous Apps");?></li>
-				<li class='subCategory onlyShowWithFeed'>
-					<ul>
-						<li class='caMenuItem sectionMenu caCategoryAll' data-category='previous_apps'><?tr("All");?></li>
-						<li class='caMenuItem sectionMenu' data-category='prev_docker'><?tr("Docker");?></li>
-						<li class='caMenuItem sectionMenu' data-category='prev_plugins'><?tr("Plugins");?></li>
-					</ul>
-				</li>
-				<li class='caMenuItem sectionMenu caPinnedMenu onlyShowWithFeed' data-category='pinned_apps'><?tr("Pinned Apps");?></li>
-				<li class='caMenuItem favouriteRepo onlyShowWithFeed'><?tr("Favourite Repo");?></li>
-				<li class='caMenuItem sectionMenu actionCentre onlyShowWithFeed' data-category='action_centre'><?tr("Action Centre");?></li>
-				<li><hr class='onlyShowWithFeed'/></li>
-			</ul>
-				<span id='category_list' class='onlyShowWithFeed'></span>
-			<ul class='caMenu'>
-				<li class='categoryMenu caMenuItem allApps onlyShowWithFeed nonDockerSearch' data-category='All'><span class='caAllAppsMenuLabel' data-all-apps-label="<?tr('All Apps');?>" data-all-results-label="<?tr('All Results');?>"><?tr("All Apps");?></span></li>
-				<li class='caMenuItem'><hr class='category_hr onlyShowWithFeed'></li>
-				<li class='categoryMenu caMenuItem caRepositoryMenu onlyShowWithFeed nonDockerSearch' data-category='repos'><?tr("Repositories");?></li>
-				<?if (caIsAdmin()):?>
-				<li class='categoryMenu caMenuItem caDuplicatesMenu onlyShowWithFeed nonDockerSearch' data-category='duplicates'><?tr("Duplicates");?></li>
-				<?endif;?>
-			</ul>
-		</div>
-	</div>
-<!-- Sidebar for the application description.   This gets moved to the body -->
-<!-- Single modal scrim — backs the sidenav, search modal, and mobile menu.
-     Visibility, z-index, and click-dispatch are all state-driven (see CSS
-     and the .ca_modal_overlay click handler in clickHandlers.js). -->
-<div class='ca_modal_overlay' role='presentation' aria-hidden='true'></div>
-
-<div class='sidebar' role='dialog' aria-modal='true'>
-	<div class='popupCloseArea'>
-		<div class='popupCloseAreaButtons'>
-			<span class='popUpClose caButton' aria-label='<?tr("Close");?>' title='<?tr("Close");?>'>&times;</span>
-			<span class='popUpBack caButton' aria-label='<?tr("Back");?>' title='<?tr("Back");?>'></span>
-			<span class="popUpStat caButton" aria-label='<?tr("Back");?>' title='<?tr("Back");?>'></span>
-		</div>
-		<!-- Centered in the top bar, shown only while the Credits view is open
-		     (see body:has(#sidenavContent .credits) in the CSS). -->
-		<div class='caCreditsActions'>
-			<div class='caButton caCreditsStatistics' role='button' tabindex='0'><?tr("Statistics");?></div>
-			<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
-			<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
-			<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
-		</div>
-		<!-- Shown only while the settings panel is open AND Cancel is enabled
-		     (i.e. there are pending edits) - pure CSS via :has(), see below. -->
-		<div class='ca_settingsSaveNote'><?tr("Settings are saved when closing the sidebar.");?></div>
-	</div>
-	<!-- Mirror of popupCloseArea but at the BOTTOM of the viewport. The
-	     server keeps emitting .popupStickyActions inline with the popup
-	     content; caRelocatePopupActions() detaches it and appends here
-	     instead so the Install/Update/Uninstall row stays glued to the
-	     bottom edge regardless of scroll position, leaving the top-bar
-	     for just the Close/Back/Stat buttons. -->
-	<div class='popupActionsArea'>
-		<div class='popupActionsAreaInner'></div>
-	</div>
-	<!-- tabindex='-1' so slideInSidebar() can move focus into the dialog on
-	     open. Without this, focus stays on whatever opened the sidebar (an app
-	     card on desktop, or nothing in particular after a touch on mobile) and
-	     the first interaction inside the sidebar gets eaten by the browser
-	     establishing focus/touch-target on the new pane instead of firing the
-	     handler under the click. The most visible symptom was needing to tap
-	     a video thumbnail twice on mobile to open it. The outline-suppression
-	     lives in CSS — we don't want a focus ring on the panel itself, only
-	     on the controls inside it when the user tabs through. -->
-	<div class='sidenav sidenavHide' tabindex='-1'>
-		<div id='sidenavContent'></div>
-	</div>
-	<!-- Sidebar-scoped scroll controls. Sibling of .sidenav, not child, so
-	     they're outside the scrollable area and don't move with sidenav
-	     content. .caSidebarScroll is the discriminator that lets the
-	     page-level scroll controls (at the top of this file) hide
-	     themselves while these stay visible, and that gives these their
-	     above-the-action-bar bottom inset (CSS rules in
-	     community.applications.css next to the page-level ones). -->
-	<div class='ca_back_to_top caSidebarScroll' title='<?tr("Back to top");?>' aria-label='<?tr("Back to top");?>'></div>
-	<div class='ca_move_to_end caSidebarScroll' title='<?tr("Move to end");?>' aria-label='<?tr("Move to end");?>'></div>
-</div>
-
-<!-- Templates / HTML for alternate views -->
-<div class='ca_hide'>
-	<!-- Loading screen for the sidebar -->
-	<div id='sidebarLoading'>
-		<div class='ca_center caLogoIcon'></div>
-		<div class='ca_center ca_italic'><?tr("LOADING...")?></div>
-	</div>
-	<div id='caModerationShellTemplate'>
-		<div>
-			<div class='ca_center caLogoIcon'></div>
-			<div class='ca_center ca_settingsTitle'><?tr("Community Applications");?></div>
-			<div class='caModerationBody'></div>
-		</div>
-	</div>
-	<div id='caModerationRepositoryTableTemplate'>
-		<tt><table class='caModerationRepoTable'></table></tt>
-	</div>
-	<div id='caModerationInvalidListTemplate'>
-		<div class='ca_moderationList'>
-			<div class='ca_moderationItem caModerationInvalidIntro'>
-				<div class='ca_moderationTitle'></div>
-			</div>
-			<div class='caModerationInvalidItems'></div>
-		</div>
-	</div>
-	<div id='caModerationInvalidItemTemplate'>
-		<div class='ca_moderationItem'>
-			<div class='ca_moderationTitle'></div>
-			<div class='ca_moderationDetails'></div>
-		</div>
-	</div>
-	<!-- Source template — gets cloned into #sidenavContent via showAlternateView.
-	     Inner descendants use classes instead of IDs to avoid duplicate-ID
-	     conditions (the source remains in the hidden DOM after cloning). -->
-	<div id='caModerationFixedTemplate'>
-		<div class='caModerationFixedRoot'>
-			<div class='caModerationFixedIntro'></div>
-			<div class='ca_center caModerationJumpWrap'>
-				<label class='caModerationJumpLabel'>
-					<span><?tr("Jump to repository");?>:</span>
-					<select class='caFixedRepoJump' onchange='caJumpToFixedRepository(this);'>
-						<option value=''><?tr("Select repository");?></option>
-					</select>
-				</label>
-				<span class='caModerationJumpLinks'>
-					<span class='popUpLink caModerationJumpPluginDupes ca_hide' role='button' tabindex='0' onclick='caScrollModerationSection(".caModerationFixedPluginDupes");'><?tr("Duplicated plugin filenames");?></span>
-					<span class='caModerationJumpSep ca_hide'> | </span>
-					<span class='popUpLink caModerationJumpDuplicateRepos ca_hide' role='button' tabindex='0' onclick='caScrollModerationSection(".caModerationFixedDuplicateRepos");'><?tr("Duplicated repositories");?></span>
-				</span>
-			</div>
-			<div class='ca_center caModerationToggleAllWrap'>
-				<span class='caFixedToggleAll caButton' data-show-all='0' onclick='caToggleAllFixedDetails(this);'><?tr("Show All");?></span>
-			</div>
-			<div class='ca_moderationList caModerationFixedList'></div>
-			<div class='caModerationFixedPluginDupes'></div>
-			<div class='caModerationFixedDuplicateRepos'></div>
-		</div>
-	</div>
-	<div id='caModerationFixedRepoTemplate'>
-		<div class='ca_moderationItem'>
-			<div class='ca_moderationTitle'>
-				<span class='ca_fixedToggle caModerationFixedToggle' role='button' tabindex='0'>
-					<i class='fa fa-plus' aria-hidden='true'></i>
-				</span>
-				<span class='caModerationFixedRepoTitle'></span>
-			</div>
-			<div class='ca_moderationDetails ca_fixedDetails caModerationFixedDetails'></div>
-		</div>
-	</div>
-	<div id='caModerationFixedEntryTemplate'>
-		<div>
-			<div class='ca_moderationRule'><span class='ca_bold caModerationFixedEntryName'></span></div>
-			<div class='caModerationFixedErrors'></div>
-		</div>
-	</div>
-	<!-- Change log view -->
-	<div id="caChangeLog">
-		<div>
-			<div class='ca_center caLogoIcon'></div>
-			<div class='ca_center caChangelogTitle'><?tr("Community Applications Changelog")?></div>
-			<div class='ca_center ca_italic'><?tr("Copyright")?> &copy; 2020-2026 Lime Technology, 2015-2026 Andrew Zawadzki</div>
-			<div class='ca_center ca_italic'><?tr("Licensed under GPL-2.0-or-later")?></div>
-			<div class="caChanges"></div>
-		</div>
-	</div>
-	<!-- Credits view -->
-	<div id='caCredits'>
-		<div class='credits'>
-			<!-- In-body copy of the action buttons, shown only at <=767px where the
-			     top-bar copy is hidden (no room beside the close X). Same handler
-			     classes, so only the visible set is ever clickable. -->
-			<div class='caCreditsActionsBody ca_center'>
-				<div class='caButton caCreditsStatistics' role='button' tabindex='0'><?tr("Statistics");?></div>
-				<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
-				<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
-				<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
-			</div>
-			<div class='ca_center ca_creditVersion'><?tr("VERSION");?> <?=htmlspecialchars((string)ca_plugin("version","/var/log/plugins/community.applications.plg"), ENT_QUOTES)?><?if ($md5Error):?> <span class='modifiedCode'>Modified Code</span><?endif;?></div>
-			<div class='ca_center caLogoIcon'></div>
-			<div class='ca_center ca_creditTitle'>Community Applications</div>
-			<div class='ca_center ca_creditheader'><?tr("Development");?></div>
-			<div class='ca_center ca_credit'>Andrew Zawadzki, Lime Technology Inc</div>
-			<div class='ca_center ca_creditheader'><?tr("Additional Contributions");?></div>
-			<div class='ca_center ca_credit'>bonienl, Claude Shannon, Mira</div>
-			<div class='ca_center ca_creditheader'><?tr("GUI Layout Design");?></div>
-			<div class='ca_center ca_credit'>Magnus Engø, Andrew Zawadzki, Lime Technology Inc</div>
-			<div class='ca_center ca_creditheader'><?tr("Application Feed");?></div>
-			<div class='ca_center ca_credit'>Andrew Zawadzki, Kode, Lime Technology Inc</div>
-			<div class='ca_center ca_creditheader'><?tr("Additional Testing");?></div>
-			<div class='ca_center ca_credit'>CHBMB, SpaceInvaderOne, Sparklyballs, wgstarks, DJoss, Zer0Nin3r, Mex, prostuff1, bonienl, ljm42, kizer, trurl, Jos, Lime Technology Inc, SimonF, ich777, jimmy898, Alex.b, neruve, Eugeni_CAT, ChaseCares, TheEyeTGuy, dlandon</div>
-			<div class='ca_center ca_creditheader'><?tr("Additional Libraries");?></div>
-			<div class='ca_center ca_credit'>
-				<div>Awesomeplete (Lea Verou) - MIT licence</div>
-				<div>Chart.js (various) - MIT licence</div>
-				<div>chartjs-plugin-trendline (Marcus Alsterfjord) - MIT licence</div>
-				<div>XML2Array/Array2XML (Miles Johnson) - Apache 2.0 licence - <?tr("Modified by Andrew Zawadzki");?></div>
-				<div>Magnific-Popup (Dmytro Semenov) - MIT licence - <?tr("Modified by Andrew Zawadzki");?></div>
-				<div>DOMPurify (Cure53 and other contributors) - Apache 2.0 / MPL 2.0 licence</div>
-			</div>
-			<br>
-			<div class='ca_center ca_italic'><?tr("Copyright");?> &copy; 2020-2026 Lime Technology, 2015-2026 Andrew Zawadzki</div>
-		</div>
-	</div>
-	<!-- Statistics view -->
-	<div id='caStatisticsTemplate'>
-		<div class='ca_statistics'>
-			<div>
-				<table>
-					<thead>
-					 <tr class='caStatisticsHeaderRow'>
-						<td colspan='2'>
-							<div class='ca_center caLogoIcon'></div>
-						</td>
-					</tr>
-					<tr>
-						<td colspan='2'>
-							<div class='ca_center caStatisticsTitle'>Community Applications</div>
-						</td>
-					</tr>
-					</thead>
-					<tbody>
-					<tr>
-						<td class='ca_table'>
-							<?tr("Last Change To Application Feed");?>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='updateTime'></span><br><span data-stat-html='currentServer'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<?tr("Docker Applications");?>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='docker'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<?tr("Plugin Applications");?>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='plugin'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<?tr("Templates");?>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='totalApplications'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<?tr("Official Containers");?>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='official'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<span class='popUpLink' role='button' tabindex='0' onclick='event.stopPropagation();showModeration("Repository","<?tr("Repositories");?>");'><?tr("Repositories");?></span>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='repositories'></span>
-						</td>
-					</tr>
-					<tr data-stat-row='private'>
-						<td class='ca_table'>
-							<span class='popUpLink' role='button' tabindex='0' data-category='PRIVATE' onclick='showSpecialCategory(this);'><?tr("Private Docker Applications");?></span>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='private'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<span class='popUpLink' role='button' tabindex='0' onclick='event.stopPropagation();showModeration("Invalid","<?tr("Invalid Templates");?>");'><?tr("Invalid Templates");?></span>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='invalidXML'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<span class='popUpLink' role='button' tabindex='0' onclick='event.stopPropagation();showModeration("Fixed","<?tr("Template Errors");?>");'><?tr("Template Errors");?></span>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='caFixed'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<span class='popUpLink' role='button' tabindex='0' data-category='BLACKLIST' onclick='showSpecialCategory(this);'><?tr("Blacklisted Apps");?></span>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='blacklist'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<span class='popUpLink' role='button' tabindex='0' data-category='INCOMPATIBLE' onclick='showSpecialCategory(this);'><?tr("Incompatible Applications");?></span>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='totalIncompatible'></span>
-						</td>
-					</tr>
-					<tr>
-						<td class='ca_table'>
-							<span class='popUpLink' role='button' tabindex='0' data-category='DEPRECATED' onclick='showSpecialCategory(this);'><?tr("Deprecated Applications");?></span>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='totalDeprecated'></span>
-						</td>
-					</tr>
-					<!-- Dev/admin-only diagnostic row, populated + unhidden by
-					     statistics.js when the statistics action confirms
-					     dev+admin gating is satisfied. -->
-					<tr id='caTabIdRow' class='ca_hide'>
-						<td class='ca_table'>
-							<?tr("Session (tab) ID");?>
-						</td>
-						<td class='ca_stat'>
-							<span data-stat-text='tabId'></span>
-						</td>
-					</tr>
-					</tbody>
-				</table>
-			</div>
-			<div class='ca_center'>
-				<a class='popUpLink' href='https://forums.unraid.net/topic/87144-ca-application-policies/' target='_blank' rel='noopener noreferrer'><?tr("Application Policy");?></a>
-			</div>
-		</div>
-	</div>
-	<div class='settingsContainer'>
-		<div class='ca_settingsPanel'>
-			<div class='ca_center caLogoIcon'></div>
-			<div class='ca_center ca_settingsTitle'><?tr("Community Applications Settings");?></div>
-			<form class='ca_settingsForm js-confirm-leave' method='POST' action='/update.php' target='progressFrame'>
-				<input type='hidden' name='#file' value='community.applications/community.applications.cfg'>
-
-				<div class='ca_settingsToolbar ca_center'>
-					<div class='caButton caSettingsCancel ca_disabled' role='button' tabindex='0'><?tr("Cancel");?></div>
-					<div class='caButton caSettingsDefault' role='button' tabindex='0'><?tr("Default");?></div>
-				</div>
-
-				<div class='ca_settingsGrid'>
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Allow install of second instance");?></span>
-							<?=caSettingSwitchInputs('defaultReinstall', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Show reinstall options to install additional instances of an already installed app using default template values.");?></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Allow CA to check for updates to applications");?></span>
-							<?=caSettingSwitchInputs('updateCheck', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Enable background checks for application updates.");?></div>
-					</div>
-
-					<?php /* Always rendered; caBindSettingsFormHandlers() in
-					         clickHandlers.js checks for `.Theme--responsive` on
-					         <html> at panel-open time and applies the disabled
-					         class + sets the checkbox disabled when the OS
-					         isn't 7.2+ responsive (since the feature has no
-					         meaning on legacy display chrome). */ ?>
-					<div class='ca_settingCard caUseWholeDisplayWindowCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Use whole display window");?></span>
-							<?=caSettingSwitchInputs('useWholeDisplayWindow', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Use the entire height — automatically done on mobile.");?> <span class='caVersionTag'>(<?tr("7.2+ only");?>)</span></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Limit search results");?></span>
-							<?=caSettingSwitchInputs('searchLimitToName', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Limits results to name, author, repository.");?></div>
-					</div>
-
-
-					<?php /* Same pattern as Use whole display window above —
-					         always rendered; caBindSettingsFormHandlers()
-					         disables the switch when <html> lacks
-					         .Theme--responsive (legacy chrome). The live-
-					         stats publisher + Smoothie charts only render
-					         well in the 7.2+ responsive sidebar layout, so
-					         off-by-default and gated on both this flag and
-					         the responsive class. */ ?>
-					<div class='ca_settingCard caDisplayUsageGraphsCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Display usage graphs");?></span>
-							<?=caSettingSwitchInputs('displayUsageGraphs', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Show live CPU / Memory / Network on running containers.");?> <span class='caVersionTag'>(<?tr("7.2+ only");?>)</span></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Autoplay videos");?></span>
-							<?=caSettingSwitchInputs('autoplayVideos', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Autoplay videos in sidebar (muted).");?></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Use Cloudflare CDN");?></span>
-							<?=caSettingSwitchInputs('useCloudflareCDN', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Use an alternative application feed.");?></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Hide Deprecated Applications");?></span>
-							<?=caSettingSwitchInputs('hideDeprecated', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Hide deprecated applications from available apps. Deprecated apps will still show in installed and previous apps.");?></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Hide Incompatible Applications");?></span>
-							<?=caSettingSwitchInputs('hideIncompatible', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Hide applications marked as incompatible with your current Unraid version.");?></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Disable Featured Applications");?></span>
-							<?=caSettingSwitchInputs('featuredDisable', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Disable featured applications on the Home view.");?></div>
-					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Adjust Ports");?></span>
-							<?=caSettingSwitchInputs('adjustPorts', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Automatically adjust conflicting ports during installation.");?></div>
-					</div>
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Enable developer mode");?></span>
-							<?=caSettingSwitchInputs('dev', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Unlock additional developer-focused features. Not generally recommended.");?></div>
-					</div>
-					<div class='ca_settingCard caFactoryResetCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Delete all setting files");?></span>
-							<input type='checkbox' class='switch caFactoryReset' name='caFactoryReset' value='1'>
-						</div>
-						<div class='ca_settingDescription'><?tr("Complete factory reset. Also removes pinned apps and favourite repositories.");?></div>
-					</div>
-				</div>
-
-			</form>
-		</div>
-	</div>
-</div>
-
-<!-- Hidden sizing probe: caMeasureCardDims() falls back to this .ca_holder when
-     no real cards are on screen yet. The card box is sized purely by CSS, so an
-     empty holder is all that is needed. -->
-<div id='sampleApp' style='display:none;'>
-	<div class="ca_holder ca_appTemplate ca_appPopup"></div>
-</div>
-<?
-###############################################################################
-# Monthly-spotlight symbol sprite holder.                                     #
-#                                                                             #
-# Emits the inline SVG symbol sprite that the skin's use href=              #
-# #ca-monthly-spotlight references. The sprite is a static asset shipped in    #
-# the package (webImages/monthly_spotlight_sprite.svg); it is readfile()d      #
-# straight in here, so it is present at first paint with no download, rebuild  #
-# or JS injection.                                                            #
-#                                                                             #
-# readfile, not include: the file holds SVG markup and must never be run as    #
-# PHP. No ca_hide here on purpose - ca_hide is display none, which can stop    #
-# use references from resolving the gradient inside the sprite in some         #
-# browsers. The emitted sprite svg hides itself off screen instead (position   #
-# absolute, zero size, overflow hidden), so the holder collapses to nothing    #
-# without display none.                                                       #
-###############################################################################
-?>
-<div class='spotlight_svg_holder'><? if ( is_file(CA_PATHS['spotlightSprite']) ) readfile(CA_PATHS['spotlightSprite']); ?></div>
-
-<!-- Debugging span
-	Not currently used, but a span at bottom of page that can be used to display debugging information
--->
 <span id='debugging'></span>

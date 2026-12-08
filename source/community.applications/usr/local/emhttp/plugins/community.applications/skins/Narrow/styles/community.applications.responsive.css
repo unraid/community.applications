@@ -1,494 +1,85 @@
-/* IntersectionObserver probe: in-viewport only under the same breakpoint as :root { --mobileDevice: true } (below). */
-#ca_mobile_layout_probe {
-	position: fixed;
-	width: 1px;
-	height: 1px;
-	top: 0;
-	left: -9999px;
-	margin: 0;
-	padding: 0;
-	border: 0;
-	pointer-events: none;
-	visibility: hidden;
-	z-index: -1;
-	opacity: 0;
-	overflow: hidden;
-	contain: strict;
+@media (min-width: 769px) {
+  .mobileOverlay {
+    display: none !important;
+  }
 }
-
-/* Body never scrolls — all scrolling happens inside the inner panes
-   (.mainArea, .sidenav, .ca_homeTemplates, .menuItems). On mobile this
-   stops touch-drag from rubber-banding the body and yanking the fixed-
-   position header / search bar / sidebar around; on desktop it's a no-op
-   since nothing overflows the body there anyway. `scrollbar-width: none`
-   strips the now-pointless scrollbar track from the body's right edge for
-   browsers that would otherwise reserve space for it. Rule lives in the
-   responsive stylesheet (alongside the related mobile-layout tweaks) but
-   sits outside the @media block so it applies on every viewport. */
-body {
-	overflow-y: hidden;
-	scrollbar-width: none;
-}
-
-/* Layout-positioning vars (7.2+ path).
- *
- * On pre-7.2 these are defined per-CA-theme in `themes/{name}.css` (which
- * loads only on legacy OS). On 7.2+ CA's theme file isn't loaded — the
- * positioning is driven instead by the dynamix layout class on <body>
- * (`Theme--sidebar` when the OS sidebar nav is active, `Theme--nav-top`
- * when the top nav is active), with a theme-name override for the one
- * outlier (azure's beta popup sits closer to the search row).
- *
- * Defaults match the nav-top layout — they apply when no layout class is
- * present and provide a safe fallback. The `.Theme--sidebar` block shifts
- * the search area right past the OS sidebar's left rail.
- */
-:root {
-	--search-area-top: 0.25rem;
-	--search-area-left: 1rem;
-	--search-area-mobile-left: initial;
-	--beta-popup-offset: 5rem;
-
-	/* Layout measurements consumed by the shared `.ca_display_area` /
-	   `.menuItems` calc in main CSS:
-	     - `--ca-header-image-height` — vertical space the OS header
-	       strip reserves on desktop. Collapses to 0 in the `<1024px`
-	       and whole-window blocks below so CA can reclaim it.
-	     - `--ca-menu-height` — height of the CA top-bar / menu row.
-	       4rem default; doubles to 8rem on `<768px` for the nav-top
-	       layout where the toolbar wraps to two rows. Sidebar layout
-	       overrides this to 0px (no top-bar at all).
-	     - `--ca-theme-top-offset` — chrome above the cards (search
-	       row + spacing). 5rem nav-top default / 3rem sidebar.
-
-	   On <7.2 these are redeclared per-theme in legacy-colors.css
-	   since the legacy layout has different chrome math anyway. */
-	--ca-header-image-height: 91px;
-	--ca-menu-height: 4rem;
-	--ca-theme-top-offset: 5rem;
-	--ca-menu-top-offset: 4rem;
-}
-.Theme--sidebar {
-	--search-area-top: 0.25rem;
-	--search-area-left: 65px;
-	
-
-	/* Sidebar layout has no top-bar (`--ca-menu-height: 0`) and tighter
-	   above-card chrome (`--ca-theme-top-offset: 3rem`). Header image
-	   height matches nav-top — `--ca-header-image-height` isn't
-	   layout-dependent, only viewport-dependent. */
-	--ca-menu-height: 0px;
-	--ca-theme-top-offset: 3rem;
-	--ca-menu-top-offset: 4rem;
-}
-.Theme--azure {
-	--beta-popup-offset: 1.5rem;
-}
-
-/* Full-height mode — three condition contexts that need the same set of
-   tweaks (hide the Unraid OS #header, shift various tops up by the
-   reclaimed chrome height). The source of truth is the
-   `@media (max-height: 600px)` block further down — these two contexts
-   just mirror the same `top:` values:
-
-     1. user opted in via Settings ("Use whole display window" — class
-        `ca_useWholeDisplayWindow` on the #caSettingsFlags hidden div)
-     2. viewport is the mobile breakpoint (≤1024px)
-
-   Heads-up: this file is conditionally loaded only on $responsiveOS, so
-   neither rule reaches a legacy pre-7.2 install. */
-
-/* Condition 1: setting opt-in. */
-body:has(.ca_useWholeDisplayWindow) #header {
-	display: none !important;
-}
-/* Zero out the header strip's reserved height when the user hides the
-   OS header — main CSS reserves 91px by default, drop to 0 here so the
-   rest of CA's layout reclaims the strip. The `@media (max-width: 1024px)`
-   block below does the same automatically for narrow viewports. */
-body:has(.ca_useWholeDisplayWindow) {
-	--ca-header-image-height: 0px;
-}
-/* `.ca_display_area` + `.menuItems` get their `top` from the shared
-   calc in main CSS for both layouts — `--ca-header-image-height`
-   flipping to 0 above pulls them up automatically. No layout-specific
-   whole-window overrides needed. */
-
 @media (max-width: 1024px) {
-	/* Condition 2: automatic on mobile width. */
-	#header {
-		display: none !important;
-	}
-	/* `.ca_display_area` + `.menuItems` get their top from the shared
-	   calc in main CSS for both layouts — at this breakpoint
-	   `--ca-header-image-height` flips to 0px (above) so they auto-
-	   shift up regardless of layout. */
-
-	.searchAreaHolder {
-		height:4rem;
-	}
-
-	.searchArea {
-		padding-left: 0;
-		margin-left: 0;
-	}
-	.ca_display_area {
-		right: 1rem;
-	}
-	:root {
-		--mobileDevice: true;
-		/* OS header strip is hidden at this breakpoint (see `#header`
-		   rule above) so the reserved height collapses to 0 as well. */
-		--ca-header-image-height: 0px;
-	}
-	#ca_mobile_layout_probe {
-		left: 0;
-	}
-
-	/* MagnificPopup gallery arrows + close button: on touch (tablet- and
-	   phone-sized viewports) the focus/active state sticks after a tap,
-	   painting the right arrow with a full unraid-orange backdrop (browser
-	   button focus rendering bleeds through despite
-	   `-webkit-tap-highlight-color: transparent`) and the close X in orange.
-	   Pin every interactive state back to the default look so a tap never
-	   leaves them lit. !important needed because the desktop close rule is
-	   also marked important. */
-	.mfp-arrow:hover,
-	.mfp-arrow:focus,
-	.mfp-arrow:focus-visible,
-	.mfp-arrow:active {
-		opacity: 0.65;
-		background: transparent !important;
-		outline: none !important;
-		box-shadow: none !important;
-	}
-	.mfp-close:focus,
-	.mfp-close:focus-visible,
-	.mfp-close:active {
-		color: inherit !important;
-		background: transparent !important;
-		outline: none !important;
-		box-shadow: none !important;
-	}
+  .searchAreaHolder {
+    height:4rem;
+    padding-left: 2rem;
+  }
+  .Theme--sidebar .searchAreaHolder {
+    margin-left: 6rem;
+  }
+  .searchArea {
+    padding-left: 0;
+    margin-left: 0;
+  }
 }
-@media (max-width: 767px) {
-	/* A-Z jump bar is desktop-only. */
-	#caAlphaBar {
-		display: none !important;
-	}
-	/* At narrow viewports the nav-top toolbar wraps onto a second line,
-	   so the reserved menu height doubles from 4rem (one row) to 8rem
-	   (two rows). Sidebar layout doesn't have a top toolbar, so its
-	   `--ca-menu-height: 0px` from main CSS stays put. */
-	.Theme--nav-top {
-		--ca-menu-height: 8rem;
-	}
+@media (max-width: 768px) {
+  :root {
+    --mobileDevice: true;
+  }
+  body {
+    overflow-x: unset !important;
+    width: initial;
+  }
+  .searchAreaHolder {
+    top: var(--search-area-mobile-top);
+  }
+ 
+  .mobileMenu {
+    position: absolute;
+    display: none;
+    z-index: 5;
+  }
 
-	/* Mobile: undo the desktop inline-search defaults — hide the inline
-	   search entirely and bring back the modal-launcher .searchButton +
-	   its icon controls (main CSS hides them by default). */
-	#searchFilter .caDesktopSearchInline {
-		display: none;
-	}
-	#searchFilter .searchButton,
-	#searchFilter .caSearchModalIconControls {
-		display: inline-flex;
-	}
+  .mobileMenu.menuHidden{
+    display: none;
+  }
+  .mobileMenu.menuShowing {
+    width: 20rem;
+    padding-left:2rem;
+  }
 
-	/* On very narrow viewports the top-bar action buttons (SEARCH /
-	   DockerHub / Apps / Sort) drop their text label and show as icon-
-	   only. The icon ::before margin-right also gets zeroed since
-	   there's no label following it that needs the gap. .showMenuButton
-	   / .closeMenuButton aren't listed here because they have no label
-	   in the markup to begin with (the button only renders at this
-	   breakpoint, never on desktop). */
-	.searchButton .caBtnLabel,
-	.dockerSearch .caBtnLabel,
-	.templateSearch .caBtnLabel,
-	#sortByButton .caBtnLabel,
-	.caCreditsInfo .caBtnLabel,
-	.caSettingsGear .caBtnLabel {
-		display: none;
-	}
-	.searchButton::before,
-	.dockerSearch::before,
-	.templateSearch::before,
-	#sortByButton::before {
-		margin-right: 0;
-	}
-	/* Icon-only now (labels hidden above) - render them as plain icons like the
-	   menu / search / gear controls: no .caButton pill, same 1.7rem size, tight
-	   padding, brand-orange on hover instead of a hover fill. */
-	.dockerSearch,
-	.templateSearch,
-	#sortByButton,
-	.caCreditsInfo,
-	.caSettingsGear {
-		background: transparent;
-		border-radius: 0;
-		padding: 0.25rem 0.5rem;
-		font-size: 1.7rem;
-	}
-	.dockerSearch:hover,
-	.templateSearch:hover,
-	#sortByButton:hover,
-	.caCreditsInfo:hover,
-	.caSettingsGear:hover {
-		background: transparent;
-		color: var(--brand-orange);
-	}
+  .mobileMenuButton {
+    display: inline-block;
+    z-index: 5;
+  }
+  .menuItems {
+    padding-left: 2rem;
+    padding-right: 2rem;
+    top: 2rem;
+  }
+  .mainArea {
+    left: 0;
+    padding-left: 1rem;
+  }
 
-	/* "Displaying x of N results" — drop on narrow viewports where the
-	   top-bar real estate is tight and the count isn't worth the row. */
-	.ca_displayCount {
-		display: none;
-	}
+  #searchBox {
+    width: 150px;
+  }
 
-	/* Credits action buttons: on narrow viewports the top bar has no room beside
-	   the close X, so hide the top-bar copy and show the in-body copy at the top
-	   of the credits content instead. */
-	body:has(#sidenavContent .credits) .caCreditsActions {
-		display: none;
-	}
-	.caCreditsActionsBody {
-		display: flex;
-		flex-direction: row;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0.75rem;
-		margin-bottom: 1rem;
-	}
-
-	/* Nav-top theme on narrow viewports — small left inset so the search
-	   row doesn't sit flush against the viewport edge. */
-	.Theme--nav-top .searchArea {
-		margin-left: 1rem;
-	}
-
-	/* Sidebar action row at this width: drop the pipe separator and the
-	   right-align push so install / update / uninstall buttons just flow
-	   naturally left-to-right with the rest. The pipe + right-align
-	   pattern only makes sense when there's enough horizontal room for
-	   two visual groups; at this width everything has to wrap anyway. */
-	.popupCloseAreaButtons .popupStickyActions::before {
-		display: none;
-	}
-	.popupStickyActions {
-		padding-right: 0;
-	}
-	.popupStickyActions > .actionsInstall.caButton,
-	.popupStickyActions > .actionsUpdate.caButton,
-	.popupStickyActions > .actionsUninstall.caButton {
-		margin-left: 0;
-	}
-
-	:root {
-		/* Mobile: overlays should appear/disappear instantly (search/sidebar/SweetAlert). */
-		--ca-scrim-transition-duration: 0s;
-		--ca-scrim-transition-ease: linear;
-	}
-	/* `.Theme--nav-top .ca_display_area` top removed — handled by the
-	   shared calc in main CSS. At this breakpoint the nav-top calc
-	   resolves to `0px + 8rem + 5rem = 13rem` (was hardcoded `14rem`).
-	   To tune: change `--ca-theme-top-offset` in main CSS (currently
-	   5rem nav-top / 3rem sidebar). */
-	body {
-		overflow-x: unset !important;
-		width: initial;
-	}
-
-	#footer {
-		display: none;
-	}
-	/* Footer is gone on mobile — let the sidebar reach the viewport edge
-	   instead of reserving room for it. */
-	.sidenav {
-		bottom: 0;
-		margin-bottom: 0;
-	}
-	/* No footer to clear here either, so the popup action bar sits flush at the
-	   bottom (the base rule reserves 2.5rem for the footer). */
-	body:has(.sidenavShow) .popupActionsArea {
-		bottom: 0;
-	}
-	#header {
-		display: none;
-	}
-
-	.Theme--nav-top .searchAreaHolder {
-		padding-left: 0;
-	}
-	.Theme--sidebar {
-		--search-area-top: 0px;
-	}
-	/* Full-width fixed strip so the action icons can reach the viewport's
-	   right edge; the search controls themselves stay ~17rem on the left. */
-	.Theme--sidebar .searchAreaHolder {
-		background-color: var(--background-color);
-	}
-	.Theme--sidebar .caSearchRowMain {
-		flex: 0 1 17rem;
-	}
-	/* Pin the info + settings icons to the top-right of the strip. */
-	.Theme--sidebar .caSearchRowEnd {
-		margin-left: auto;
-	}
-	/* Tighten the gap between the row icons on a phone-sized viewport. */
-	.Theme--sidebar .caSearchRowMain,
-	.Theme--sidebar .caSearchRowEnd {
-		gap: 0.125rem;
-	}
-	.Theme--sidebar .caSearchRowEnd :is(.caSettingsGear, .caCreditsInfo) {
-		padding-left: 0.25rem;
-		padding-right: 0.25rem;
-	}
-	/* Sidebar theme on a phone: collapse the OS-rail left offset so CA
-	   content and the search bar span the full width, and hide the
-	   persistent OS #menu. Both revert to their desktop values the moment
-	   the menu is opened (.menuItems.menuShowing), shifting content back
-	   to clear the rail and re-showing #menu as it was. */
-	.Theme--sidebar:not(:has(.menuItems.menuShowing)) {
-		--ca-sidebar-left: 0px;
-		--search-area-left: 0px;
-	}
-	.Theme--sidebar:not(:has(.menuItems.menuShowing)) #menu {
-		display: none;
-	}
-	/* Nav-top: narrow the search bar to make room for the open menu strip. */
-	.Theme--nav-top .searchAreaHolder.menuShowing {
-		width: 17rem;
-	}
-	.upgrade_notice {
-		position: absolute;
-	}
-	.mobileMenu {
-		/* Fixed, not absolute: the menu it wraps (.menuItems) is position:fixed,
-		   and WebKit (Safari + every iOS browser) clips a fixed descendant to a
-		   positioned ancestor's overflow box. With the absolute wrapper the menu
-		   was clipped away on iOS/Safari (it rendered fine in desktop Chrome).
-		   A fixed wrapper anchored to the viewport no longer clips it. */
-		position: fixed;
-		display: none;
-		z-index: 5;
-		overflow: auto;
-		height: 100vh;
-	}
-
-	:root {
-		/* Mobile slide-in menu width — referenced by the scrim offset below
-		   so the two stay in lockstep. Default is 0rem; sidebar-style themes
-		   (azure / gray, tagged Theme--sidebar on body by Apps.page) override
-		   below to reveal an inline menu strip. */
-		--ca-mobile-menu-width: 0rem;
-	}
-	.Theme--sidebar {
-		--ca-mobile-menu-width: 23rem;
-	}
-	.mobileMenu.menuHidden{
-		display: none;
-	}
-	.mobileMenu.menuShowing {
-		display: block;
-		width: var(--ca-mobile-menu-width);
-	}
-
-	.mobileMenuButton {
-		display: inline-block;
-		z-index: 5;
-		/* Extra breathing room between the menu toggle and the search launcher.
-		   Only shows while the menu is collapsed - the search controls are
-		   hidden (.hideWithMenu) once the menu opens, so nothing sits to the
-		   right of this in the open state. */
-		margin-right: 2rem;
-	}
-	.menuItems {
-		padding-right: 2rem;
-	}
-	.Theme--nav-top .menuItems {
-		bottom: 0;
-	}
-	/* Nav-top mobile menu strip: flush left, small inner padding. */
-	.Theme--nav-top .menuItems.menuShowing {
-		left: 0;
-		padding-left: 1rem;
-	}
-	.Theme--sidebar .menuItems {
-		/* top removed - shared calc in main CSS handles it. left removed -
-		   driven by --ca-sidebar-left (0 on mobile, 65px when the menu opens). */
-		bottom: 0;
-	}
-
-	/* `.Theme--sidebar .ca_display_area` top removed — shared calc in
-	   main CSS handles it. */
-	/* Pull the scrim in by the full mobile menu width so the menu itself
-	   isn't dimmed and stays clickable. Var matches .mobileMenu.menuShowing. */
-	body.menuShowing .ca_modal_overlay {
-		left: var(--ca-mobile-menu-width);
-	}
-
-	.mainArea {
-		left: 0;
-		right: 0;
-		padding-left: 1rem;
-	}
-
-	#templates_content {
-		margin-bottom: 0;
-	}
-
-	/* Mobile real estate is too cramped for the floating scroll controls —
-	   they overlap cards and the search/menu chrome. Hide for all themes
-	   (rule wins over the desktop visibility defaults; the body-level pair
-	   AND the in-sidenav pair both match). */
-	.ca_back_to_top,
-	.ca_move_to_end {
-		display: none !important;
-	}
-
-	/* README on the sidebar is bulky on a phone-sized viewport — link in the
-	   popup body still points to the project's README on the web. Dev-mode
-	   buttons (Template / Plugin / Diff / CA) also hide — too much real
-	   estate next to the user-facing Support buttons. */
-	.ReadmeSection,
-	.popupChartBlock,
-	.ca_devMode {
-		display: none;
-	}
-
-	/* MagnificPopup gallery thumbnail strip — phone viewports don't have
-	   the horizontal room for a useful filmstrip, and reserving 10rem of
-	   bottom height (see .caHasThumbStrip in Apps.page) eats the slide
-	   itself. Drop the strip + its reserve so the slide takes the full
-	   popup area; left/right arrows still cycle. */
-	.caMfpThumbs {
-		display: none !important;
-	}
-	.mfp-wrap.caHasThumbStrip .mfp-container {
-		padding-bottom: 0 !important;
-	}
-	.mfp-wrap.caHasThumbStrip .mfp-figure img.mfp-img {
-		max-height: 100vh !important;
-	}
-
-}
-@media (max-height: 600px) {
-	#header {
-		display: none;
-	}
-
-	.Theme--nav-top .ca_display_area {
-		bottom: 0;
-	}
-
-	/* Same reasoning as the max-width: 767px block above — short
-	   viewports can't spare the 10rem reserve for the filmstrip. */
-	.caMfpThumbs {
-		display: none !important;
-	}
-	.mfp-wrap.caHasThumbStrip .mfp-container {
-		padding-bottom: 0 !important;
-	}
-	.mfp-wrap.caHasThumbStrip .mfp-figure img.mfp-img {
-		max-height: 100vh !important;
-	}
+  .multi_installDiv {
+    position: relative;
+  }
+  .navigationSection {
+    bottom: 0 !important;
+    position: relative;
+  }
+  .altCategoryLine {
+    display: none;
+  }
+  .categoryLine {
+    display: none;
+  }
+  .maxPerPage {
+    display: none !important;
+  }
+  .categoryLineNoMenu {
+    display: inline-block;
+  }
+  #templates_content {
+    margin-bottom: 0;
+  }
 }
