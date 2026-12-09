@@ -399,7 +399,7 @@ body,
 	height: 24rem;
 	width: 36rem;
 	padding: 1.25rem 0.625rem 1.25rem 1.25rem;
-	margin: 0.5rem 0.5rem 2rem 0.5rem;
+	margin: 0.5rem 2rem 2rem 0.5rem;
 	font-size: 1.2rem;
 	position: relative; /* anchor for the corner-ribbon flag */
 	flex-shrink: 0;     /* keep fixed width inside flex containers (home strip, templatesDisplay) */
@@ -438,12 +438,35 @@ body,
 	display: flex;
 	flex-wrap: nowrap;
 	height: 30.5rem;
-	overflow-x: auto;
+	overflow-x: hidden;
 	overflow-y: hidden;
 }
-/* Home rows use fixed-width cards. The client reserves the trailing Show more
-   card's margin-box before calculating how many application cards fit. */
-.ca_homeTemplates > .ca_holder {
+/* Only the apps scroll; Show more stays at the right edge of the section. */
+.ca_homeApps {
+	display: flex;
+	flex: 1 1 0;
+	min-width: 0;
+	overflow-x: scroll;
+	overflow-y: hidden;
+	overscroll-behavior-x: none;
+	scrollbar-width: auto;
+	scrollbar-color: auto;
+}
+.ca_homeApps::-webkit-scrollbar {
+	height: 10px;
+}
+.ca_homeApps::-webkit-scrollbar-track {
+	background: var(--mild-background-color);
+}
+.ca_homeApps::-webkit-scrollbar-thumb {
+	background: var(--text-color);
+	border-radius: 5px;
+}
+.ca_homeApps:focus-visible {
+	outline: 2px solid var(--brand-orange);
+	outline-offset: -2px;
+}
+.ca_homeApps > .ca_holder {
 	flex: 0 0 36rem;
 	min-width: 36rem;
 	max-width: 36rem;
@@ -457,8 +480,7 @@ body,
 	margin-bottom: 1rem;
 }
 
-/* Home page SHOW MORE is deliberately a partial card. It follows every full
-   app that fits the row instead of replacing or obscuring the final app. */
+/* Home page SHOW MORE is a stationary partial card beside the scrolling apps. */
 .ca_homeTemplates .ca_homeMoreCard {
 	position: relative;
 	flex: 0 0 8rem;
@@ -466,7 +488,7 @@ body,
 	min-width: 8rem;
 	box-sizing: border-box;
 	height: calc(26.5rem + 2px);
-	margin: 0.5rem 2rem 2rem 0.5rem;
+	margin: 0.5rem 2rem 2rem 1.5rem;
 	padding: 1rem;
 	border: 1px solid var(--border-color);
 	border-radius: 1rem;

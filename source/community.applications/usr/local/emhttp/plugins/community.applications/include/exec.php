@@ -1130,9 +1130,8 @@ function downloadDebugging() {
 function appOfDay($file) {
 	global $sortOrder,$dynamixSettings;
 
-	/* At least 2 so a section with a Show More overlay can render one real card
-	   beside it even when only a single card fits the row. */
-	$max = max(2, (int)getPost("maxHomeApps",6));
+	/* Home sections always select six apps, regardless of viewport width. */
+	$max = 6;
 	$appOfDay = [];
 
 	switch ($GLOBALS['caSettings']['startup']) {
@@ -1154,10 +1153,7 @@ function appOfDay($file) {
 					$appOfDay = null;
 			}
 			if ( $appOfDay && count($appOfDay) < $max ) {
-				/* The viewport now fits more cards than today's cached set holds
-				   (eg. a wider window or more apps per row). Keep the apps already
-				   chosen for today and top up with additional random ones so the
-				   Random Apps row fills out instead of staying at the old count. */
+				/* Top up a smaller cohort cached before the fixed six-app limit. */
 				$have = array_flip($appOfDay);
 				shuffle($file);
 				foreach ($file as $template) {
@@ -1411,7 +1407,7 @@ function displayRepositories() {
 /**
  * Build the main Apps grid for the current category/filter and return the HTML.
  *
- * Reads POST keys (filter, category, newApp, mobileDevice, maxHomeApps,
+ * Reads POST keys (filter, category, newApp, mobileDevice,
  * startupDisplay, maxPerPage), dispatches into GetContentHelpers for filtering /
  * special-category handling, writes the per-tab displayed JSON, and calls
  * postReturn() with rendered HTML.
@@ -1447,7 +1443,6 @@ function get_content() {
 	if ( filter_var(getPost("searchLimitOverride", false), FILTER_VALIDATE_BOOLEAN) ) {
 		$GLOBALS['caSettings']['searchLimitToName'] = "no";
 	}
-	$maxHomeApps = getPost("maxHomeApps",6);
 
 	$GLOBALS['caSettings']['startup'] = getPost("startupDisplay",false);
 	@unlink(CA_PATHS['repositoriesDisplayed']);
@@ -1509,7 +1504,7 @@ function get_content() {
 	}
 
 	if ( ! $filter && $categoryRegex === "/NONE/i" ) {
-		if ( GetContentHelpers::handleHomeStartupDisplay($file, $maxHomeApps) ) {
+		if ( GetContentHelpers::handleHomeStartupDisplay($file) ) {
 			return;
 		}
 	} else {

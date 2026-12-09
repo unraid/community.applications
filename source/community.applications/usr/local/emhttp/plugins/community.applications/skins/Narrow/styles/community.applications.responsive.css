@@ -172,8 +172,10 @@ body:has(.ca_useWholeDisplayWindow) {
 	}
 }
 @media (max-width: 767px) {
-	/* A-Z jump bar is desktop-only. */
-	#caAlphaBar {
+	/* Hide the index and its body-mounted labels together on narrow screens. */
+	#caAlphaBar,
+	#caAlphaHover,
+	#caAlphaFlash {
 		display: none !important;
 	}
 	/* At narrow viewports the nav-top toolbar wraps onto a second line,
