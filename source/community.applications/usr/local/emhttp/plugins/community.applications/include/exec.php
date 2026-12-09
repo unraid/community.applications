@@ -1983,7 +1983,7 @@ function pinApp() {
 
 	$repository = getPost("repository","oops");
 	$name = getPost("name","oops");
-	$pinnedApps = readJsonFile(CA_PATHS['pinnedV2']);
+	$pinnedApps = is_array($p = readJsonFile(CA_PATHS['pinnedV2'])) ? $p : [];
 	if (isset($pinnedApps["$repository&$name"]) )
 		$pinnedApps["$repository&$name"] = false;
 	else
@@ -2000,7 +2000,7 @@ function pinApp() {
  */
 function areAppsPinned() {
 
-	postReturn(['status' => in_array(true,readJsonFile(CA_PATHS['pinnedV2']))]);
+	postReturn(['status' => in_array(true, is_array($p = readJsonFile(CA_PATHS['pinnedV2'])) ? $p : [])]);
 }
 
 /**
@@ -2031,13 +2031,14 @@ function pinnedApps() {
 
 	$displayed = [];
 	$hideIncompatible = ($GLOBALS['caSettings']['hideIncompatible'] ?? "false") === "true";
+	$hideDeprecated = ($GLOBALS['caSettings']['hideDeprecated'] ?? "false") === "true";
 
 	foreach ($pinnedApps as $pinned) {
 		if (!is_string($pinned) || strpos($pinned, '&') === false) {
 			continue;
 		}
 
-		$template = PinnedAppsHelpers::findPinnedTemplate($templates, $pinned, $hideIncompatible);
+		$template = PinnedAppsHelpers::findPinnedTemplate($templates, $pinned, $hideIncompatible, $hideDeprecated);
 		if ($template !== null) {
 			$displayed[] = $template;
 		}
@@ -3008,6 +3009,10 @@ function createXML() {
 		}
 
 		$xml = makeXML($template);
+		if ( $xml === false ) {
+			postReturn(["error" => tr("Could not build the template XML (invalid characters in the template)")]);
+			return;
+		}
 		@mkdir(dirname($xmlFile),0777,true);
 		ca_file_put_contents($xmlFile,$xml);
 	} elseif ( $type === "user" ) {
@@ -3336,6 +3341,10 @@ function convert_docker() {
 	}
 
 	$dockerXML = makeXML($dockerfile);
+	if ( $dockerXML === false ) {
+		postReturn(["error" => tr("Could not build the container XML (invalid characters in the template)")]);
+		return;
+	}
 
 	/* Per-request output path so two concurrent convert_docker calls (e.g. two
 	   tabs) don't clobber each other's redirect target. Sweeping happens in
