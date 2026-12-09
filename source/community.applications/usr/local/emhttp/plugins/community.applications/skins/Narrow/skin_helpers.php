@@ -95,7 +95,31 @@ function caNormalizeFeedText(string $text): string {
 }
 
 /**
- * Build sanitized overview HTML for a template card (markdown, limited tags).
+ * Render description text safely. Never parse decoded entities as HTML.
+ * Only our own attribute-free line breaks may appear in the returned HTML.
+ */
+function caDescriptionHtml($description, $multiline = false) {
+	$text = caNormalizeFeedText(is_string($description) ? $description : "");
+	// Preserve the existing legacy [br]/[b] and Markdown text conventions.
+	$text = str_replace(["[", "]"], ["<", ">"], $text);
+	$text = preg_replace('/<br\b[^>]*>/i', "\n", $text);
+	// strip_tags() also consumes unfinished "tags" such as "<50 MB RAM)...".
+	// Protect text angles before stripping markup; final output is still escaped.
+	$text = caProtectDescriptionAngles($text);
+	$text = strip_tags(markdown(strip_tags($text)));
+	$text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	$text = trim(caNormalizeFeedText($text));
+	if (!$multiline) $text = str_replace("\n", " ", $text);
+	$html = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	if ($multiline) {
+		$html = str_replace("    ", "&nbsp;&nbsp;&nbsp;&nbsp;", $html);
+		$html = str_replace("\n", "<br>", $html);
+	}
+	return $html;
+}
+
+/**
+ * Build escaped overview HTML for the sidebar, preserving line breaks.
  *
  * @param array<string,mixed> $template
  * @return string
@@ -103,20 +127,12 @@ function caNormalizeFeedText(string $text): string {
 function caFormatOverview(array $template) {
 	$overview = $template['Overview'] ?? "";
 	if ($overview) {
-		$ovr = $template['OriginalOverview'] ?: $overview;
+		$ovr = ($template['OriginalOverview'] ?? '') ?: $overview;
 	} else {
-		$ovr = $template['OriginalDescription'] ?: ($template['Description'] ?? "");
+		$ovr = ($template['OriginalDescription'] ?? '') ?: ($template['Description'] ?? "");
 	}
 
-	$ovr = html_entity_decode($ovr);
-	$ovr = caNormalizeFeedText($ovr);
-	$ovr = str_replace(["[","]"],["<",">"],$ovr);
-	$ovr = str_replace("\n","<br>",$ovr);
-	$ovr = str_replace("    ","&nbsp;&nbsp;&nbsp;&nbsp;",$ovr);
-	$ovr = trim($ovr);
-
-	$ovr = markdown(strip_tags($ovr,"<br>"));
-	return strip_tags($ovr,"<br>");
+	return caDescriptionHtml($ovr, true);
 }
 
 /**
@@ -2016,23 +2032,16 @@ function caBuildApplicationHeader(array $template, string $name, string $author,
  *
  * @param  array<string,mixed> $template Template entry.
  * @param  string              $name     App name (used in incompatibility banners).
- * @return string Plain-text overview ready for inclusion in a card.
+ * @return string Escaped overview HTML, with an incompatibility banner when applicable.
  */
 function caNormalizeOverview(array $template, string $name): string {
-	$overview = $template['Overview'] ?: ($template['Description'] ?: ($template['Bio']??"") ?: "");
+	$overview = ($template['Overview'] ?? '') ?: (($template['Description'] ?? '') ?: ($template['Bio'] ?? ''));
 
 	if (! $overview) {
 		$overview = tr("No description present");
 	}
 
-	$normalized = html_entity_decode($overview);
-	$normalized = caNormalizeFeedText($normalized);
-	$normalized = trim($normalized);
-	$normalized = str_replace(["[", "]"], ["<", ">"], $normalized);
-	$normalized = str_replace("\n", "<br>", $normalized);
-	$normalized = markdown(strip_tags($normalized, "<br>"));
-	$normalized = str_replace("\n", "<br>", $normalized);
-	$overview = strip_tags(str_replace("<br>", " ", $normalized));
+	$overview = caDescriptionHtml($overview);
 
 	$featured = $template['Featured'] ?? null;
 	$uninstallOnly = $template['UninstallOnly'] ?? false;
