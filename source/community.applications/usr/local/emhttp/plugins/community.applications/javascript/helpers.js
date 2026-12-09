@@ -1476,12 +1476,9 @@ function caMeasureCardDims() {
 	var cached = window._caCardDims;
 
 	/* Outer box (border-box + margins) of one card, or null when the element is
-	   missing or reports a zero box. The zero guard matters: a hidden card such
-	   as the display:none #sampleApp probe measures 0x0, and an early first
-	   paint can briefly measure a real card at 0 before layout settles. Either
-	   case must fall through to the visibility:hidden temp probe (which still
-	   lays out at the fixed .ca_holder CSS size) rather than returning a bogus 0
-	   that makes getMaxPerPage silently drop to its DEFAULT page size. */
+	   missing or reports a zero box. An early first paint can briefly measure
+	   a real card at 0 before layout settles. In that case, fall through to the
+	   visibility:hidden temp probe instead of returning a bogus 0. */
 	var measure = function(el) {
 		if (!el) return null;
 		var r = el.getBoundingClientRect();
@@ -1494,10 +1491,8 @@ function caMeasureCardDims() {
 	/* Prefer a real rendered card in the grid. */
 	var dims = measure($("#templates_content .ca_holder").first()[0]);
 
-	/* None usable (empty grid, or a zero-box sample): drop a throwaway hidden
-	   .ca_holder into the live grid host and measure that. Not the stray
-	   $(".ca_holder") fallback we used before — that could latch onto the
-	   display:none #sampleApp and keep measuring 0. */
+	/* None usable (empty grid or zero-box card): measure a throwaway hidden
+	   .ca_holder in the live grid host. */
 	if (!dims) {
 		var $host = $("#templates_content .ca_templatesDisplay").first();
 		if (!$host.length) $host = $("#templates_content").first();
