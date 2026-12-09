@@ -1,5071 +1,2528 @@
 /* ==========================================================================
-1) Base Styles & Reset
-========================================================================== */
-/* File organization:
-* 1) Base/typography/layout
-* 2) Core CA components (cards/buttons/menu/sidebar/settings/moderation)
-* 3) Legacy and supplemental CA UI blocks
-* 4) Third-party components (Awesomplete / Magnific Popup)
-*/
-
-/* Shared `top` calc for the menu strip + main display area — same
-   formula for both nav-top and sidebar layouts. The three constituent
-   vars (`--ca-header-image-height`, `--ca-menu-height`,
-   `--ca-theme-top-offset`) are defined in responsive.css for 7.2+
-   and in legacy-colors.css for <7.2 — definitions belong with the
-   layout/theme files that actually paint the chrome the calc is
-   compensating for. If any of the three vars is undefined for a
-   particular code path, the calc resolves to invalid and `top` falls
-   back to `auto`. */
-.ca_display_area {
-	top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--ca-theme-top-offset));
-}
-.menuItems {
-	top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--ca-menu-top-offset));
-}
+  Base Styles & Reset
+  ========================================================================== */
 body {
-	scrollbar-gutter: stable;
-	cursor: default !important;
-}
-
-.caChangelogTitle {
-	font-size: 2rem;
-}
-
-.caLogoIcon {
-	font-size: 6rem;
+  scrollbar-gutter: stable;
+  cursor: default !important;
 }
 
 .caLogoIcon::before {
-	content: "\f0c0";
-	font-family: fontAwesome;
+  content: "\f0c0";
+  font-family: fontAwesome;
 }
-.menuItems .caLogoIcon {
-	font-size: 2rem;
-}
-/* Admin-only: the menu logo reloads the page on click (see the click handler
-   in clickHandlers.js). The caMenuLogoReload class is only emitted by skin.html
-   when caIsAdmin(), so this hover affordance never shows for non-admins. */
-.caMenuLogoReload {
-	cursor: pointer;
-}
-.caMenuLogoReload:hover .caLogoIcon {
-	color: var(--brand-orange);
-}
+
 #maxHomeApps {
-	display: none;
-	z-index: 0;
+  display: none;
+  z-index: 0;
 }
-body.menuShowing {
-	overflow: hidden !important;
+body.menuShowing,body.body_sidebarScroll {
+  overflow: hidden !important;
 }
-/* Stop the main area from being scrolled when the alternate view or sidebar is visible */
-body:has(.sidenavShow) {
-	overflow: hidden !important;
-}
-/* Hide the built-in dynamix scroll controls within CA — we use our own
-   .ca_back_to_top / .ca_move_to_end instead, but the dynamix scroll handler
-   is left bound so other plugins that depend on it keep working. */
-:is(.back_to_top, .move_to_end) {
-	display: none !important;
-	visibility: hidden !important;
-	opacity: 0 !important;
-	pointer-events: none !important;
-}
-/* CA's own scroll controls — independent of dynamix's .back_to_top /
-   .move_to_end so we don't conflict with other plugins. Visibility and click
-   targets (.mainArea instead of html/body) are managed in Apps.page.
-   Restyled to match the sidebar close (×) — plain arrow glyph at text
-   color, no red-circle background. Padding gives them comparable hit
-   targets to the close button. */
-.ca_back_to_top,
-.ca_move_to_end {
-	display: none;
-	position: fixed;
-	bottom: 24px;
-	color: var(--text-color);
-	background: transparent;
-	font-size: 2.4rem;
-	line-height: 1;
-	padding: 0.4rem 0.9rem;
-	border-radius: 0.5rem;
-	/* High enough to beat the sidebar (1000) and any wrapper stacking context
-	   it inherits from, while still under SweetAlert (10000+) and the viewport
-	   blocker (9999). */
-	z-index: 9998;
-	cursor: pointer;
-}
-.ca_back_to_top:hover,
-.ca_move_to_end:hover {
-	/* Just recolor the icon on hover - no button background. */
-	color: var(--brand-orange);
-}
-.ca_back_to_top {
-	right: 40px;
-}
-.ca_move_to_end {
-	right: 12px;
-}
-.ca_back_to_top::before,
-.ca_move_to_end::before {
-	font-family: fontAwesome;
-}
-/* Branch chooser rows in the install popup — rendered as <span> with
-   role='button' so screen readers / keyboard nav treat them correctly.
-   Cursor + hover color match the rest of CA's clickable text affordances. */
-.xmlInstall {
-	cursor: pointer;
-}
-.xmlInstall:hover {
-	color: var(--brand-orange);
-}
-/* Branch chooser table (displayTags): cap it at the swal width so long branch
-   descriptions wrap to the next line instead of widening the table and forcing
-   a horizontal scroll. width:100% lets auto-layout wrap cell text; overflow-wrap
-   handles any unbreakable token (e.g. a URL). */
-.caBranchChooser {
-	width: 100%;
-	border-collapse: collapse;
-}
-.caBranchChooser td {
-	text-align: left;
-	vertical-align: top;
-	white-space: normal;
-}
-/* Only the description column (last cell) breaks anywhere; the label column
-   wraps at spaces only so short names like "Default" aren't chopped into
-   "Def/aul/t" when the table squeezes that column. padding-left keeps a clear
-   gap between the label and its description. */
-.caBranchChooser td:last-child {
-	overflow-wrap: anywhere;
-	padding-left: 5rem;
-}
-.ca_back_to_top::before {
-	content: "\f062"; /* fa-arrow-up — plain glyph, no circle */
-}
-
-/* HR rules across CA — left/right menu dividers, settings panel rule
-   lines, etc. Browser default borders inherit `currentColor` which is
-   often near-full-strength `--text-color`; lighten to a transparent tint
-   so they read as subtle separators rather than hard lines. */
-hr,
-.category_hr {
-	border: none;
-	border-top: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
-	background: transparent;
-	height: 0;
-}
-.ca_move_to_end::before {
-	content: "\f063"; /* fa-arrow-down — plain glyph, no circle */
-}
-/* When the sidebar is open, the PAGE-level scroll controls overlay it
-   (they're position:fixed at z-index 9998, well above the sidebar's 1000),
-   so they would peek through. Hide just those — the sidebar-scoped pair
-   (.caSidebarScroll, added inside .sidebar in skin.html) stays visible
-   and gets lifted above the fixed-bottom action bar by the rule below. */
-body:has(.sidenavShow) :is(.ca_back_to_top, .ca_move_to_end):not(.caSidebarScroll) {
-	display: none !important;
-}
-/* Symmetric: when the sidebar is NOT open, hide the sidebar-scoped copy.
-   Without this, jQuery's inline `display: block` from a previous fadeIn
-   (e.g. statistics view was scrolled before the user closed it) would
-   keep those arrows floating mid-page after the sidebar dismisses, since
-   caUpdateScrollControls's MutationObserver doesn't trigger a fresh
-   evaluation against the now-active mainArea scroller until something
-   else triggers it. */
-body:not(:has(.sidenavShow)) :is(.ca_back_to_top, .ca_move_to_end).caSidebarScroll {
-	display: none !important;
-}
-/* Sidebar-scoped scroll controls — lift above the bottom action bar.
-   The bar sits at bottom: 3rem with ~6rem of internal padded height, so
-   ~10rem clears it with a small visual margin. caUpdateScrollControls()'s
-   fadeIn/fadeOut still drives the visibility based on the sidebar's
-   scroll position (caGetActiveScroller returns the sidebar's scroller
-   when sidenavShow is set). */
-/* Lift the scroll affordances above the .popupActionsArea — but only when
-   that strip is actually rendered. The action strip is suppressed for
-   menu-driven alternate views (see the matching :has() list above); when
-   it's hidden the scroll buttons can sit at their default bottom offset. */
-body:not(:has(#sidenavContent :is(.ca_settingsForm, .ca_statistics, .credits, .caChangelogTitle, .moderationContainer))) .ca_back_to_top.caSidebarScroll,
-body:not(:has(#sidenavContent :is(.ca_settingsForm, .ca_statistics, .credits, .caChangelogTitle, .moderationContainer))) .ca_move_to_end.caSidebarScroll {
-	bottom: 10rem;
-}
-/*
-/* Dim all page content except the visible sidebar and its children */
-/*body:has(.sidenavShow) > :not(.sidebar, .ca_modal_overlay, .ca_sweetalert_open, .dropdown-menu, #ca_fixed_scroll_root) {
-    opacity: 0.5; 
-	transition: opacity 250ms ease-in-out;
-}*/
-
-/* Two copies of the scroll controls live in the markup: one at body level for
-   the main view, one inside .sidenav for sidebar mode. The sidenavShow case
-   uses `>` so only the body-level pair hides (the in-sidebar pair is the
-   active one). For MagnificPopup overlays we hide BOTH copies (descendant
-   selector, no `>`) — when an image/video lightbox is up the sidebar's pair
-   would otherwise poke through the dim, and the user can't scroll the page
-   underneath anyway. Same broad hide for the diff overlay below. */
-body:has(.sidenavShow) > .ca_back_to_top,
-body:has(.sidenavShow) > .ca_move_to_end,
-body:has(.mfp-bg) .ca_back_to_top,
-body:has(.mfp-bg) .ca_move_to_end,
-body:has(.mfp-wrap) .ca_back_to_top,
-body:has(.mfp-wrap) .ca_move_to_end,
-/* Diff overlay sits on top of the page (z-index 1001); kill the body-level
-   AND sidebar-level scroll controls so nothing pokes through the corners. */
-body:has(#caDiffView:not(.ca_hide)) .ca_back_to_top,
-body:has(#caDiffView:not(.ca_hide)) .ca_move_to_end {
-	display: none !important;
-}
-
-/* Restore opacity for Unraid chrome elements that the line-86 dim rule would
-   otherwise dial down — the .ca_modal_overlay's backdrop-filter handles the
-   visual blur/dim now, so we just want these visible at full opacity. */
-body:has(.sidenavShow) :is(#header, #menu, .upgrade_notice, #footer),
-body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
-	opacity: 1;
-}
-/* SweetAlert v1's JS animation can leave the .sweet-alert element pinned at
-   `style="opacity: -0.2"` (or other bogus mid-animation values) — most visible
-   on the .nchan log popup, which routes its customClass through the
-   `data-custom-class` attribute instead of as a real class. Force opacity back
-   to its rendered default whenever the swal is in its `showSweetAlert.visible`
-   state (covers both .ca_sweetalert_open instances and .nchan flavored swals). */
-.sweet-alert.showSweetAlert.visible {
-	opacity: revert !important;
-}
-/* The display:block restore is scoped with :not(.nchan). The streaming
-   log popup relies on stock jquery.sweetalert.css's
-   `.sweet-alert.nchan { display: flex !important }` (a flex column whose
-   inner `p`/`pre` gets flex:1 + min-height:0 to become the scroll region).
-   This selector's specificity (0,4,0) outranks that stock rule (0,2,0), so
-   forcing display:block here collapses the flex layout and the log stops
-   scrolling as new text streams in. Stock already guarantees the nchan
-   popup is visible via its own display:flex !important, so it never needs
-   the block restore — exclude it. */
-.sweet-alert.showSweetAlert.visible:not(.nchan) {
-	display: block !important;
-}
-
 .subCategory ul {
-	padding-left: 1.5rem;
-	list-style: none;
+  padding-left: 20px;
 }
 li.subCategory {
-	margin-top: -0.5rem;
-}
-/* Auto-disable the synthetic "All" sub when every real sibling under it is
-   already disabled — the parent has nothing to "show all of" so the entry
-   should grey out and stop accepting clicks. Pure CSS so any future
-   parent/sub list gets the behavior for free.
-   Reads: an .caCategoryAll whose following siblings contain NO enabled
-   .caMenuItem (i.e. all siblings are .caMenuDisabled). */
-li.subCategory > ul > li.caCategoryAll:not(:has(~ li.caMenuItem:not(.caMenuDisabled))) {
-	cursor: default;
-	opacity: 0.5;
-	pointer-events: none;
+  margin-top: -0.5rem;
 }
 .category {
-	font-style: italic;
+  font-style: italic;
+}
+.categoryLine {
+  display: inline-block;
+}
+.altCategoryLine {
+  display: none;
+}
+.categoryLineNoMenu {
+  display: none;
+  margin-right: 1rem;
 }
 
 p {
-	margin: auto;
-	text-align: left;
-	margin-bottom: 10px;
+  margin: auto;
+  text-align: left;
+  margin-bottom: 10px;
 }
 
 /* ==========================================================================
-1.1) Typography
-========================================================================== */
+  Typography
+  ========================================================================== */
 a {
-	color: var(--link-text-color);
+  color: var(--a-color);
 }
 
 .ca_bold {
-	font-weight: bold;
+  font-weight: bold;
 }
 
 .ca_italic {
-	font-style: italic;
+  font-style: italic;
 }
 
 .ca_normal {
-	font-size: 1.4rem !important;
+  font-size: 1.4rem !important;
+}
+
+.ca_red {
+  color: var(--ca-red-color);
 }
 
 .ca_green {
-	color: var(--ca-green-color);
+  color: var(--ca-green-color);
 }
 
 /* ==========================================================================
-1.2) Layout & Grid
-========================================================================== */
+  Layout & Grid
+  ========================================================================== */
 .ca_center {
-	margin: auto;
-	text-align: center;
+  margin: auto;
+  text-align: center;
 }
 
-/* Move the banners to the very top of the page.  When displayed, it covers up part of the search area when display scrolled */
-.upgrade_notice {
-	top: 0rem !important;
-}
-/* Drop .upgrade_notice below the .ca_modal_overlay (z-index 999) when any
-   modal is open so it gets blurred/dimmed along with the rest of the page
-   instead of sitting on top of the scrim. */
-body:has(.sidenavShow) .upgrade_notice,
-body.ca_searchModalOpen .upgrade_notice,
-body:has(.mobileMenu.menuShowing) .upgrade_notice,
-body:has(.ca_sweetalert_open) .upgrade_notice,
-body:has(.mfp-bg) .upgrade_notice {
-	z-index: 998;
-}
-/* #sortIconArea / .dockerSearch / .templateSearch / .ca_displayCount otherwise
-   float above the search modal's input/dropdown — push them all well behind
-   everything when any modal scrim is up. */
-body:has(.sidenavShow) :is(#sortIconArea, .dockerSearch, .templateSearch, .ca_displayCount),
-body.ca_searchModalOpen :is(#sortIconArea, .dockerSearch, .templateSearch, .ca_displayCount),
-body:has(.mobileMenu.menuShowing) :is(#sortIconArea, .dockerSearch, .templateSearch, .ca_displayCount),
-body:has(.ca_sweetalert_open) :is(#sortIconArea, .dockerSearch, .templateSearch, .ca_displayCount),
-body:has(.mfp-bg) :is(#sortIconArea, .dockerSearch, .templateSearch, .ca_displayCount) {
-	z-index: -1;
+.invisible {
+  opacity: 0;
+  pointer-events: none; 
+  visibility: hidden;
 }
 
-/* When the search modal is up, drop the sort button and the result-count
-   line entirely — they sit in the same row as the search trigger and
-   otherwise crowd the modal's input field on narrow widths. The z-index
-   push-back above handles overlap with the modal scrim; this hide is
-   the dedicated rule for the search-modal case. */
-body.ca_searchModalOpen :is(#sortByButton, .dockerSearch, .templateSearch, .ca_displayCount) {
-	display: none;
-}
-/* When the multi-install bar is showing in Theme--sidebar layouts, give the
-   main display area extra bottom padding so the bar doesn't overlap the last
-   row of cards. .multi_installDiv is toggled via jQuery .show()/.hide() which
-   sets inline `display:none` when hidden — `:not([style*="display: none"])`
-   matches the shown state. */
 .ca_href {
-	cursor: pointer;
+  cursor: pointer;
 }
-.magnificPopup.caButton {
-	position: absolute;
-	right: 0;
-	padding-top: 0.5rem;
-	padding-bottom: 0.5rem;
-	font-size: 1.5rem;
-	color: var(--text-color);
+
+.ca_display_area {
+  display: flex;
+  overflow: hidden;
+  min-height: 100rem;
 }
 
 .mainArea {
-	right: 0rem;
-	display: block;
-	overflow-x: hidden;
-	align-items: stretch;
-	position: absolute;
-	left: 18.5rem;
-  bottom: 1rem;
-	height:100%;
-	overscroll-behavior-x: none; /* don't translate left/right scroll-bounce into browser back/forward */
+  right: 0px;
+  top: 2rem;
+  display: block;
+  overflow-x: hidden;
+  padding-left: 4.5rem;
+  align-items: stretch;
+  width: 100%;
 }
-/* Same suppression on the home-row strips and the html root, so two-finger
-   trackpad swipes anywhere in the app don't trigger browser navigation. */
-html,
-body,
-.ca_homeTemplates,
-.menuItems,
-.sidenav {
-	overscroll-behavior-x: none;
-}
-/* Suppress the focus ring on panes we focus via mouseenter so native arrow-key
-   scroll works without showing a visible focus outline. */
-.mainArea:focus,
-.mainArea:focus-visible,
-.menuItems:focus,
-.menuItems:focus-visible,
-.sidenav:focus,
-.sidenav:focus-visible {
-	outline: none;
+.mainArea.menuShowing {
+  height: var(--mainAreaHeight);
 }
 /* ==========================================================================
-2) Core CA Components
-========================================================================== */
+  Components
+  ========================================================================== */
 
-/* 2.1) Cards & Containers
--------------------------------------------------------------------------- */
-.ca_holder {
-	/* Layout */
-	float: left;
-	height: 24rem;
-	width: 36rem;
-	padding: 1.25rem 0.625rem 1.25rem 1.25rem;
-	margin: 0.5rem 2rem 2rem 0.5rem;
-	font-size: 1.2rem;
-	position: relative; /* anchor for the corner-ribbon flag */
-	flex-shrink: 0;     /* keep fixed width inside flex containers (home strip, templatesDisplay) */
-
-	/* Visual */
-	background-color: var(--mild-background-color);
-	border: 1px solid var(--border-color);
-	border-radius: 1rem;
-	overflow: hidden;
-
-	/* Interactive */
-	cursor: pointer;
-
-	/* Browser-native virtualization: skip layout/paint for cards not near the
-	   viewport. The intrinsic-size hint lets the browser reserve space without
-	   rendering the contents until the card scrolls close. */
-	content-visibility: auto;
-	contain-intrinsic-size: auto 36rem 24rem;
+/* Cards & Containers
+  -------------------------------------------------------------------------- */
+.ca_holder,
+.dockerHubHolder {
+  /* Layout */
+  display: inline-block;
+  float: left;
+  height: 20rem;
+  width:24rem;
+  padding: 1.25rem 0.625rem 1.25rem 1.25rem;
+  margin: 0 1rem 1rem 0;
+  font-size: 1.2rem;
+  
+  /* Visual */
+  background-color: var(--template-background);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  
+  /* Interactive */
+  cursor: pointer;
 }
 
-.ca_holder:hover {
-	background-color: var(--template-hover-background);
-	/* No x/y offset + a small positive spread → an even glow on all four
-	   edges (the old 5px 5px offset only lit the right and bottom). */
-	box-shadow: 0 0 12px 2px var(--ca-shadow-color);
+.ca_holder:hover,
+.dockerHubHolder:hover {
+  background-color: var(--template-hover-background);
+  box-shadow: 5px 5px 5px -3px var(--ca-shadow-color);
 }
 
 .ca_holderFav {
-	background-color: var(--template-favourite) !important;
+  background-color: var(--template-favourite) !important;
 }
 
-/* 2.2) Home Templates Section */
+/* Home Templates Section */
 .ca_homeTemplates {
-	display: flex;
-	flex-wrap: nowrap; /* Prevent wrapping to enable horizontal scroll */
-	height: 30.5rem;
-	overflow-x: auto; /* Enable horizontal scrolling */
-	overflow-y: hidden; /* Hide vertical scrollbar */
+  display: flex;
+  flex-wrap: nowrap; /* Prevent wrapping to enable horizontal scroll */
+  height: 29.5rem;
+  overflow-x: auto; /* Enable horizontal scrolling */
+  overflow-y: hidden; /* Hide vertical scrollbar */
 }
+
 .ca_homeTemplatesHeader {
-	font-size: 2rem;
+  font-size: 2rem;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .ca_homeTemplatesLine2 {
-	font-size: 1.5rem;
-	margin-bottom: 1rem;
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
 }
 
-/* Home page SHOW MORE: the last visible card in a section is left in place but
-   dimmed, with a SHOW MORE label overlaid on it (it opens the full category).
-   The overlay fills the card (.ca_holder is position:relative). The scrim is a
-   separate layer so its opacity dims only the card, not the label on top. */
-.ca_homeMoreOverlay {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	z-index: 2;
-}
-.ca_homeMoreScrim {
-	position: absolute;
-	inset: 0;
-	background-color: var(--mild-background-color);
-	/* Dark mode (--theme-dark-mode 1) -> 0.8; light mode (0) -> 0.9.
-	   calc drops 0.1 off the 0.9 base only when the dark flag is set. */
-	opacity: calc(0.9 - var(--theme-dark-mode, 0) * 0.1);
-}
-/* On hover the card beneath gets --template-hover-background, but the scrim
-   covers it. Tint the scrim to the same hover colour so the underlying card
-   visibly changes colour like a normal card hover (the orange glow already
-   bleeds past the scrim from .ca_holder:hover). */
-.ca_holder:hover .ca_homeMoreScrim {
-	background-color: var(--template-hover-background);
-}
-.ca_homeMoreOverlay .ca_homeMoreText {
-	position: relative;
-	text-align: center;
-	color: var(--text-color);
-}
-.ca_homeMoreTitle {
-	font-size: 2rem;
-	font-weight: bold;
-}
-.ca_homeMoreSection {
-	font-size: 1.5rem;
-	margin-top: 0.25rem;
-}
-
-#caAlphaBar {
-	position: fixed;
-	right: 3rem;
-	top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--ca-theme-top-offset) + 1rem);
-	bottom: 6rem;
-	z-index: 5;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	font-size: 1.6rem;
-	line-height: 1;
-	user-select: none;
-	-webkit-user-select: none;
-}
-#caAlphaBar.caAlphaWide {
-	font-size: 1.1rem;
-	align-items: flex-end;
-}
-#caAlphaBar.caAlphaWide .caAlphaLetter {
-	white-space: nowrap;
-}
-.caAlphaYear {
-	font-size: 1.5rem;
-	font-weight: 700;
-}
-#caAlphaHover.caAlphaWide {
-	font-size: 2.8rem;
-}
-#caAlphaFlash.caAlphaWide {
-	font-size: 3.6rem;
-}
-.caAlphaLetter {
-	cursor: pointer;
-	padding: 0 0.3rem;
-	border-radius: 0.2rem;
-}
-.caAlphaLetter:hover {
-	color: var(--brand-orange);
-}
-.caAlphaActive {
-	color: var(--brand-orange);
-	font-weight: bold;
-	cursor: default;
-}
-#caAlphaHover {
-	position: fixed;
-	z-index: 6;
-	display: none;
-	font-size: 5rem;
-	line-height: 1;
-	font-weight: 700;
-	color: var(--brand-orange);
-	text-shadow: 0 2px 12px var(--ca-shadow-color);
-	pointer-events: none;
-	user-select: none;
-	-webkit-user-select: none;
-}
-#caAlphaFlash {
-	position: fixed;
-	z-index: 6;
-	display: none;
-	font-size: 10rem;
-	line-height: 1;
-	font-weight: 700;
-	color: var(--brand-orange);
-	text-shadow: 0 2px 12px var(--ca-shadow-color);
-	pointer-events: none;
-	user-select: none;
-	-webkit-user-select: none;
-}
-
-/* 2.3) Card Elements */
+/* Card Elements */
 .ca_applicationName {
-	/* Layout */
-	width: 34rem;
-	max-height: 3rem;
-	margin-left: 0.75rem;
-	padding-top: 1.5rem;
-
-	/* Typography */
-	font-size: 2rem;
-	font-weight: bold;
-}
-
-/* Spotlight cards carry the absolutely-positioned "Monthly Spotlight" badge
-   (.homespotlightIconArea) in the top-right corner. Narrow the title so its
-   ellipsis truncates before running under the (transparent) badge art instead
-   of the two overlapping. Only spotlight cards match the :has(). */
-.ca_holder:has(.homespotlightIconArea) .ca_applicationName {
-	width: 22rem;
-}
-
-/* Let long card titles wrap to a second line (at the same size) instead of
-   truncating on line one — the header has vertical slack before the
-   description, and the width cap keeps both lines clear of the badge. Short
-   names still render as a single line, unchanged. Overrides the single-line
-   .ellipsis rule; -webkit-line-clamp still appends an ellipsis past line two. */
-.ca_holder .ca_applicationName {
-	/* Long names wrap to a second line (at the full title size) instead of
-	   truncating on line one. With the category line gone the title band has room
-	   for two lines; short names still render as one. -webkit-line-clamp appends
-	   an ellipsis only if a name overruns two lines. Overrides the single-line
-	   .ellipsis rule and the base max-height that would clip line two. */
-	white-space: normal;
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-	max-height: none;
-	padding-top: 1.25rem;
-	line-height: 1.1;
+  /* Layout */
+  width: 25rem;
+  max-height: 3rem;
+  margin-left: 0.75rem;
+  padding-top: 1.5rem;
+  
+  /* Typography */
+  font-size: 2rem;
+  font-weight: bold;
 }
 
 .ca_backgroundClickable {
-	height: 18.5rem;
-	cursor: pointer;
+  height: 18.5rem;
+  cursor: pointer;
 }
 
 .ca_bottomLine {
-	display: block;
-	position: relative;
-	top: 18rem;
-}
-
-/* Card-scoped overrides for the flat .caButton baseline. The sidebar's
-   bigger pill sizing makes Details / Install / Manage overlap each other
-   (and the small subtitle text above them) on the much smaller card
-   footprint. Tighten font, padding, and corner radius so the bottom
-   line of buttons stays inside one row again. */
-.ca_bottomLine .caButton,
-.ca_bottomLine .infoButton {
-	font-size: 1.1rem;
-	line-height: 1.2;
-	padding: 0.35rem 0.9rem;
-	border-radius: 0.4rem;
-	gap: 0.3rem;
+  display: block;
+  position: relative;
+  top: 18rem;
 }
 
 .ca_bottomLineSpotLight {
-	top: 15rem !important;
+  top: 15rem !important;
+}
+
+.ca_categories {
+  font-size: 1rem;
+  font-style: italic;
+}
+
+.cardCategory {
+  font-size: 1rem;
+  margin-left: 0.75rem;
 }
 
 .cardDescription {
-	/* Layout */
-	display: block;
-	position: relative;
-	top: 0.5rem;
-	line-height: 1.5rem;
-
-	/* Interactive */
-	cursor: pointer;
-	overflow: hidden;
+  /* Layout */
+  display: block;
+  position: relative;
+  top: 0.5rem;
+  max-height: 6.5rem;
+  line-height: 1.5rem;
+  
+  /* Interactive */
+  cursor: pointer;
+  overflow: hidden;
 }
 
-/* Clamp the blurb to a fixed number of lines and let the browser place a
-   native ellipsis at the real cut point. This replaces the old approach - an
-   absolutely positioned ::after "..." pinned to a guessed top/width plus a
-   horizontal gradient - which mis-aligned whenever the text did not match the
-   guess and showed a stray "..." even on short descriptions. line-clamp needs
-   the -webkit-box display switch; it is supported across all current browsers. */
 .cardDesc {
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 4;
-	line-clamp: 4;
-	overflow: hidden;
+  display: inline-block;
+  max-height: 7rem;
+  overflow: hidden;
+  position: relative; /* Required for absolute positioning of ::after */
 }
 
-	/* 2.4) Buttons & Forms
-	-------------------------------------------------------------------------- */
-	.caButton,
-	.popupRepoDescription,
-	.popupDescription {
-		/* Layout */
-		display: inline-block;
-		margin-right: 1rem;
-		padding: 1px 10px;
-
-		/* Typography */
-		font-size: 1.2rem;
-		line-height: 2rem;
-		color: var(--text-color);
-
-		/* Visual */
-		background: linear-gradient(
-		to bottom,
-		transparent 50%,
-		var(--ca-overlay-color) 100%
-		),
-		linear-gradient(
-		to right,
-		color-mix(in srgb, var(--inverse-background-color) 85%, white) 0%,
-		var(--inverse-background-color) 50%,
-		color-mix(in srgb, var(--inverse-background-color) 85%, white) 100%
-		);
-		background-position: 0 0;
-		background-size: 100% 100%;
-		border-radius: 15px;
-	}
-	.popupDescription, .popupRepoDescription {
-		background: color-mix(in srgb, var(--text-color) 8%, transparent);
-	}
-	.caButton {
-		cursor: pointer;
-		/* Flat redesign — pill/rounded rectangle, bigger hit target,
-		   no inset shadows, no gradients. Most overrides for specific
-		   button families (install/update/uninstall/close, mfp) pile
-		   color on top of this baseline. */
-		font-size: 1.55rem;
-		line-height: 1.4;
-		padding: 0.9rem 1.6rem;
-		border-radius: 0.6rem;
-		border: none;
-		background: color-mix(in srgb, var(--text-color) 8%, transparent);
-		color: var(--text-color);
-		box-shadow: none;
-		text-decoration: none;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		transition: background 120ms ease, color 120ms ease;
-	}
-
-	.popupRepoDescription,
-	.popupDescription {
-		width: 90%;
-		min-height: 3rem;
-		padding: 2rem!important;
-		mask-image: unset !important;
-		-webkit-mask-image: unset !important;
-	}
-	.caButton a {
-		text-decoration: none;
-		color: inherit;
-		cursor: pointer;
-	}
-
-	.caButton:hover {
-		/* Subtle darken — color tint removed per restyle. Specific button
-		   families (Install/Reinstall, Uninstall, Close) override this
-		   with their own hover colors below. */
-		background: color-mix(in srgb, var(--text-color) 16%, transparent);
-		color: var(--text-color);
-	}
-
-	/* Anchor-form caButtons (the repo link section's Web Page / Forum /
-	   Discord / etc., plus a few inline link buttons) share the same flat
-	   hover as the <div>-form. Inherit text color from the baseline
-	   .caButton:hover rule above rather than the old --inverse-text-color
-	   override, which used to pair with the legacy orange-fill hover and
-	   leaves the label invisible on the new subtle tint. */
-	.caButton:hover a,
-	a.caButton:hover {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	/* === Reusable button-style modifiers ==================================
-	   Composable utility classes intended to be stacked onto .caButton-like
-	   elements (or anywhere else that wants the same visual). Kept as two
-	   independent classes — size and color — so each can be used on its
-	   own; the MFP close button currently uses both, future callers can
-	   pick whichever they need.
-
-	   `!important` on the visual declarations is intentional: these are
-	   utility modifiers whose whole job is to win over context-specific
-	   button styling (eg. `.magnificPopup.caButton` sets font-size:1.5rem
-	   and color via --magnificCloseColor; the point of dropping caButtonLarge
-	   / caButtonRed onto a button is to override exactly those choices).
-	   Position-related declarations are deliberately NOT here — layout
-	   stays in the context-specific rule for whichever element uses these. */
-
-	.caButtonLarge {
-		font-size: 2.1rem !important;    /* ~75% larger than the .magnificPopup.caButton default of 1.5rem */
-		line-height: 2.6rem !important;
-		padding: 2px 16px !important;
-	}
-
-	.caButtonRed {
-		background: var(--brand-red) !important;
-		color: var(--ca-white-color) !important;
-	}
-	.caButtonRed:hover {
-		background: var(--brand-orange) !important;
-		color: var(--ca-white-color) !important;
-	}
-
-	/* Native red-paint for known close-action buttons that already have a
-	   distinct hook class (sidebar CLOSE, dev-mode diff overlay CLOSE).
-	   Compound selectors are 0,2,0 / 0,2,1 — naturally outrank `.caButton`
-	   (0,1,0) and `.caButton:hover` (0,1,1) without needing !important or
-	   touching the markup. The .caButtonRed utility above is still the
-	   right tool when a button doesn't have a stable class hook (eg. the
-	   per-call MFP closeMarkup string) or when red is being stacked with
-	   other modifiers like .caButtonLarge. */
-	/* Close glyph — square button containing only an "×". No fill at rest;
-	   the surrounding panel background does the work. Hover adds a faint
-	   tint so the affordance is still discoverable. The diff overlay's
-	   close keeps the same treatment because it shares the .caDiffClose
-	   hook. */
-	.popUpClose.caButton,
-	.caDiffClose.caButton {
-		background: transparent;
-		color: var(--text-color);
-		font-size: 2.4rem;
-		line-height: 1;
-		padding: 0.4rem 0.9rem;
-		border-radius: 0.5rem;
-	}
-	.popUpClose.caButton:hover,
-	.caDiffClose.caButton:hover {
-		background: color-mix(in srgb, var(--text-color) 14%, transparent);
-		color: var(--text-color);
-	}
-	/* MFP gallery close (×) hover override — keep the same faint background
-	   tint from the rule above, but flip the × itself to Unraid 66 orange
-	   so the close hover-affordance reads more strongly than the sidebar
-	   close (which stays at --text-color). The sidebar's .popUpClose
-	   doesn't carry .mfp-close so it isn't matched here. */
-	.mfp-close.caButton:hover {
-		color: var(--brand-orange);
-	}
-
-	/* Sidebar action-row coloring. .actionsInstall = primary install-family
-	   (Install / Update / Reinstall / Install second instance) in blue;
-	   .actionsUninstall = destructive (Uninstall / Remove) in red. Both
-	   classes are applied by skin.php when the matching text is detected.
-	   Compound selectors are 0,2,0 / 0,2,1 — naturally outrank `.caButton`
-	   (0,1,0) and `.caButton:hover` (0,1,1) without needing !important. */
-	/* Install / Reinstall / Install-second-instance — branded Unraid orange,
-	   darker on hover. The :hover background is mixed against black so the
-	   shade tracks any future change to --brand-orange instead of being
-	   pinned to a literal hex. */
-	.popupStickyActions > .actionsInstall {
-		background: var(--brand-orange);
-		color: var(--ca-white-color);
-	}
-	.popupStickyActions > .actionsInstall:hover {
-		background: color-mix(in srgb, var(--brand-orange) 78%, black);
-		color: var(--ca-white-color);
-	}
-	/* Update — colors removed per restyle. No explicit rule needed; the
-	   flat .caButton baseline (faint text-color tint, lighter on hover)
-	   wins, so Update matches WebUI / Edit / other neutral buttons. */
-	/* Uninstall stays destructive-red. */
-	.popupStickyActions > .actionsUninstall {
-		background: var(--brand-red);
-		color: var(--ca-white-color);
-	}
-	.popupStickyActions > .actionsUninstall:hover {
-		background: color-mix(in srgb, var(--brand-red) 80%, black);
-		color: var(--ca-white-color);
-	}
-
-	/* Theme--sidebar text override — on that one layout the colored
-	   action buttons (Install / Reinstall / Install second under
-	   .actionsInstall, Uninstall / Remove under .actionsUninstall) use
-	   BLACK text instead of the default white-on-brand. Update isn't
-	   covered because it carries no colored background under the
-	   restyle (transparent baseline, flat hover). */
-	.Theme--sidebar .popupStickyActions > .actionsInstall,
-	.Theme--sidebar .popupStickyActions > .actionsInstall:hover,
-	.Theme--sidebar .popupStickyActions > .actionsUninstall,
-	.Theme--sidebar .popupStickyActions > .actionsUninstall:hover {
-		color: var(--ca-black-color);
-	}
-	/* Push the right-group buttons (install-family + uninstall) to the far
-	   right of the action row while keeping the same wrap/gap behavior.
-	   Two-rule trick:
-	     1. Give every right-group button margin-left:auto. If we stopped
-	        here, the auto-margins would distribute evenly between siblings
-	        (like justify-content:space-between for the subset) and the
-	        right group would spread out across the row instead of packing.
-	     2. Strip the auto-margin from any right-group item that is preceded
-	        by another right-group sibling. Only the FIRST one in DOM order
-	        keeps margin-left:auto and consumes the available row space;
-	        the rest sit next to it with the container's normal column-gap.
-	   Requires the PHP markup to emit LEFT items first, then RIGHT items
-	   — see skin.php's .popupStickyActions block.
-
-	   .actionsUpdate is deliberately NOT in this group: Update floats LEFT
-	   with the secondary actions (WebUI / Read Me First / Edit), so only the
-	   install-family and Uninstall get pushed right. Don't re-add it here.
-
-	   Selector includes `.caButton` (0,3,0) to outrank the existing
-	   `.popupStickyActions > .caButton { margin: 0 }` margin-reset further
-	   down in this file (0,2,0, same specificity but later in source order)
-	   — without the extra class the reset zeroes out our auto-margin and
-	   the right group ends up packed immediately after the left group. */
-	.popupStickyActions > .actionsInstall.caButton,
-	.popupStickyActions > .actionsUninstall.caButton {
-		margin-left: auto;
-	}
-	.popupStickyActions > .actionsInstall.caButton ~ .actionsInstall.caButton,
-	.popupStickyActions > .actionsInstall.caButton ~ .actionsUninstall.caButton,
-	.popupStickyActions > .actionsUninstall.caButton ~ .actionsInstall.caButton,
-	.popupStickyActions > .actionsUninstall.caButton ~ .actionsUninstall.caButton {
-		margin-left: 0;
-	}
-
-	/* Shown in place of the action buttons when the sidebar is opened
-	   before the background full-feed hydrate finishes — Install / Update
-	   / Edit etc. need Config blocks that only live in the full feed.
-	   Plain notice text, no button styling. */
-	.popupStickyActions > .caFeedPending {
-		font-style: italic;
-		opacity: 0.75;
-		padding: 0.4rem 0.5rem;
-	}
-
-	/* Awesomplete suggestion chips — inherit the canonical `.caButton`
-	   style (two-layer gradient bg, `--inverse-text-color` text, 15px
-	   border-radius, hover→`--brand-orange`) so chips look identical to
-	   the sidebar's support / action buttons. Only size attributes are
-	   overridden here because chips are visually larger than the
-	   sidebar buttons. */
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul > li.caButton {
-		margin-right: 1rem !important;
-		margin-bottom: 0.6rem !important;
-		padding: 0.5rem 15px !important;
-		font-size: 1.8rem !important;
-		line-height: 3rem !important;
-	}
-	/* Mouse hover highlight: only applies while the mouse is the active input device.
-	   When the user presses an arrow key, JS removes ca_suggestionMouseUsed which instantly
-	   drops this style even if the cursor is still physically over a <li>, so only the
-	   keyboard-selected item is highlighted. */
-	body.ca_searchModalOpen.ca_suggestionMouseUsed #searchFilter .awesomplete > ul > li.caButton:hover {
-		background: var(--brand-orange) !important;
-		color: var(--ca-white-color) !important;
-	}
-	/* Keyboard navigation highlight (Awesomplete sets aria-selected="true") */
-	body.ca_searchModalOpen:not(.ca_suggestionMouseUsed) #searchFilter .awesomplete > ul > li.caButton[aria-selected="true"] {
-		background: var(--brand-orange) !important;
-		color: var(--ca-white-color) !important;
-	}
-	/* Awesomplete match highlight: per-theme color (red in black/gray, yellow in white/azure), no background fill */
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul > li.caButton mark {
-		background: transparent !important;
-		color: var(--ca-suggestion-mark-color) !important;
-	}
-
-	/* 2.5) Form Elements */
-	input[type="checkbox"] {
-		width: 2rem;
-		height: 2rem;
-		margin-left: 0;
-	}
-
-	/* 2.6) Menu and Navigation */
-
-	.ca_hide,
-	.menuShowing.hideWithMenu,
-	#searchFilter.menuShowing {
-		display: none !important;
-
-	}
-	.mainArea.menuShowing {
-		top: 0;
-		overflow: hidden;
-		height: var(--mainAreaHeight) !important;
-	}
-
-	.showMenuButton.menuShowing {
-		display: none;
-	}
-	.closeMenuButton.menuShowing,
-	.showMenuButton.menuHidden {
-		display: inline-block;
-	}
-
-	.closeMenuButton.menuHidden {
-		display: none;
-	}
-	/* Hide the show/close menu buttons entirely while the search modal is up —
-	   the menu shouldn't be reachable from inside search and the buttons would
-	   otherwise sit on top of the modal layout. */
-	body.ca_searchModalOpen .showMenuButton,
-	body.ca_searchModalOpen .closeMenuButton {
-		display: none !important;
-	}
-	.mobileMenuButton {
-		display: none;
-		margin-top: 2px;
-	}
-
-	.menuOverlay.menuHidden {
-		display: none;
-	}
-	.menuOverlay.menuShowing {
-		display: inline-block;
-		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		background-color: transparent;
-		z-index: 6;
-	}
-	.menuItems {
-		overflow-inline: scroll;
-		position: fixed;
-		/* `top` handled by the shared `.ca_display_area`/`.menuItems`
-		   calc earlier in this file — don't hardcode here. */
-		bottom: 4rem;
-		align-items: stretch;
-		width: 14rem;
-		z-index: 2;
-		background-color: var(--background-color);
-	}
-	/* Scrollbars use the browser defaults (no custom always-visible bar). */
-	.menuItems.menuHidden {
-		display: block;
-	}
-	.menuItems.menuShowing {
-		/* padding-top removed — the shared `.menuItems` calc places
-		   the menu at the correct vertical position; no extra inner
-		   push needed when the menu is in its `menuShowing` state. */
-	}
-
-	.selectedMenu {
-		color: var(--brand-orange);
-		font-weight: bold;
-	}
-
-	/* Home-sections submenu. It's a real .subCategory (governed by the standard
-	   caHideUnselectedSubs show/hide), so indent/spacing come from the shared
-	   .subCategory rules; the active item is highlighted via .selectedMenu. */
-	.caHomeSectionItem {
-		cursor: pointer;
-	}
-	/* On the Home view, Home itself is the selected menu item, so its sections
-	   submenu opens automatically. It's revealed by updateDisplay() with an
-	   animated .show("fast") and collapses via caHideUnselectedSubs's
-	   .hide("fast") — the same slide the category subs use — so there's no
-	   forced CSS display here (that would block the slide animation). */
-
-	/* Subtitle under Home: which home "Show More" section is expanded */
-	.ca_homeSectionSubtitle {
-		display: block;
-		margin-top: 0.35rem;
-		padding-left: 0.25rem;
-		font-size: 1.05rem;
-		line-height: 1.25;
-		font-weight: normal;
-		color: var(--brand-orange);
-		white-space: normal;
-		word-break: break-word;
-	}
-
-	.ca_homeSearchSubtitle {
-		display: block;
-		margin-top: 0.25rem;
-		padding-left: 0.25rem;
-		font-size: 0.95rem;
-		line-height: 1.2;
-		font-weight: normal;
-		font-style: italic;
-		color: var(--text-color);
-		white-space: normal;
-		word-break: break-word;
-		cursor: default;
-		user-select: text;
-	}
-
-	.caMenuDisabled:hover {
-		color: inherit !important;
-	}
-
-	.ca_bottomBanner {
-		z-index: 10000;
-		position: fixed;
-		top: 50%;
-		left: 50%;
-		transform: translate(-50%, -50%);
-
-		padding: 1.25rem 2rem;
-		min-width: 24rem;
-		max-width: 90vw;
-
-		background: linear-gradient(145deg, var(--ca-bottomBanner-bg-from), var(--ca-bottomBanner-bg-to));
-		border: 1px solid color-mix(in srgb, var(--brand-orange) 50%, transparent);
-		border-radius: 0.75rem;
-		box-shadow:
-		0 0 0 1px color-mix(in srgb, var(--brand-orange) 10%, transparent),
-		0 10px 30px var(--ca-dark-overlay-color),
-		0 0 40px color-mix(in srgb, var(--brand-orange) 15%, transparent);
-
-		color: var(--ca-bottomBanner-text);
-		font-size: 2rem;
-		font-weight: 500;
-		letter-spacing: 0.01em;
-		text-align: center;
-
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 0.75rem;
-	}
-
-	/* Fatal-banner action row: explicit Ignore / Reload buttons replace the old
-	   click-anywhere-to-reload so a stray click can't discard the page. */
-	.ca_fatalReloadButtons {
-		display: flex;
-		gap: 0.75rem;
-		margin-top: 0.4rem;
-		justify-content: center;
-	}
-	.ca_fatalReloadButtons button {
-		font: inherit;
-		font-size: 1.2rem;
-		font-weight: 600;
-		letter-spacing: 0.01em;
-		padding: 0.55rem 1.4rem;
-		border-radius: 0.5rem;
-		border: 1px solid transparent;
-		cursor: pointer;
-		transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-	}
-	.ca_fatalReloadBtn {
-		background: var(--brand-orange);
-		color: var(--ca-bottomBanner-bg-to);
-	}
-	.ca_fatalReloadBtn:hover {
-		background: color-mix(in srgb, var(--brand-orange) 85%, #fff);
-	}
-	.ca_fatalIgnoreBtn,
-	.ca_fatalDownloadBtn {
-		background: transparent;
-		color: var(--ca-bottomBanner-text);
-		border-color: color-mix(in srgb, var(--ca-bottomBanner-text) 40%, transparent);
-	}
-	.ca_fatalIgnoreBtn:hover,
-	.ca_fatalDownloadBtn:hover {
-		background: color-mix(in srgb, var(--ca-bottomBanner-text) 12%, transparent);
-		border-color: color-mix(in srgb, var(--ca-bottomBanner-text) 60%, transparent);
-	}
-
-	/* "Failed action: <name>" caption under the fatal banner message — names the
-	   exec.php request that broke. Smaller + orange-tinted so it reads as a
-	   caption, distinct from the headline and the mono log block. */
-	.caErrorAction {
-		margin-top: 0.5rem;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 1.15rem;
-		font-weight: 600;
-		color: color-mix(in srgb, var(--brand-orange) 80%, var(--ca-bottomBanner-text));
-	}
-
-	.ca_viewportBlocker {
-		position: fixed;
-		inset: 0;
-		z-index: 9999;
-		background: transparent;
-		pointer-events: auto;
-	}
-	/* Reload-notice variant: dim + blur the page behind the countdown toast so
-	   the user can't interact with the about-to-be-stale UI. Matches the blur
-	   used by .ca_modal_overlay. */
-	.ca_viewportBlocker.caReloadBlur {
-		background: var(--ca-medium-overlay-color);
-		backdrop-filter: blur(var(--ca-scrim-blur));
-		-webkit-backdrop-filter: blur(var(--ca-scrim-blur));
-	}
-	/* Live countdown line inside the reload toast. */
-	.caReloadCountdown {
-		display: inline-block;
-		margin-top: 0.5rem;
-		font-size: 1.6rem;
-		font-weight: 700;
-		color: var(--brand-orange);
-	}
-
-	/* Last line(s) of /var/log/phplog shown under the fatal reload banner
-	   message. Muted, monospace and much smaller so it explains the failure
-	   without ever competing with the 2rem headline; scrolls if a line is long. */
-	.caErrorLogDetail {
-		margin-top: 0.85rem;
-		max-width: 80vw;
-		max-height: 8rem;
-		overflow: auto;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 1.1rem;
-		font-weight: 400;
-		line-height: 1.4;
-		text-align: left;
-		white-space: pre-wrap;
-		word-break: break-word;
-		color: color-mix(in srgb, var(--ca-bottomBanner-text) 70%, transparent);
-		background: var(--ca-dark-overlay-color);
-		border-radius: 0.4rem;
-		padding: 0.5rem 0.75rem;
-	}
-
-	/* 2.7) Sidebar Navigation */
-	.sidebar {
-		/* Match .sidenav's footprint exactly so the area to the *left* of the
-		   visible sidenav stays uncovered — clicks there land on the
-		   .ca_modal_overlay (z-index 999) and trigger close, instead of being
-		   eaten by an invisible viewport-wide .sidebar. */
-		position: fixed;
-		top: 4rem;
-		right: 0;
-		bottom: 1.6rem;
-		width: 90%;
-		max-width: 70rem;
-		background-color: transparent;
-		z-index: 1000;
-	}
-
-
-	.sidenav {
-		/* Layout */
-		position: fixed;
-		top: 5rem;
-		right: 0;
-		bottom: 1.6rem;
-		margin-bottom: 1rem;
-		width: 90%;
-		max-width: 70rem;
-		/* Visual */
-		background-color: var(--mild-background-color);
-		color: var(--text-color);
-
-		/* Interactive */
-		overflow-x: hidden;
-		overflow-y: scroll;
-	}
-
-	.sidenavShow {
-		width: 90%;
-		max-width: 70rem;
-	}
-
-	/* slideInSidebar() programmatically focuses .sidenav (tabindex=-1) so the
-	   first tap on mobile / first click on desktop hits its intended target
-	   instead of being eaten by the browser establishing focus on the new
-	   pane. The panel itself is a focus *container*, not a focus target the
-	   user cares to see ringed — suppress the default outline. Controls
-	   inside still get their normal :focus-visible styling when the user
-	   tabs to them. */
-	.sidebar .sidenav:focus,
-	.sidebar .sidenav:focus-visible {
-		outline: none;
-	}
-	/* Slide-in transition lives only on the sidenav itself. The fixed
-	   .popupCloseArea / .popupActionsArea bars are positioned + visibility-
-	   toggled by their own `body:has(.sidenavShow) ...` rules later in this
-	   file — listing them here added zero behavior (the unconditional
-	   selectors here used to be overridden by the later show/hide blocks
-	   for the same elements, leaving them as dead code that confused
-	   future readers). */
-	.sidebar .sidenav {
-		transform: translateX(100%);          /* default: off-screen right */
-		opacity: 0;
-		transition: transform 500ms ease, opacity 500ms ease;
-	}
-
-	.sidebar .sidenav.sidenavShow {
-		transform: translateX(0);             /* slide into view */
-		opacity: 1;
-	}
-
-	.sidebar .sidenav.sidenavHide {
-		transform: translateX(100%);          /* slide back out */
-		opacity: 0;
-	}
-	body:has(.sidenavHide) .sidebar {
-		pointer-events: none;
-		display: none;
-	}
-	body:has(.ca_homeTemplates) .mainArea {
-		right: 1rem;
-		display: block;
-		align-items: stretch;
-	}
-
-	.caChangeLog > div:first-child {
-		margin: auto;
-		width: 500px;
-	}
-	.ca_statistics {
-		height: auto;
-		overflow: scroll;
-		overflow-x: scroll;
-		overflow-y: hidden;
-		margin: 3rem auto auto auto;
-		width: fit-content;
-		background-color: revert;
-	}
-	.ca_settingsPanel {
-		margin: 3rem auto;
-		width: min(96%, 90rem);
-	}
-
-	.ca_settingsTitle {
-		font-size: 2.6rem;
-		margin-bottom: 2rem;
-	}
-
-	.ca_settingsGrid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr));
-		gap: 1.2rem;
-	}
-
-	/* "Settings are saved when closing the sidebar" note. It lives in the sidebar
-	   top bar (.popupCloseArea) and only shows while the settings panel is open
-	   AND the Cancel control is enabled (i.e. there are pending edits). The
-	   .caSettingsCancel:not(.ca_disabled) test covers both at once - that element
-	   only exists in the settings view, and loses .ca_disabled once dirty. */
-	@keyframes ca-settings-note-in {
-		from { opacity: 0; transform: translate(-50%, calc(-50% - 0.3rem)); }
-		to   { opacity: 0.85; transform: translate(-50%, -50%); }
-	}
-	.ca_settingsSaveNote {
-		display: none;
-	}
-	body:has(#sidenavContent .caSettingsCancel:not(.ca_disabled)) .ca_settingsSaveNote {
-		display: block;
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		transform: translate(-50%, -50%);
-		max-width: 60%;
-		text-align: center;
-		color: var(--text-color);
-		font-style: italic;
-		opacity: 0.85;
-		z-index: 6;
-		animation: ca-settings-note-in 220ms ease;
-	}
-
-	/* Cancel / Default action row at the top of the settings panel. */
-	.ca_settingsToolbar {
-		display: flex;
-		flex-direction: row;
-		justify-content: center;
-		gap: 0.75rem;
-		margin-bottom: 1.2rem;
-	}
-	.ca_settingsToolbar .caButton.ca_disabled {
-		opacity: 0.45;
-		cursor: default;
-		pointer-events: none;
-	}
-
-	.ca_settingCard {
-		background-color: var(--mild-background-color);
-		border: 1px solid var(--border-color);
-		border-radius: 0.8rem;
-		padding: 1.2rem 1.4rem;
-	}
-
-	.ca_settingHeader {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 1rem;
-		font-size: 1.5rem;
-		font-weight: bold;
-		line-height: 1.8rem;
-	}
-
-	.ca_settingHeader .caSettingSwitch {
-		flex-shrink: 0;
-	}
-
-	.ca_settingDescription {
-		margin-top: 0.8rem;
-		font-size: 1.2rem;
-		line-height: 1.55rem;
-	}
-
-	/* Inline version tag inside .ca_settingDescription (e.g. "(7.2+ only)")
-	   — visually de-emphasized so it reads as metadata, not body copy. */
-	.ca_settingDescription .caVersionTag {
-		opacity: 0.65;
-		font-style: italic;
-	}
-
-	/* Greyed-out, non-interactive setting card — applied by
-	   caBindSettingsFormHandlers when a feature isn't available on the
-	   current OS (eg. "Use whole display window" without .Theme--responsive
-	   on <html>). Toggle itself also gets the `disabled` prop so a submit
-	   can't carry a stale value. */
-	.ca_settingCard.ca_settingDisabled {
-		opacity: 0.45;
-		pointer-events: none;
-	}
-
-	.ca_settingsButtons {
-		display: flex;
-		justify-content: center;
-		flex-wrap: wrap;
-		gap: 2rem;
-		margin: 2.5rem 0 1.5rem 0;
-	}
-
-	.ca_settingsButtons input[type="button"],
-	.ca_settingsButtons input[type="submit"] {
-		font-size: 1.4rem;
-	}
-
-	.ca_settingsButtons input[disabled] {
-		opacity: 0.45;
-		cursor: default;
-	}
-
-	.ca_statistics > table {
-		margin-top:1rem;
-	}
-	body:has(.sidenavShow):has(.moderationContainer) .sidenav {
-		overflow: scroll;
-	}
-	/* When the moderation / statistics overlay is up, the back arrow
-	   (.popUpBack — "go back to the previously-open sidebar app") doesn't
-	   apply, so it stays hidden. But the × close still does (it just
-	   calls closeSidebar via the body-delegated handler in
-	   clickHandlers.js), so we leave .popUpClose visible alongside the
-	   overlay's own .popUpStat button. */
-	body:has(.sidenavShow):has(.moderationContainer) .popUpBack {
-		display: none !important;
-	}
-	body:has(.sidenavShow):has(.moderationContainer) .popUpStat {
-		display: inline-block;
-	}
-	.popUpStat {
-		display: none;
-	}
-
-	.caModerationJumpWrap {
-		margin-bottom: .5rem;
-	}
-
-	.caModerationJumpLabel {
-		margin-right: .35rem;
-	}
-
-	.caModerationJumpLinks {
-		margin-left: .75rem;
-		white-space: nowrap;
-	}
-
-	.caModerationToggleAllWrap {
-		margin-bottom: .75rem;
-	}
-
-	/* +/- toggle in the moderation Repository view: strike-through the repo
-	   name when its row is in the ignored set. Persistence is handled in JS
-	   on transition to showStatistics(). */
-	.caModerationRepoTable tr.caRepoIgnored .caRepoName {
-		text-decoration: line-through;
-		opacity: 0.6;
-	}
-	/* "Show disabled only" filter — hide every repo row that isn't disabled. */
-	.caModerationRepoTable.caShowDisabledOnly tr[data-repo-name]:not(.caRepoIgnored) {
-		display: none;
-	}
-	.caRepoFilterBar {
-		margin: 0 0 1rem 0;
-	}
-	.caRepoIgnoreCell {
-		width: 2rem;
-		text-align: center;
-	}
-	.caRepoIgnoreToggle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.6rem;
-		height: 1.6rem;
-		font-size: 1.6rem;
-		font-weight: 700;
-		user-select: none;
-	}
-	.caRepoIgnoreToggle:hover {
-		color: var(--brand-orange);
-	}
-
-	.caModerationFixedToggle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		margin-right: .5rem;
-		width: 2rem;
-		height: 2rem;
-		font-size: 1.35rem;
-		line-height: 1.1;
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.caModerationFixedDetails {
-		display: none;
-	}
-
-	.caStatisticsHeaderRow {
-		height: 6rem;
-	}
-
-	.caStatisticsTitle {
-		font-size: 2rem;
-	}
-
-	.moderationContainer {
-		margin: 3rem 3rem auto 3rem;
-	}
-
-	.moderationContainer table {
-		background-color: unset !important;
-	}
-
-	.moderationContainer .ca_moderationList {
-		margin-top: .25rem;
-	}
-
-	.moderationContainer .ca_moderationItem {
-		margin: 0 0 .9rem 0;
-	}
-
-	.moderationContainer .ca_moderationTitle {
-		font-family: monospace;
-		font-size: 1.3rem;
-		font-weight: 400;
-		line-height: 1.25;
-	}
-
-	.moderationContainer .ca_moderationDetails {
-		margin-left: 1.2rem;
-		margin-top: .2rem;
-	}
-
-	.moderationContainer .ca_moderationRule {
-		font-family: monospace;
-		font-size: 1.2rem;
-		line-height: 1.25;
-		margin: .1rem 0;
-	}
-
-	.moderationContainer .ca_moderationSubRule {
-		margin-left: 2rem;
-	}
-
-/* ==========================================================================
-	3) Legacy & Supplemental CA Blocks
-	========================================================================== */
-
-	/* 3.1) Utility Classes */
-	.ca_multiselect {
-		float: right;
-		cursor: pointer;
-		padding-right: 1rem;
-	}
-
-	.noClick {
-		cursor: default !important;
-	}
-
-	/* 3.2) Icon and Symbol Styles */
-	.appDocker,
-	.appLanguage,
-	.appDriver,
-	.appPlugin,
-	.appRepository {
-		float: right;
-		font-size: 2rem;
-		opacity: 0.7;
-		margin-left: 1rem;
-	}
-	.ca_statistics table {
-		background-color: revert;
-	}
-	.appDocker::before {
-		font-family: Unraid;
-		content: '\e90b';
-	}
-
-	.appLanguage::before {
-		font-family: Unraid;
-		content: '\e987';
-	}
-
-	.appDriver::before {
-		content: '\f2db';
-		font-family: fontAwesome;
-	}
-
-	.appPlugin::before {
-		font-family: Unraid;
-		content: '\e986';
-	}
-
-	/* 3.3) Navigation Lists (legacy/secondary block) */
-	ul.caMenu,
-
-	li.caMenuItem {
-		padding: 0 0 5px 0;
-		width: fit-content;
-	}
-	a.caMenuItem {
-		text-decoration: none;
-		color: inherit;
-	}
-
-	.caMenuDisabled {
-		cursor: default;
-		opacity: 0.5;
-	}
-
-	.caMenuEnabled {
-		cursor: pointer;
-		opacity: 1;
-	}
-
-	.ca_NoAppsFound,
-	.ca_NoDockerAppsFound {
-		font-size: 3rem;
-		margin: auto;
-		text-align: center;
-	}
-	/* Sub-line under the "No Matching Applications Found" message when the
-	   "Limit searches to name" setting is on — explains the empty result
-	   and offers a one-click "Show All Results" to widen the search.
-	   flex-basis:100% forces it onto its own row inside the flex-wrap
-	   .ca_templatesDisplay container; without it .ca_NoAppsFound's
-	   margin:auto shoves this note out to the far right of the same line. */
-	.ca_searchLimitNote {
-		flex-basis: 100%;
-		font-size: 1.3rem;
-		margin: 0.5rem auto 0;
-		text-align: center;
-		opacity: 0.8;
-	}
-	/* Capped Docker Hub search note: full-row banner above the result cards when
-	   Docker Hub had more matches than the top 100 we show. */
-	.ca_dockerSearchNote {
-		flex-basis: 100%;
-		width: 100%;
-		font-size: 1.3rem;
-		padding: 0.6rem 1.5rem 1rem;
-		text-align: center;
-		font-style: italic;
-		opacity: 0.8;
-	}
-	.ca_searchLimitNote .caShowAllResults {
-		display: inline-block;
-		margin-top: 0.5rem;
-	}
-
-	/* 3.4) Links, badges, and metadata */
-	.additionalRequirements {
-		margin-left: 2rem;
-	}
-
-	.additionalRequirementsHeader {
-		font-size: 1.5rem;
-		font-weight: bold;
-	}
-
-	.appRepository::before {
-		font-family: 'fontAwesome';
-		content: '\f2be';
-	}
-
-	.betaPopupBackground,
-	.upgradePopupBackground,
-	.installedPopup {
-		clip-path: polygon(0 0, 100% 0, 100% 100%);
-		background-color: var(--brand-orange);
-		top: var(--beta-popup-offset);
-		height: 9rem;
-		width: 9rem;
-		position: absolute;
-		right: 0;
-	}
-	.installedPopup {
-		background-color: var(--blue-800);
-	}
-	.betaPopupBackground,
-	.upgradePopupBackground {
-		background-color: var(--brand-orange);
-	}
-	.betaPopupText,
-	.upgradePopupText,
-	.installedPopupText {
-		position: absolute;
-		transform: rotate(45deg);
-		-webkit-transform: rotate(45deg);
-		-moz-transform: rotate(45deg);
-		-o-transform: rotate(45deg);
-		color: var(--ca-named-white);
-		font-size: 5rem;
-		top: 2.25rem;
-		right: -1rem;
-		width: 100%;
-		overflow: hidden;
-		height: 2.5rem;
-	}
-
-	.caChangeLog {
-		cursor: pointer;
-	}
-	.caChanges {
-		margin: auto 3rem auto 3rem;
-	}
-	.caChart {
-		height: 1px;
-		width: 3px;
-		border: none;
-	}
-
-	/* Live-stats tab views share one grid cell so the inactive ones stay
-	   laid out (real clientWidth) while invisible. Smoothie's responsive:true
-	   reads canvas.clientWidth every frame — display:none on a hidden view
-	   would zero that and the chart would paint to nothing, then a tab
-	   switch would show an empty graph until new data arrived.
-	   visibility:hidden keeps layout intact so each chart paints into its
-	   real-sized canvas the whole time and tab switches reveal the
-	   accumulated history immediately. */
-	.popupLiveStatsBlock {
-		display: grid;
-		grid-template-columns: 1fr;
-	}
-	.popupLiveStatsBlock > div:first-child {
-		grid-row: 1;
-		grid-column: 1;
-	}
-	.caLiveStatsView {
-		grid-row: 2;
-		grid-column: 1;
-		visibility: hidden;
-		pointer-events: none;
-	}
-	.caLiveStatsView.caLiveStatsActive {
-		visibility: visible;
-		pointer-events: auto;
-	}
-
-	/* Live-stats summary — three side-by-side classic-speedometer gauges
-	   styled to match a real analog dial: white face, bezel ring, tapered
-	   red needle, blue center hub, dark major ticks with lighter minor
-	   ticks in between, and yellow/orange/red warning bands across the
-	   upper-right portion of the arc. Fixed colors (not theme variables)
-	   because the white face needs predictable contrast on both light
-	   and dark Unraid themes. */
-	.caLiveDonutGrid {
-		display: flex;
-		flex-wrap: nowrap;
-		justify-content: space-around;
-		align-items: flex-start;
-		gap: 0.5rem;
-		margin: 0.25rem 0;
-	}
-	.caLiveDonut {
-		flex: 1 1 0;
-		min-width: 0;
-		max-width: 170px;
-		text-align: center;
-		line-height: 1.1;
-	}
-	.caLiveGaugeMount {
-		width: 100%;
-		max-width: 130px;
-		margin: 0 auto;
-	}
-	.caLiveGaugeSvg {
-		width: 100%;
-		height: auto;
-		display: block;
-		filter: drop-shadow(0 1px 1px rgba(0,0,0,0.18));
-	}
-	.caLiveGaugeFace     { fill: #f7f7f7; stroke: #b8b8b8; stroke-width: 0.6; }
-	.caLiveGaugeFaceRim  { fill: none; stroke: #d6d6d6; stroke-width: 1.2; }
-	.caLiveGaugeTrack    { stroke: #2c2c2c; }
-	.caLiveGaugeZoneWarn { stroke: #E7C547; }
-	.caLiveGaugeZoneHigh { stroke: #E68A33; }
-	.caLiveGaugeZoneCrit { stroke: #D14545; }
-	.caLiveGaugeTickMajor { stroke: #1f1f1f; }
-	.caLiveGaugeTickMinor { stroke: #5a5a5a; }
-	.caLiveGaugeAxisText { fill: #1f1f1f; font-weight: 500; }
-	.caLiveGaugeTitle    { fill: #1f1f1f; font-weight: 700; letter-spacing: 0.5px; }
-	.caLiveGaugeSubtitle { fill: #2c2c2c; font-weight: 500; }
-	.caLiveGaugeSubtitleHeader { fill: #5a5a5a; font-weight: 500; letter-spacing: 0.3px; }
-	.caLiveGaugeHub      { fill: #2778c4; stroke: #1d5894; stroke-width: 0.5; }
-	.caLiveGaugeHubInner { fill: #4a93d6; }
-	.caLiveGaugeNeedle   {
-		fill: #d23434;
-		stroke: #8c1c1c;
-		stroke-width: 0.3;
-		stroke-linejoin: round;
-		transition: transform 600ms ease-out;
-	}
-	.caLiveDonutSub {
-		font-size: 14px;
-		font-weight: 600;
-		opacity: 0.9;
-		min-height: 1.1em;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		margin-top: 0.1rem;
-	}
-	.caLiveStatsLegend {
-		text-align: center;
-		font-size: 10px;
-		opacity: 0.85;
-		margin-top: 0.15rem;
-	}
-
-	.ellipsis {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	/* 3.5) Author/credit metadata */
-	.ca_author {
-		font-size: 1rem;
-		margin-left: 0.75rem;
-		margin-top: 0.75rem;
-		max-width: 22rem;
-	}
-
-	a.ca_author {
-		text-decoration: none;
-		color: inherit;
-	}
-
-	.credits {
-		margin-left: 10%;
-		margin-right: 10%;
-		position: relative;
-		z-index: 1;
-	}
-	/* Statistics + Change Log buttons. They live in the sidebar top bar
-	   (.popupCloseArea) next to the close X, but only while the Credits view is
-	   open. Hidden by default; the body:has() rule below reveals them and centers
-	   the group in the bar (absolute, so it doesn't fight the right-anchored X). */
-	.caCreditsActions {
-		display: none;
-	}
-	body:has(#sidenavContent .credits) .caCreditsActions {
-		display: flex;
-		flex-direction: row;
-		gap: 0.75rem;
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		transform: translate(-50%, -50%);
-		z-index: 6;
-	}
-	/* In-body copy (at the top of the credits content) - desktop uses the top-bar
-	   copy above, so this is hidden until the <=767px rule in responsive.css. */
-	.caCreditsActionsBody {
-		display: none;
-	}
-	/* Logs button keeps its label and the optional keyboard-shortcut hint on one
-	   line, the hint sitting just to the right of the label. */
-	.caCreditsDebugging {
-		display: inline-flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: center;
-	}
-	/* Dev-only shortcut reminder beside the Logs label - small and dimmed so it
-	   reads as fine print rather than a second label. nowrap keeps the keyboard
-	   icon, arrow, and D on one line next to the label instead of stacking. */
-	.caCreditsLogsHint {
-		font-size: 1rem;
-		opacity: 0.7;
-		margin-left: 0.5rem;
-		white-space: nowrap;
-	}
-	.ca_creditVersion {
-		margin-bottom: 0.75rem;
-		opacity: 0.85;
-	}
-	/* Dim FA glyph painted behind the sidenav credits view as a watermark.
-	   Lives on body::after rather than .sidenav::after because .sidenav has
-	   transform:translateX(...) for its slide animation, which creates a
-	   containing block — `position: fixed` inside .sidenav would anchor to
-	   .sidenav and scroll with #sidenavContent. body has no transform, so
-	   fixed anchors to the viewport (which is what we want) and the
-	   geometry mirrors .sidenav's own layout block. */
-	/* Always-rendered so the show/hide can transition (pseudo-elements gated by
-	   :has() flip in/out of existence and can't animate). Default state mirrors
-	   .sidebar .sidenav: off-screen-right + opacity 0. */
-	body::after {
-		content: "\f0c0";
-		font-family: fontAwesome;
-		position: fixed;
-		top: 4rem;
-		right: 0;
-		bottom: 1.6rem;
-		width: 90%;
-		max-width: 70rem;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: min(50vw, 50vh);
-		line-height: 1;
-		color: currentColor;
-		opacity: 0;
-		transform: translateX(100%);
-		pointer-events: none;
-		user-select: none;
-		z-index: 1000;
-		transition: transform 500ms ease, opacity 500ms ease;
-	}
-	body:has(.sidenavShow :is(.credits, .caChanges, .ca_statistics, .moderationContainer))::after {
-		opacity: 0.1;
-		transform: translateX(0);
-	}
-
-	.ca_credit {
-		padding: .5rem 0 1rem 0;
-		font-size: 1.5rem;
-		line-height: 2rem;
-		font-style: italic;
-	}
-
-	.ca_creditheader {
-		font-size: 2rem;
-		padding-top: 1rem;
-	}
-
-	.ca_discord::before {
-		content: "\e988";
-		font-family: Unraid;
-	}
-
-	.ca_discord_popup::before {
-		content: "\e988";
-		font-family: Unraid;
-		font-size: 2.2rem;
-		vertical-align: middle;
-	}
-
-	/* 3.6) Icon glyph helpers and card icon assets */
-	/* Contrasting halo so an icon stays legible when its own colour is close to
-	   the card background - a near-white logo on the white theme, a near-black
-	   logo on the black theme. --text-color is dark on light themes and light on
-	   dark themes, so the outline always contrasts without us knowing the icon
-	   content. drop-shadow works on the alpha channel on the GPU, so it needs no
-	   canvas read and no CORS, and the browser keeps full control of caching.
-	   Icons that already contrast only pick up a faint 1px edge. */
-	img.ca_displayIcon {
-		height: 8rem;
-		width: 8rem;
-		filter: drop-shadow(0 0 0px var(--text-color)) drop-shadow(0 0 1px var(--text-color));
-	}
-
-	.ca_display_area {
-		display: block;
-		display: flex;
-		position: fixed;
-		bottom: 4rem;
-		right: 0rem;
-	}
-	.ca_fa-asterisk::before {
-		content: "\f069";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-checkmark {
-		color: var(--ca-green-color);
-	}
-
-	.ca_fa-checkmark::before {
-		content: "\f00c";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-delete {
-		color: var(--ca-red-color);
-	}
-
-	.ca_fa-delete::before {
-		content: "\f00d";
-		font-family: fontAwesome;
-	}
-
-	a.ca_fa-delete {
-		text-decoration: none;
-		margin-left: 1rem;
-		font-size: 2rem;
-		margin-top: -0.25rem;
-		cursor: pointer;
-		float: right;
-	}
-
-	.ca_fa-docker::before {
-		font-family: Unraid;
-		content: '\e90b';
-	}
-
-	.ca_fa-diff::before {
-		content: "\f0ec";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-edit::before {
-		content: "\f044";
-		font-family: fontAwesome;
-	}
-
-	#caDiffView {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		/* Leave the bottom 2rem uncovered so the page footer stays visible
-		   and so the JS overlay horizontal scrollbar (rendered at the
-		   bottom of the column rect) doesn't get clipped by the viewport. */
-		bottom: 2rem;
-		/* Above the sidebar (1000) and the .ca_modal_overlay scrim (999) so the
-		   diff completely covers the blurred page + the sidebar. Dismissing it
-		   reveals the sidebar and overlay untouched underneath. */
-		z-index: 1001;
-		background: var(--background-color);
-		padding: 5rem 2rem 2rem;
-		box-sizing: border-box;
-		display: flex;
-		flex-direction: column;
-	}
-	#caDiffView.ca_hide { display: none; }
-	#caDiffView .caDiffClose {
-		position: absolute;
-		top: 1rem;
-		right: 1rem;
-		z-index: 1;
-		cursor: pointer;
-	}
-	#caDiffContent {
-		flex: 1 1 auto;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	/* Loading state: center the logo + status text + progress block as a unit
-	   inside #caDiffContent. Override the default .caDownloadProgress 3rem
-	   top margin so the progress line sits right under the "Downloading..."
-	   message rather than way below it. */
-	.caDiffLoadingBox {
-		margin: auto;
-		text-align: center;
-	}
-	.caDiffLoadingBox .caDiffDownloadProgress {
-		margin-top: 1rem;
-	}
-	.ca_diffWrap {
-		display: flex;
-		flex-direction: column;
-		flex: 1 1 auto;
-		min-height: 0;
-	}
-	.ca_diffTitle {
-		flex: 0 0 auto;
-		text-align: center;
-		font-size: 1.6rem;
-		font-weight: bold;
-		padding: 0.25rem 0 0.75rem;
-	}
-	.ca_diffHeader {
-		display: flex;
-		flex: 0 0 auto;
-		gap: 0.5rem;
-	}
-	.ca_diffHeader > div {
-		flex: 1 1 50%;
-		min-width: 0;
-		padding: 0.4rem 0.8rem;
-		font-weight: bold;
-		text-align: left;
-		border: 1px solid var(--border-color);
-		/* A full upstream URL can be long — clip it with an ellipsis so it
-		   doesn't push the column wider than its 50% share. The link itself
-		   remains clickable on the visible portion. */
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.ca_diffHeader > div a {
-		color: inherit;
-		text-decoration: underline;
-	}
-	.ca_diffSplit {
-		display: flex;
-		flex: 1 1 auto;
-		min-height: 0;
-		gap: 0.5rem;
-	}
-	.ca_diffCol {
-		flex: 1 1 50%;
-		min-width: 0;
-		overflow: auto;
-		border: 1px solid var(--border-color);
-		font-family: ui-monospace, Menlo, Consolas, monospace;
-		font-size: 1.2rem;
-		line-height: 1.4;
-		text-align: left;
-	}
-	/* Inner wrapper holds all the row divs at the widest-row width so each row's
-	   colored background extends with the content under horizontal scroll
-	   rather than getting clipped at the column's visible right edge. */
-	.ca_diffColInner {
-		display: inline-block;
-		min-width: 100%;
-	}
-	.ca_diffColInner > .ca_diffRow {
-		min-width: 100%;
-	}
-	/* Both diff columns use native scrollbars; diff.js keeps their scrollTop
-	   in sync, so dragging either column's bar scrolls both. */
-	.ca_diffRow {
-		display: block;
-		white-space: pre;
-		padding: 0 0.5rem;
-		min-height: 1.4em;
-	}
-	/* Per-text inline highlight — the row itself stays untinted; only the
-	   line content gets the red/green wrapper. Text is forced black so
-	   it's legible regardless of whichever brand red / green dynamix is
-	   currently painting (and so it stays consistent with our other
-	   colored chips that paint dark text on bright bg). */
-	.ca_diffText.ca_diffDel,
-	.ca_diffText.ca_diffAdd {
-		color: var(--black);
-	}
-	.ca_diffText.ca_diffDel { background: color-mix(in srgb, var(--brand-red) 45%, transparent); }
-	.ca_diffText.ca_diffAdd { background: color-mix(in srgb, var(--green-900) 45%, transparent); }
-	/* Inside a paired changed line, the specific characters that differ
-	   between source and feed get a darker shade on top of the line-level
-	   tint so the eye lands on the actual delta. Unchanged characters in
-	   the same line keep the lighter line color. */
-	.ca_diffText.ca_diffDel .ca_diffCharDel { background: color-mix(in srgb, var(--brand-red) 70%, transparent); }
-	.ca_diffText.ca_diffAdd .ca_diffCharAdd { background: color-mix(in srgb, var(--green-900) 70%, transparent); }
-	/* Decoded-side highlight for the Plugin button's two-column view: each span
-	   wraps the value that was substituted in for a `&name;` reference (see
-	   caBuildDecodedRows in diff.js + caExtractXmlEntities in exec.php). Amber
-	   was picked to stay distinct from the diff red/green so reading a Diff
-	   immediately after a Plugin view doesn't muddle the eye's color memory. */
-	.ca_entitySub {
-		/* Amber highlight tied to the brand yellow (`--ca-yellow-color`
-		   → `--yellow-500` ~`#ffd324`). Alpha preserved via color-mix
-		   at the same 40% level as the original hardcoded rgba. Text
-		   forced black for legibility against the yellow-tinted bg,
-		   matching the diff add/remove rows above. */
-		background: color-mix(in srgb, var(--ca-yellow-color) 40%, transparent);
-		color: var(--black);
-	}
-	.ca_diffEmpty {
-		text-align: center;
-		font-style: italic;
-		padding: 2rem;
-	}
-
-	.ca_fa-globe::before {
-		content: "\f0ac";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-install::before {
-		content: "\f019";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-pluginSettings::before {
-		content: "\f013";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-project::before {
-		content: "\e953";
-		font-family: Unraid;
-	}
-
-	.ca_fa-readme::before {
-		content: "\f02d";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-support::before {
-		content: "\f059";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-switchto::before {
-		content: "\e982";
-		font-family: Unraid;
-	}
-
-	.ca_fa-template::before {
-		content: "\f08e";
-		font-family: fontAwesome;
-	}
-
-	.ca_fa-update::before {
-		content: "\f0ed";
-		font-family: fontAwesome;
-	}
-
-	.ca_facebook::before {
-		content: "\f09a";
-		font-family: fontAwesome;
-	}
-
-	.ca_forum::before {
-		content: "\f1cd";
-		font-family: fontAwesome;
-	}
-
-	.ca_iconArea {
-		width: 100%;
-		height: 6.4rem;
-		margin-top: -2rem;
-		margin-left: 1rem;
-	}
-
-	ul.caMenu {
-		list-style-type: none;
-		margin: 0px 0px 20px 0px;
-		padding: 0;
-		font-size: 1.5rem;
-	}
-
-	.ca_non_favouriteRepo {
-		font-size: 2rem;
-		cursor: pointer;
-		margin-left: 2.5rem !important;
-		cursor: pointer;
-		padding: 0.3rem 0.5rem 0.3rem 0.3rem;
-	}
-
-	.ca_non_favouriteRepo::before {
-		content: "\f2be";
-		font-family: fontAwesome;
-	}
-
-	.ca_popupIconArea {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		margin-top: 1rem;
-		margin-bottom: 1rem;
-	}
-
-	.ca_profile::before {
-		content: "\f2bb";
-		font-family: fontAwesome;
-	}
-
-	.ca_readmore {
-		color: var(--brand-orange);
-		font-size: 1.5rem !important;
-		cursor: pointer;
-		padding-left: .5rem;
-		padding-right: .5rem;
-		padding-top: 1rem;
-		display: inline-block;
-		margin-bottom: 2rem;
-		font-family: unset;
-	}
-
-	.ca_readmore::before {
-		font-family: fontAwesome;
-	}
-
-	.ca_readmore:hover {
-		text-decoration: none;
-	}
-
-	.ca_reddit::before {
-		content: "\f281";
-		font-family: fontAwesome;
-	}
-
-	.ca_repoPopup {
-		display: inline-block;
-		text-decoration: none !important;
-		cursor: pointer;
-		color: inherit;
-	}
-
-	.ca_repoSearch {
-		font-size: 2rem;
-		cursor: pointer;
-		padding: 0.3rem 0.5rem 0.3rem 0.5rem;
-	}
-
-	.ca_repoSearch::after {
-		content: "\f002";
-		font-family: fontAwesome;
-	}
-
-	.ca_serverWarning {
-		color: var(--ca-yellow-color);
-	}
-
-	.ca_stat {
-		color: coral;
-		font-size: 1.5rem;
-		line-height: 1.7rem;
-	}
-
-	.ca_table {
-		padding: .5rem 2rem .5rem 0;
-		font-size: 1.5rem;
-	}
-
-	.ca_templatesDisplay {
-		display: flex;
-		flex-wrap: wrap;
-	}
-	/* Live position label rendered inside the virtualization spacers (built in
-	   caSpacerHintHtml). The inner .ca_displayCount span is fed by the same
-	   caUpdateDisplayCount the toolbar count uses, so it shows the "X - Y of Z"
-	   you are scrubbing toward. Hidden until the user grabs the scrollbar thumb,
-	   then sticky so it tracks the viewport centre while they drag over the
-	   reserved-but-empty scroll space. */
-	.caSpacerHint {
-		display: none;
-		position: sticky;
-		top: 45vh;
-		z-index: 2;
-		text-align: center;
-		pointer-events: none;
-	}
-	body.caScrollGrabbing .caSpacerHint {
-		display: block;
-	}
-	/* Two-class selector outweighs the bare .ca_displayCount toolbar styling so
-	   the spacer copy renders as a centered pill instead of inline toolbar text. */
-	.caSpacerHint .ca_displayCount {
-		display: inline-block;
-		margin: 0;
-		padding: 0.8rem 1.8rem;
-		border-radius: 2rem;
-		font-size: 1.8rem;
-		font-weight: 600;
-		background-color: var(--text-color);
-		color: var(--background-color);
-		box-shadow: 0 2px 12px var(--ca-shadow-color);
-	}
-	.caSpacerHint .caSpacerHintLetter {
-		display: block;
-		font-size: 10rem;
-		line-height: 1;
-		font-weight: 700;
-		color: var(--text-color);
-		text-shadow: 0 2px 12px var(--ca-shadow-color);
-		margin-bottom: 1rem;
-	}
-	.caSpacerHint .caSpacerHintLetter:empty {
-		display: none;
-	}
-
-	.ca_twitter::before {
-		content: "\f099";
-		font-family: fontAwesome;
-	}
-
-	.ca_webpage::before {
-		content: "\f0ac";
-		font-family: fontAwesome;
-	}
-
-	/* 3.7) Changelog, charts, and contextual list UI */
-	.changelogMessage {
-		font-size: 1rem;
-		line-height: 1rem;
-		margin-top: 1rem;
-	}
-
-	#Category {
-		margin: auto 2rem auto 2rem;
-		display: inline-block;
-		font-size: 1.5rem;
-		font-style: italic;
-		font-weight: bold;
-	}
-
-	.changelogTitle {
-		font-size: 2rem;
-		line-height: 2rem;
-		margin-top: 2rem;
-		font-weight: normal;
-	}
-
-	.changelog {
-		font-size: 1.2rem;
-		line-height: 1.4rem;
-		margin-top: 1.5rem;
-	}
-
-	.chartMenu {
-		padding-left: 2rem;
-		cursor: pointer;
-	}
-
-	/* The live-stats tabs and the trend / download / total-download tab
-	   strip use .chartMenu on <button> elements (was <span>, switched
-	   to button for keyboard a11y). UA button styling and Unraid's
-	   stock `button:where(:not(.unapi *))` rule both want to paint a
-	   pill background + border around them — `all: unset` wipes both
-	   so the tabs render as the same plain clickable text the legacy
-	   spans did. The padding/cursor reapply only what the old
-	   .chartMenu rule had. */
-	button.chartMenu {
-		all: unset;
-		box-sizing: border-box;
-		padding-left: 2rem;
-		cursor: pointer;
-	}
-	/* Keyboard focus indicator — a11y was the reason we moved from
-	   <span> to <button>; this makes the focus state visible when
-	   tabbing through the tabs. */
-	button.chartMenu:focus-visible {
-		outline: 2px solid var(--brand-orange);
-		outline-offset: 2px;
-	}
-	/* .Theme--sidebar's stock button-paint at specificity 0,2,1 (resting
-	   and :hover variants) sneaks past button.chartMenu's 0,1,1 — re-use
-	   the same :is() override pattern the MFP arrows do so the tabs stay
-	   visually unchanged on sidebar layout too. */
-	.Theme--sidebar :is(input[type="button"], input[type="reset"], input[type="submit"], button, button[type="button"], a.button).chartMenu,
-	.Theme--sidebar :is(input[type="button"], input[type="reset"], input[type="submit"], button, button[type="button"], a.button).chartMenu:hover {
-		background-color: transparent !important;
-		border: none !important;
-	}
-
-	.chartMenu.chartTabActive {
-		color: var(--brand-orange);
-		font-weight: bold;
-	}
-
-	/* Live-stats chart tabs read as plain popUpLink-style text — hover is just
-	   the brand-orange colour (from .chartMenu:hover), never a filled pill.
-	   Unraid's stock <button> paint shows an orange box on hover/focus on
-	   themes other than .Theme--sidebar (whose override is scoped away), so
-	   strip the box in every state here. Scoped to .popupLiveStatsBlock for the
-	   specificity to win without relying on theme context. */
-	.popupLiveStatsBlock button.caLiveStatsTab,
-	.popupLiveStatsBlock button.caLiveStatsTab:hover,
-	.popupLiveStatsBlock button.caLiveStatsTab:focus,
-	.popupLiveStatsBlock button.caLiveStatsTab:active,
-	.popupLiveStatsBlock button.caLiveStatsTab:focus-visible {
-		background: transparent !important;
-		border: none !important;
-		box-shadow: none !important;
-	}
-	/* Orange hover, matching the <span>-based download/trend chart tabs. Needs
-	   to win over Unraid's stock button:hover colour, hence the scope + the
-	   !important. */
-	.popupLiveStatsBlock button.caLiveStatsTab:hover {
-		color: var(--brand-orange) !important;
-	}
-
-	.charts {
-		font-size: 1.5rem;
-	}
-
-	.chartTitle {
-		margin-top: 1.5rem;
-		font-size: 2.5rem;
-	}
-	/* Align the trends/charts area, changelog block, and moderation/template-
-	   errors block with the other indented popup content blocks
-	   (popupDescription / popupTable etc.). */
-	.popupChartBlock,
-	.popupChangeLogBlock,
-	.popupModerationBlock {
-		margin-left: 1rem;
-	}
-
-	.checkForUpdates {
-		width: 100%;
-		display: none;
-		padding-bottom: 20px;
-	}
-
-	ul.context {
-		list-style-type: none;
-		padding: 0;
-		margin: 0;
-	}
-
-	a.context {
-		text-decoration: none;
-		color: currentColor;
-		margin: 5px;
-	}
-
-	li.context {
-		margin-top: 0.5rem;
-		margin-bottom: 0.5rem;
-		font-size: 1.5rem;
-	}
-
-	/* 3.8) Misc application state / compatibility helpers */
-	i.displayIcon {
-		font-size: 5.5rem;
-		color: var(--ca-grey-color);
-		padding-top: 0.25rem;
-	}
-
-	img.licence {
-		max-height: 2rem;
-		max-width: 10rem;
-	}
-
-	img.displayIcon {
-		height: 6.4rem;
-		width: 6.4rem;
-		border-radius: 1rem 1rem 1rem 1rem;
-	}
-
-	#cookieWarning {
-		display: none;
-	}
-
-	/* 3.9) Template cards, favourite state, and discoverability */
-	.docker::after {
-		font-family: Unraid;
-		content: '\e90b';
-		font-size: 2.5rem;
-	}
-
-	.dockerCardBackground {
-		height: 18.5rem;
-		cursor: default !important;
-	}
-
-	.dockerHubStar {
-		font-size: 1rem;
-	}
-
-	.dockerHubStar::before {
-		content: "\e95a";
-		font-family: Unraid;
-	}
-
-	.dockerSearch,
-	.templateSearch {
-		display: inline-block;
-		cursor: pointer;
-		margin-bottom: 1rem;
-	}
-
-	.donateArea {
-		margin-top: 2rem;
-	}
-
-	.donateText {
-		margin-top: 2rem;
-	}
-
-	.enabledIcon,
-	.homeMore,
-	.caShowAllResults {
-		cursor: pointer;
-		color: var(--brand-orange) !important;
-	}
-
-	.fav,
-	.pinPopup.pinned {
-		/* Active favourite / pinned state — flat Unraid brand orange.
-		   Replaces the previous dual-gradient (dark-orange + overlay)
-		   so the active state matches the flat Install / Reinstall
-		   button language. !important keeps it winning over the
-		   .nonfav baseline tint and any .caButton:hover treatment so
-		   a selected chip stays orange even while moused-over. */
-		background: var(--brand-orange) !important;
-		color: var(--ca-white-color) !important;
-	}
-	.fav:hover,
-	.pinPopup.pinned:hover {
-		background: color-mix(in srgb, var(--brand-orange) 78%, black) !important;
-		color: var(--ca-white-color) !important;
-	}
-
-	.nonfav,
-	.pinPopup.unpinned {
-		/* Resting state for the favourite / pin toggles. The old rule
-		   forced --inverse-background-color (dark on a light theme),
-		   which used to pair with the OLD .caButton baseline of white
-		   text. The flat-restyle baseline sets text to --text-color
-		   (dark), so the legacy dark fill rendered as black-on-black
-		   text. Use the same translucent text-color tint the flat
-		   .caButton baseline uses so unselected state matches the rest
-		   of the chip language and stays readable on both light and
-		   dark themes. The .fav / .pinned rule above (orange gradient
-		   + !important) still wins for the active state. */
-		background: color-mix(in srgb, var(--text-color) 8%, transparent);
-		color: var(--text-color);
-	}
-	/* Pin button: only the UNPINNED state gets the orange hover, so a pinned
-	   (green) button stays green on hover — matches the .fav repo-button
-	   behaviour where the active state wins over hover. .pinPopup.unpinned
-	   would otherwise tie with .caButton:hover on specificity and win via
-	   cascade order, so we use !important to claim hover unambiguously. */
-	.pinPopup.unpinned:hover {
-		background: var(--brand-orange) !important;
-		color: var(--ca-white-color) !important;
-	}
-
-	.favCardBackground {
-		color: var(--ca-light-grey-color);
-		font-size: 1.75rem;
-		margin-left: 0.75rem;
-		vertical-align: middle;
-	}
-
-	.favCardBackground::before {
-		content: "\f004";
-		font-family: fontAwesome;
-	}
-
-	.favCardBackgroundShow {
-		display: inline-block;
-	}
-
-	.favCardBackgroundHide {
-		display: none;
-	}
-
-	.featuredIncompatible {
-		color: var(--brand-orange);
-	}
-
-	.homespotlightIconArea {
-		/* Anchored to the card itself (.ca_holder is position:relative) so it sits
-		   in a fixed spot no matter where it lands in the DOM flow, instead of
-		   being dragged up from after the description with negative margins. top
-		   clears the corner badge row; right matches the badge stack inset
-		   (.cardFlagStack right:0.75rem). width:fit-content takes the svg's width
-		   so the date below centers under the icon. Tune top to sit beneath the
-		   badges once the icon width is settled. */
-		position: absolute;
-		top: 5.5rem;
-		right: 1.75rem;
-		width: fit-content;
-		text-align: center;
-		cursor: pointer;
-	}
-	.homespotlightIconArea .spotlightIcon {
-		/* Size knob for the home card icon. Scoped here so it overrides the
-		   shared .spotlightIcon sizing / negative-margin hacks (still used by the
-		   sidebar img) without touching them. Set height; width follows from the
-		   art aspect ratio. The bundled sprite ships a :root style setting
-		   --ca-spotlight-w / --ca-spotlight-h from its viewBox; the fallbacks
-		   here cover the case where that style has not applied yet. */
-		display: block;
-		height: 4rem;
-		width: auto;
-		aspect-ratio: var(--ca-spotlight-w, 1903) / var(--ca-spotlight-h, 609);
-		margin: 0 auto;
-	}
-	.homespotlightIconArea .spotlightDate {
-		/* Left-aligned to the icon's left edge: the container is fit-content
-		   (icon width), so left-aligning the date lands it flush with the icon's
-		   left instead of centered beneath. Drop the shared negative left margin. */
-		margin-left: 0;
-		text-align: left;
-	}
-
-	.initDockerSearch {
-		cursor: pointer;
-		text-decoration: none;
-		font-size: 1.5rem;
-	}
-
-	.initDockerSearch:hover,
-	.caMenuItem:hover,
-	a.ca_repoPopup:hover,
-	.popUpLink:hover,
-	.additionalRequirements a:hover,
-	.ca_readme_body a:hover,
-	.chartMenu:hover,
-	li.context:hover,
-	.sortIcons:hover {
-		color: var(--brand-orange);
-	}
-
-	a.initDockerSearch {
-		cursor: pointer;
-		text-decoration: none;
-		color: unset;
-	}
+.cardDesc::after {
+  content: "...";
+  
+  /* Positioning */
+  position: absolute;
+  right: 0;
+  top: 4.75rem;
+  height: 1.2rem;
+  width: 60ch;
+  
+  /* Typography */
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  
+  /* Create fade effect using template background color */
+  background: linear-gradient(to right, 
+    transparent 0%, 
+    color-mix(in srgb, var(--template-background) 10%, transparent) 30%, 
+    color-mix(in srgb, var(--template-background) 30%, transparent) 70%, 
+    color-mix(in srgb, var(--template-background) 80%, transparent) 100%);
+  
+  /* Ensure it overlays the text */
+  z-index: 10;
+  
+  /* Padding for spacing */
+  padding-left: 0.5rem;
+  
+  /* Display properties */
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  
+  /* Ensure it's positioned correctly */
+  pointer-events: none;
+}
+
+.cardWarning {
+  font-size: 1.5rem;
+  color: var(--ca-warning-color);
+}
+
+/* Buttons & Forms
+  -------------------------------------------------------------------------- */
+.caButton,
+.popupRepoDescription,
+.popupDescription {
+  /* Layout */
+  display: inline-block;
+  margin-right: 1rem;
+  padding: 1px 10px;
+  
+  /* Typography */
+  font-size: 1.2rem;
+  line-height: 2rem;
+  color: var(--support-popup-text) !important;
+  
+  /* Visual */
+  background: linear-gradient(
+    to bottom,
+    transparent 50%,
+    var(--ca-overlay-color) 100%
+  ),
+  linear-gradient(
+    to right,
+    color-mix(in srgb, var(--support-popup-background) 85%, white) 0%,
+    var(--support-popup-background) 50%,
+    color-mix(in srgb, var(--support-popup-background) 85%, white) 100%
+  );
+  background-position: 0 0;
+  background-size: 100% 100%;
+  border-radius: 15px;
+}
+.popupDescription, .popupRepoDescription {
+  background: var(--support-popup-background);
+}
+.caButton {
+  cursor: pointer;
+}
+.alternateViewClose.caButton {
+  font-size: 20px;
+  line-height: 25px;
+}
+.popupRepoDescription,
+.popupDescription {
+  width: 90%;
+  min-height: 3rem;
+  padding: 2rem!important;
+  -webkit-mask-image: unset !important;
+}
+.caButton a {
+  text-decoration: none;
+  color: var(--support-popup-text);
+  cursor: pointer;
+}
+
+.caButton:hover {
+  background: var(--unraid-66-color);
+  color: var(--ca-white-color) !important;
+}
+
+.caButton:hover a,
+a.caButton:hover {
+  color: var(--ca-white-color);
+  text-decoration: none;
+}
+
+.maxPerPage {
+  display: block;
+  top: 0.5rem;
+  font-size: 1rem;
+}
+
+/* Form Elements */
+input[type="checkbox"] {
+  width: 2rem;
+  height: 2rem;
+  margin-left: 0;
+}
 
 input[type="button"] {
-		background: none ! important;
-		font-size: 1.5rem ! important;
-    border: none ! important;
-	}
-	input:hover[type="button"] {
-		color: var(--brand-orange) !important;
-		background: none !important;
-		background-color: none !important;
-	}
-
-	input:hover[type="button"][disabled] {
-		background: none !important;
-		color: currentColor !important;
-		background-color: none !important;
-	}
-
-	input[type="button"][disabled] {
-		background: none !important;
-		background-color: none !important;
-    border: none ! important;
-	}
-
-	/* 3.10) Moderation comments and install status areas */
-	/* Same styling for both .modComment slots: ModeratorComment (above the
-	   description) and CAComment (below). Text inherits the popup body
-	   font-size — no header, no shrunk inner type, no border. */
-	.modComment {
-		padding: 2rem;
-	}
-
-	.caDownloadProgress {
-		margin-top: 3rem;
-	}
-	.ca_quitUpdate {
-		vertical-align: middle;
-		margin-left: 1rem;
-	}
-	.ca_displayCount {
-		display: inline-block;
-		margin-left: 1rem;
-		font-size: 1.2rem;
-		white-space: nowrap;
-		vertical-align: middle;
-	}
-	.ca_creditTitle {
-		font-size: 5rem;
-	}
-
-	.multi_installDiv {
-		width: 100%;
-		display: none;
-		padding-bottom: 20px;
-		position: fixed;
-		bottom: 0;
-		background-color: var(--background-color);
-	}
-
-	.notice.shift {
-		margin-top: 0px;
-	}
-
-	/* 3.11) Corner badges, pagination, and popup details
-
-	   `.cardFlagStack` is the absolute-positioned wrapper that anchors the
-	   whole badge group in the card's top-right corner. Individual badges
-	   are flex items inside it — `row-reverse` keeps the highest-priority
-	   badge (first in DOM order) at the corner, with lower-priority badges
-	   filling leftward along the row. `flex-wrap: wrap` lets the stack drop
-	   to a new row BELOW when more badges than fit in `max-width` accumulate
-	   (rather than letting them slide left over the card icon).
-
-	   `max-width: 28rem` on a 36rem card fits three badges on a row before the
-	   fourth wraps below; badges wrap (never slide over the icon), and a
-	   three-badge row's natural width still clears the card icon on the left. */
-	.cardFlagStack {
-		position: absolute;
-		top: 0.75rem;
-		right: 0.75rem;
-		max-width: 28rem;
-		display: flex;
-		flex-direction: row-reverse;
-		flex-wrap: wrap;
-		justify-content: flex-start;
-		gap: 0.4rem;
-		z-index: 2;
-		pointer-events: none;
-	}
-	/* Sidebar variant: in-flow row above the icon/name block. No
-	   position:absolute (cards put the stack in the corner; sidebar
-	   wants it stacked vertically with the rest of the popup body),
-	   no max-width clamp (sidebar is wide enough that a single row
-	   handles the realistic badge count — wrap is just insurance for
-	   the rare case of many concurrent flags). Left-to-right reading
-	   order matches the rest of the sidebar typography. */
-	.sidebarFlagStack {
-		display: flex;
-		flex-direction: row;
-		flex-wrap: wrap;
-		justify-content: flex-start;
-		gap: 0.4rem;
-		margin-bottom: 0.75rem;
-		pointer-events: none;
-	}
-	.officialCardBackground,
-	.LTOfficialCardBackground,
-	.spotlightCardBackground,
-	.warningCardBackground,
-	.betaCardBackground,
-	.greenCardBackground,
-	.installedCardBackground {
-		padding: 0.35rem 0.75rem;
-		border-radius: 0.4rem;
-		font-size: 1.1rem;
-		line-height: 1;
-		letter-spacing: 0.05rem;
-		text-transform: uppercase;
-		font-weight: 600;
-		color: var(--black);
-		pointer-events: none;
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-		white-space: nowrap;
-	}
-	.installedCardBackground {
-		background-color: var(--ca-installed-badge-color);
-		color: var(--ca-installed-badge-text-color);
-	}
-	.LTOfficialCardBackground {
-		/* Unraid brand gradient: Red #e22828 → Orange #f15a2c → Gold #ff8c2f */
-		background: linear-gradient(to right, #e22828 0%, #f15a2c 50%, #ff8c2f 100%);
-	}
-	.officialCardBackground,
-	.spotlightCardBackground {
-		background-color: var(--ca-dark-purple-color);
-	}
-	.warningCardBackground {
-		background-color: var(--ca-dark-red-color);
-	}
-	.betaCardBackground {
-		background-color: var(--brand-orange);
-	}
-	.greenCardBackground {
-		background-color: var(--ca-dark-green-color);
-	}
-
-	.installedCardText {
-		display: inline-block;
-		color: inherit;
-		font-size: inherit;
-		line-height: inherit;
-		white-space: nowrap;
-	}
-
-	.LTOfficialPopupText {
-		position: absolute;
-		transform: rotate(45deg);
-		-webkit-transform: rotate(45deg);
-		-moz-transform: rotate(45deg);
-		-o-transform: rotate(45deg);
-		color: var(--ca-named-white);
-		font-size: 2rem;
-		position: absolute;
-		top: 2.25rem;
-		right: -1rem;
-		width: 100%;
-		overflow: hidden;
-		height: 2.5rem;
-	}
-
-	.pinnedCard {
-		color: var(--ca-teal-color);
-		font-size: 1.75rem;
-		margin-left: 0.75rem;
-		vertical-align: middle;
-	}
-
-	.pinnedCard::before {
-		content: "\f08d";
-		font-family: fontAwesome;
-	}
-
-	.plugin::after {
-		font-family: Unraid;
-		content: '\e986';
-		font-size: 2.5rem;
-	}
-
-	.popupAuthor {
-		font-size: 1.7rem;
-		line-height: 2rem;
-		margin-bottom: 0.5rem;
-		margin-top: 0.5rem;
-		display: inline-block;
-	}
-
-	.popupAuthorMain {
-		font-size: 1.7rem;
-		line-height: 2rem;
-		margin-top: 0;
-		margin-bottom: 0.5rem;
-	}
-
-	.popupAuthorIcon {
-		float: right;
-	}
-
-	img.popupAuthorIcon {
-		height: 7.2rem;
-		width: 7.2rem;
-		border-radius: 1rem 1rem 1rem 1rem;
-	}
-
-	.popupAuthorTitle {
-		font-size: 2.5rem;
-		margin-top: 2rem;
-		margin-bottom: 2rem;
-	}
-
-	/* 3.12) Popup detail content area */
-
-	/* Baseline off-screen state for the top close-bar and bottom action-bar
-	   so they slide in/out together with the .sidenav rather than just
-	   popping into place. The `body:has(.sidenavShow) ...` rules below win
-	   the cascade (body:has + descendant beats a plain class) and override
-	   transform/opacity to the on-screen values — the transition declared
-	   here animates the swap in both directions whenever sidenavShow is
-	   toggled on a .sidenav that's already in the DOM. (Freshly AJAX-
-	   inserted .popupCloseArea content paints directly in the visible state
-	   and doesn't animate, which is the existing behavior for the .sidenav
-	   itself.) Matches the 500ms ease used by the .sidebar .sidenav slide. */
-	.popupCloseArea,
-	.popupActionsArea {
-		transform: translateX(100%);
-		opacity: 0;
-		transition: transform 500ms ease, opacity 500ms ease;
-	}
-	/* Settings / Statistics / Credits / Changelog opened from the menu
-	   don't have per-app actions — hide the bottom action strip so it
-	   doesn't reserve viewport real estate for empty content. Each
-	   alternate view has its own unique class/id injected into
-	   #sidenavContent, so the rule scopes via :has() without any JS.
-	   Add the unique marker for any new alternate view to this list. */
-	body:has(#sidenavContent .ca_settingsForm) .popupActionsArea,
-	body:has(#sidenavContent .ca_statistics) .popupActionsArea,
-	body:has(#sidenavContent .credits) .popupActionsArea,
-	body:has(#sidenavContent .caChangelogTitle) .popupActionsArea,
-	body:has(#sidenavContent .moderationContainer) .popupActionsArea {
-		display: none !important;
-	}
-
-	body:has(.sidenavShow) .popupCloseArea {
-		position: fixed;
-		padding-top: 1rem;
-		padding-bottom: 1rem;
-		width: 90%;
-		background-color: var(--mild-background-color);
-		z-index: 5;
-		max-width: 70rem;
-		right: 0;
-		top: 0;
-		transform: translateX(0);             /* slide into view */
-		opacity: 1;
-	}
-	body:has(.sidenavShow) .popupCloseArea::after {
-		content: "";
-		position: absolute;
-		left: 1.5rem;
-		right: 1.5rem;
-		bottom: 2px;
-		height: 1px;
-		background-color: color-mix(in srgb, var(--text-color) 18%, transparent);
-		pointer-events: none;
-	}
-	/* Top-bar layout: BACK button lives on the LEFT edge of the sidebar,
-	   CLOSE (×) on the RIGHT, with the Statistics-overlay back button
-	   (.popUpStat) sitting next to CLOSE since it's part of the same
-	   close-cluster semantically.
-	   - justify-content: flex-end keeps Close/Stat packed to the right
-	     whenever BACK is hidden (the .ca_hide class — most popups don't
-	     show a back arrow).
-	   - When BACK is visible it gets margin-right: auto, consuming the
-	     free space and pushing the right cluster to the bar's right edge
-	     while BACK itself stays anchored at the left.
-	   - width: calc(100% - 4rem) instead of width:100% so the 2rem
-	     margins don't overflow the bar's max-width box. */
-	.popupCloseArea > div:first-child {
-		display: flex;
-		align-items: center;
-		justify-content: flex-end;
-		width: calc(100% - 4rem);
-		margin: 0 2rem;
-	}
-	/* Both back-arrow variants (popUpBack for normal sidebars, popUpStat
-	   for the statistics / moderation overlay) anchor at the LEFT edge.
-	   Same order + auto-margin push so close stays right-anchored either
-	   way. They never both render at the same time so the matching order
-	   value is fine. */
-	.popUpBack,
-	.popUpStat { order: 0; margin-right: auto; }
-	.popUpClose { order: 2; }
-	/* Icon-only BACK / STAT buttons — match the × close: transparent
-	   baseline, faint tint on hover. ::before arrow is the entire visible
-	   content so the icon-text gap is zeroed too. */
-	.popUpBack.caButton,
-	.popUpStat.caButton {
-		background: transparent;
-		color: var(--text-color);
-		padding: 0.4rem 0.9rem;
-		font-size: 1.6rem;
-		line-height: 1;
-	}
-	.popUpBack.caButton:hover,
-	.popUpStat.caButton:hover {
-		background: color-mix(in srgb, var(--text-color) 14%, transparent);
-		color: var(--text-color);
-	}
-	.popUpBack.caButton::before,
-	.popUpStat.caButton::before {
-		margin-right: 0;
-	}
-
-	/* Bottom action bar — mirror of .popupCloseArea but anchored to the
-	   bottom of the viewport. caRelocatePopupActions() detaches the
-	   server-rendered .popupStickyActions row from the popup body and
-	   appends it into .popupActionsAreaInner so the per-app Install /
-	   Update / Uninstall buttons stay glued to the bottom edge regardless
-	   of scroll position. The popup content gets matching bottom padding
-	   so its tail isn't hidden behind the bar. */
-	body:has(.sidenavShow) .popupActionsArea {
-		position: fixed;
-		padding: 1.5rem 0 1rem;
-		margin-top: 1rem;
-		width: 90%;
-		background-color: var(--mild-background-color);
-		z-index: 5;
-		max-width: 70rem;
-		right: 0;
-		bottom: 2.5rem;
-		/* Specificity override — the bare `.popupActionsArea, ...`
-		   rules above force translateX(100%) + opacity 0 as the
-		   default off-screen state. This rule needs to redeclare
-		   the visible state to win the cascade when the sidebar
-		   is open, matching what .popupCloseArea does. */
-		transform: translateX(0);
-		opacity: 1;
-	}
-	body:has(.sidenavShow) .popupActionsArea::before {
-		content: "";
-		position: absolute;
-		left: 1.5rem;
-		right: 1.5rem;
-		top: 2px;
-		height: 1px;
-		background-color: color-mix(in srgb, var(--text-color) 18%, transparent);
-		pointer-events: none;
-	}
-	.popupActionsAreaInner {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		/* Left inset matches the original 2rem so WebUI/Edit/etc still sit
-		   under the popup body column. Right inset is tightened to 0.5rem
-		   so Uninstall hugs closer to the panel edge. */
-		margin: 0 0.5rem 0 2rem;
-	}
-	/* Bottom padding sized to the measured action-bar height so wrapped
-	   multi-row button rows on narrow viewports don't clip the tail of
-	   the popup content. caRelocatePopupActions() in Apps.page sets
-	   --ca-sidenav-bottom on documentElement after each relocate; this
-	   rule falls back to the original 9rem static value when JS hasn't
-	   run yet or the property is otherwise missing. */
-	body:has(.sidenavShow) #sidenavContent {
-		padding-bottom: var(--ca-sidenav-bottom, 9rem);
-	}
-	.popupDescription {
-		font-size: 1.5rem;
-		line-height: 1.7rem !important;
-		margin-top: 1.5rem;
-		margin-left: 1rem;
-		margin-right: 1rem;
-		margin-bottom: 0px;
-	}
-
-	.popupIcon {
-		display: inline-block;
-	}
-
-	i.popupIcon {
-		color: var(--ca-grey-color);
-		font-size: 10rem;
-		padding-left: 1rem;
-	}
-
-	img.popupIcon {
-		width: 10rem;
-		height: 10rem;
-		padding: 0.3rem;
-		border-radius: 1rem 1rem 1rem 1rem;
-		/* Same contrasting halo as the card icons (see img.ca_displayIcon) so a
-		   near-white or near-black logo stays legible against the sidebar. */
-		filter: drop-shadow(0 0 0px var(--text-color)) drop-shadow(0 0 1px var(--text-color));
-	}
-
-	/* The icon img used to carry the .screenshot class (cursor:pointer
-	   came from that). Now that real icons get .caIconOpensGallery to
-	   open the media gallery instead, re-add the pointer affordance. */
-	.caIconOpensGallery {
-		cursor: pointer;
-	}
-
-	.popupInfo {
-		flex: 1;
-		min-width: 0;             /* allow ellipsis on .popupName inside flex item */
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		row-gap: 0.5rem;
-		column-gap: 1rem;
-	}
-	/* Force name / author / maintainer line each onto their own row inside the
-	   flex layout — the buttons that follow each then wrap together below as a
-	   compact button row. */
-	.popupInfo > .popupName,
-	.popupInfo > .popupAuthorMain,
-	.popupInfo > .popupMaintainerLine {
-		flex-basis: 100%;
-	}
-	.popupMaintainerLine {
-		font-size: 1.5rem;
-		margin-top: 0.5rem;
-	}
-	/* Zero out the right-margin that .caButton ships with so the flex gap above
-	   is the sole source of spacing — guarantees even row spacing whether 3 or
-	   8 buttons are present, and consistent wrapping behavior. */
-	.popupInfo > .caButton,
-	.popupStickyActions > .caButton {
-		margin: 0;
-	}
-	/* Forces the support button cluster onto its own line beneath the action
-	   row regardless of how many primary action buttons we render. Standard
-	   flexbox row-break trick: a zero-height item that consumes a full row. */
-	.popupInfo > .popupRowBreak,
-	.popupStickyActions > .popupRowBreak {
-		flex-basis: 100%;
-		height: 0;
-		margin: 0;
-	}
-
-	/* Action buttons (Install / WebUI / Settings / Update / Edit / Uninstall
-	   / Pin) live next to CLOSE inside .popupCloseAreaButtons after
-	   caRelocatePopupActions() moves them there at popup-load time.
-	   .popupCloseArea is already position:fixed, so this row is naturally
-	   pinned to the top of the sidebar for the entire scroll. */
-	/* FontAwesome icons attached directly via ::before to buttons that have
-	   a stable semantic class. The left-group action items (Edit, WebUI,
-	   TS WebUI, etc.) all share .caButton.actionsPopup with no per-action
-	   differentiator, so those still get their icon class threaded from
-	   PHP ($context['icon']) — see skin.php's left group render. The right-
-	   group / close / back / pin buttons all have a unique semantic class,
-	   so the icon lives entirely in CSS — no PHP class threading or markup
-	   change needed when the glyph changes. */
-	/* Only .actionsUninstall keeps the FontAwesome × icon — sidebar close
-	   (.popUpClose), diff overlay close (.caDiffClose), and MFP popup
-	   close all switched to a literal "×" character in markup so they
-	   share the cleaner thin glyph the design wants. */
-	.actionsUninstall::before {
-		content: "\f00d";              /* fa-times — close / destructive */
-		font-family: fontAwesome;
-	}
-	.popUpBack::before,
-	.popUpStat::before {
-		content: "\f060";              /* fa-arrow-left — back navigation */
-		font-family: fontAwesome;
-	}
-	.actionsInstall::before {
-		content: "\f019";              /* fa-download — install / reinstall / install second */
-		font-family: fontAwesome;
-	}
-	.actionsUpdate::before {
-		content: "\f0ed";              /* fa-arrow-circle-o-down — update */
-		font-family: fontAwesome;
-	}
-	.pinPopup::before {
-		content: "\f08d";              /* fa-thumb-tack — pin */
-		font-family: fontAwesome;
-	}
-
-	/* Small gap between the FontAwesome icon (rendered as ::before either
-	   directly or via the ca_fa-* helper class) and the button label, so
-	   the icon doesn't sit flush against the first character of the text.
-	   Scoped to the action-row and the close-area pill buttons so unrelated
-	   ::before pseudo-elements elsewhere in the app (which don't have a
-	   `content` set on the matching element) aren't affected — ::before
-	   only renders when `content` is provided, so this is a no-op on
-	   icon-less buttons. */
-	.popupCloseAreaButtons .popUpClose::before,
-	.popupCloseAreaButtons .caButton::before,
-	#caDiffView .caDiffClose::before,
-	.popupSupportRow .pinPopup::before {
-		margin-right: 0.5rem;
-	}
-
-	/* Pipe separator between CLOSE and the relocated action row. Without
-	   it the wide column-gap between CLOSE and the first action button
-	   reads as random spacing; the pipe punctuates the gap so it looks
-	   deliberate. Scoped to `.popupCloseAreaButtons .popupStickyActions`
-	   so the pseudo only renders AFTER caRelocatePopupActions() has moved
-	   the strip into the close area — before relocation the strip lives
-	   inside .popupContent (no CLOSE alongside it) and a stray pipe at
-	   the start of the row would look like a glitch. */
-	.popupCloseAreaButtons .popupStickyActions::before {
-		content: "|";
-		color: var(--text-color);
-		opacity: 0.4;
-		font-size: 1.8rem;
-		line-height: 1;
-		align-self: center;
-	}
-	.popupStickyActions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		row-gap: 0.5rem;
-		column-gap: 1rem;
-		/* Grow to fill the remaining width inside .popupCloseAreaButtons
-		   (after CLOSE / BACK / popUpStat), so the margin-left:auto trick
-		   on .actionsInstall / .actionsUninstall has actual slack to
-		   consume — without this, .popupStickyActions is sized to its
-		   children (default flex: 0 1 auto), the auto-margin has zero
-		   remaining space to eat, and the right group ends up packed
-		   immediately after the left group instead of pushed to the far
-		   edge. Harmless before caRelocatePopupActions() runs because
-		   .popupContent isn't a flex container. */
-		flex-grow: 1;
-		/* Mirror the CLOSE button's left inset (`.popupCloseArea >
-		   div:first-child { margin-left: 2rem }`) so the right group ends
-		   the same distance from the sidebar's right edge as CLOSE does
-		   from the left. The padding shrinks the available row space, so
-		   the auto-margin push above still snaps the right group to the
-		   (now-2rem-inset) right edge. */
-		padding-right: 2rem;
-	}
-	/* CLOSE / BACK sit on the left, then a big gap, then the relocated
-	   per-app action row. Wrap so a wide button row can drop to the next
-	   line on narrow sidebars rather than overflow. */
-	.popupCloseAreaButtons {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 4rem;
-	}
-	/* Support buttons (Project / Discord / Support / Registry / Template /
-	   Plugin) stay in the popup body and scroll with the description. The
-	   flex-basis:100% gives them their own row inside .popupInfo's flex. */
-	.popupSupportRow {
-		flex-basis: 100%;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		row-gap: 0.5rem;
-		column-gap: 1rem;
-	}
-	.popupSupportRow > .caButton {
-		margin: 0;
-	}
-
-	/* Shrink the non-action button families to ~75% of the flat .caButton
-	   baseline. Covers:
-	     - Support row buttons (Project / Discord / Support / Registry /
-	       Template / Plugin / Diff / Pin etc.) on the application sidebar
-	     - Repo-cluster buttons in the icon area row (All Apps / Profile /
-	       Favourite / dev-mode Repository / dev+admin Duplicates —
-	       .popupProfile, .repoPopup, .ca_favouriteRepo, .ca_repoUrl,
-	       .ca_repoDuplicates)
-	     - Repo link-section buttons (Web Page / Forum / Forum Profile /
-	       Facebook / Reddit / Twitter / Discord) — all live in
-	       .repoLinkArea via caBuildRepoLinkSection
-	     - Donate button — same visual weight as the other repo links
-	   The bottom action row (.popupStickyActions > .caButton) is
-	   deliberately NOT in this selector list so Install / Update /
-	   Uninstall stay at their default full-size baseline. */
-	.popupSupportRow > .caButton,
-	.popupProfile,
-	.repoPopup,
-	.ca_favouriteRepo,
-	.ca_repoUrl,
-	.ca_repoDuplicates,
-	.repoLinkArea > .caButton,
-	.caButton.donate {
-		font-size: 1.2rem;
-		padding: 0.65rem 1.2rem;
-		border-radius: 0.5rem;
-	}
-	/* The Unraid icon-font's discord glyph renders visually small at the
-	   normal button font-size, so the base .ca_discord_popup::before rule
-	   bumps it to 2.2rem. That makes the Discord button noticeably taller
-	   than its siblings in the shrunk button groups. Bring the glyph back
-	   in line here — still slightly larger than the surrounding 1.2rem
-	   label so the icon reads balanced, but no longer dominating the row. */
-	.popupSupportRow > .caButton.ca_discord_popup::before,
-	.repoLinkArea > .caButton.ca_discord_popup::before {
-		font-size: 1.4rem;
-	}
-
-	.popupInfoLeft {
-		margin-right: 10px;
-		margin-left: 10px;
-		overflow: hidden;
-	}
-
-	.popupInfoSection {
-		line-height: 2rem;
-		font-size: 1.5rem;
-	}
-
-	#displaybox {
-		margin-top: 0 !important;
-	}
-	.popUpLink,
-	.additionalRequirements a,
-	.ca_readme_body a {
-		cursor: pointer;
-		color: var(--link-text-color);
-	}
-
-	a.popUpLink,
-	.additionalRequirements a,
-	.ca_readme_body a {
-		text-decoration: none;
-	}
-
-	.popupName {
-		display: block;
-		font-size: 3rem;
-		line-height: 4rem;
-		font-weight: bold;
-		max-height: 4rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	/* Per-app docker-disabled notice rendered above .ca_popupIconArea — give it
-	   a touch of breathing room so it doesn't crowd the icon. Plain body text:
-	   no red, no bold (the message is informative, not an error). */
-	.popupDockerDisabled {
-		font-size: 1.4rem;
-		margin-bottom: 1rem;
-	}
-
-	.popupRepoDescription {
-		font-size: 1.5rem;
-		margin-bottom: 1rem;
-	}
-
-	.popupTable td {
-		width: 30%;
-		text-align: left;
-	}
-
-	.popupTable {
-		font-size: 1.5rem;
-		width: 55rem;
-		margin-top: 0px;
-		margin-left: auto;
-	}
-	.content {
-		overflow-y: hidden;
-	}
-	.popupTable.contents {
-		display: contents;
-	}
-
-	.popupTableLeft {
-		vertical-align: top;
-		padding-right: 15px;
-	}
-
-	.popupTableRight {
-		overflow: hidden;
-		text-wrap: auto;
-	}
-
-	.popup {
-		margin: 1.5rem;
-	}
-
-	.readmore-js-collapsed {
-		-webkit-mask-image: -webkit-gradient(linear, left top, left bottom, from(var(--ca-white-overlay)), to(var(--ca-white-overlay-light)));
-		/* Standard property for Firefox and others */
-		mask-image: linear-gradient(to bottom, var(--ca-white-overlay), var(--ca-white-overlay-light));
-	}
-
-	.repoDonateText {
-		margin-bottom: 0.5rem;
-	}
-
-	.repoLinks {
-		margin-top: 3rem;
-	}
-
-	.repoStats {
-		font-size: 2rem;
-		margin-top: 2rem;
-	}
-
-	.repoTable {
-		margin-top: 15px;
-		width: 70%;
-		background-color: initial;
-	}
-
-	.repoLeft {
-		width: 50%;
-	}
-
-	.repoLinkArea {
-		margin-top: 1.5rem;
-	}
-
-	.repoRight {
-		text-align: right;
-	}
-
-	.rightTitle {
-		font-size: 2.5rem;
-		margin-top: 2rem;
-		margin-bottom: 2rem;
-	}
-
-	/* might be coming from magnific popup - leave in place */
-	.screen {
-		border: 1px solid;
-		border-radius: 5px 5px 5px 5px;
-		border-color: var(--brand-orange);
-		vertical-align: top;
-		min-width: 8rem;
-		max-width: 12rem;
-		height: 8rem;
-		margin: 10px;
-		transition: transform 0.3s ease;
-	}
-
-	.screen:hover {
-		transform: scale(2);
-		transition: transform 0.3s ease;
-		z-index: 10;
-		position: relative;
-	}
-
-	/* Video tiles are forced to a 16:9 box (the natural video frame) rather
-	   than the poster's own aspect. Height stays the shared 8rem; aspect-ratio
-	   derives the width (≈14.2rem), overriding .screen's 8–12rem clamp.
-	   object-fit:cover fills the box without letterboxing. The inline preview
-	   iframe is sized from this img's box in caMountInlineVideoPreviews(), so
-	   it inherits 16:9 automatically. */
-	.screenshot.mfp-iframe img.screen {
-		aspect-ratio: 16 / 9;
-		width: auto;
-		min-width: 0;
-		max-width: none;
-		object-fit: cover;
-	}
-
-	.screenshot {
-		cursor: pointer;
-		position: relative;
-		display: inline-block;
-	}
-
-	/* Click-for-fullscreen hint: an expand icon pinned to the bottom-right corner
-	   of the 2x hover enlargement. A center scale of 2 puts the enlarged corner at
-	   ~150% of the tile box; the same --caPlayDX/DY edge-clamp shift the play
-	   overlay uses carries it onto the shifted enlargement. ::before is used so it
-	   never collides with the video play overlay (::after). pointer-events:none so
-	   the click still falls through to the tile and opens the full-size popup. */
-	/* Click-for-fullscreen hint on image screenshots only (not video tiles, which
-	   show the play overlay). Centered on the enlargement like the play icon -
-	   screenshots aren't forced to a fixed aspect, so a corner anchor drifts;
-	   center stays close. Carried by the same --caPlayDX/DY edge-clamp shift. */
-	.caMediaGallery .screenshot.mfp-image::before {
-		content: "\f065";
-		font-family: fontAwesome;
-		font-weight: 900;
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		transform: translate(calc(-50% + var(--caPlayDX, 0px)), calc(-50% + var(--caPlayDY, 0px)));
-		z-index: 12;
-		font-size: 3rem;
-		color: var(--brand-orange);
-		text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
-		opacity: 0;
-		pointer-events: none;
-		transition: opacity 0.2s ease;
-	}
-	.caMediaGallery .screenshot.mfp-image:hover::before {
-		opacity: 1;
-	}
-
-	#displayBox {
-		padding-top: 0;
-	}
-	/* Desktop inline search (skin.html .caDesktopSearchInline).
-	   Default = always visible on desktop. responsive.css hides it and
-	   restores the modal-launcher .searchButton on <=767px instead. */
-	#searchFilter .searchButton,
-	#searchFilter .caSearchModalIconControls {
-		display: none;
-	}
-	#searchFilter .caDesktopSearchInline {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.6rem;
-		padding: 0.1rem 0.4rem 0.1rem 0;
-		border-radius: 0.6rem;
-		background: color-mix(in srgb, var(--text-color) 8%, transparent);
-		color: var(--text-color);
-		min-width: 0;
-	}
-	#searchFilter .caInlineSearchIcon {
-		padding: 0.4rem 0.6rem 0.4rem 0.9rem;
-		font-size: 1.3rem;
-		line-height: 1;
-		opacity: 0.7;
-		cursor: default;
-	}
-	#searchFilter #caInlineSearchBox {
-		width: 20ch;
-		max-width: 100%;
-		background: transparent;
-		border: none;
-		outline: none;
-		color: var(--text-color);
-		font-size: 1.4rem;
-		padding: 0.4rem 0;
-	}
-	#searchFilter #caInlineSearchBox::placeholder {
-		opacity: 0.55;
-	}
-	#searchFilter .caInlineSearchClear {
-		cursor: pointer;
-		opacity: 0.7;
-		font-size: 1.2rem;
-		padding: 0.1rem 0.4rem;
-		line-height: 1;
-	}
-	#searchFilter .caInlineSearchClear:hover {
-		opacity: 1;
-	}
-
-	/* Awesomplete on the desktop inline input renders as a horizontal
-	   strip of .caButton chips inline at the END of .searchArea, not as
-	   a vertical dropdown. The <ul> + caret scrollers live inside a
-	   .caInlineStripWrap that's appended to .searchArea (see Apps.page
-	   init) so flex layout naturally puts it after .ca_displayCount and
-	   it fills the rest of the row. The library's own wrapper around
-	   the input keeps its default behaviour for everything else. */
-	#searchFilter .caDesktopSearchInline .awesomplete {
-		display: inline-flex;
-		flex: 0 1 auto;
-		min-width: 0;
-	}
-	.caSearchRowMain > .caInlineStripWrap {
-		flex: 1 1 auto;
-		min-width: 0;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 0.4rem;
-	}
-	/* Collapse to nothing when the strip's ul is hidden (no suggestions
-	   to show), so the search row's other items get the freed space. */
-	.caSearchRowMain > .caInlineStripWrap:has(> ul[hidden]) {
-		display: none;
-	}
-	.caSearchRowMain > .caInlineStripWrap > ul {
-		flex: 1 1 auto;
-		min-width: 0;
-		margin: 0;
-		padding: 0.4rem 0.6rem;
-		list-style: none;
-		display: flex;
-		flex-direction: row;
-		gap: 0.5rem;
-		align-items: center;
-		overflow-x: auto;
-		overflow-y: hidden;
-		white-space: nowrap;
-		border-radius: 0.6rem;
-		/* Hide the native scrollbar entirely; scrolling still works via
-		   trackpad gestures, shift+wheel, or the caret buttons. */
-		scrollbar-width: none;
-	}
-	.caSearchRowMain > .caInlineStripWrap > ul::-webkit-scrollbar {
-		display: none;
-	}
-	.caSearchRowMain > .caInlineStripWrap > ul[hidden] {
-		display: none !important;
-	}
-	.caSearchRowMain > .caInlineStripWrap > ul > li {
-		flex: 0 0 auto;
-		margin: 0;
-		max-width: none;
-		width: auto;
-		white-space: nowrap;
-		text-overflow: clip;
-	}
-	/* Trim the .caButton baseline so suggestion chips fit the row height
-	   next to Sort / DockerHub instead of looming over them. The display
-	   override is critical: .caButton is `inline-flex` with `gap: 0.5rem`,
-	   which would promote a chip's "<text><mark>match</mark><text>" into
-	   three flex items and inject visible spaces around the highlight
-	   (the same bug the modal awesomplete chips hit). */
-	.caSearchRowMain > .caInlineStripWrap > ul > li.caButton {
-		display: inline-block;
-		gap: 0;
-		font-size: 1.25rem;
-		padding: 0.4rem 0.9rem;
-		line-height: 1.25;
-	}
-	.caSearchRowMain > .caInlineStripWrap > ul > li mark {
-		background: transparent;
-		color: var(--ca-suggestion-mark-color);
-	}
-	.caInlineCaret {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2.2rem;
-		min-height: 2.6rem;
-		cursor: pointer;
-		color: var(--text-color);
-		opacity: 0.85;
-		font-size: 1.4rem;
-		user-select: none;
-		background: color-mix(in srgb, var(--text-color) 14%, transparent);
-		border-radius: 0.5rem;
-		transition: opacity 120ms ease, background 120ms ease;
-	}
-	.caInlineCaret:hover,
-	.caInlineCaret:focus {
-		opacity: 1;
-		outline: none;
-		background: color-mix(in srgb, var(--text-color) 22%, transparent);
-	}
-	/* Left caret stays in the flex flow at the start of the strip. */
-	.caSearchRowMain > .caInlineStripWrap > .caInlineCaretLeft {
-		flex: 0 0 auto;
-	}
-	/* Right caret is an in-flow flex child of the right group (.caSearchRowEnd),
-	   sitting just left of the gear. It is hidden until an inline suggestion strip
-	   is open. No fixed positioning or reserved gutter - the left group clips the
-	   results at its edge and this caret sits right at that boundary. */
-	.caInlineCaretRight {
-		display: none;
-		flex: 0 0 auto;
-	}
-	body:has(.caSearchRowMain > .caInlineStripWrap > ul:not([hidden])) .caInlineCaretRight {
-		display: inline-flex;
-	}
-	/* Scroll-position-aware fade: left greys out at start, right at end. */
-	.caSearchRowMain > .caInlineStripWrap.caInlineCaretsAtStart > .caInlineCaretLeft {
-		opacity: 0.2;
-		pointer-events: none;
-		cursor: default;
-	}
-	.caInlineCaretRight.caInlineCaretsAtEnd {
-		opacity: 0.2;
-		pointer-events: none;
-		cursor: default;
-	}
-
-	/* 3.13) Search area, sort controls, and spotlight section */
-	.searchAreaHolder {
-		top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--search-area-top));
-		left: var(--search-area-left);
-		right: 0;            /* span to viewport right so the inline strip can't push the row past the viewport */
-		position: fixed;
-		z-index: 6;
-		padding-right: 0;
-	}
-	/* When the search modal is open, raise the holder's stacking context above
-	   the .ca_modal_overlay (z-index 999). Without this, the fixed #searchFilter
-	   inside is composited as part of the holder's context (z-index 6) and ends
-	   up *behind* the overlay — getting blurred along with the rest of the page. */
-	body.ca_searchModalOpen .searchAreaHolder,
-	body.menuShowing .searchAreaHolder {
-		z-index: 1000;
-	}
-	.searchArea {
-		background-color: revert;
-		display: flex;
-		flex-direction: row;
-		/* flex-end so that when the feed fails and the left group (.caSearchRowMain,
-		   which carries onlyShowWithFeed) is hidden, the remaining right group
-		   (.caSearchRowEnd: Info + Settings) stays pinned to the right edge. In the
-		   normal state .caSearchRowMain's flex:1 fills the row, leaving no free space,
-		   so justify-content has no visible effect. */
-		justify-content: flex-end;
-		align-items: baseline;
-		gap: 0.5rem;
-	}
-	.caSearchRowMain {
-		/* Left group: grows to fill the row. min-width:0 lets the results ul
-		   shrink and scroll inside it (overflow-x:auto + hidden scrollbar) rather
-		   than pushing the right group off the edge. Keeps the row's baseline
-		   alignment for the text controls. */
-		flex: 1 1 auto;
-		min-width: 0;
-		display: flex;
-		flex-direction: row;
-		align-items: baseline;
-		gap: 0.5rem;
-	}
-	.caSearchRowEnd {
-		/* Right group: pinned to the right (the left group's flex:1 pushes it
-		   over). Holds the in-flow right scroll caret and the settings gear. */
-		flex: 0 0 auto;
-		display: flex;
-		flex-direction: row;
-		gap: 0.5rem;
-	}
-	.caSettingsGear,
-	.caCreditsInfo {
-		/* Search-row buttons (Info + Settings). They live in .caSearchRowEnd (the
-		   right group), already pushed to the right edge. Rendered as labelled
-		   .caButton pills: icon, ~1rem gap, then the text label. */
-		flex: 0 0 auto;
-		display: inline-flex;
-		align-items: center;
-		gap: 1rem;
-		cursor: pointer;
-		padding: 0.5rem 1rem;
-		font-size: 1.3rem;
-		line-height: 1;
-	}
-	.caSettingsGear .fa,
-	.caCreditsInfo .fa {
-		font-size: 1.7rem;
-	}
-	.Theme--width-boxed .searchAreaHolder {
-		max-width: 1920px;
-		margin: 0 auto;
-	}
-	#searchFilter {
-		position: relative;
-		display: inline-flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 0.25rem;
-		vertical-align: middle;
-	}
-
-	.caSearchModalTopRow {
-		display: inline-flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 0.25rem;
-		vertical-align: middle;
-	}
-
-	/* Search pop-out: same #searchBox + Awesomplete, fixed to viewport (see caOpenSearchModal) */
-	.caSearchModalToolbarSpacer {
-		display: none;
-	}
-	body.ca_searchModalOpen {
-		overflow: hidden;
-	}
-	body.ca_searchModalOpen .caSearchModalToolbarSpacer {
-		display: inline-block;
-		width: 2.5rem;
-		min-width: 2.5rem;
-		min-height: 1.5rem;
-		flex: 0 0 auto;
-		align-self: center;
-	}
-	/* ──────────────────────────────────────────────────────────────────────
-	   .ca_modal_overlay — single scrim element backing the sidenav, search
-	   modal, and mobile menu. Show-state and z-index are driven by which
-	   modal is open. Click-dispatch lives in the .ca_modal_overlay handler
-	   in clickHandlers.js. SweetAlert keeps its own .sweet-overlay; we just
-	   harmonize the visuals so the two scrims look identical when both are
-	   ever active simultaneously.
-	   ──────────────────────────────────────────────────────────────────── */
-	.ca_modal_overlay {
-		position: fixed;
-		inset: 0;
-		z-index: 999;            /* sidebar = 1000, search modal = 1060, mobile menu raised to 1000 below */
-	}
-	body:has(.sidenavShow) .ca_modal_overlay,
-	body.ca_searchModalOpen .ca_modal_overlay,
-	body:has(.mobileMenu.menuShowing) .ca_modal_overlay,
-	body:has(.sweet-alert.showSweetAlert.nchan) .ca_modal_overlay {
-		opacity: 1;
-		pointer-events: auto;
-	}
-	body:has(.mobileMenu.menuShowing) .ca_modal_overlay {
-		left: 17rem;
-	}
-	/* Pop the mobile menu above the scrim (default z-index 5 from responsive
-	   would put it under the z-index 999 overlay). Match the sidebar at 1000. */
-	body:has(.mobileMenu.menuShowing) .mobileMenu {
-		z-index: 1000;
-	}
-	/* When the mobile menu is open the menu's own header bar sits at the
-	   top 8rem of the viewport — pull the scrim down so the bar shows above it. */
-	body.menuShowing .ca_modal_overlay {
-		top: 8rem;
-	}
-	/* Sidebar theme has no such header bar, so the scrim starts at the very top
-	   whenever the menu (.menuItems.menuShowing) is open. .Theme--sidebar is on
-	   <html> (not body), so no body qualifier. */
-	.Theme--sidebar:has(.menuItems.menuShowing) .ca_modal_overlay {
-		top: 0;
-	}
-
-	/* While a SweetAlert is on screen the overlay must remain visible — other CA
-	   layers (sidebar dim, search-modal backdrop, magnific) can otherwise either
-	   fade or be display:none'd via their own scoped rules and leave the swal
-	   sitting on a non-scrim'd page. */
-	body:has(.ca_sweetalert_open) .sweet-overlay {
-		display: block !important;
-	}
-
-	/* Unified scrim visuals: our .ca_modal_overlay + SweetAlert's .sweet-overlay
-	   + MagnificPopup's .mfp-bg (we don't own the latter two). !important is
-	   required for the third-party overlays (their libs set inline/own bg and
-	   opacity) and harmless for .ca_modal_overlay. */
-	.ca_modal_overlay,
-	.sweet-overlay,
-	.mfp-bg {
-		background: var(--ca-scrim-background) !important;
-		background-color: var(--ca-scrim-background) !important;
-		backdrop-filter: blur(var(--ca-scrim-blur)) !important;
-		-webkit-backdrop-filter: blur(var(--ca-scrim-blur)) !important;
-		transition:
-			opacity var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease) !important,
-			backdrop-filter var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease) !important,
-			-webkit-backdrop-filter var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease) !important;
-	}
-	/* .ca_modal_overlay starts hidden; per-state rules above flip these on. */
-	.ca_modal_overlay {
-		opacity: 0;
-		pointer-events: none;
-	}
-	body.ca_searchModalOpen #searchFilter {
-		position: fixed;
-		top: var(--ca-search-modal-top);
-		left: var(--ca-search-modal-left);
-		width: var(--ca-search-modal-width);
-		max-width: 100vw;
-		box-sizing: border-box;
-		transform: none;
-		z-index: 1000;           /* match .sidebar so backdrop-filter doesn't blur the popup itself */
-		margin: 0;
-		padding: 0.9rem 1.1rem 0.6rem 1.1rem;
-		border-radius: 0.45rem;
-		box-shadow: 0 0.35rem 1.2rem var(--ca-medium-overlay-color);
-		/* Border paints with the page bg so the modal chrome blends with the
-		   surrounding `.mainArea` / `.ca_display_area`; interior fills with
-		   the sidebar surface so it reads as a sidebar-like overlay. */
-		background: var(--ca-search-modal-background);
-		border: 1px solid var(--background-color);
-	}
-	body.ca_searchModalOpen #searchBox.ca_searchBoxHidden,
-	body.ca_searchModalOpen #searchBox {
-		position: static !important;
-		left: auto !important;
-		top: auto !important;
-		width: 100% !important;
-		max-width: none !important;
-		height: auto !important;
-		flex: 1 1 auto;
-		min-width: 0 !important;
-		margin: 0 0 0 0 !important;
-		margin-bottom: 0 !important;
-		padding: 0.6rem !important;
-		padding-right: 0.5rem !important;
-		overflow: visible !important;
-		clip: auto !important;
-		white-space: normal !important;
-		opacity: 1 !important;
-		pointer-events: auto !important;
-		border: none !important;
-	}
-	body:not(.ca_searchModalOpen) #searchFilter .caSearchModalIconControls {
-		display: none !important;
-	}
-	body.ca_searchModalOpen #searchFilter .searchButton {
-		display: none !important;
-	}
-	body.ca_searchModalOpen #searchFilter .caSearchModalIconControls {
-		display: inline-flex !important;
-		flex-direction: row;
-		align-items: center;
-		gap: 1rem;
-		grid-column: 1;
-		grid-row: 1;
-		align-self: center;
-		position: relative;
-		z-index: 2;
-	}
-	.caSearchModalIconControls .searchModalQueryBtn,
-	.caSearchModalIconControls .searchModalClearBtn {
-		cursor: pointer;
-		display: inline-flex;
-		align-items: center;
-		line-height: 1;
-	}
-	.caSearchModalIconControls .searchModalQueryBtn:hover,
-	.caSearchModalIconControls .searchModalClearBtn:hover {
-		color: var(--brand-orange);
-	}
-	body.ca_searchModalOpen #searchFilter .caSearchModalTopRow {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		grid-template-rows: auto auto;
-		column-gap: 0.5rem;
-		row-gap: 0.55rem;
-		align-items: center;
-		width: 100%;
-	}
-	body.ca_searchModalOpen #searchFilter .caSearchModalTopRow > .awesomplete {
-		display: contents;
-	}
-	body.ca_searchModalOpen #searchFilter .caSearchModalTopRow .awesomplete > input#searchBox,
-	body.ca_searchModalOpen #searchFilter .caSearchModalTopRow .awesomplete > input {
-		grid-column: 2;
-		grid-row: 1;
-	}
-	body.ca_searchModalOpen #searchFilter .caSearchModalTopRow .awesomplete > ul {
-		grid-column: 1 / -1;
-		grid-row: 2;
-		align-self: stretch;
-	}
-
-	/* Awesomplete in search modal: plain text list */
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul {
-		position: static !important;
-		left: auto !important;
-		z-index: auto;
-		display: block !important;
-		width: 100%;
-		max-height: none;
-		overflow: visible;
-		min-width: 0 !important;
-		max-width: none;
-		margin: 0;
-		padding: 0.35rem 0 0 0;
-		box-shadow: none;
-		border: none;
-		border-radius: 0;
-		background: transparent;
-		color: inherit;
-		font-size: inherit;
-		transform: none !important;
-		opacity: 1 !important;
-		transition: none !important;
-	}
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul:before {
-		display: none !important;
-	}
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul[hidden],
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul:empty {
-		display: none !important;
-		transform: none !important;
-		opacity: 0 !important;
-	}
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul > li {
-		/* Layout / text-behavior only. Color, background, border-radius,
-		   padding, margin, font-size, and line-height all inherit from
-		   `.caButton` (with the chip-size overrides in the `.caButton`
-		   rule above) so the chip paint stays in lockstep with the
-		   sidebar's `.caButton`s. This selector has higher specificity
-		   than the base `.caButton` rule, so declaring any visual
-		   property here would silently clobber the sidebar-button look. */
-		position: relative;
-		max-width: 100%;
-		box-sizing: border-box;
-		min-width: 0;
-		font-family: inherit;
-		font-weight: inherit;
-		letter-spacing: normal;
-		text-transform: none;
-		text-align: left;
-		text-decoration: none;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		outline: none;
-		box-shadow: none;
-		/* .caButton is `display: inline-flex; gap: 0.5rem;` — applied to a
-		   suggestion chip that's literally "<text><mark>match</mark><text>",
-		   the gap promotes each text-node + the <mark> to a separate flex
-		   item and visibly splits the word ("d oll ar" instead of "dollar").
-		   Drop back to plain inline so the highlight sits flush. */
-		display: inline-block;
-		gap: 0;
-	}
-	/* No hover/selected styling for now — plain text baseline */
-	body.ca_searchModalOpen #searchFilter .awesomplete mark {
-		background: var(--ca-hsl-yellow);
-	}
-	body.ca_searchModalOpen #searchFilter .awesomplete li:hover mark,
-	body.ca_searchModalOpen #searchFilter .awesomplete li[aria-selected="true"] mark {
-		background: var(--ca-hsl-light-yellow);
-	}
-
-	#searchBox {
-		margin-left: 0rem;
-		margin-right: 0;
-		margin-bottom: 1rem;
-		top: -0.6rem;
-		border: none;
-		padding: 0.6rem;
-		background: var(--template-hover-background);
-		padding-right: 0.5rem;
-		width: 300px;
-		font-size: 1.5rem;
-		flex: 0 1 auto;
-		box-sizing: border-box;
-	}
-
-	/* Toolbar: #searchBox stays in DOM for Awesomplete; hide it (committed term shows under Home). */
-	body:not(.ca_searchModalOpen) #searchBox.ca_searchBoxHidden {
-		position: absolute !important;
-		left: -9999px !important;
-		top: 0;
-		width: 1px !important;
-		height: 1px !important;
-		min-width: 0 !important;
-		max-width: 0 !important;
-		padding: 0 !important;
-		margin: -1px !important;
-		margin-bottom: 0 !important;
-		overflow: hidden !important;
-		clip: rect(0, 0, 0, 0) !important;
-		white-space: nowrap !important;
-		border: 0 !important;
-		opacity: 0 !important;
-		pointer-events: none !important;
-		flex: 0 0 0 !important;
-	}
-
-	#searchFilter .searchButton {
-		left: 0;
-		flex: 0 0 auto;
-		margin-top: 0.5rem;
-	}
-
-	/* Top-toolbar buttons (SEARCH / Sort / DockerHub / Apps-by-Author / etc).
-	   The flat .caButton baseline introduced for the sidebar pills is too
-	   large here — it pushes these into each other and onto the "Clear
-	   Search" hint underneath. Restore something close to the original
-	   compact toolbar sizing so the bar fits on one line again. */
-	.searchButton,
-	#sortByButton,
-	.dockerSearch,
-	.templateSearch {
-		font-size: 1.3rem;
-		padding: 0.5rem 1rem;
-		border-radius: 0.45rem;
-		line-height: 1.3;
-	}
-
-	/* FontAwesome icon glyphs on the two top-bar action buttons. Same 0.5rem
-	   gap pattern as the action-row buttons in the sidebar header. */
-	.searchButton::before {
-		content: "\f002";              /* fa-search */
-		font-family: fontAwesome;
-		margin-right: 0.5rem;
-	}
-	#sortByButton::before {
-		content: "\f0dc";              /* fa-sort */
-		font-family: fontAwesome;
-		margin-right: 1rem;            /* 1rem gap to the current-sort indicator (or the label when there's no indicator) */
-	}
-	/* Active-sort indicator: a glyph inside the Sort button (after the fa-sort
-	   icon, before the label) reflecting the current order. caRefreshSortMenu()
-	   emits the span with the matching ca_sortInd_* class; the label only gets
-	   caSortHasInd (its 1rem lead gap) when an indicator precedes it. */
-	#sortByButton .caBtnLabel.caSortHasInd {
-		margin-left: 1rem;
-	}
-	.caSortIndIcon::before {
-		font-family: fontAwesome;
-	}
-	/* Same glyph leading each dropdown row, before the description. Fixed width
-	   so the labels line up regardless of glyph width. */
-	.caSortMenuIcon {
-		display: inline-block;
-		width: 1.6rem;
-		margin-right: 0.5rem;
-		text-align: center;
-	}
-	.caSortIndIcon.ca_sortInd_nameAsc::before  { content: "\f15d"; } /* fa-sort-alpha-asc  (A→Z) */
-	.caSortIndIcon.ca_sortInd_nameDesc::before { content: "\f15e"; } /* fa-sort-alpha-desc (Z→A) */
-	.caSortIndIcon.ca_sortInd_numAsc::before   { content: "\f162"; }
-	.caSortIndIcon.ca_sortInd_numDesc::before  { content: "\f163"; }
-	.caSortIndIcon.ca_sortInd_downloads::before{ content: "\f019"; } /* fa-download */
-	.caSortIndIcon.ca_sortInd_date::before     { content: "\f073"; } /* fa-calendar */
-	.dockerSearch::before {
-		content: "\e90b";              /* Unraid icon font — docker, same glyph .appDocker uses */
-		font-family: Unraid;
-		margin-right: 0.5rem;
-	}
-	.templateSearch::before {
-		content: "\f0c0";              /* fa-users — same glyph .caLogoIcon uses (FA 4.7 ships fa-users at this code; fa-server-stack is FA 6 only) */
-		font-family: fontAwesome;
-		margin-right: 0.5rem;
-	}
-	/* No margin-right on these two — the buttons only render at <767px
-	   anyway (responsive.css mobileMenuButton rule) and never carry a
-	   text label, so the icon is the sole content of the button and
-	   doesn't need a trailing gap. */
-	.showMenuButton::before {
-		content: "\f03c";              /* fa-indent — "expand menu out" (lines + right arrow) */
-		font-family: fontAwesome;
-	}
-	.closeMenuButton::before {
-		content: "\f03b";              /* fa-outdent — "collapse menu back" (lines + left arrow) */
-		font-family: fontAwesome;
-	}
-
-	.showMenuButton,
-	.closeMenuButton {
-		left: 2rem;
-		top: 2rem;
-		margin-right: 0;
-	}
-	/* Render the mobile menu toggles and the standalone search launcher as plain
-	   icons like .caSettingsGear / .caCreditsInfo: same 1.7rem size, drop the
-	   .caButton pill background, tight padding so they sit close together, and
-	   recolor to brand-orange on hover instead of a hover fill. */
-	.showMenuButton,
-	.closeMenuButton,
-	.searchButton {
-		background: transparent;
-		border-radius: 0;
-		padding: 0.25rem 0.5rem;
-		font-size: 1.7rem;
-	}
-	.showMenuButton:hover,
-	.closeMenuButton:hover,
-	.searchButton:hover {
-		background: transparent;
-		color: var(--brand-orange);
-	}
-
-	#sortIconArea {
-		padding-bottom: 1rem;
-		display: none;
-	}
-
-	.sortIcons {
-		font-size: 1.2rem;
-		margin-right: 10px;
-		margin-left: 10px;
-		cursor: pointer;
-		text-decoration: none !important;
-		color: var(--text-color);
-	}
-
-	div.spinner {
-		cursor: auto;
-	}
-	/* Hide the page spinner while a SweetAlert popup is open. */
-	body:has(.ca_sweetalert_open) div.spinner {
-		display: none !important;
-	}
-
-	.spotlightDate {
-		font-size: 1.5rem;
-		margin-left: -4rem;
-	}
-
-	.spotlightDateSidebar {
-		/* Left-aligned to the icon's left edge by the flex column (below); just
-		   neutralize the shared .spotlightDate negative left margin (this rule
-		   wins by source order). */
-		margin-left: 0;
-		text-align: left;
-	}
-
-	.spotlightHeader {
-		font-size: 2rem;
-	}
-
-	.spotlightIconArea {
-		/* Col 1 of the sidebar spotlight: svg on top, date left-aligned beneath.
-		   The grid track is sized to the icon, so flex-start lands the date flush
-		   with the icon's left edge (the icon fills the track, so it doesn't move). */
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-	}
-
-	.spotlightIconArea .spotlightIcon {
-		/* Sidebar icon: set height, width follows the symbol aspect via the
-		   --ca-spotlight-* vars shipped in the bundled sprite. Scoped to
-		   .spotlightIconArea so it overrides the shared .spotlightIcon base
-		   without touching the home card. */
-		display: block;
-		height: 7rem;
-		width: auto;
-		aspect-ratio: var(--ca-spotlight-w, 1903) / var(--ca-spotlight-h, 609);
-		margin: 0;
-	}
-
-	.spotlightInfoArea {
-		/* Col 2: header / why / message / who. min-width:0 lets long text wrap
-		   inside the grid track instead of forcing the column wider than the
-		   sidebar. The old float-clearing padding-left / margins are gone now
-		   that the layout is a real grid. */
-		min-width: 0;
-	}
-
-	.spotlightPopup {
-		/* Two columns: col 1 the icon + date stack (sized to the icon), col 2 the
-		   header / why / message / who text. Replaces the old float + padding-left
-		   hack. align-items:start top-aligns the text with the icon. */
-		display: grid;
-		grid-template-columns: auto 1fr;
-		column-gap: 1.5rem;
-		align-items: start;
-		margin-top: 0.75rem;
-		margin-left: 1rem;
-	}
-
-	.spotlightWho {
-		font-style: italic;
-	}
-
-	.spotlightWhy {
-		font-weight: bold;
-		font-size: 1.6rem;
-		line-height: 1.8rem;
-	}
-
-	.spotlightMessage {
-		margin-top: 0.8rem;
-		line-height: 1.5rem;
-	}
-
-	.spotlightMessage a {
-		color: var(--brand-orange);
-		text-decoration: none;
-	}
-
-	/* 3.14) Bottom navigation strip and warning actions */
-	ul.subCategory {
-		list-style-type: none;
-		margin-left: 2rem;
-		padding: 0px;
-		cursor: pointer;
-		display: none;
-	}
-	.actionCentre {
-		display: none;
-	}
-
-	#warningNotAccepted {
-		display: none;
-	}
-
-	.modifiedCode {
-		margin-right: 1rem;
-		animation: cycleRed 1s infinite;
-	}
-
-	@keyframes cycleRed {
-		0% { color: inherit; }
-		50% { color: var(--ca-red-color); }
-	}
+  background: none;
+  font-size: 1.5rem;
+}
+
+input:hover[type="button"] {
+  color: var(--unraid-66-color) !important;
+  background: none !important;
+}
+
+input:hover[type="button"][disabled] {
+  background: none !important;
+  color: currentColor !important;
+}
+
+input[type="button"][disabled] {
+  background: none !important;
+}
+
+.searchSubmit {
+  /* Layout */
+  width: 2rem;
+  min-width: 2rem;
+  height: 3.4rem;
+  padding: 1.1rem 1rem 1rem 1rem;
+  position: relative;
+  left: -1rem;
+  
+  /* Typography */
+  font-family: 'FontAwesome';
+  font-size: 1.1rem;
+  
+  /* Visual */
+  background: var(--template-hover-background);
+  border: none;
+  
+  /* Interactive */
+  cursor: pointer;
+}
+
+/* Menu and Navigation */
+.menuHeader {
+  font-size: 2rem;
+  margin: 1rem 0;
+}
+
+.menuItemsHidden {
+  top: 1.5rem;
+  left: 2rem;
+  padding-right: 1rem;
+  height: auto;
+  display: none;
+}
+.ca_hide{
+  display: none;
+}
+.menuShowing.hideWithMenu,#searchFilter.menuShowing {
+  display: none;
+
+}
+.mainArea.menuShowing {
+  overflow: hidden;
+  height: var(--mainAreaHeight) !important;
+}
+.mainArea.menuHidden {
+  height: unset !important
+}
+#templates_content {
+  margin-bottom:12rem;
+}
+
+.showMenuButton.menuShowing {
+  display: none;
+}
+.closeMenuButton.menuShowing {
+  display: inline-block;
+}
+.showMenuButton.menuHidden {
+  display: inline-block;
+}
+.closeMenuButton.menuHidden {
+  display: none;
+}
+.mobileMenuButton {
+  display: none;
+  margin-top: 2px;
+}
+
+.menuOverlay.menuHidden {
+  display: none;
+}
+.menuOverlay.menuShowing {
+  display: inline-block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: transparent;
+  z-index: 6;
+}
+.menuItems {
+  position: relative;
+  height: auto;
+  align-items: stretch;
+  width: 14rem;
+  z-index: 2;
+  background-color: var(--ca-legacy-background-color);
+}
+.menuItems.menuHidden {
+  display: block;
+}
+.menuItems.menuShowing {
+  padding-top: 3rem;
+  padding-left: 5rem;
+  padding-right: 5rem;
+}
+
+.selectedMenu {
+  color: var(--unraid-66-color);
+  font-weight: bold;
+}
+
+.caMenuDisabled:hover {
+  color: inherit !important;
+}
+.caNonselectMenu:hover {
+  color: inherit !important;
+}
+/* Sidebar Navigation */
+.sidebar{
+  /* Layout */
+  top: 0;
+  right: 0;
+  bottom: 1.6rem;
+  width: 100%;
+  height: 100vh;
+  margin-bottom: 10px;
+  /* Visual */
+ background-color: transparent;
+ display: none;
+ position: fixed;
+ z-index: 1000;
+
+}
+
+.mobileOverlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 1.6rem;
+  width: 100%;
+  height: 200vh;
+  margin-bottom: 10px;
+  background-color: var(--ca-legacy-background-color);
+  z-index: 2;
+
+}
+.mobileOverlay.menuShowing {
+  display: inline-block;
+  opacity: 0.5;
+  background-color: var(--ca-legacy-background-color);
+  filter: grayscale(100%);
+}
+.mobileOverlay.menuHidden {
+  display: none;
+}
+.sidebarClose {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+}
+
+.sidenav {
+  /* Layout */
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 1.6rem;
+  margin-bottom: 1rem;
+  padding-top: 4rem;
+  
+  /* Visual */
+  background-color: var(--sidebar-background);
+  color: var(--sidebar-text);
+  
+  /* Interactive */
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+
+.sidenavHide {
+  width: 0;
+}
+
+.sidenavShow {
+  width: 90%;
+  max-width: 70rem;
+}
+
+/* Utility Classes */
+.ca_multiselect {
+  float: right;
+  cursor: pointer;
+  padding-right: 1rem;
+}
+
+.noClick {
+  cursor: default !important;
+}
+
+/* Icon and Symbol Styles */
+.appDocker,
+.appLanguage,
+.appDriver,
+.appPlugin,
+.appRepository {
+  float: right;
+  font-size: 2rem;
+  opacity: 0.7;
+  margin-left: 1rem;
+}
+
+.appDocker::before {
+  font-family: Unraid;
+  content: '\e90b';
+}
+
+.appLanguage::before {
+  font-family: Unraid;
+  content: '\e987';
+}
+
+.appDriver::before {
+  content: '\f2db';
+  font-family: fontAwesome;
+}
+
+.appPlugin::before {
+  font-family: Unraid;
+  content: '\e986';
+}
+
+/* Menu and Navigation */
+ul.caMenu,
+ul.nonselectMenu {
+  list-style-type: none;
+  margin: 0 0 20px 0;
+  padding: 0;
+  font-size: 1.5rem;
+}
+
+li.caMenuItem {
+  padding: 0 0 5px 0;
+  width: fit-content;
+}
+a.caMenuItem {
+  text-decoration: none;
+  color: inherit;
+}
+
+.caMenuDisabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.caMenuEnabled {
+  cursor: pointer;
+  opacity: 1;
+}
+
+.ca_NoAppsFound,
+.ca_NoDockerAppsFound {
+  font-size: 3rem;
+  margin: auto;
+  text-align: center;
+}
+
+/* Base link styles */
+.additionalRequirements {
+  margin-left: 2rem;
+}
+
+.additionalRequirementsHeader {
+  font-size: 1.5rem;
+  font-weight: bold;
+}
+
+.appIconsPopUp {
+  font-size: 2rem !important;
+  cursor: pointer;
+  padding-left: .5rem;
+  padding-right: .5rem;
+  color: default;
+  display: inline-block;
+  margin-right: 5rem;
+}
+
+td.appIconsPopUp {
+  white-space: normal;
+  height: unset;
+}
+
+.appIconsPopUp:hover {
+  text-decoration: none;
+}
+
+a.appIconsPopUp {
+  text-decoration: none;
+  color: inherit;
+}
+
+.appRepository::before {
+  font-family: 'fontAwesome';
+  content: '\f2be';
+}
+
+.back_to_top_hide {
+  z-index: 0;
+}
+
+.betaPopupBackground,
+.upgradePopupBackground,
+.installedPopup {
+  clip-path: polygon(0 0,100% 0, 100% 100%);
+  background-color: var(--unraid-66-color);
+  top: var(--beta-popup-offset);
+  height: 9rem;
+  width: 9rem;
+  position: absolute;
+  right: 0;
+}
+.installedPopup {
+  background-color: var(--ca-purple-color);
+}
+.betaPopupBackground,
+.upgradePopupBackground {
+  background-color: var(--unraid-66-color);
+}
+.betaPopupText,
+.upgradePopupText,
+.installedPopupText {
+  position: absolute;
+  transform: rotate(45deg);
+  -webkit-transform: rotate(45deg);
+  -moz-transform: rotate(45deg);
+  -o-transform: rotate(45deg);
+  color: var(--ca-named-white);
+  font-size: 5rem;
+  top: 2.25rem;
+  right: -1rem;
+  width: 100%;
+  overflow: hidden;
+  height: 2.5rem;
+}
+
+.caChangeLog {
+  cursor: pointer;
+}
+
+.caChart {
+  height: 1px;
+  width: 3px;
+  border: none;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ca_author {
+  font-size: 1rem;
+  margin-left: 0.75rem;
+  margin-top: 0.75rem;
+  max-width: 22rem;
+}
+
+a.ca_author {
+  text-decoration: none;
+  color: inherit;
+}
+
+a.ca_categories {
+  text-decoration: none;
+  color: inherit;
+}
+
+.credits {
+  margin-left: 10%;
+  margin-right: 10%;
+}
+
+.ca_credit {
+  padding: .5rem 0 1rem 0;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-style: italic;
+}
+
+.ca_creditheader {
+  font-size: 2rem;
+  padding-top: 1rem;
+}
+
+.ca_discord::before {
+  content: "\e988";
+  font-family: Unraid;
+}
+
+.ca_discord_popup::before {
+  content: "\e988";
+  font-family: Unraid;
+  font-size: 2.2rem;
+  vertical-align: middle;
+}
+
+img.ca_displayIcon {
+  height: 8rem;
+  width: 8rem;
+}
+
+.ca_fa-additional::before {
+  content: "\f055";
+  font-family: fontAwesome;
+}
+
+.ca_fa-asterisk::before {
+  content: "\f069";
+  font-family: fontAwesome;
+}
+
+.ca_fa-checkmark {
+  color: var(--ca-green-color);
+}
+
+.ca_fa-checkmark::before {
+  content: "\f00c";
+  font-family: fontAwesome;
+}
+
+.ca_fa-comment::before {
+  content: "\f075";
+  font-family: fontAwesome;
+}
+
+.ca_fa-delete {
+  color: var(--ca-red-color);
+}
+
+.ca_fa-delete::before {
+  content: "\f00d";
+  font-family: fontAwesome;
+}
+
+a.ca_fa-delete {
+  text-decoration: none;
+  margin-left: 1rem;
+  font-size: 2rem;
+  margin-top: -0.25rem;
+  cursor: pointer;
+  float: right;
+}
+
+.ca_fa-docker::before {
+  font-family: Unraid;
+  content: '\e90b';
+}
+
+.ca_fa-edit::before {
+  content: "\f044";
+  font-family: fontAwesome;
+}
+
+.ca_fa-film::before {
+  content: "\f04b";
+  font-family: fontAwesome;
+}
+
+.ca_fa-globe::before {
+  content: "\f0ac";
+  font-family: fontAwesome;
+}
+
+.ca_fa-info::before {
+  content: "\f05a";
+  font-family: fontAwesome;
+}
+
+.ca_fa-install::before {
+  content: "\f019";
+  font-family: fontAwesome;
+}
+
+.ca_fa-money::before {
+  content: "\f0d6";
+  font-family: fontAwesome;
+}
+
+.ca_fa-pluginSettings::before {
+  content: "\f013";
+  font-family: fontAwesome;
+}
+
+.ca_fa-project::before {
+  content: "\e953";
+  font-family: Unraid;
+}
+
+.ca_fa-readme::before {
+  content: "\f02d";
+  font-family: fontAwesome;
+}
+
+.ca_fa-support::before {
+  content: "\f059";
+  font-family: fontAwesome;
+}
+
+.ca_fa-switchto::before {
+  content: "\e982";
+  font-family: Unraid;
+}
+
+.ca_fa-template::before {
+  content: "\f08e";
+  font-family: fontAwesome;
+}
+
+.ca_fa-uninstall::before {
+  content: "\e92f";
+  font-family: Unraid;
+}
+
+.ca_fa-update::before {
+  content: "\f0ed";
+  font-family: fontAwesome;
+}
+
+.ca_facebook::before {
+  content: "\f09a";
+  font-family: fontAwesome;
+}
+
+.ca_forum::before {
+  content: "\f1cd";
+  font-family: fontAwesome;
+}
+
+.ca_icon {
+  width: 6.4rem;
+  height: 6.4rem;
+}
+
+.ca_iconArea {
+  width: 100%;
+  height: 6.4rem;
+  margin-top: -2rem;
+  margin-left: 1rem;
+}
+
+ul.caMenu {
+  list-style-type: none;
+  margin: 0px 0px 20px 0px;
+  padding: 0;
+  font-size: 1.5rem;
+}
+
+.ca_non_favouriteRepo {
+  font-size: 2rem;
+  cursor: pointer;
+  margin-left: 2.5rem !important;
+  cursor: pointer;
+  padding: 0.3rem 0.5rem 0.3rem 0.3rem;
+}
+
+.ca_non_favouriteRepo::before {
+  content: "\f2be";
+  font-family: fontAwesome;
+}
+
+.ca_popupIconArea {
+  height: 15.5rem;
+  top: 1rem;
+  position: relative;}
+
+.ca_profile::before {
+  content: "\f2bb";
+  font-family: fontAwesome;
+}
+
+.ca_readmore {
+  color: var(--unraid-66-color);
+  font-size: 1.5rem !important;
+  cursor: pointer;
+  padding-left: .5rem;
+  padding-right: .5rem;
+  padding-top: 1rem;
+  display: inline-block;
+  margin-bottom: 2rem;
+  font-family: unset;
+}
+
+.ca_readmore::before {
+  font-family: fontAwesome;
+}
+
+.ca_readmore:hover {
+  text-decoration: none;
+}
+
+.ca_reddit::before {
+  content: "\f281";
+  font-family: fontAwesome;
+}
+
+.ca_repoPopup {
+  display: inline-block;
+  text-decoration: none !important;
+  cursor: pointer;
+  color: inherit;
+}
+
+.ca_repoSearch {
+  font-size: 2rem;
+  cursor: pointer;
+  padding: 0.3rem 0.5rem 0.3rem 0.5rem;
+}
+
+.ca_repoSearch::after {
+  content: "\f002";
+  font-family: fontAwesome;
+}
+
+.ca_serverWarning {
+  color: var(--ca-yellow-color);
+}
+
+#alternateView table {
+  background-color: var(--sidebar-background);
+}
+
+.ca_stat {
+  color: coral;
+  font-size: 1.5rem;
+  line-height: 1.7rem;
+}
+
+.ca_table {
+  padding: .5rem 2rem .5rem 0;
+  font-size: 1.5rem;}
+
+.ca_template {
+  color: var(--ca-dark-blue-color);
+  border-radius: 0px 0px 2rem 2rem;
+  display: inline-block;
+  text-align: left;
+  overflow: auto;
+  height: 27rem;
+  width: 36rem;
+  padding-left: .5rem;
+  padding-right: .5rem;
+  background-color: var(--ca-light-bg-color);
+}
+
+.ca_templatesDisplay {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.ca_twitter::before {
+  content: "\f099";
+  font-family: fontAwesome;
+}
+
+.ca_webpage::before {
+  content: "\f0ac";
+  font-family: fontAwesome;
+}
+
+.changelogMessage {
+  font-size: 1rem;
+  line-height: 1rem;
+  margin-top: 1rem;
+}
+
+#Category {
+  margin: auto 2rem auto 2rem;
+  display: inline-block;
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: bold;
+}
+
+.changelogTitle {
+  font-size: 2rem;
+  line-height: 2rem;
+  margin-top: 2rem;
+  font-weight: normal;
+}
+
+.changelog {
+  font-size: 1.2rem;
+  line-height: 1.4rem;
+  margin-top: 1.5rem;
+}
+
+.chartMenu {
+  padding-left: 2rem;
+  cursor: pointer;
+}
+
+
+.chartMenu.selectedMenu {
+  color: var(--unraid-66-color);
+  font-weight: bold;
+}
+
+.charts {
+  font-size: 1.5rem;
+}
+
+.chartTitle {
+  margin-top: 1.5rem;
+  font-size: 2.5rem;
+}
+
+.checkForUpdates {
+  width: 100%;
+  display: none;
+  padding-bottom: 20px;
+}
+
+ul.context {
+  list-style-type: none;
+  padding: 0;
+  margin: 0;
+}
+
+a.context {
+  text-decoration: none;
+  color: currentColor;
+  margin: 5px;
+}
+
+li.context {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+}
+
+.alternateViewClose {
+  position: fixed;
+}
+.Theme--sidebar .alternateViewClose {
+  left: 8.5rem;
+}
+
+#alternateView {
+  /* Layout */
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 1.6rem;
+  margin-bottom: 10px;
+  padding-top: 15rem;
+  width:100%;
+  z-index:10000;
+  
+  /* Visual */
+  background-color: var(--sidebar-background);
+  color: var(--sidebar-text);
+  opacity: 0.9;
+  display:none;
+
+  
+  /* Interactive */
+  overflow-x: scroll;
+  overflow-y: scroll;
+}
+.Theme--azure #alternateView {
+  opacity: 0.95;
+}
+
+li.debugging {
+  cursor: pointer;
+}
+
+.dim {
+  opacity: 0.5;
+  filter: grayscale(100%);
+}
+
+i.displayIcon {
+  font-size: 5.5rem;
+  color: var(--ca-grey-color);
+  padding-top: 0.25rem;
+}
+
+img.licence {
+  max-height: 2rem;
+  max-width: 10rem;
+}
+
+img.displayIcon {
+  height: 6.4rem;
+  width: 6.4rem;
+  border-radius: 1rem 1rem 1rem 1rem;
+}
+
+#cookieWarning {
+  display: none;
+}
+
+.docker::after {
+  font-family: Unraid;
+  content: '\e90b';
+  font-size: 2.5rem;
+}
+
+.dockerCardBackground {
+  height: 18.5rem;
+  cursor: default !important;
+}
+
+.dockerHubStar {
+  font-size: 1rem;
+}
+
+.dockerHubStar::before {
+  content: "\e95a";
+  font-family: Unraid;
+}
+
+.dockerSearch,
+.templateSearch {
+  display: inline-block;
+  cursor: pointer;
+  color: var(--unraid-66-color);
+  margin-bottom: 1rem;
+}
+
+.donateArea {
+  margin-top: 2rem;
+}
+
+.donateText {
+  margin-top: 2rem;
+}
+
+.enabledIcon,
+.homeMore
+{
+  cursor: pointer;
+  color: var(--unraid-66-color) !important;
+}
+
+.fav {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--ca-overlay-color) 100%
+  ),
+  linear-gradient(
+    to right,
+    color-mix(in srgb, var(--ca-dark-orange-color) 85%, white) 0%,
+    var(--ca-dark-orange-color) 50%,
+    color-mix(in srgb, var(--ca-dark-orange-color) 85%, white) 100%
+  ) !important;
+  background-position: 0 0 !important;
+  background-size: 100% 100% !important;
+}
+
+.nonfav {
+  background-color: var(--support-popup-background);
+}
+
+.favCardBackground {
+  float: right;
+  color: var(--ca-light-grey-color);
+  padding-top: .25rem;
+  margin-left: 1rem;
+}
+
+.favCardBackground::before {
+  content: "\f004";
+  font-family: fontAwesome;
+}
+
+.favCardBackgroundShow {
+  display: inline-block;
+}
+
+.favCardBackgroundHide {
+  display: none;
+}
+
+.featuredIncompatible {
+  color: var(--unraid-66-color);
+}
+
+.homespotlightIconArea {
+  display: inline-block;
+  position: relative;
+  top: -25rem;
+  left: 24rem;
+  cursor: pointer;
+}
+
+.initDockerSearch {
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 1.5rem;
+}
+
+.initDockerSearch:hover,
+#searchButton:hover,
+.caMenuItem:hover,
+.appIconsPopUp:hover,
+a.ca_repoPopup:hover,
+a.popUpLink:hover,
+.chartMenu:hover,
+li.context:hover,
+.pageNumber:hover,
+.sortIcons:hover  {
+  color: var(--unraid-66-color);
+}
+
+a.initDockerSearch {
+  cursor: pointer;
+  text-decoration: none;
+  color: unset;
+}
+
+input[type=checkbox] {
+  width: 2rem;
+  height: 2rem;
+  margin-left: 0rem;
+}
+
+input[type=button] {
+  background: none;
+  font-size: 1.5rem;
+}
+
+input:hover[type=button] {
+  color: var(--unraid-66-color) !important;
+  background: none !important;
+  background-color: none !important;
+}
+
+input:hover[type=button][disabled] {
+  background: none !important;
+  color: currentColor !important;
+  background-color: none !important;
+}
+
+input[type=button][disabled] {
+  background: none !important;
+  background-color: none !important;
+}
+
+.modComment {
+  padding: 2rem;
+  border: 1px solid;
+  border-color: var(--mod-comment-border);
+}
+
+.moderatorCommentHeader {
+  font-size: 2rem;
+  font-weight: normal;
+}
+
+.moderatorCommentHeader:before {
+  content: "\e97d";
+  font-family: Unraid;
+  color: var(--mod-comment-border);
+}
+
+.moderatorComment {
+  font-size: 1.2rem;
+  font-style: italic;
+  line-height: 1.5rem;
+}
+
+.ca_creditTitle {
+  font-size: 5rem;
+}
+.ca_creditLogo {
+  margin-top: 2rem;
+}
+
+.multi_installDiv {
+  width: 100%;
+  display: none;
+  padding-bottom: 20px;
+  position: fixed;
+  bottom: 0;
+  background-color: var(--ca-legacy-background-color);
+}
+
+.notice.shift {
+  margin-top: 0px;
+}
+
+.officialCardBackground,
+.LTOfficialCardBackground,
+.spotlightCardBackground,
+.warningCardBackground,
+.betaCardBackground,
+.greenCardBackground,
+.installedCardBackground {
+  clip-path: polygon(0 0,100% 0, 100% 100%);
+  top: 0px;
+  height: 9rem;
+  width: 9rem;
+  position: relative;
+  display: inline-block;
+  left: -10rem;
+  margin-right: -9rem;
+}
+.installedCardBackground {
+  background-color: var(--ca-purple-color);
+}
+.LTOfficialCardBackground {
+  background-color: var(--ca-orange-color);
+}
+.officialCardBackground,
+.spotlightCardBackground {
+  background-color: var(--ca-dark-purple-color);
+}
+.warningCardBackground {
+  background-color: var(--ca-dark-red-color);
+}
+.betaCardBackground {
+  background-color: var(--unraid-66-color);
+}
+.greenCardBackground {
+  background-color: var(--ca-dark-green-color);
+}
+
+.installedCardText {
+  position: absolute;
+  transform: rotate(45deg);
+  -webkit-transform: rotate(45deg);
+  -moz-transform: rotate(45deg);
+  -o-transform: rotate(45deg);
+  color: var(--ca-named-white);
+  font-size: 1.1rem;
+  position: absolute;
+  top: 2rem;
+  right: 0rem;
+  width: 6rem;
+  overflow: hidden;
+  height: 2.5rem;
+  display: inline;
+}
+
+.officialPopupText,
+.LTOfficialPopupText {
+  position: absolute;
+  transform: rotate(45deg);
+  -webkit-transform: rotate(45deg);
+  -moz-transform: rotate(45deg);
+  -o-transform: rotate(45deg);
+  color: var(--ca-named-white);
+  font-size: 2rem;
+  position: absolute;
+  top: 2.25rem;
+  right: -1rem;
+  width: 100%;
+  overflow: hidden;
+  height: 2.5rem;
+}
+
+.pageDots::after {
+  content: "...";
+}
+
+.pageDots {
+  color: var(--ca-named-grey);
+  cursor: default;
+}
+
+.pageLeft::after {
+  content: "\f137";
+  font-family: fontAwesome;
+}
+
+.pageNavigation {
+  margin-bottom: 3rem;
+}
+
+.pageNavNoClick {
+  cursor: default !important;
+  opacity: 0.3;
+}
+
+.pageNavNoClick:hover {
+  color: var(--sidebar-text) !important;
+  opacity: 0.3;
+}
+
+.pageNumber {
+  margin-left: 1rem;
+  margin-right: 1rem;
+  cursor: pointer;
+  text-decoration: none !important;
+}
+
+.pageRight::after {
+  content: "\f138";
+  font-family: fontAwesome;
+}
+
+.pageSelected {
+  cursor: default;
+  color: var(--unraid-66-color);
+}
+
+.pinnedCard {
+  float: right;
+  color: var(--ca-teal-color);
+  font-size: 1.75rem;
+}
+
+.pinnedCard::before {
+  content: "\f08d";
+  font-family: fontAwesome;
+}
+
+.plugin::after {
+  font-family: Unraid;
+  content: '\e986';
+  font-size: 2.5rem;
+}
+
+.popupAuthor {
+  font-size: 1.7rem;
+  line-height: 2rem;
+  margin-bottom: 0.5rem;
+  margin-top: 0.5rem;
+  display: inline-block;
+}
+
+.popupAuthorMain {
+  font-size: 1.7rem;
+  line-height: 2rem;
+  margin-bottom: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.popupAuthorIcon {
+  display: inline-block;
+  float: right;
+}
+
+img.popupAuthorIcon {
+  height: 7.2rem;
+  width: 7.2rem;
+  border-radius: 1rem 1rem 1rem 1rem;
+}
+
+.popupAuthorTitle {
+  font-size: 2.5rem;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+}
+
+.popupCloseArea {
+    position: fixed;
+    margin-left: 10px;
+    margin-top: -2rem;
+    padding-top: 2rem;
+    padding-bottom: 1rem;
+    width: 100%;
+    background-color: var(--sidebar-background);
+    z-index: 5;
+}
+
+.popupDescription {
+  font-size: 1.5rem;
+  line-height: 1.7rem !important;
+  margin-top: 1.5rem;
+  margin-left: 1rem;
+  margin-right: 1rem;
+  margin-bottom: 0px;
+}
+
+.popupIcon {
+  display: inline-block;
+}
+
+i.popupIcon {
+  color: var(--ca-grey-color);
+  font-size: 10rem;
+  padding-left: 1rem;
+  padding-top: 2.2rem;
+}
+
+img.popupIcon {
+  width: 10rem;
+  height: 10rem;
+  padding: 0.3rem;
+  margin-top: 2.2rem;
+  border-radius: 1rem 1rem 1rem 1rem;
+}
+
+.popupInfo {
+  position: absolute;
+  top: 3rem;
+  left: 15rem;
+  right: 0;
+}
+
+.popupInfoLeft {
+  margin-right: 10px;
+  margin-left: 10px;
+  overflow: hidden;
+}
+
+.popupInfoSection {
+  line-height: 2rem;
+  font-size: 1.5rem;
+}
+
+#displaybox {
+  margin-top: 0 !important;
+}
+.popUpLink {
+  cursor: pointer;
+  color: var(--a-color);
+}
+
+a.popUpLink {
+  text-decoration: none;
+}
+
+.popupName {
+  display: block;
+  font-size: 3rem;
+  line-height: 4rem;
+  font-weight: bold;
+  max-height: 4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popupRepoDescription {
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.popupTable td {
+  width: 30%;
+  text-align: left;
+}
+
+.popupTable {
+  font-size: 1.5rem;
+  width: 55rem;
+  margin-top: 0px;
+  margin-left: auto;
+}
+
+.popupTable.contents {
+  display: contents;
+}
+
+.popupTableLeft {
+  vertical-align: top;
+  padding-right: 15px;
+}
+
+.popupTableRight {
+  overflow: hidden;
+  text-wrap: auto;
+}
+
+.popup {
+  margin: 1.5rem;
+  margin-top: -2rem;
+}
+
+.readmore-js-collapsed {
+  -webkit-mask-image: -webkit-gradient(linear, left top, left bottom, from(var(--ca-white-overlay)), to(var(--ca-white-overlay-light)));
+}
+
+.repoDonateText {
+  margin-bottom: 0.5rem;
+}
+
+.repoLinks {
+  margin-top: 3rem;
+  margin-left: 1.5rem;
+}
+
+.repoStats {
+  font-size: 2rem;
+  margin-top: 2rem;
+}
+
+.repoTable {
+  margin-top: 15px;
+  width: 70%;
+  background-color: initial;
+}
+
+.repoLeft {
+  width: 50%;
+}
+
+.repoLinkArea {
+  margin-top: 1.5rem;
+}
+
+.repoRight {
+  text-align: right;
+}
+
+.rightTitle {
+  font-size: 2.5rem;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+}
+
+/* might be coming from magnific popup - leave in place */
+.screen {
+  border: 1px solid;
+  border-radius: 5px 5px 5px 5px;
+  border-color: var(--unraid-66-color);
+  vertical-align: top;
+  min-width: 8rem;
+  max-width: 12rem;
+  height: 8rem;
+  margin: 10px;
+  transition: transform 0.3s ease;
+}
+
+.screen:hover {
+  transform: scale(1.2);
+  transition: transform 0.3s ease;
+  z-index: 10;
+  position: relative;
+}
+
+.screenshot {
+  cursor: pointer;
+}
+
+#displayBox {
+  padding-top: 0;
+}
+.searchAreaHolder {
+  top: var(--search-area-top);
+  position: sticky;
+  z-index: 6;
+}
+.searchArea {
+  padding-left: var(--search-area-left);
+  background-color: var(--ca-legacy-background-color);
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.Theme--width-boxed .searchAreaHolder {
+  max-width: 1920px; 
+  margin: 0 auto;
+}
+.Theme--legacyOS.Theme--sidebar .searchArea {
+  margin-left: -8.5rem;
+}
+.Theme--legacyOS.Theme--nav-top .searchArea {
+  margin: var(--ca_legacySearchMarginTop) auto -10rem auto !important;
+}
+
+#searchFilter {
+  position: relative;
+  display:inline-block;
+}
+
+#searchBox {
+  left: var(--search-area-left);
+  margin-left: 0rem;
+  margin-right: 0;
+  margin-bottom: 1rem;
+  top: -0.6rem;
+  border: none;
+  padding: 0.6rem;
+  background: var(--template-hover-background);
+  padding-right: 0.5rem;
+  width: 300px;
+  font-size: 1.5rem;
+}
+
+.showMenuButton::before {
+  content: '\f101';
+  font-family: fontAwesome;
+  font-size: 2rem;
+}
+.closeMenuButton::before {
+  content: '\f100';
+  font-family: fontAwesome;
+  font-size: 2rem;
+}
+.showMenuButton, .closeMenuButton { 
+  left: 2rem;
+  top: 2rem;
+  display: inline-block;
+  cursor: pointer;
+  margin-right: 1rem;
+}
+.showMenuButton:hover, .closeMenuButton:hover {
+  color: var(--unraid-66-color);
+}
+
+#sortIconArea {
+  padding-bottom: 1rem;
+  display: none;
+}
+
+.sortIcons {
+  font-size: 1.2rem;
+  margin-right: 10px;
+  margin-left: 10px;
+  cursor: pointer;
+  text-decoration: none !important;
+  color: var(--sidebar-text);
+}
+
+.spinnerBackground {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  display: none;
+  background: transparent;
+  z-index: 9999;
+}
+
+.spotlightDate {
+  font-size: 1.5rem;
+  margin-left: -4rem;
+}
+
+.spotlightDateSidebar {
+  margin-left: 0.5rem !important;
+}
+
+.spotlightHome {
+  width: 36rem !important;
+  height: 24rem !important;
+  margin-bottom: 1rem;
+}
+/* might not be needed
+.Theme--legacyOS .caHomeSpotlight {
+  height: 27rem !important;
+}
+*/
+
+.spotlightHeader {
+  font-size: 2rem;
+}
+
+.spotlightIconArea {
+  display: inline-block;
+  float: left;
+  width: 10rem;
+}
+
+.spotlightIcon {
+  height: 15rem;
+  margin-bottom: -2.5rem;
+  margin-left: -4rem;
+  margin-top: -3rem;
+}
+.spotlightIconArea img.spotlightIcon {
+  margin-left: -2rem !important;
+}
+
+.spotlightInfoArea {
+  margin-left: 2rem;
+  padding-left: 10rem;
+  margin-top: 2rem;
+}
+
+.spotlightPopup {
+  display: inline-block;
+  margin-top: 0.75rem;
+}
+
+.spotlightWho {
+  font-style: italic;
+}
+
+.spotlightWhy {
+  font-weight: bold;
+  font-size: 1.6rem;
+  line-height: 1.8rem;
+}
+
+.spotlightMessage {
+  margin-top: 0.8rem;
+  line-height: 1.5rem;
+}
+
+.spotlightMessage a {
+  color: var(--unraid-66-color);
+  text-decoration: none;
+}
+
+ul.subCategory {
+  list-style-type: none;
+  margin-left: 2rem;
+  padding: 0px;
+  cursor: pointer;
+  display: none;
+}
+.navigationSection {
+  position: fixed;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  margin-left: auto;
+  left: 0;
+  text-align: center;
+  font-size: 1.5rem;
+  background-color: var(--ca-legacy-background-color);
+}
+.Theme--fontSize50 .navigationSectionShift {
+  bottom: 6rem;
+}
+.Theme--fontSize56 .navigationSectionShift {
+  bottom: 5rem;
+}
+.Theme--fontSize62 .navigationSectionShift {
+  bottom: 4.5rem;
+}
+.Theme--fontSize68 .navigationSectionShift {
+  bottom: 4rem;
+}
+.Theme--fontSize75 .navigationSectionShift {
+  bottom: 3.5rem;
+}
+.Theme--fontSize80 .navigationSectionShift {
+  bottom: 3rem;
+}
+
+.actionCentre {
+  display: none;
+}
+
+#warningNotAccepted {
+  display: none;
+}
+
+.modifiedCode {
+  margin-bottom: 1rem;
+  animation: cycleRed 1s infinite;
+}
+
+@keyframes cycleRed {
+  0% { color: inherit; }
+  50% { color: var(--ca-red-color); }
+}
 
 /* ==========================================================================
-	4) Third Party Components
-	========================================================================== */
-
-	/* Awesomplete Autocomplete Component.
-
-	   EVERY rule in this block is gated by `body.ca_searchModalOpen
-	   #searchFilter ...` so:
-	     - it only matches when CA's own search modal is open
-	     - it only matches OUR awesomplete instance (the one inside
-	       #searchFilter), never some other plugin's awesomplete
-	       elsewhere on the Unraid page
-	   Previously these were plain `.awesomplete ...` selectors and were
-	   trashing other plugins' awesomplete dropdowns by bleeding our
-	   colors / list styling / pointer-events rules onto them. */
-	body.ca_searchModalOpen #searchFilter .awesomplete {
-		/* Layout */
-		display: inline-block;
-		position: relative;
-		/* Typography: follow theme (search area / body), not fixed red */
-		color: inherit;
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete > input {
-		display: block;
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul {
-		/* Layout */
-		position: absolute;
-		left: 0;
-		z-index: 1;
-		min-width: 100%;
-		box-sizing: border-box;
-		margin: 0.2em 0 0;
-		padding: 0;
-		/* Visual — transparent so the chip area inherits #searchFilter's
-		   `--ca-search-modal-background` (sidebar surface). The previous
-		   white linear-gradient here clashed with the rest of the modal
-		   and made dark-theme text on chips unreadable. Border + shadow
-		   also dropped — the modal container already has its own. */
-		background: transparent;
-		list-style: none;
-		text-shadow: none;
-		font-size: 1.5rem;
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul:empty {
-		display: none;
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete [hidden] {
-		display: none;
-	}
-
-	/* While the Awesomplete dropdown is open, prevent the menu from scrolling (wheel events can
-	otherwise scroll the menu under the dropdown, causing scrollbars/indicators to appear). The
-	body:has() walks the subtree so the awesomplete inside #searchFilter still triggers it. */
-	body.ca_searchModalOpen:has(#searchFilter .awesomplete > ul:not([hidden]):not(:empty)) .menuItems {
-		overflow: hidden !important;
-	}
-
-	/* When Awesomplete is open, block clicks except the dropdown, toolbar SEARCH, and modal ? / X.
-	   `ca_awesomplete_open` is CA's own state class (only set by our code), so this block isn't
-	   bleeding into other plugins' awesomplete — but pair the search-modal gate alongside it for
-	   defense-in-depth: if `ca_awesomplete_open` ever lingers without `ca_searchModalOpen` due to
-	   a future bug, we don't silently disable pointer events on the entire page. */
-	body.ca_searchModalOpen.ca_awesomplete_open * {
-		pointer-events: none;
-	}
-	body.ca_searchModalOpen.ca_awesomplete_open #searchFilter .awesomplete,
-	body.ca_searchModalOpen.ca_awesomplete_open #searchFilter .awesomplete *,
-	body.ca_searchModalOpen.ca_awesomplete_open .searchButton,
-	body.ca_searchModalOpen.ca_awesomplete_open .caSearchModalIconControls,
-	body.ca_searchModalOpen.ca_awesomplete_open .caSearchModalIconControls * {
-		pointer-events: auto;
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete .visually-hidden {
-		position: absolute;
-		clip: rect(0, 0, 0, 0);
-	}
-
-	/* Awesomplete Animations */
-	@supports (transform: scale(0)) {
-		body.ca_searchModalOpen #searchFilter .awesomplete > ul {
-			transition: transform 0.3s cubic-bezier(0.4, 0.2, 0.5, 1.4);
-			transform-origin: 1.43em -0.43em;
-		}
-
-		body.ca_searchModalOpen #searchFilter .awesomplete > ul[hidden],
-		body.ca_searchModalOpen #searchFilter .awesomplete > ul:empty {
-			opacity: 0;
-			transform: scale(0);
-			display: block;
-			transition-timing-function: ease;
-		}
-	}
-
-	/* Awesomplete Dropdown Pointer */
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul:before {
-		content: "";
-		position: absolute;
-		top: -0.43em;
-		left: 1em;
-		width: 0;
-		height: 0;
-		padding: 0.4em;
-		background: var(--ca-named-white);
-		border: inherit;
-		border-right: 0;
-		border-bottom: 0;
-		transform: rotate(45deg);
-	}
-
-	/* Awesomplete List Items */
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul > li {
-		position: relative;
-		padding: 0.2em 0.5em;
-		cursor: pointer;
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul > li:hover {
-		background: var(--ca-hsl-light-blue);
-		color: var(--ca-named-black);
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete > ul > li[aria-selected="true"] {
-		background: var(--ca-hsl-dark-blue);
-		color: var(--ca-named-white);
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete mark {
-		background: var(--ca-hsl-yellow);
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete li:hover mark {
-		background: var(--ca-hsl-light-yellow);
-	}
-
-	body.ca_searchModalOpen #searchFilter .awesomplete li[aria-selected="true"] mark {
-		background: var(--ca-hsl-green);
-		color: inherit;
-	}
-
-	/* Magnific Popup
-	-------------------------------------------------------------------------- */
-	/* Background, opacity, and backdrop-filter come from the unified scrim
-	   visuals block — keep only positioning/sizing/z-index here. */
-	.mfp-bg {
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		z-index: 1042;
-		overflow: hidden;
-		position: fixed;
-	}
-
-	.mfp-wrap {
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		z-index: 1043;
-		position: fixed;
-		outline: none !important;
-		backface-visibility: hidden;
-		-webkit-backface-visibility: hidden;
-	}
-
-	.mfp-container {
-		text-align: center;
-		position: absolute;
-		width: 100%;
-		height: 100%;
-		left: 0;
-		top: 0;
-		padding: 0 8px;
-		box-sizing: border-box;
-	}
-
-	.mfp-container:before {
-		content: '';
-		display: inline-block;
-		height: 100%;
-		vertical-align: middle;
-	}
-
-	.mfp-align-top .mfp-container:before {
-		display: none;
-	}
-
-	.mfp-content {
-		position: relative;
-		display: inline-block;
-		vertical-align: middle;
-		margin: 0 auto;
-		text-align: left;
-		z-index: 1045;
-	}
-
-	.mfp-inline-holder .mfp-content,
-	.mfp-ajax-holder .mfp-content {
-		width: 100%;
-		cursor: auto;
-	}
-
-	.mfp-ajax-cur {
-		cursor: progress;
-	}
-
-	.mfp-zoom-out-cur,
-	.mfp-zoom-out-cur .mfp-image-holder .mfp-close {
-		cursor: -moz-zoom-out;
-		cursor: -webkit-zoom-out;
-		cursor: zoom-out;
-	}
-
-	.mfp-zoom {
-		cursor: pointer;
-		cursor: -webkit-zoom-in;
-		cursor: -moz-zoom-in;
-		cursor: zoom-in;
-	}
-
-	.mfp-auto-cursor .mfp-content {
-		cursor: auto;
-	}
-
-	.mfp-close,
-	.mfp-arrow,
-	.mfp-preloader,
-	.mfp-counter {
-		-webkit-user-select: none;
-		-moz-user-select: none;
-		user-select: none;
-	}
-
-	.mfp-loading.mfp-figure {
-		display: none;
-	}
-
-	.mfp-hide {
-		display: none !important;
-	}
-
-	.mfp-preloader {
-		color: var(--ca-medium-text-color);
-		position: absolute;
-		top: 50%;
-		width: auto;
-		text-align: center;
-		margin-top: -0.8em;
-		left: 8px;
-		right: 8px;
-		z-index: 1044;
-	}
-
-	.mfp-preloader a {
-		color: var(--ca-medium-text-color);
-	}
-
-	.mfp-preloader a:hover {
-		color: var(--ca-named-white);
-	}
-
-	.mfp-s-ready .mfp-preloader {
-		display: none;
-	}
-
-	.mfp-s-error .mfp-content {
-		display: none;
-	}
-
-	button.mfp-close,
-	button.mfp-arrow {
-		overflow: visible;
-		cursor: pointer;
-		background: transparent;
-		border: 0;
-		appearance: none;
-		-webkit-appearance: none;
-		display: block;
-		outline: none;
-		padding: 0;
-		z-index: 1046;
-		box-shadow: none;
-		touch-action: manipulation;
-	}
-
-	button::-moz-focus-inner {
-		padding: 0;
-		border: 0;
-	}
-
-	.mfp-close {
-		cursor: pointer !important;
-		width: fit-content !important;
-		height: 44px;
-		line-height: 44px;
-		position: absolute;
-		right: 0;
-		top: 0;
-		text-decoration: none;
-		text-align: center;
-		opacity: 0.65;
-		padding: 0 0 18px 10px;
-		color: var(--ca-red-error-color);
-		font-style: normal;
-		font-size: 2rem;
-		font-family: Arial, Baskerville, monospace;
-	}
-
-	.mfp-close:active {
-		top: 1px;
-	}
-
-	.mfp-close-btn-in .mfp-close {
-		color: var(--ca-dark-text-color);
-	}
-
-	/* Our custom MFP close button carries .mfp-close (so the lib's
-	   _checkIfClose detection fires + the MagnificPopup library's own
-	   positioning hooks still apply) AND .caButton (so it picks up CA's
-	   pill styling), plus the .caButtonLarge / .caButtonRed utility
-	   modifiers for size + color (defined above near .caButton).
-
-	   This rule keeps only layout + library-default resets — sizing,
-	   color, and hover are now owned by the utility modifiers. Pinning
-	   position:fixed at top/right=1.5rem floats the button in a fixed
-	   spot regardless of which MFP content type (image / iframe) is up
-	   and how far the user has the lightbox. */
-	.mfp-image-holder .mfp-close.caButton,
-	.mfp-iframe-holder .mfp-close.caButton {
-		position: fixed;
-		top: 1.5rem;
-		right: 1.5rem;
-		height: auto;
-		width: auto;
-		font-family: inherit;
-		font-weight: normal;
-		opacity: 1;
-		text-align: center;
-		/* Inverse paint — fill the close chip with the theme's text color
-		   and stamp the × in the theme's background color. Visually it
-		   reads as the close button's silhouette punched out of a solid
-		   chip, no matter which theme is active. !important keeps it
-		   beating the MagnificPopup library's own color rule that paints
-		   `--ca-red-error-color` further down with !important. */
-		background: var(--text-color) !important;
-		color: var(--background-color) !important;
-	}
-	/* Hover — flip the × to Unraid 66 orange. !important required to beat
-	   the resting rule above which also paints `color` with !important
-	   (otherwise the inverse-paint --background-color leaks through on
-	   hover). Selector specificity is 0,4,0, one higher than the resting
-	   rule so the orange wins on the hover state. */
-	.mfp-image-holder .mfp-close.caButton:hover,
-	.mfp-iframe-holder .mfp-close.caButton:hover {
-		color: var(--brand-orange) !important;
-	}
-
-	.mfp-image-holder .mfp-close,
-	.mfp-iframe-holder .mfp-close {
-		color: var(--ca-red-error-color);
-		font-weight: bold;
-		right: -6px;
-		text-align: center;
-		width: 100%;
-	}
-
-	.mfp-counter {
-		position: absolute;
-		top: 0;
-		right: 0;
-		color: var(--ca-medium-text-color);
-		font-size: 12px;
-		line-height: 18px;
-		white-space: nowrap;
-	}
-
-	.mfp-arrow {
-		position: absolute;
-		opacity: 0.65;
-		margin: 0;
-		top: 50%;
-		/* Equal 19px padding on all four sides around the 17×26 caret →
-		   container 55×64. */
-		margin-top: -32px;
-		padding: 0;
-		width: 55px;
-		height: 64px;
-		-webkit-tap-highlight-color: transparent;
-	}
-
-	/* No position shift on :active — the original `margin-top: -54px` rule
-	   visibly nudged the arrow on mousedown, but it also moved the hit-target.
-	   If the user's mouseup landed on the now-empty 1px gap (rather than on
-	   the new arrow position) the click bubbled to .mfp-wrap and the popup
-	   closed instead of advancing. Leaving the arrow stationary fixes that. */
-
-	/* Hover/focus: tint the caret orange. The caret itself is a FA glyph
-	   below, so coloring it is just a `color:` change — no border-*-color
-	   gymnastics like the old CSS-border-triangle approach needed.
-	   !important on background/outline/box-shadow stays defensive against
-	   the inherited <button> focus rendering. */
-	.mfp-arrow:hover,
-	.mfp-arrow:focus {
-		opacity: 1;
-		background: transparent !important;
-		outline: none !important;
-		box-shadow: none !important;
-	}
-	.mfp-arrow:hover:after {
-		color: var(--brand-orange);
-	}
-
-	/* .Theme--sidebar stock at-rest variant:
-	     .Theme--sidebar :is(input[type=…], …, button:where(:not(.unapi *)),
-	                         …, a.button:where(:not(.unapi *)))
-	   paints a default background-color + 1px border on every unscoped
-	   <button> on the sidebar layout (max specificity 0,2,1 from the
-	   input[type=…] / a.button members). AND-stacking `.mfp-arrow`
-	   (0,1,0) with the same :is() group lands at 0,3,1 — wins. Strips
-	   both the painted bg and the border so the MFP gallery arrows
-	   stay flat. */
-	.Theme--sidebar :is(input[type="button"], input[type="reset"], input[type="submit"], button, button[type="button"], a.button).mfp-arrow {
-		background-color: transparent !important;
-		border: none !important;
-	}
-
-	/* Same trick, hover state. The .Theme--sidebar variant
-	     .Theme--sidebar :is(input[type=…], …):hover:where(:not(.unapi *))
-	   paints a hover background-color at specificity 0,2,1. Adding
-	   `.mfp-arrow:hover` to the chain lands at 0,4,1 — wins. */
-	.Theme--sidebar :is(input[type="button"], input[type="reset"], input[type="submit"], button, button[type="button"], a.button).mfp-arrow:hover {
-		background-color: transparent !important;
-	}
-
-	/* Library :before suppressed (it was MFP's drop-shadow triangle). */
-	.mfp-arrow:before {
-		content: none;
-	}
-
-	/* Caret rendered as a FontAwesome glyph centered in the arrow's
-	   55×64 hit-box. Default color is pure black via --ca-black-color;
-	   per-variant content set below picks left- or right-pointing. */
-	.mfp-arrow:after {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-family: fontAwesome;
-		font-size: 8rem;
-		line-height: 1;
-		/* --text-color is theme-tied — dark on light themes, light on
-		   dark themes — so the caret automatically reads against any
-		   theme's backdrop without per-theme overrides. */
-		color: var(--text-color);
-	}
-
-	.mfp-arrow-left {
-		left: 0;
-	}
-	/* On the .Theme--sidebar layout the Unraid OS sidebar (left rail) takes
-	   the first 65px of the viewport, so the left arrow sits behind it
-	   and isn't clickable. Push it past the rail. The .Theme--nav-top
-	   layout doesn't have this rail so left:0 is correct there. */
-	.Theme--sidebar .mfp-arrow-left {
-		left: 65px;
-	}
-
-	.mfp-arrow-left:after {
-		content: "\f0d9"; /* fa-caret-left */
-	}
-
-	.mfp-arrow-right {
-		right: 0;
-	}
-
-	.mfp-arrow-right:after {
-		content: "\f0da"; /* fa-caret-right */
-	}
-
-	.mfp-iframe-holder {
-		padding-top: 40px;
-		padding-bottom: 40px;
-	}
-
-	.mfp-iframe-holder .mfp-content {
-		line-height: 0;
-		width: 100%;
-		max-width: 900px;
-	}
-
-	.mfp-iframe-holder .mfp-close {
-		top: -40px;
-	}
-
-	.mfp-iframe-scaler {
-		width: 100%;
-		height: 0;
-		overflow: hidden;
-		padding-top: 56.25%;
-	}
-
-	.mfp-iframe-scaler iframe {
-		position: absolute;
-		display: block;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		box-shadow: 0 0 8px var(--ca-dark-overlay-color);
-		background: var(--ca-named-black);
-	}
-
-	/* Main image in popup */
-	img.mfp-img {
-		width: auto;
-		max-width: 100%;
-		height: auto;
-		display: block;
-		line-height: 0;
-		box-sizing: border-box;
-		padding: 40px 0 40px;
-		margin: 0 auto;
-	}
-
-	/* The shadow behind the image */
-	.mfp-figure {
-		line-height: 0;
-	}
-
-	.mfp-figure:after {
-		content: '';
-		position: absolute;
-		left: 0;
-		top: 40px;
-		bottom: 40px;
-		display: block;
-		right: 0;
-		width: auto;
-		height: auto;
-		z-index: -1;
-		box-shadow: 0 0 8px var(--ca-dark-overlay-color);
-		background: var(--ca-medium-bg-color);
-	}
-
-	.mfp-figure small {
-		color: var(--ca-light-text-color);
-		display: block;
-		font-size: 12px;
-		line-height: 14px;
-	}
-
-	.mfp-figure figure {
-		margin: 0;
-	}
-
-	.mfp-bottom-bar {
-		margin-top: -36px;
-		position: absolute;
-		top: 100%;
-		left: 0;
-		width: 100%;
-		cursor: auto;
-	}
-
-	.mfp-title {
-		text-align: left;
-		line-height: 18px;
-		color: var(--ca-lighter-text-color);
-		word-wrap: break-word;
-		padding-right: 36px;
-	}
-
-	.mfp-image-holder .mfp-content {
-		max-width: 100%;
-	}
-
-	.mfp-gallery .mfp-image-holder .mfp-figure {
-		cursor: pointer;
-	}
-
-	/* Mobile styles */
-	@media screen and (max-width: 800px) and (orientation: landscape),
-	screen and (max-height: 300px) {
-		.mfp-img-mobile .mfp-image-holder {
-			padding-left: 0;
-			padding-right: 0;
-		}
-
-		.mfp-img-mobile img.mfp-img {
-			padding: 0;
-		}
-
-		.mfp-img-mobile .mfp-figure:after {
-			top: 0;
-			bottom: 0;
-		}
-
-		.mfp-img-mobile .mfp-figure small {
-			display: inline;
-			margin-left: 5px;
-		}
-
-		.mfp-img-mobile .mfp-bottom-bar {
-			background: var(--ca-dark-overlay-color);
-			bottom: 0;
-			margin: 0;
-			top: auto;
-			padding: 3px 5px;
-			position: fixed;
-			box-sizing: border-box;
-		}
-
-		.mfp-img-mobile .mfp-bottom-bar:empty {
-			padding: 0;
-		}
-
-		.mfp-img-mobile .mfp-counter {
-			right: 5px;
-			top: 3px;
-		}
-
-		.mfp-img-mobile .mfp-close {
-			top: 0;
-			right: 0;
-			width: 35px;
-			height: 35px;
-			line-height: 35px;
-			background: var(--ca-dark-overlay-color);
-			position: fixed;
-			text-align: center;
-			padding: 0;
-		}
-	}
-
-	@media all and (max-width: 900px) {
-		.mfp-arrow {
-			-webkit-transform: scale(0.75);
-			transform: scale(0.75);
-		}
-
-		.mfp-arrow-left {
-			-webkit-transform-origin: 0;
-			transform-origin: 0;
-		}
-
-		.mfp-arrow-right {
-			-webkit-transform-origin: 100%;
-			transform-origin: 100%;
-		}
-
-		.mfp-container {
-			padding-left: 6px;
-			padding-right: 6px;
-		}
-	}
-
-	/* Animation styles */
-	/* mfp-bg appears/disappears immediately so it doesn't fade in over an
-	   already-visible .ca_modal_overlay (sidebar etc. open when image clicked).
-	   The popup content (.mfp-content) still uses the fade transition below. */
-	.mfp-fade.mfp-bg {
-		opacity: 0;
-		-webkit-transition: none !important;
-		-moz-transition: none !important;
-		transition: none !important;
-	}
-
-	.mfp-fade.mfp-bg.mfp-ready {
-		opacity: 1;     /* match .ca_modal_overlay — scrim color already has alpha baked in via --ca-scrim-background */
-	}
-
-	.mfp-fade.mfp-bg.mfp-removing {
-		opacity: 0;
-	}
-
-	.mfp-fade.mfp-wrap .mfp-content {
-		opacity: 0;
-		-webkit-transition: all 0.5s ease-out;
-		-moz-transition: all 0.5s ease-out;
-		transition: all 0.5s ease-out;
-	}
-
-	.mfp-fade.mfp-wrap.mfp-ready .mfp-content {
-		opacity: 1;
-	}
-
-	.mfp-fade.mfp-wrap.mfp-removing .mfp-content {
-		opacity: 0;
-	}
-
-	/* Inline autoplaying preview iframe overlaid on a sidebar video tile.
-	   Mounted by caMountInlineVideoPreviews(); JS sets top/left/width/height
-	   to match the poster img it covers. pointer-events:none is the crux —
-	   clicks pass through to the .screenshot span so MFP opens the full-size
-	   popup instead of the embedded player swallowing them as a pause. */
-	.caInlineVideoPreview {
-		position: absolute;
-		z-index: 1;
-		pointer-events: none;
-		border: 1px solid var(--brand-orange);
-		border-radius: 5px;
-		/* JS sizes this to the poster's border-box; keep our own border inside
-		   that box so we don't overhang the tile by 2px. */
-		box-sizing: border-box;
-		transition: transform 0.3s ease;
-	}
-
-	/* Hovering a video tile scales the live preview 2× to match the
-	   screenshot hover (.screen:hover). The poster img is visibility:hidden
-	   once the iframe mounts, so .screen:hover never fires for video tiles —
-	   we scale the iframe instead. z-index on the (position:relative) tile
-	   lifts the enlarged preview above neighbouring tiles. Scale is from the
-	   center, so the var-positioned play icon stays centered. */
-	.screenshot.mfp-iframe:hover {
-		z-index: 10;
-	}
-	.screenshot.mfp-iframe:hover .caInlineVideoPreview {
-		transform: scale(2);
-	}
-
-	/* Video Play Overlay */
-	.videoPlayOverlay::after {
-		content: '\f144'; /* Font Awesome play-circle icon */
-		font-family: fontAwesome;
-		font-weight: 900;
-		position: absolute;
-		/* caMountInlineVideoPreviews() sets --caPlayLeft/--caPlayTop to the
-		   mounted iframe's center so the icon tracks the video box exactly;
-		   falls back to the tile center for tiles with no inline preview. */
-		top: var(--caPlayTop, 50%);
-		left: var(--caPlayLeft, 50%);
-		/* Above .caInlineVideoPreview (z-index:1) so the play affordance stays
-		   visible over a live preview. */
-		z-index: 2;
-		/* --caPlayDX/DY carry the hover edge-clamp shift (set in
-		   caBindMediaHoverShift) so the icon stays centered on the enlarged,
-		   shifted video; default 0 when not hovering. */
-		transform: translate(calc(-50% + var(--caPlayDX, 0px)), calc(-50% + var(--caPlayDY, 0px))) scale(0.75);
-		font-size: 3em;
-		color: rgba(255, 255, 255, 0.9);
-		opacity: 0.5;
-		text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
-		pointer-events: none;
-		transition: all 0.3s ease;
-	}
-
-	.videoPlayOverlay:hover::after {
-		color: var(--brand-orange);
-		opacity: 1;
-		text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
-		transform: translate(calc(-50% + var(--caPlayDX, 0px)), calc(-50% + var(--caPlayDY, 0px))) scale(1.0);
-	}
-
-	.ReadmeSection .inline_help {
-		display: block !important;
-	}
-
-	.ReadmeSection {
-		overflow-wrap: anywhere;
-		word-break: break-word;
-	}
-
-	.ReadmeSection table {
-		background-color: revert !important;
-	}
-
-	.ReadmeSection table {
-		max-width: 100%;
-	}
-
-	.ReadmeSection pre {
-		max-width: 100%;
-		overflow-x: auto;
-	}
-
-	.ReadmeSection table td {
-		white-space: normal;
-	}
-
-	.ReadmeSection img {
-		max-width: 100%;
-		height: auto;
-	}
-
-	.ReadmeSectionLabel {
-		margin-bottom: 1.5rem;
-	}
-
-	.ReadmeSection code {
-		white-space: normal;
-	}
-
-	.ReadmeSection.readmore-js-expanded {
-		height: unset !important;
-	}
-
-	.additionalRequirementsHeader {
-		margin-left: 2rem;
-		margin-top: 1rem;
-	}
-
-	.modComment {
-		margin-top: 1rem;
-	}
+  Third Party Components
+  ========================================================================== */
+
+/* Awesomplete Autocomplete Component */
+.awesomplete {
+  /* Layout */
+  display: inline-block;
+  position: relative;
+  /* Typography */
+  color: var(--ca-named-red);
+}
+
+.awesomplete > input {
+  display: block;
+}
+
+.awesomplete > ul {
+  /* Layout */
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  min-width: 100%;
+  box-sizing: border-box;
+  margin: 0.2em 0 0;
+  padding: 0;
+  /* Visual */
+  background: linear-gradient(to bottom right, var(--ca-named-white), var(--ca-hsl-white));
+  border: 1px solid var(--ca-medium-overlay-color);
+  border-radius: 0.3em;
+  box-shadow: 0.05em 0.2em 0.6em var(--ca-medium-overlay-color);
+  list-style: none;
+  text-shadow: none;
+  font-size: 1.5rem;
+}
+
+.awesomplete > ul:empty {
+  display: none;
+}
+
+.awesomplete [hidden] {
+  display: none;
+}
+
+.awesomplete .visually-hidden {
+  position: absolute;
+  clip: rect(0, 0, 0, 0);
+}
+
+/* Awesomplete Animations */
+@supports (transform: scale(0)) {
+  .awesomplete > ul {
+      transition: transform 0.3s cubic-bezier(0.4, 0.2, 0.5, 1.4);
+      transform-origin: 1.43em -0.43em;
+  }
+  
+  .awesomplete > ul[hidden],
+  .awesomplete > ul:empty {
+      opacity: 0;
+      transform: scale(0);
+      display: block;
+      transition-timing-function: ease;
+  }
+}
+
+/* Awesomplete Dropdown Pointer */
+.awesomplete > ul:before {
+  content: "";
+  position: absolute;
+  top: -0.43em;
+  left: 1em;
+  width: 0;
+  height: 0;
+  padding: 0.4em;
+  background: var(--ca-named-white);
+  border: inherit;
+  border-right: 0;
+  border-bottom: 0;
+  transform: rotate(45deg);
+}
+
+/* Awesomplete List Items */
+.awesomplete > ul > li {
+  position: relative;
+  padding: 0.2em 0.5em;
+  cursor: pointer;
+}
+
+.awesomplete > ul > li:hover {
+  background: var(--ca-hsl-light-blue);
+  color: var(--ca-named-black);
+}
+
+.awesomplete > ul > li[aria-selected="true"] {
+  background: var(--ca-hsl-dark-blue);
+  color: var(--ca-named-white);
+}
+
+.awesomplete mark {
+  background: var(--ca-hsl-yellow);
+}
+
+.awesomplete li:hover mark {
+  background: var(--ca-hsl-light-yellow);
+}
+
+.awesomplete li[aria-selected="true"] mark {
+  background: var(--ca-hsl-green);
+  color: inherit;
+}
+
+/* Magnific Popup
+  -------------------------------------------------------------------------- */
+.mfp-bg {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1042;
+  overflow: hidden;
+  position: fixed;
+  background: var(--ca-dark-bg-color);
+  opacity: 0.8;
+}
+
+.mfp-wrap {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1043;
+  position: fixed;
+  outline: none !important;
+  -webkit-backface-visibility: hidden;
+}
+
+.mfp-container {
+  text-align: center;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.mfp-container:before {
+  content: '';
+  display: inline-block;
+  height: 100%;
+  vertical-align: middle;
+}
+
+.mfp-align-top .mfp-container:before {
+  display: none;
+}
+
+.mfp-content {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 auto;
+  text-align: left;
+  z-index: 1045;
+}
+
+.mfp-inline-holder .mfp-content,
+.mfp-ajax-holder .mfp-content {
+  width: 100%;
+  cursor: auto;
+}
+
+.mfp-ajax-cur {
+  cursor: progress;
+}
+
+.mfp-zoom-out-cur,
+.mfp-zoom-out-cur .mfp-image-holder .mfp-close {
+  cursor: -moz-zoom-out;
+  cursor: -webkit-zoom-out;
+  cursor: zoom-out;
+}
+
+.mfp-zoom {
+  cursor: pointer;
+  cursor: -webkit-zoom-in;
+  cursor: -moz-zoom-in;
+  cursor: zoom-in;
+}
+
+.mfp-auto-cursor .mfp-content {
+  cursor: auto;
+}
+
+.mfp-close,
+.mfp-arrow,
+.mfp-preloader,
+.mfp-counter {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+}
+
+.mfp-loading.mfp-figure {
+  display: none;
+}
+
+.mfp-hide {
+  display: none !important;
+}
+
+.mfp-preloader {
+  color: var(--ca-medium-text-color);
+  position: absolute;
+  top: 50%;
+  width: auto;
+  text-align: center;
+  margin-top: -0.8em;
+  left: 8px;
+  right: 8px;
+  z-index: 1044;
+}
+
+.mfp-preloader a {
+  color: var(--ca-medium-text-color);
+}
+
+.mfp-preloader a:hover {
+  color: var(--ca-named-white);
+}
+
+.mfp-s-ready .mfp-preloader {
+  display: none;
+}
+
+.mfp-s-error .mfp-content {
+  display: none;
+}
+
+button.mfp-close,
+button.mfp-arrow {
+  overflow: visible;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  -webkit-appearance: none;
+  display: block;
+  outline: none;
+  padding: 0;
+  z-index: 1046;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+
+button::-moz-focus-inner {
+  padding: 0;
+  border: 0;
+}
+
+.mfp-close {
+  cursor: pointer !important;
+  width: fit-content !important;
+  height: 44px;
+  line-height: 44px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  text-decoration: none;
+  text-align: center;
+  opacity: 0.65;
+  padding: 0 0 18px 10px;
+  color: var(--ca-red-error-color);
+  font-style: normal;
+  font-size: 2rem;
+  font-family: Arial, Baskerville, monospace;
+}
+
+.mfp-close:hover {
+  color: var(--unraid-66-color) !important;
+}
+
+.mfp-close:active {
+  top: 1px;
+}
+
+.mfp-close-btn-in .mfp-close {
+  color: var(--ca-dark-text-color);
+}
+
+.mfp-image-holder .mfp-close,
+.mfp-iframe-holder .mfp-close {
+  color: var(--ca-red-error-color);
+  font-weight: bold;
+  right: -6px;
+  text-align: center;
+  width: 100%;
+}
+
+.mfp-counter {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--ca-medium-text-color);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.mfp-arrow {
+  position: absolute;
+  opacity: 0.65;
+  margin: 0;
+  top: 50%;
+  margin-top: -55px;
+  padding: 0;
+  width: 90px;
+  height: 110px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mfp-arrow:active {
+  margin-top: -54px;
+}
+
+.mfp-arrow:hover,
+.mfp-arrow:focus {
+  opacity: 1;
+}
+
+.mfp-arrow:before,
+.mfp-arrow:after {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin-top: 35px;
+  margin-left: 35px;
+  border: medium inset transparent;
+}
+
+.mfp-arrow:after {
+  border-top-width: 13px;
+  border-bottom-width: 13px;
+  top: 8px;
+}
+
+.mfp-arrow:before {
+  border-top-width: 21px;
+  border-bottom-width: 21px;
+  opacity: 0.7;
+}
+
+.mfp-arrow-left {
+  left: 0;
+}
+
+.mfp-arrow-left:after {
+  border-right: 17px solid var(--ca-named-white);
+  margin-left: 31px;
+}
+
+.mfp-arrow-left:before {
+  margin-left: 25px;
+  border-right: 27px solid var(--ca-medium-dark-color);
+}
+
+.mfp-arrow-right {
+  right: 0;
+}
+
+.mfp-arrow-right:after {
+  border-left: 17px solid var(--ca-named-white);
+  margin-left: 39px;
+}
+
+.mfp-arrow-right:before {
+  border-left: 27px solid var(--ca-medium-dark-color);
+}
+
+.mfp-iframe-holder {
+  padding-top: 40px;
+  padding-bottom: 40px;
+}
+
+.mfp-iframe-holder .mfp-content {
+  line-height: 0;
+  width: 100%;
+  max-width: 900px;
+}
+
+.mfp-iframe-holder .mfp-close {
+  top: -40px;
+}
+
+.mfp-iframe-scaler {
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  padding-top: 56.25%;
+}
+
+.mfp-iframe-scaler iframe {
+  position: absolute;
+  display: block;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 0 8px var(--ca-dark-overlay-color);
+  background: var(--ca-named-black);
+}
+
+/* Main image in popup */
+img.mfp-img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  line-height: 0;
+  box-sizing: border-box;
+  padding: 40px 0 40px;
+  margin: 0 auto;
+}
+
+/* The shadow behind the image */
+.mfp-figure {
+  line-height: 0;
+}
+
+.mfp-figure:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 40px;
+  bottom: 40px;
+  display: block;
+  right: 0;
+  width: auto;
+  height: auto;
+  z-index: -1;
+  box-shadow: 0 0 8px var(--ca-dark-overlay-color);
+  background: var(--ca-medium-bg-color);
+}
+
+.mfp-figure small {
+  color: var(--ca-light-text-color);
+  display: block;
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.mfp-figure figure {
+  margin: 0;
+}
+
+.mfp-bottom-bar {
+  margin-top: -36px;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  cursor: auto;
+}
+
+.mfp-title {
+  text-align: left;
+  line-height: 18px;
+  color: var(--ca-lighter-text-color);
+  word-wrap: break-word;
+  padding-right: 36px;
+}
+
+.mfp-image-holder .mfp-content {
+  max-width: 100%;
+}
+
+.mfp-gallery .mfp-image-holder .mfp-figure {
+  cursor: pointer;
+}
+
+/* Mobile styles */
+@media screen and (max-width: 800px) and (orientation: landscape),
+      screen and (max-height: 300px) {
+  .mfp-img-mobile .mfp-image-holder {
+      padding-left: 0;
+      padding-right: 0;
+  }
+  
+  .mfp-img-mobile img.mfp-img {
+      padding: 0;
+  }
+  
+  .mfp-img-mobile .mfp-figure:after {
+      top: 0;
+      bottom: 0;
+  }
+  
+  .mfp-img-mobile .mfp-figure small {
+      display: inline;
+      margin-left: 5px;
+  }
+  
+  .mfp-img-mobile .mfp-bottom-bar {
+      background: var(--ca-dark-overlay-color);
+      bottom: 0;
+      margin: 0;
+      top: auto;
+      padding: 3px 5px;
+      position: fixed;
+      box-sizing: border-box;
+  }
+  
+  .mfp-img-mobile .mfp-bottom-bar:empty {
+      padding: 0;
+  }
+  
+  .mfp-img-mobile .mfp-counter {
+      right: 5px;
+      top: 3px;
+  }
+  
+  .mfp-img-mobile .mfp-close {
+      top: 0;
+      right: 0;
+      width: 35px;
+      height: 35px;
+      line-height: 35px;
+      background: var(--ca-dark-overlay-color);
+      position: fixed;
+      text-align: center;
+      padding: 0;
+  }
+}
+
+@media all and (max-width: 900px) {
+  .mfp-arrow {
+      -webkit-transform: scale(0.75);
+      transform: scale(0.75);
+  }
+  
+  .mfp-arrow-left {
+      -webkit-transform-origin: 0;
+      transform-origin: 0;
+  }
+  
+  .mfp-arrow-right {
+      -webkit-transform-origin: 100%;
+      transform-origin: 100%;
+  }
+  
+  .mfp-container {
+      padding-left: 6px;
+      padding-right: 6px;
+  }
+}
+
+/* Animation styles */
+.mfp-fade.mfp-bg {
+  opacity: 0;
+  -webkit-transition: all 0.5s ease-out;
+  -moz-transition: all 0.5s ease-out;
+  transition: all 0.5s ease-out;
+}
+
+.mfp-fade.mfp-bg.mfp-ready {
+  opacity: 0.8;
+}
+
+.mfp-fade.mfp-bg.mfp-removing {
+  opacity: 0;
+}
+
+.mfp-fade.mfp-wrap .mfp-content {
+  opacity: 0;
+  -webkit-transition: all 0.5s ease-out;
+  -moz-transition: all 0.5s ease-out;
+  transition: all 0.5s ease-out;
+}
+
+.mfp-fade.mfp-wrap.mfp-ready .mfp-content {
+  opacity: 1;
+}
+
+.mfp-fade.mfp-wrap.mfp-removing .mfp-content {
+  opacity: 0;
+}
+
+/* Video Play Overlay */
+.videoPlayOverlay::after {
+  content: '\f144'; /* Font Awesome play-circle icon */
+  font-family: 'fontAwesome';
+  font-weight: 900;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.75);
+  font-size: 3em;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  transition: all 0.3s ease;
+}
+
+.videoPlayOverlay:hover::after {
+  color: var(--unraid-66-color);
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%) scale(1.0);
+}

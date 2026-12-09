@@ -2,12 +2,10 @@
 ########################################
 #                                      #
 # Community Applications               #
-# Copyright 2020-2026, Lime Technology #
-# Copyright 2015-2026, Andrew Zawadzki #
+# Copyright 2020-2025, Lime Technology #
+# Copyright 2015-2025, Andrew Zawadzki #
 #                                      #
-# Licensed under GPL-2.0-or-later      #
-# SPDX-License-Identifier:             #
-#   GPL-2.0-or-later                   #
+# Licenced under GPLv2                 #
 #                                      #
 ########################################
 ?>
@@ -21,13 +19,6 @@ $_SERVER['REQUEST_URI'] = "docker/apps";
 @require_once "$docroot/plugins/dynamix/include/Translations.php";
 
 require_once "/usr/local/emhttp/plugins/dynamix/include/Helpers.php";
-require_once "/usr/local/emhttp/plugins/community.applications/include/paths.php";
-require_once "/usr/local/emhttp/plugins/community.applications/include/helpers.php";
-
-/* Docker container update is about to run — drop the getAllInfo cache so
-   whatever's coming next (running state, image id, template path) rebuilds
-   from live state on the next Apps load. */
-caDropInfoCache();
 
 $_GET['updateContainer'] = "true";
 $_GET['mute'] = false;
