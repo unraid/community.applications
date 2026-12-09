@@ -27,7 +27,7 @@ if (!function_exists("tr")) {
    has something sensible to work against.
 
    - $GLOBALS['templates'] uses the same source getGlobals() does:
-     CA_PATHS['community-templates-info'] (i.e. /tmp/community.applications/
+     $GLOBALS['caPaths']['community-templates-info'] (i.e. /tmp/community.applications/
      tempFiles/templates_new.json) read via readJsonFile() so format detection
      (serialize vs JSON) matches production. If the file isn't present (e.g.
      running on a host without CA installed), $GLOBALS['templates'] stays []
@@ -44,7 +44,7 @@ if (!function_exists("tr")) {
      don't crash before they configure it.
 
    Call ca_test_load_fixtures() AFTER your test has required paths.php and
-   helpers.php — those need to be loaded first so CA_PATHS and readJsonFile()
+   helpers.php — those need to be loaded first so $caPaths and readJsonFile()
    exist. */
 function ca_test_load_fixtures(): void {
 	$GLOBALS['action']    = $GLOBALS['action']    ?? "unit_test";
@@ -63,8 +63,8 @@ function ca_test_load_fixtures(): void {
 
 	if (!isset($GLOBALS['templates'])) {
 		$GLOBALS['templates'] = [];
-		if (defined("CA_PATHS") && function_exists("readJsonFile")) {
-			$path = CA_PATHS['community-templates-info'] ?? "";
+		if (function_exists("readJsonFile")) {
+			$path = $GLOBALS['caPaths']['community-templates-info'] ?? "";
 			if ($path !== "" && is_file($path)) {
 				$loaded = readJsonFile($path);
 				if (is_array($loaded)) $GLOBALS['templates'] = $loaded;
