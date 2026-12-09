@@ -1,27 +1,6 @@
 <?php
 class GetContentHelpers {
 	/**
-	 * Clamp the home-screen "max apps" preference to the supported range.
-	 *
-	 * Returns 4 when the value is missing / non-positive (old client or direct
-	 * call), otherwise the integer value unchanged.
-	 *
-	 * @param  int|string  $maxHomeApps
-	 * @return int
-	 */
-	public static function normalizeMaxHomeApps($maxHomeApps) {
-		/* maxHomeApps is the home row capacity sent by the client. A missing or
-		   non-positive value (old client / direct call) falls back to a sane
-		   default; anything 1 or higher is honoured as-is so a narrow row can
-		   legitimately show a single app. */
-		if ((int)$maxHomeApps < 1) {
-			return 4;
-		}
-
-		return (int)$maxHomeApps;
-	}
-
-	/**
 	 * Translate a raw category POST value into a display-context struct.
 	 *
 	 * Handles the special categories (PRIVATE, DEPRECATED, BLACKLIST,
@@ -100,10 +79,9 @@ class GetContentHelpers {
 	 * unlinks search-result caches, and calls postReturn() which echoes JSON.
 	 *
 	 * @param  array<int,array<string,mixed>>  $file         Templates list (by ref for memory).
-	 * @param  int|string                      $maxHomeApps  Per-row cap from POST.
 	 * @return bool True when the response was sent and the caller should bail; false when too few templates to render.
 	 */
-	public static function handleHomeStartupDisplay(array &$file, $maxHomeApps) {
+	public static function handleHomeStartupDisplay(array &$file) {
 
 	 // getConvertedTemplates();  // Only scan for private XMLs when going HOME
 
@@ -112,7 +90,7 @@ class GetContentHelpers {
 		if (count($file) <= 200) {
 			return false;
 		}
-		$GLOBALS['caSettings']['maxPerPage'] = max(10, self::normalizeMaxHomeApps($maxHomeApps));
+		$GLOBALS['caSettings']['maxPerPage'] = 10;
 		/* The non-Featured Home rows live in caHomeSections() (include/helpers.php)
 		   so the left-menu Home submenu in skin.html renders from the same list. */
 		$startupTypes = caHomeSections();
@@ -130,7 +108,6 @@ class GetContentHelpers {
 		}
 
 		$o = ['display' => ""];
-		$maxHomeApps = self::normalizeMaxHomeApps($maxHomeApps);
 		foreach ($startupTypes as $type) {
 			$displayApplications = ['community' => []];
 
@@ -144,9 +121,8 @@ class GetContentHelpers {
 				continue;
 
 			$hasMore = (bool)($type['cat'] ?? false);
-			/* The client reserves space for the narrow Show more card before
-			   reporting this application-card capacity. */
-			$appsToShow = $maxHomeApps;
+			/* Every home section contains up to six apps, independent of width. */
+			$appsToShow = 6;
 
 			for ($i=0;$i<$GLOBALS['caSettings']['maxPerPage'];$i++) {
 				if ( ! isset($appsOfDay[$i])) continue;
@@ -172,7 +148,7 @@ class GetContentHelpers {
 					$showMore = "<div role='button' tabindex='0' class='ca_homeMoreCard homeMore' data-des='{$des}' data-category='{$cat}' data-sortby='{$sby}' data-sortdir='{$sdir}' aria-label='{$label}'><span class='ca_homeMoreArrow' aria-hidden='true'></span><span class='ca_homeMoreTitle'><span>".tr("Show")."</span><span>".tr("More")."</span></span></div>";
 				}
 
-				$o['display'] .= "<div class='ca_homeTemplates home{$type['type']} $homeClass'>".my_display_apps($display,"1",false,false,false,false).$showMore."</div>";
+				$o['display'] .= "<div class='ca_homeTemplates home{$type['type']} $homeClass'><div class='ca_homeApps' tabindex='0'>".my_display_apps($display,"1",false,false,false,false)."</div>".$showMore."</div>";
 				$o['script'] = "$('#templateSortButtons,#sortButtons').hide();";
 
 			} else {

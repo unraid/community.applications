@@ -1528,7 +1528,7 @@ function caMeasureCardDims() {
  */
 /**
  * Inner width of the card grid plus the main-area viewport height, or null when
- * the main area isn't present yet. Shared by getMaxPerPage() and caCardsPerRow()
+ * the main area isn't present yet. Used by getMaxPerPage()
  * so the grid-width lookup (with the home/templates fallbacks) lives in one place.
  *
  * @returns {{gridW:number,viewH:number}|null}
@@ -1558,37 +1558,6 @@ function getMaxPerPage() {
 	   gap, and gives forward/backward scroll extra runway before hitting a
 	   spacer. Minimum 12. */
 	return Math.min(MAX_PER_PAGE, Math.max(DEFAULT, perRow * (rows * 2 + 1)));
-}
-
-/** Measure the Show more margin-box in the same CSS context as a home row. */
-function caMeasureHomeMoreWidth() {
-	var sample = document.getElementById("sampleHomeMore");
-	var host = document.getElementById("templates_content");
-	if (!sample || !host) return 0;
-	var $row = $("<div class='ca_homeTemplates' aria-hidden='true'></div>").css({
-		position: "absolute", visibility: "hidden", pointerEvents: "none", height: 0, overflow: "hidden"
-	}).appendTo(host);
-	try {
-		$row[0].appendChild(sample.content.cloneNode(true));
-		var button = $row.find(".ca_homeMoreCard")[0];
-		var rect = button.getBoundingClientRect();
-		var style = getComputedStyle(button);
-		return rect.width + (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
-	} finally {
-		$row.remove();
-	}
-}
-
-/** Full application cards that fit after reserving the trailing Show more card. */
-function caCardsPerRow() {
-	var grid = caMeasureGrid();
-	if (!grid || grid.gridW <= 0) return 0;
-	var dims = caMeasureCardDims();
-	if (!dims || dims.w <= 0) return 0;
-	var row = $("#templates_content .ca_homeTemplates").first()[0];
-	var width = row ? row.clientWidth : grid.gridW;
-	var available = width - caMeasureHomeMoreWidth();
-	return Math.max(1, Math.floor(available / dims.w));
 }
 
 /**

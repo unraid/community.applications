@@ -1788,7 +1788,7 @@ function getContent(init,category,description,newApp,startupDisplay) {
 	   sticky docker when the user navigates the menu. */
 	caLeaveDockerMode();
 	var initialize;
-	var maxHomeApps = Math.max(1, caCardsPerRow()); // Reserve the measured Show more card and its margins before filling the row.
+	var maxHomeApps = 6;
 	data.maxPerPage = getMaxPerPage();
 
 	enableSearch();
