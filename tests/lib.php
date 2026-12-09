@@ -63,12 +63,11 @@ function ca_test_load_fixtures(): void {
 
 	if (!isset($GLOBALS['templates'])) {
 		$GLOBALS['templates'] = [];
-		if (defined("CA_PATHS") && function_exists("readJsonFile")) {
-			$path = CA_PATHS['community-templates-info'] ?? "";
-			if ($path !== "" && is_file($path)) {
-				$loaded = readJsonFile($path);
-				if (is_array($loaded)) $GLOBALS['templates'] = $loaded;
-			}
+		// Next uses CA_PATHS; keep this contract when promoting into beta/master.
+		$path = defined("CA_PATHS") ? (CA_PATHS['community-templates-info'] ?? "") : "";
+		if ($path !== "" && function_exists("readJsonFile") && is_file($path)) {
+			$loaded = readJsonFile($path);
+			if (is_array($loaded)) $GLOBALS['templates'] = $loaded;
 		}
 	}
 }
