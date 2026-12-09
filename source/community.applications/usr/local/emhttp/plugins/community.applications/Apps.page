@@ -1085,26 +1085,30 @@ function showSortIcons() {
   $("#sortIconArea").show();
 }
 
-// Delay CA's automatic dismissal so repeated completion messages cannot close the next dialog.
+// Delay CA's automatic dismissal without closing a replacement dialog.
 const originalOpenDone = openDone;
-var donePending = false;
+var donePending = null;
 
 openDone = function(data) {
-  if ( donePending ) {
-    return;
+  var dialog = document.getElementById("swaltext");
+  if ( data == "_DONE_" && dialog && donePending === dialog ) {
+    return true;
   }
-
-  donePending = true;
-  if ( !ca_done_override ) {
-    donePending = false;
+  if ( data != "_DONE_" || !ca_done_override || !dialog ) {
     return originalOpenDone(data);
   }
+
+  donePending = dialog;
   ca_done_override = false;
   var ret = originalOpenDone(data);
   $("button.confirm").hide();
   setTimeout(function() {
-    $("button.confirm").trigger("click");
-    donePending = false;
+    if ( document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible") ) {
+      $("button.confirm").trigger("click");
+    }
+    if ( donePending === dialog ) {
+      donePending = null;
+    }
   },3000);
   return ret;
 };
