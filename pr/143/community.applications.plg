@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.11.19-pr143-2491ecb">
-<!ENTITY md5       "a54ecc80f8549edcbcc72f29bcd35fd0">
+<!ENTITY version   "2026.12.09-pr143-508d486">
+<!ENTITY md5       "3951b9c7054e6491bb07c4271399e5de">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -13,8 +13,8 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
-###2026.07.21
-- Added: Support for alternative Cloudflare CDN
+###2026.11.22
+- Changed: Raised the PHP memory limit to 512M to prevent out of memory errors
 
 ###2026.07.14
 - Changed: Republished the previous 2026.05.15gh release to roll back the 2026.07.11 Community Applications update while reported issues are addressed
@@ -2488,7 +2488,7 @@ if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/c
 The 'source' file.
 -->
 <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/143/community.applications-2026.11.19-pr143-2491ecb-x86_64-1.txz</URL>
+<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/143/community.applications-2026.12.09-pr143-508d486-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>
 </FILE>
 
