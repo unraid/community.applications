@@ -356,6 +356,8 @@ body.ca_searchModalOpen :is(#sortByButton, .dockerSearch, .templateSearch, .ca_d
 }
 
 .mainArea {
+	/* Keep card capacity stable when loaded content needs a vertical scrollbar. */
+	scrollbar-gutter: stable;
 	right: 0rem;
 	display: block;
 	overflow-x: hidden;
@@ -397,7 +399,7 @@ body,
 	height: 24rem;
 	width: 36rem;
 	padding: 1.25rem 0.625rem 1.25rem 1.25rem;
-	margin: 0.5rem 2rem 2rem 0.5rem;
+	margin: 0.5rem 0.5rem 2rem 0.5rem;
 	font-size: 1.2rem;
 	position: relative; /* anchor for the corner-ribbon flag */
 	flex-shrink: 0;     /* keep fixed width inside flex containers (home strip, templatesDisplay) */
@@ -418,8 +420,10 @@ body,
 	contain-intrinsic-size: auto 36rem 24rem;
 }
 
-.ca_holder:hover {
-	background-color: var(--template-hover-background);
+.ca_holder:hover,
+.ca_homeTemplates .ca_homeMoreCard:hover,
+.ca_homeTemplates .ca_homeMoreCard:focus-visible {
+	background: var(--template-hover-background);
 	/* No x/y offset + a small positive spread → an even glow on all four
 	   edges (the old 5px 5px offset only lit the right and bottom). */
 	box-shadow: 0 0 12px 2px var(--ca-shadow-color);
@@ -437,9 +441,8 @@ body,
 	overflow-x: auto;
 	overflow-y: hidden;
 }
-/* Home rows pack in as many normal, fixed-width cards as the viewport can
-   hold. Never stretch them to consume leftover space: the narrow trailing
-   Show More card uses that remainder and remains horizontally scrollable. */
+/* Home rows use fixed-width cards. The client reserves the trailing Show more
+   card's margin-box before calculating how many application cards fit. */
 .ca_homeTemplates > .ca_holder {
 	flex: 0 0 36rem;
 	min-width: 36rem;
@@ -456,17 +459,20 @@ body,
 
 /* Home page SHOW MORE is deliberately a partial card. It follows every full
    app that fits the row instead of replacing or obscuring the final app. */
-.ca_homeMoreCard {
+.ca_homeTemplates .ca_homeMoreCard {
+	position: relative;
 	flex: 0 0 8rem;
 	width: 8rem;
 	min-width: 8rem;
-	height: 26.5rem;
+	box-sizing: border-box;
+	height: calc(26.5rem + 2px);
 	margin: 0.5rem 2rem 2rem 0.5rem;
 	padding: 1rem;
 	border: 1px solid var(--border-color);
 	border-radius: 1rem;
 	background: var(--mild-background-color);
 	color: var(--text-color);
+	letter-spacing: normal;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -474,12 +480,9 @@ body,
 	gap: 1rem;
 	cursor: pointer;
 }
-.ca_homeMoreCard:hover,
-.ca_homeMoreCard:focus-visible {
-	background-color: var(--template-hover-background);
-	border-color: var(--brand-orange);
-	box-shadow: 0 0 12px 2px var(--ca-shadow-color);
-	outline: none;
+.ca_homeTemplates .ca_homeMoreCard:focus-visible {
+	outline: 2px solid var(--brand-orange);
+	outline-offset: 2px;
 }
 .ca_homeMoreArrow::before {
 	content: "\f054";
@@ -498,76 +501,112 @@ body,
 	white-space: normal;
 }
 
+/* Compact section index: labels remain available on hover and focus. */
 #caAlphaBar {
 	position: fixed;
-	right: 3rem;
+	left: 16rem;
+	right: auto;
 	top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--ca-theme-top-offset) + 1rem);
 	bottom: 6rem;
+	width: 4rem;
 	z-index: 5;
 	display: flex;
 	flex-direction: column;
-	align-items: center;
+	align-items: stretch;
 	justify-content: center;
-	font-size: 1.6rem;
-	line-height: 1;
+	gap: 10px;
 	user-select: none;
 	-webkit-user-select: none;
-}
-#caAlphaBar.caAlphaWide {
-	font-size: 1.1rem;
-	align-items: flex-end;
-}
-#caAlphaBar.caAlphaWide .caAlphaLetter {
-	white-space: nowrap;
-}
-.caAlphaYear {
-	font-size: 1.5rem;
-	font-weight: 700;
-}
-#caAlphaHover.caAlphaWide {
-	font-size: 2.8rem;
-}
-#caAlphaFlash.caAlphaWide {
-	font-size: 3.6rem;
-}
-.caAlphaLetter {
 	cursor: pointer;
-	padding: 0 0.3rem;
-	border-radius: 0.2rem;
 }
-.caAlphaLetter:hover {
-	color: var(--brand-orange);
+#caAlphaBar .caAlphaLetter {
+	appearance: none;
+	box-sizing: border-box;
+	flex: 0 0 3px;
+	height: 3px;
+	min-height: 3px;
+	min-width: 0; /* Override the host button minimum so ticks stay inside the rail. */
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 3px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--ca-white-color);
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
 }
-.caAlphaActive {
-	color: var(--brand-orange);
-	font-weight: bold;
-	cursor: default;
+#caAlphaBar .caAlphaLetter::before {
+	content: "";
+	width: 12px;
+	height: 3px;
+	background: currentColor;
+	opacity: .4;
+	transition: width 120ms ease, opacity 120ms ease;
 }
-#caAlphaHover {
-	position: fixed;
-	z-index: 6;
-	display: none;
-	font-size: 5rem;
-	line-height: 1;
-	font-weight: 700;
-	color: var(--brand-orange);
-	text-shadow: 0 2px 12px var(--ca-shadow-color);
-	pointer-events: none;
-	user-select: none;
-	-webkit-user-select: none;
+#caAlphaBar .caAlphaNear::before {
+	width: 16px;
+	opacity: .55;
 }
+#caAlphaBar .caAlphaAdjacent::before {
+	width: 22px;
+	opacity: .7;
+}
+#caAlphaBar .caAlphaActive::before {
+	width: 26px;
+	opacity: 1;
+}
+#caAlphaBar .caAlphaLetter:hover::before,
+#caAlphaBar .caAlphaLetter:focus-visible::before {
+	width: 30px;
+	opacity: 1;
+}
+/* Pointer position temporarily owns the wave, independently of the current section. */
+#caAlphaBar.caAlphaTracking .caAlphaLetter::before {
+	width: 12px;
+	opacity: .4;
+}
+#caAlphaBar.caAlphaTracking .caAlphaWaveNear::before {
+	width: 16px;
+	opacity: .55;
+}
+#caAlphaBar.caAlphaTracking .caAlphaWaveAdjacent::before {
+	width: 22px;
+	opacity: .7;
+}
+#caAlphaBar.caAlphaTracking .caAlphaWaveCenter::before {
+	width: 30px;
+	opacity: 1;
+}
+#caAlphaBar .caAlphaLetter:focus-visible {
+	outline: 2px solid var(--brand-orange);
+	outline-offset: 2px;
+}
+#caAlphaHover,
 #caAlphaFlash {
 	position: fixed;
 	z-index: 6;
 	display: none;
-	font-size: 10rem;
-	line-height: 1;
-	font-weight: 700;
-	color: var(--brand-orange);
-	text-shadow: 0 2px 12px var(--ca-shadow-color);
+	padding: .7rem 1rem;
+	border: 1px solid var(--ca-grey-color);
+	border-radius: .6rem;
+	background: var(--mild-background-color);
+	color: var(--ca-white-color);
+	font-size: 1.6rem;
+	line-height: 1.3;
+	font-weight: 600;
+	white-space: nowrap;
 	pointer-events: none;
 	user-select: none;
 	-webkit-user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	#caAlphaBar .caAlphaLetter::before {
+		transition: none;
+	}
 }
 
 /* 2.3) Card Elements */
@@ -608,7 +647,7 @@ body,
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 	max-height: none;
-	padding-top: 1.25rem;
+	padding-top: 2rem;
 	line-height: 1.1;
 }
 
@@ -1273,7 +1312,6 @@ body,
 		display: none;
 	}
 	body:has(.ca_homeTemplates) .mainArea {
-		right: 1rem;
 		display: block;
 		align-items: stretch;
 	}
@@ -2560,7 +2598,6 @@ body,
 	}
 
 	.enabledIcon,
-	.homeMore,
 	.caShowAllResults {
 		cursor: pointer;
 		color: var(--brand-orange) !important;

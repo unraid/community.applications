@@ -147,7 +147,7 @@ $(function() {
 <!-- Main Display Area -->
 <div class='ca_display_area'>
 
-	<div id='caAlphaBar' class='ca_hide hideWithMenu' aria-hidden='true'></div>
+	<nav id='caAlphaBar' class='ca_hide hideWithMenu' aria-label='<?tr("Jump to section");?>'></nav>
 
 	<div class='mainArea menuAdjust'>
 
@@ -736,6 +736,10 @@ $(function() {
 <div id='sampleApp' style='display:none;'>
 	<div class="ca_holder ca_appTemplate ca_appPopup"></div>
 </div>
+<!-- Cloned into a hidden, laid-out home row when measuring the trailing control. -->
+<template id="sampleHomeMore">
+	<div role="button" class="ca_homeMoreCard homeMore" tabindex="-1"><span class="ca_homeMoreArrow" aria-hidden="true"></span><span class="ca_homeMoreTitle"><span><?tr("Show");?></span><span><?tr("More");?></span></span></div>
+</template>
 <?
 ###############################################################################
 # Monthly-spotlight symbol sprite holder.                                     #

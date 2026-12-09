@@ -915,7 +915,7 @@ function caBuildAlphaBar($list) {
 			return caBuildAlphaBarAlpha($list);
 		case "totalDownloads":
 		case "previousMonthDownloads":
-			return caBuildAlphaBarNumeric($list, $sortOrder['sortBy']);
+			return null;
 		case "FirstSeen":
 			return caBuildAlphaBarDate($list);
 		default:
@@ -1116,6 +1116,7 @@ function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$returnAr
 			$alphaBar = caBuildAlphaBar($communityApplications);
 			if ($alphaBar) {
 				$result['alphaBar'] = $alphaBar;
+				$result['alphaTotal'] = $totalApplications;
 				$by = $GLOBALS['sortOrder']['sortBy'] ?? "";
 				if ($by === "totalDownloads" || $by === "previousMonthDownloads") {
 					$cnt  = count($communityApplications);
