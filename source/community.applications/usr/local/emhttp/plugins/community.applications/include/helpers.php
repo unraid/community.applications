@@ -1257,10 +1257,10 @@ function versionCheck($template) {
  * @param array<string,mixed> $template
  * @return void
  */
-function removeXMLtags(&$template) {
+function removeXMLtags(&$template, $isTemplate = true) {
 	foreach ($template as $key => &$element) {
 		if ( is_array($element) ) {
-			removeXMLtags($element);
+			removeXMLtags($element, false);
 			continue;
 		}
 
@@ -1280,9 +1280,14 @@ function removeXMLtags(&$template) {
 		$value = str_replace(["&nbsp;", "&#160;", "&#xA0;"], " ", $value);
 		$value = preg_replace('/^[ \t]+/m', "", $value) ?? $value;
 
-		/* Existing tag strip pass, preserved: when decoding the value reveals
-		   real tags, remove their angle brackets so nothing can execute. */
-		$decoded = str_replace("<br>", "\n", htmlspecialchars_decode($value));
+		/* Description entities and comparisons stay as text. Other fields retain
+		   their existing decode-and-strip behavior. */
+		$isDescription = $isTemplate && in_array($key, ['Overview', 'Description', 'OriginalOverview', 'OriginalDescription', 'CardDescription'], true);
+		$decoded = $isDescription ? $value : htmlspecialchars_decode($value);
+		if ($isDescription) {
+			$decoded = caProtectDescriptionAngles($decoded);
+		}
+		$decoded = str_replace("<br>", "\n", $decoded);
 		if ( trim($decoded) !== trim(strip_tags($decoded)) ) {
 			$element = str_replace(["<", ">"], ["", ""], $decoded);
 		} else {
@@ -1792,10 +1797,15 @@ function myStopContainer($id) {
 
 	$DockerClient->stopContainer($id);
 }
+/** Preserve text angles that strip_tags() would mistake for unfinished tags. */
+function caProtectDescriptionAngles(string $text): string {
+	return preg_replace('/<(?!\/?[a-z][^<>]*>|!--[\s\S]*?-->)/i', '&lt;', $text);
+}
+
 /**
  * Sanitize a template's [br]/[b]/<span> markup down to plain text plus minimal HTML.
  *
- * Pre-processes [br]/[b] codes and HTML entities, strips remaining tags, and
+ * Pre-processes [br]/[b] codes, preserves entities, strips remaining tags, and
  * returns the trimmed result. Used to clean Previously Installed descriptions.
  *
  * @param  string|mixed  $Description
@@ -1805,6 +1815,8 @@ function fixDescription($Description) {
 	if ( !is_string($Description) ) {
 		return "";
 	}
+
+	$Description = caProtectDescriptionAngles($Description);
 
 	$patterns = [
 		"#\[br\s*\]#i"   => "{}",
@@ -1828,8 +1840,6 @@ function fixDescription($Description) {
 	$Description = strtr($Description, [
 		"{}"    => "<br>",
 		"||"    => "<b>",
-		"&lt;"  => "<",
-		"&gt;"  => ">",
 	]);
 
 	return trim(strip_tags($Description));
