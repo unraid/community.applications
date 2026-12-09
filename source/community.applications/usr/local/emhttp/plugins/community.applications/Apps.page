@@ -1084,13 +1084,37 @@ function hideSortIcons() {
 function showSortIcons() {
   $("#sortIconArea").show();
 }
+
+// Delay CA's automatic dismissal so repeated completion messages cannot close the next dialog.
+const originalOpenDone = openDone;
+var donePending = false;
+
+openDone = function(data) {
+  if ( donePending ) {
+    return;
+  }
+
+  donePending = true;
+  if ( !ca_done_override ) {
+    donePending = false;
+    return originalOpenDone(data);
+  }
+  ca_done_override = false;
+  var ret = originalOpenDone(data);
+  $("button.confirm").hide();
+  setTimeout(function() {
+    $("button.confirm").trigger("click");
+    donePending = false;
+  },3000);
+  return ret;
+};
+
 function ca_openPlugin(cmd,title,plg,func) {
   if ( cmd.startsWith("plugin install") ) {
     cmd = "downloadPlugin "+cmd;
   }
   setTimeout(function(){
     openPlugin(cmd,title,plg,func,"");
-    myCloseAlert();
   },250);
 }
 
@@ -1128,7 +1152,10 @@ function updateContent(button) {
       $.removeCookie("ca_plugininstallpending");
       myCloseAlert();
       post({action:'saveMultiPluginPending',plugin:plugins},function(data) {
-        ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+        setTimeout(function() {
+          ca_done_override = true;
+          ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+        },750);
       });
     }
   });
@@ -2249,7 +2276,9 @@ function installMulti() {
 }
 
 function postMultiDockerInstall() {
-  window.location.reload();
+  setTimeout(function() {
+    window.location.reload();
+  },1000);
 }
 function updateDisplay(content) {
   // This has to be first.  If this doesn't happen, performance gets worse the more you click around
