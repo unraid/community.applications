@@ -23,6 +23,12 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: 7.2+: The alphabetical and recently-added index now uses a compact left-side tick rail with equal jumps, a mouse-following wave, and clickable gaps
+- Changed: 7.2+: Date index labels always show month and year; the index is hidden when sorting by downloads
+- Changed: Home Show More controls now match application cards, including hover styling and keyboard activation
+- Fixed: Home rows reserve space for Show More and the vertical scrollbar before calculating how many apps fit
+- Changed: Reduced application-card horizontal spacing and increased padding above application names
+
 - Changed: Home sections now keep app cards at a fixed width, fill every available card slot, and use a narrow trailing Show More card
 - Changed: App status badges now distinguish pending updates, Unraid-official apps, and upstream-official Docker images without relying on color
 - Fixed: Dark app status badges now use readable high-contrast text, and stopped containers use a distinct warning state

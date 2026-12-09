@@ -144,9 +144,8 @@ class GetContentHelpers {
 				continue;
 
 			$hasMore = (bool)($type['cat'] ?? false);
-			/* Every slot that fits the row belongs to an application. Sections
-			   with a full-category destination append a separate, narrow Show More
-			   affordance after those cards instead of sacrificing the last app. */
+			/* The client reserves space for the narrow Show more card before
+			   reporting this application-card capacity. */
 			$appsToShow = $maxHomeApps;
 
 			for ($i=0;$i<$GLOBALS['caSettings']['maxPerPage'];$i++) {
@@ -170,7 +169,7 @@ class GetContentHelpers {
 					$sby = htmlspecialchars((string)$type['sortby'], ENT_QUOTES, "UTF-8");
 					$sdir = htmlspecialchars((string)$type['sortdir'], ENT_QUOTES, "UTF-8");
 					$label = htmlspecialchars(sprintf(tr("Show more %s"), (string)$type['text1']), ENT_QUOTES, "UTF-8");
-					$showMore = "<button type='button' class='ca_homeMoreCard homeMore' data-des='{$des}' data-category='{$cat}' data-sortby='{$sby}' data-sortdir='{$sdir}' aria-label='{$label}'><span class='ca_homeMoreArrow' aria-hidden='true'></span><span class='ca_homeMoreTitle'><span>".tr("Show")."</span><span>".tr("More")."</span></span></button>";
+					$showMore = "<div role='button' tabindex='0' class='ca_homeMoreCard homeMore' data-des='{$des}' data-category='{$cat}' data-sortby='{$sby}' data-sortdir='{$sdir}' aria-label='{$label}'><span class='ca_homeMoreArrow' aria-hidden='true'></span><span class='ca_homeMoreTitle'><span>".tr("Show")."</span><span>".tr("More")."</span></span></div>";
 				}
 
 				$o['display'] .= "<div class='ca_homeTemplates home{$type['type']} $homeClass'>".my_display_apps($display,"1",false,false,false,false).$showMore."</div>";

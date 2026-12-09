@@ -1560,21 +1560,35 @@ function getMaxPerPage() {
 	return Math.min(MAX_PER_PAGE, Math.max(DEFAULT, perRow * (rows * 2 + 1)));
 }
 
-/**
- * Cards that fit across one row of the main grid at the current viewport / zoom.
- * Same per-row math as getMaxPerPage(): grid inner width divided by one card's
- * outer (margin-box) width. Used to size the home page sections so each shows a
- * full row of apps rather than a fixed count. Returns 0 when geometry can't be
- * measured yet (caller falls back to its minimum).
- *
- * @returns {number}
- */
+/** Measure the Show more margin-box in the same CSS context as a home row. */
+function caMeasureHomeMoreWidth() {
+	var sample = document.getElementById("sampleHomeMore");
+	var host = document.getElementById("templates_content");
+	if (!sample || !host) return 0;
+	var $row = $("<div class='ca_homeTemplates' aria-hidden='true'></div>").css({
+		position: "absolute", visibility: "hidden", pointerEvents: "none", height: 0, overflow: "hidden"
+	}).appendTo(host);
+	try {
+		$row[0].appendChild(sample.content.cloneNode(true));
+		var button = $row.find(".ca_homeMoreCard")[0];
+		var rect = button.getBoundingClientRect();
+		var style = getComputedStyle(button);
+		return rect.width + (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
+	} finally {
+		$row.remove();
+	}
+}
+
+/** Full application cards that fit after reserving the trailing Show more card. */
 function caCardsPerRow() {
 	var grid = caMeasureGrid();
 	if (!grid || grid.gridW <= 0) return 0;
 	var dims = caMeasureCardDims();
 	if (!dims || dims.w <= 0) return 0;
-	return Math.max(1, Math.floor(grid.gridW / dims.w));
+	var row = $("#templates_content .ca_homeTemplates").first()[0];
+	var width = row ? row.clientWidth : grid.gridW;
+	var available = width - caMeasureHomeMoreWidth();
+	return Math.max(1, Math.floor(available / dims.w));
 }
 
 /**

@@ -731,7 +731,9 @@ function caInitializeClickHandlers() {
 		post({ action: "changeSortOrder", sortOrder: sortOrder }, function() { getContent(false, category, description, false); });
 	}
 	/* Partial "Show more" card at the end of a Home section. */
-	$(".mainArea").on("click", ".homeMore", function(e) {
+	$(".mainArea").on("click keydown", ".homeMore", function(e) {
+		if (e.type === "keydown" && (e.repeat || (e.key !== "Enter" && e.key !== " "))) return;
+		e.preventDefault();
 		e.stopPropagation();
 		caOpenHomeSection($(this).data("des"), $(this).data("category"), $(this).data("sortby"), $(this).data("sortdir"));
 	});
@@ -745,27 +747,58 @@ function caInitializeClickHandlers() {
 		closeMenu();
 	});
 	$(".dockerSearch").click(function() { initDockerSearch(); });
-	$("body").on("click", "#caAlphaBar .caAlphaLetter:not(.caAlphaOff)", function() {
-		if ($(this).hasClass("caAlphaActive")) return;
-		caJumpToLetter($(this).attr("data-letter"), $(this).attr("data-index"));
+	$("body").on("click", "#caAlphaBar", function(event) {
+		var $target = $(event.target).closest(".caAlphaLetter:not(.caAlphaOff)");
+		if (!$target.length) $target = $(this).find(".caAlphaWaveCenter:not(.caAlphaOff)").first();
+		// A touch or click without a prior hover still selects the nearest tick.
+		if (!$target.length) {
+			var nearest = null, distance = Infinity;
+			$(this).find(".caAlphaLetter:not(.caAlphaOff)").each(function() {
+				var rect = this.getBoundingClientRect();
+				var delta = Math.abs(event.clientY - (rect.top + rect.height / 2));
+				if (delta < distance) { distance = delta; nearest = this; }
+			});
+			$target = $(nearest);
+		}
+		if ($target.length) caJumpToLetter($target.attr("data-letter"), $target.attr("data-index"));
 	});
-	$("body").on("mouseenter", "#caAlphaBar .caAlphaLetter:not(.caAlphaOff)", function() {
-		if ($(this).hasClass("caAlphaActive")) { $("#caAlphaHover").css("display", "none"); return; }
+	$("body").on("mouseenter focusin", "#caAlphaBar .caAlphaLetter:not(.caAlphaOff)", function() {
+		var $bar = $("#caAlphaBar").addClass("caAlphaTracking");
+		var $ticks = $bar.find(".caAlphaLetter");
+		var center = $ticks.index(this);
+		$ticks.each(function(n) {
+			var distance = Math.abs(n - center);
+			$(this).toggleClass("caAlphaWaveCenter", distance === 0)
+				.toggleClass("caAlphaWaveAdjacent", distance === 1)
+				.toggleClass("caAlphaWaveNear", distance === 2);
+		});
+		$("#caAlphaFlash").stop(true, true).hide();
 		var $h = $("#caAlphaHover");
 		if (!$h.length) $h = $("<div id='caAlphaHover' aria-hidden='true'></div>").appendTo("body");
 		$h.toggleClass("caAlphaWide", !!(typeof data !== "undefined" && data && data.alphaWide));
-		var letter = $(this).attr("data-letter") || "";
+		var letter = $(this).attr("data-label") || $(this).attr("data-letter") || "";
 		var r = this.getBoundingClientRect();
 		var bar = document.getElementById("caAlphaBar");
 		var br = bar ? bar.getBoundingClientRect() : r;
 		$h.text((String(letter).length === 1) ? String(letter).toUpperCase() : letter).css("display", "block");
 		$h.css({
 			top: (r.top + r.height / 2 - $h.outerHeight() / 2) + "px",
-			right: (window.innerWidth - br.left + 8) + "px",
-			left: "auto"
+			left: (br.right + 8) + "px",
+			right: "auto"
 		});
 	});
-	$("body").on("mouseleave", "#caAlphaBar", function() {
+	$("body").on("mousemove", "#caAlphaBar", function(event) {
+		// Follow the nearest tick even while the pointer is in a gap.
+		var nearest = null, distance = Infinity;
+		$(this).find(".caAlphaLetter:not(.caAlphaOff)").each(function() {
+			var rect = this.getBoundingClientRect();
+			var delta = Math.abs(event.clientY - (rect.top + rect.height / 2));
+			if (delta < distance) { distance = delta; nearest = this; }
+		});
+		if (nearest && !$(nearest).hasClass("caAlphaWaveCenter")) $(nearest).trigger("mouseenter");
+	});
+	$("body").on("mouseleave focusout", "#caAlphaBar", function() {
+		$(this).removeClass("caAlphaTracking").find(".caAlphaLetter").removeClass("caAlphaWaveCenter caAlphaWaveAdjacent caAlphaWaveNear");
 		$("#caAlphaHover").css("display", "none");
 	});
 	/**
