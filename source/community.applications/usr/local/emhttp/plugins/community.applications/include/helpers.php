@@ -654,7 +654,7 @@ function checkInstalledPlugin($template) {
 # Returns a string with only alphanumeric characters only #
 ###########################################################
 function alphaNumeric($string) {
-  return preg_replace("/[^a-zA-Z0-9]+/", "", $string);
+  return preg_replace("/[^a-zA-Z0-9]+/", "", $string ?? "");
 }
 ##################################################################
 # mobile browser detection from http://detectmobilebrowsers.com/ #
@@ -667,7 +667,7 @@ function isMobile() {
 # Returns the author from the Repository entry #
 ################################################
 function getAuthor($template) {
-  if ( isset($template['PluginURL']) ) return $template['PluginAuthor'];
+  if ( isset($template['PluginURL']) ) return $template['PluginAuthor'] ?? $template['Author'] ?? "";
 
   if ( isset($template['Author']) ) return strip_tags($template['Author']);
   $template['Repository'] = str_replace(["lscr.io/","ghcr.io/","registry.hub.docker.com/","library/"],"",$template['Repository']);
@@ -893,7 +893,7 @@ function debug($str) {
     $caVersion = ca_plugin("version","/var/log/plugins/community.applications.plg");
 
     debug("Community Applications Version: $caVersion");
-    debug("Unraid version: {$caSettings['unRaidVersion']}");
+    debug("Unraid version: ".($caSettings['unRaidVersion'] ?? $GLOBALS['var']['version'] ?? $GLOBALS['unRaidSettings']['version'] ?? "Unknown"));
     debug("MD5's: \n".shell_exec("cd /usr/local/emhttp/plugins/community.applications && md5sum -c ca.md5"));
     $lingo = $_SESSION['locale'] ?? "en_US";
     debug("Language: $lingo");
