@@ -59,6 +59,19 @@ foreach ($cases as $label => [$input, $visible]) {
     }
   }
 }
+// Exercise the ingestion chain too: an output-only fix must not hide loss
+// caused by XML cleanup or Previously Installed description normalization.
+foreach (['debrid-hub overview', 'named entities', 'encoded script', 'numeric script', 'hex image', 'nested entities', 'JSON Unicode brackets', 'JSON Unicode entity', 'literal Unicode escapes'] as $label) {
+  [$input, $visible] = $cases[$label];
+  $expectedHtml = htmlspecialchars($visible, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+  check("$label previous-app text", caDescriptionHtml(fixDescription($input)), $expectedHtml);
+  $loaded = ['Overview' => $input];
+  removeXMLtags($loaded);
+  $loaded['Overview'] = fixDescription($loaded['Overview']);
+  check("$label XML to card", caNormalizeOverview($loaded, 'Example'), $expectedHtml);
+  check("$label XML to sidebar", caFormatOverview($loaded), $expectedHtml);
+}
+
 $template = array_fill_keys(['Overview', 'Description', 'OriginalOverview', 'OriginalDescription', 'CardDescription'], '&lt;script&gt;alert(1)&lt;/script&gt;');
 $expected = $template;
 $template['Name'] = '&lt;b&gt;name&lt;/b&gt;';
