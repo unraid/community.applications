@@ -8,6 +8,8 @@ require_once "$markdownDir/MarkdownExtra.php";
 function markdown($text) { return \Michelf\MarkdownExtra::defaultTransform($text); }
 require_once dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/include/helpers.php';
 
+require_once dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin.php';
+function tr($text) { return $text; }
 $count = 0;
 function check($label, $actual, $expected) {
   global $count;
@@ -18,6 +20,24 @@ function check($label, $actual, $expected) {
 }
 
 $debridOverview = 'Lightweight (<50 MB RAM) self-hosted Debrid daemon (FastAPI + aria2c + unrar) with qBittorrent Web API v2 emulation for *arr stacks and companion browser extensions.';
+// Exercise the existing card entry point first, so this regression fails on
+// the base's truncated description rather than on a newly introduced helper.
+$cardTemplate = array_fill_keys([
+  'RepositoryTemplate', 'DockerHub', 'Language', 'LanguageLocal', 'Plugin',
+  'Category', 'Author', 'RepoName', 'ReadMe', 'Project', 'Discord', 'Support',
+  'Path', 'IconFA', 'Icon', 'ModeratorComment', 'RecommendedDate',
+  'UpdateAvailable', 'Blacklist', 'Official', 'Trusted', 'Pinned', 'Deprecated',
+  'Removable', 'CAComment', 'Installed', 'Uninstall', 'fav', 'Beta', 'Requires',
+  'caTemplateExists', 'actionCentre', 'imageNoClick',
+], '');
+$cardTemplate['Name'] = 'debrid-hub';
+$cardTemplate['Overview'] = $debridOverview;
+$cardTemplate['actionsContext'] = [];
+$cardDom = new DOMDocument();
+@$cardDom->loadHTML(displayCard($cardTemplate));
+$cardDescription = (new DOMXPath($cardDom))->query("//div[@class='cardDesc']")->item(0);
+check('debrid-hub actual card text', $cardDescription ? $cardDescription->textContent : null, $debridOverview);
+
 $cases = [
   'debrid-hub overview' => [$debridOverview, $debridOverview],
   'less-than comparison' => ['Needs < 50 MB and > 10 MB', 'Needs < 50 MB and > 10 MB'],
@@ -55,6 +75,22 @@ foreach ($cases as $label => [$input, $visible]) {
     }
   }
 }
+// Exercise the ingestion chain too: an output-only fix must not hide loss
+// caused by XML cleanup or Previously Installed description normalization.
+foreach (['debrid-hub overview', 'named entities', 'encoded script', 'numeric script', 'hex image', 'nested entities', 'JSON Unicode brackets', 'JSON Unicode entity', 'literal Unicode escapes'] as $label) {
+  [$input, $visible] = $cases[$label];
+  $expectedHtml = htmlspecialchars($visible, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+  check("$label previous-app text", caDescriptionHtml(fixDescription($input)), $expectedHtml);
+  $loaded = ['Overview' => $input];
+  removeXMLtags($loaded);
+  $loaded['Overview'] = fixDescription($loaded['Overview']);
+  $cardTemplate['Overview'] = $loaded['Overview'];
+  @$cardDom->loadHTML(displayCard($cardTemplate));
+  $description = (new DOMXPath($cardDom))->query("//div[@class='cardDesc']")->item(0);
+  check("$label XML to card text", $description ? $description->textContent : null, $visible);
+  check("$label XML to sidebar formatter", caDescriptionHtml($loaded['Overview'], true), $expectedHtml);
+}
+
 $template = array_fill_keys(['Overview', 'Description', 'OriginalOverview', 'OriginalDescription', 'CardDescription'], '&lt;script&gt;alert(1)&lt;/script&gt;');
 $expected = $template;
 $template['Name'] = '&lt;b&gt;name&lt;/b&gt;';

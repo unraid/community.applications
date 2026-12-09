@@ -508,7 +508,7 @@ function removeXMLtags(&$template, $isTemplate = true) {
     } else {
       // Description entities are text. Decode only at the final display boundary.
       $isDescription = $isTemplate && in_array($key, ['Overview', 'Description', 'OriginalOverview', 'OriginalDescription', 'CardDescription'], true);
-      $tempElement = $isDescription ? ($element ?? "") : htmlspecialchars_decode($element ?? "");
+      $tempElement = $isDescription ? caProtectDescriptionAngles($element ?? "") : htmlspecialchars_decode($element ?? "");
       $tempElement = str_replace("<br>","\n",$tempElement);
       if ( trim($tempElement) !== trim(strip_tags($tempElement)) ) {
         $tempElement = str_replace(["<",">"],["",""],$tempElement);
@@ -733,6 +733,11 @@ function myStopContainer($id) {
 
   $DockerClient->stopContainer($id);
 }
+/** Preserve text angles that strip_tags() would mistake for unfinished tags. */
+function caProtectDescriptionAngles(string $text): string {
+  return preg_replace('/<(?!\/?[a-z][^<>]*>|!--[\s\S]*?-->)/i', '&lt;', $text);
+}
+
 /**
  * Render description text safely. Never parse decoded entities as HTML.
  * Only our own attribute-free line breaks may appear in the returned HTML.
@@ -744,7 +749,7 @@ function caDescriptionHtml($description, $multiline = false) {
   $text = preg_replace('/<br\b[^>]*>/i', "\n", $text);
   // strip_tags() also consumes unfinished "tags" such as "<50 MB RAM)...".
   // Protect text angles before stripping markup; final output is still escaped.
-  $text = preg_replace('/<(?!\/?[a-z][^<>]*>|!--[\s\S]*?-->)/i', '&lt;', $text);
+  $text = caProtectDescriptionAngles($text);
   $text = strip_tags(markdown(strip_tags($text)));
   $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
   $text = str_replace(["\r\n", "\r"], "\n", trim($text));
@@ -762,6 +767,7 @@ function caDescriptionHtml($description, $multiline = false) {
 #####################################
 function fixDescription($Description) {
   if ( is_string($Description) ) {
+    $Description = caProtectDescriptionAngles($Description);
     $Description = preg_replace("#\[br\s*\]#i", "{}", $Description);
     $Description = preg_replace("#\[b[\\\]*\s*\]#i", "||", $Description);
     $Description = preg_replace('#\[([^\]]*)\]#', '<$1>', $Description);
