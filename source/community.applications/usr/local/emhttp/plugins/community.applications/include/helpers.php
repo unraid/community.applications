@@ -501,12 +501,14 @@ function versionCheck($template) {
   if ( ($template['MaxVer']??null) && ( version_compare($template['MaxVer'],$caSettings['unRaidVersion']) < 0 ) ) return false;
   return true;
 }
-function removeXMLtags(&$template) {
+function removeXMLtags(&$template, $isTemplate = true) {
   foreach ($template as $key => &$element) {
     if ( is_array($element) ) {
-        removeXMLtags($element);
+        removeXMLtags($element, false);
     } else {
-      $tempElement = htmlspecialchars_decode($element??"");
+      // Description entities are text. Decode only at the final display boundary.
+      $isDescription = $isTemplate && in_array($key, ['Overview', 'Description', 'OriginalOverview', 'OriginalDescription', 'CardDescription'], true);
+      $tempElement = $isDescription ? ($element ?? "") : htmlspecialchars_decode($element ?? "");
       $tempElement = str_replace("<br>","\n",$tempElement);
       if ( trim($tempElement) !== trim(strip_tags($tempElement)) ) {
         $tempElement = str_replace(["<",">"],["",""],$tempElement);
@@ -731,6 +733,30 @@ function myStopContainer($id) {
 
   $DockerClient->stopContainer($id);
 }
+/**
+ * Render description text safely. Never parse decoded entities as HTML.
+ * Only our own attribute-free line breaks may appear in the returned HTML.
+ */
+function caDescriptionHtml($description, $multiline = false) {
+  $text = is_string($description) ? $description : "";
+  // Preserve the existing legacy [br]/[b] and Markdown text conventions.
+  $text = str_replace(["[", "]"], ["<", ">"], $text);
+  $text = preg_replace('/<br\b[^>]*>/i', "\n", $text);
+  // strip_tags() also consumes unfinished "tags" such as "<50 MB RAM)...".
+  // Protect text angles before stripping markup; final output is still escaped.
+  $text = preg_replace('/<(?!\/?[a-z][^<>]*>|!--[\s\S]*?-->)/i', '&lt;', $text);
+  $text = strip_tags(markdown(strip_tags($text)));
+  $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+  $text = str_replace(["\r\n", "\r"], "\n", trim($text));
+  if (!$multiline) $text = str_replace("\n", " ", $text);
+  $html = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+  if ($multiline) {
+    $html = str_replace("    ", "&nbsp;&nbsp;&nbsp;&nbsp;", $html);
+    $html = str_replace("\n", "<br>", $html);
+  }
+  return $html;
+}
+
 #####################################
 # Fix Descriptions on previous apps #
 #####################################
@@ -743,8 +769,6 @@ function fixDescription($Description) {
     $Description = preg_replace("#<[^>]*>#i", '', $Description);
     $Description = preg_replace("#"."{}"."#i", '<br>', $Description);
     $Description = preg_replace("#"."\|\|"."#i", '<b>', $Description);
-    $Description = str_replace("&lt;","<",$Description);
-    $Description = str_replace("&gt;",">",$Description);
     $Description = strip_tags($Description);
     $Description = trim($Description);
   }

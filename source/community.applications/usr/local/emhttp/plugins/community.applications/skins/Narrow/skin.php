@@ -626,15 +626,7 @@ function getPopupDescriptionSkin($appNumber) {
     $ovr = $template['OriginalOverview'] ?: $template['Overview'];
   if ( ! isset($ovr) )
     $ovr = $template['OriginalDescription'] ?: $template['Description'];
-  $ovr = html_entity_decode($ovr);
-  $ovr = str_replace(["[","]"],["<",">"],$ovr);
-  $ovr = str_replace("\n","<br>",$ovr);
-  $ovr = str_replace("    ","&nbsp;&nbsp;&nbsp;&nbsp;",$ovr);
-  $ovr = trim($ovr);
-
-  $ovr = markdown(strip_tags($ovr,"<br>"));
-  $ovr = strip_tags($ovr,"<br>");
-  $template['display_ovr'] = $ovr;
+  $template['display_ovr'] = caDescriptionHtml($ovr, true);
 
   if ( $template['Plugin'] ) {
     $templateURL = $template['PluginURL'];
@@ -1361,16 +1353,7 @@ function displayCard($template) {
   if ( ! $Overview )
     $Overview = tr("No description present");
 
-  $ovr = html_entity_decode($Overview);
-  $ovr = trim($ovr);
-  $ovr = str_replace(["[","]"],["<",">"],$ovr);
-  $ovr = str_replace("\n","<br>",$ovr);
-
-//	$ovr = str_replace("    ","&nbsp;&nbsp;&nbsp;&nbsp;",$ovr);
-  $ovr = markdown(strip_tags($ovr,"<br>"));
-
-  $ovr = str_replace("\n","<br>",$ovr);
-  $Overview = strip_tags(str_replace("<br>"," ",$ovr));
+  $Overview = caDescriptionHtml($Overview);
 
   if ( ($UninstallOnly ?? false) && ($Featured??null) && is_file("/var/log/plugins/".basename($PluginURL)) )
     $Overview = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Either uninstall %s or update the OS"),$Name,$Name)."</span>&nbsp;&nbsp;$Overview";
