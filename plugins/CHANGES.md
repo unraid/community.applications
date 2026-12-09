@@ -23,6 +23,9 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: Home sections now keep app cards at a fixed width, fill every available card slot, and use a narrow trailing Show More card
+- Changed: App status badges now distinguish pending updates, Unraid-official apps, and upstream-official Docker images without relying on color
+- Fixed: Dark app status badges now use readable high-contrast text, and stopped containers use a distinct warning state
 - Changed: The monthly spotlight banner now ships with the plugin instead of being downloaded, so it appears instantly with no network request
 - Added: New "Use Cloudflare CDN" setting to load the application feed from an alternative source; changing it refreshes the feed automatically
 - Removed: Automatic fallback to the GitHub-hosted backup application feed
@@ -38,7 +41,10 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 - Fixed: A popup dialog could occasionally render blank or fail to appear because its fade animation left it stuck partway - it is now forced to display fully once shown
 - Fixed: Several display issues on older (pre-7.2) Unraid versions - search bar positioning, the status text in the page footer, stray accessibility text appearing next to the search box, and the mobile search popup being present where it is never used
-- Changed: When the browser can't reach the server (a network hiccup, or a stale security token after the server has been rebooted), Community Applications now shows a click-to-reload banner instead of a popup
+- Changed: When the browser can't reach the server (a network hiccup, or a stale security token after the server has been rebooted), Community Applications now shows a reload banner instead of a popup
+- Changed: That banner now explains what went wrong — it names the request that failed and shows the last couple of lines from the PHP error log — instead of just saying something went wrong
+- Changed: That banner now has clear Ignore and Reload page buttons, so a stray click can't throw away the page
+- Added: A "Download logs" button on that banner, so you can save Community Applications' logs when something goes wrong without leaving the page
 - Fixed: Running Community Applications in more than one browser tab no longer lets the tabs overwrite each other's transient state (the open sidebar app, an in-progress install, the language-update round-trip, etc.) - that state is now kept per tab instead of in shared cookies
 - Removed: The "Not Enough Memory" / "Memory Requirements not met" warning that appeared on systems under 2.5GB of RAM - no longer relevant
 - Added: When browsing a category sorted by name that runs past five pages, an A-Z index strip appears down the right of the app list. Click a letter to jump straight to the apps starting with it; the letter you click stays highlighted after the jump and the current letter stays highlighted as you scroll, the new letter briefly flashes large beside the strip as you wheel-scroll past it, hovering a letter shows a large preview of it beside the strip, and grabbing the scrollbar shows a large letter for where you are. The strip thins itself to fit shorter windows and shows on Unraid 7.2 and newer (desktop only)
@@ -296,3 +302,7 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 - Changed: Long application names on app cards now wrap to a second line instead of being cut off with an ellipsis
 - Removed: The category line on app cards (the category is still shown in the app panel)
 - Fixed: Prevented rare Apps page errors and log noise caused by corrupted cache files, malformed application-feed data, or unusual template and settings values; pinned apps now also respect the Hide Deprecated setting
+- Fixed: A malformed request to the Apps page backend (for example a field sent as a list, a blank page number, or removing apps with nothing selected) could crash the request and trigger the reload banner; these are now handled safely
+- Fixed: Two repeated PHP warnings during every feed refresh (a missing branch tag description, and a plugin on the flash drive with no download URL matching the wrong template)
+
+- Fixed: Apps whose template sets a maximum Unraid version below the running OS no longer appear in the "Featured Applications" block on the home page
