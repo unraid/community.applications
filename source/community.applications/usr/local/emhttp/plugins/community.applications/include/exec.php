@@ -41,8 +41,10 @@ $caSettings['unRaidVersion'] = $unRaidSettings['version'];
 $caSettings['favourite']     = isset($caSettings['favourite']) ? str_replace("*","'",$caSettings['favourite']) : "";
 $caSettings['dynamixTheme']  = $dynamixSettings['theme'];
 
-$caSettings['maxPerPage']    = (integer)$caSettings['maxPerPage'] ?: 12; // Handle possible corruption on file
-if ( $caSettings['maxPerPage'] < 12 ) $caSettings['maxPerPage'] = 12;
+// Only the page sizes offered by the menu are valid, including INI string values.
+if ( ! in_array($caSettings['maxPerPage'] ?? null, [12, 24, 48, 96, "12", "24", "48", "96"], true) ) {
+  $caSettings['maxPerPage'] = 12;
+}
 
 if ( ! is_file($caPaths['warningAccepted']) )
   $caSettings['NoInstalls'] = true;
@@ -2580,7 +2582,10 @@ function getLastUpdate($ID) {
 function changeMaxPerPage() {
   global $caPaths, $caSettings;
 
-  $max = getPost("max",24);
+  $max = getPost("max",12);
+  if ( ! in_array($max, [12, 24, 48, 96, "12", "24", "48", "96"], true) ) {
+    $max = 12;
+  }
   if ($caSettings['maxPerPage'] == $max) {
     postReturn(["status"=>"same"]);
   } else {
