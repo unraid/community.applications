@@ -1,0 +1,31 @@
+<?php
+error_reporting(E_ALL);
+set_error_handler(function($severity,$message) { if (error_reporting() & $severity) throw new Exception($message); });
+$dir=sys_get_temp_dir().'/ca-path-test-'.getmypid(); mkdir($dir);
+$paths=['templates-community'=>$dir];
+foreach(['currentServer','lastUpdated-old','ignoredRepos','invalidXML_txt','categoryList','repositoryList','extraBlacklist','extraDeprecated'] as $key) $paths[$key]="$dir/$key";
+define('CA_PATHS',$paths);
+function ca_file_put_contents($p,$v) {}
+function writeJsonFile($p,$v) {}
+function readJsonFile($p,$d=[]) {return $d;}
+function fixTemplates($o) {return $o;}
+function updatePluginSupport($templates) {}
+function tr($s) {return $s;}
+function check($v,$s) {if (!$v) throw new Exception($s); echo "PASS: $s\n";}
+function runFeed($entries) {processApplicationFeed(['applist'=>$entries,'categories'=>[], 'repositories'=>[], 'blacklisted'=>[], 'deprecated'=>[]], 'test'); return array_values($GLOBALS['templates']);}
+require_once __DIR__.'/load_functions.php';
+caTestLoadFunctions('include/exec.php', ['processApplicationFeed']);
+caTestLoadFunctions('include/helpers.php', ['alphaNumeric', 'getAuthor']);
+$fixture = [
+ ['Name'=>'weechat','Repo'=>'Example','Repository'=>'weechat/weechat:latest','Deprecated'=>true],
+ ['Name'=>'weechat','Repo'=>'Example','Repository'=>'weechat/weechat:latest','Deprecated'=>false],
+];
+$out=runFeed($fixture);
+check(basename($out[0]['Path'])==='weechat-weechat-latest.xml' && basename($out[1]['Path'])==='weechat-weechat-latest-1.xml','WeeChat entries receive separate paths');
+check($out[0]['Deprecated']===true && $out[1]['Deprecated']===false,'Distinct deprecation metadata retained');
+$dup=$fixture[0]; $suffix=$dup; $suffix['Repository']='weechat/weechat:latest-1';
+$out=runFeed([$dup,$suffix,$dup,$dup]);$assigned=array_column($out,'Path');
+check(count(array_unique($assigned))===4 && basename($assigned[2])==='weechat-weechat-latest-2.xml' && basename($assigned[3])==='weechat-weechat-latest-3.xml','Repeated collisions skip already-used suffixes');
+mkdir(dirname($assigned[0]),0777,true);touch($assigned[0]);
+check(array_column(runFeed([$dup,$suffix,$dup,$dup]),'Path')===$assigned,'Paths remain stable on reprocessing with existing XML');
+unlink($assigned[0]);rmdir(dirname($assigned[0]));rmdir($dir);

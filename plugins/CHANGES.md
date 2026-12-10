@@ -23,6 +23,10 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Added: Admin-only File Formats setting for temporary pretty-printed JSON files; resets after reboot
+- Fixed: Duplicate feed templates receive distinct local paths so their details remain separate
+- Fixed: Application cards and details preserve each template’s deprecation and blacklist status
+
 - Changed: 7.2+: The alphabetical and recently-added index now uses a compact left-side tick rail with equal jumps, a mouse-following wave, and clickable gaps
 - Changed: 7.2+: Date index labels always show month and year; the index is hidden when sorting by downloads
 - Changed: Home Show More controls now match application cards, including hover styling and keyboard activation

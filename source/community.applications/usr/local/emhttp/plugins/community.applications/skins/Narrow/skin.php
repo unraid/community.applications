@@ -1161,8 +1161,6 @@ function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$returnAr
 function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,$returnArray=false,$emitNavScript=true) {
 
 	$repositories = readJsonFile(CA_PATHS['repositoryList']);
-	$extraBlacklist = readJsonFile(CA_PATHS['extraBlacklist']);
-	$extraDeprecated = readJsonFile(CA_PATHS['extraDeprecated']);
 	$pinnedApps = is_array($p = readJsonFile(CA_PATHS['pinnedV2'])) ? $p : [];
 
 	$ct = "";
@@ -1177,7 +1175,6 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 
 	foreach ($displayedTemplates as $template) {
 		$template = addMissingVars($template);
-		$template = caApplyModerationOverrides($template, $extraBlacklist, $extraDeprecated);
 
 		if ($template['RepositoryTemplate']) {
 			$template['Icon'] = $template['icon'] ?? "/plugins/dynamix.docker.manager/images/question.png";
@@ -1332,10 +1329,6 @@ function getPopupDescriptionSkin($appNumber) {
 
 	$allRepositories = readJsonFile(CA_PATHS['repositoryList'], []);
 	$allRepositories = is_array($allRepositories) ? $allRepositories : [];
-	$extraBlacklist = readJsonFile(CA_PATHS['extraBlacklist'], []);
-	$extraBlacklist = is_array($extraBlacklist) ? $extraBlacklist : [];
-	$extraDeprecated = readJsonFile(CA_PATHS['extraDeprecated'], []);
-	$extraDeprecated = is_array($extraDeprecated) ? $extraDeprecated : [];
 	$pinnedApps = readJsonFile(CA_PATHS['pinnedV2'], []);
 	$pinnedApps = is_array($pinnedApps) ? $pinnedApps : [];
 
@@ -1367,16 +1360,6 @@ function getPopupDescriptionSkin($appNumber) {
 	}
 
 	$template = addMissingVars($template);
-
-	if (!$template['Blacklist'] && isset($extraBlacklist[$template['Repository']])) {
-		$template['Blacklist'] = true;
-		$template['ModeratorComment'] = $extraBlacklist[$template['Repository']];
-	}
-
-	if (!$template['Deprecated'] && isset($extraDeprecated[$template['Repository']])) {
-		$template['Deprecated'] = true;
-		$template['ModeratorComment'] = $extraDeprecated[$template['Repository']];
-	}
 
 	$template['Profile'] = $allRepositories[$template['RepoName']]['profile'] ?? "";
 	$template['ProfileIcon'] = $allRepositories[$template['RepoName']]['icon'] ?? "";

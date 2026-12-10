@@ -849,30 +849,6 @@ function caSliceDisplayedTemplates(array $file, int $pageNumber): array {
 }
 
 /**
- * Apply moderation overrides (blacklist/deprecation comments) to a template.
- *
- * @param  array<string,mixed> $template        Template entry.
- * @param  array<string,string> $extraBlacklist  Repository -> moderator comment map.
- * @param  array<string,string> $extraDeprecated Repository -> moderator comment map.
- * @return array<string,mixed> Template with Blacklist/Deprecated/ModeratorComment fields updated.
- */
-function caApplyModerationOverrides(array $template, array $extraBlacklist, array $extraDeprecated): array {
-	if (! $template['RepositoryTemplate']) {
-		if (! $template['Blacklist'] && isset($extraBlacklist[$template['Repository']])) {
-			$template['Blacklist'] = true;
-			$template['ModeratorComment'] = $extraBlacklist[$template['Repository']];
-		}
-
-		if (! $template['Deprecated'] && isset($extraDeprecated[$template['Repository']])) {
-			$template['Deprecated'] = true;
-			$template['ModeratorComment'] = $extraDeprecated[$template['Repository']];
-		}
-	}
-
-	return $template;
-}
-
-/**
  * Find the installed/running docker container matching a template, or "" if
  * none. Single source of truth for "is this docker template installed" so the
  * card's installed badge and its Install/Manage button can never disagree.

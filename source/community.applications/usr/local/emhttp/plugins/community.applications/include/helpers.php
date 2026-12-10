@@ -503,7 +503,7 @@ function caIsDockerRunning() {
 }
 
 /**
- * Persist an array to disk as pretty JSON.
+ * Persist an array as serialized PHP, or pretty JSON when opted in by an admin.
  *
  * @param string $filename
  * @param array $jsonArray
@@ -511,7 +511,15 @@ function caIsDockerRunning() {
  */
 function writeJsonFile($filename,$jsonArray) {
 	debug(($_POST['action']??'Unknown')." - Write JSON File $filename");
-	$result = ca_file_put_contents($filename,serialize($jsonArray));
+	clearstatcache(true, CA_PATHS['jsonFormat']);
+	$data = caIsAdmin() && is_file(CA_PATHS['jsonFormat'])
+		? json_encode($jsonArray, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+		: serialize($jsonArray);
+	if ($data === false) {
+		debug("JSON Encode Error ($filename): ".json_last_error_msg());
+		return;
+	}
+	$result = ca_file_put_contents($filename, $data);
 	debug("Memory Usage:".round(memory_get_usage()/1048576,2)." MB");
 
 	// The plugin script needs a templates.json in JSON format to update support URLs on plugins
