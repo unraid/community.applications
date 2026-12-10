@@ -1591,7 +1591,7 @@ function updatePLGstatus() {
 # Uninstalls a docker #
 #######################
 function uninstall_docker() {
-  global $DockerClient;
+  global $DockerClient, $caPaths;
 
   $application = getPost("application","");
 
@@ -1609,6 +1609,9 @@ function uninstall_docker() {
   $DockerClient->removeContainer($containerName,$dockerRunning[$container]['Id']);
   $DockerClient->removeImage($dockerRunning[$container]['ImageId']);
   exec("/usr/bin/docker volume prune");
+
+  // The next installed-list request must read the current Docker fleet.
+  @unlink($caPaths['info']);
 
   postReturn(['status'=>"Uninstalled"]);
 }

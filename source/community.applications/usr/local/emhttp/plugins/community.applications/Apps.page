@@ -1813,7 +1813,13 @@ function uninstallDocker(application,humanName) {
         } else {
           post({action:'getPortsInUse'},function(data) {
             portsInUse = data.portsInUse;
-            $(".selectedMenu").trigger("click");
+            var category = $(".selectedMenu").data("category");
+            if ( category == "installed_apps" || category == "inst_docker" || category == "inst_plugins" ) {
+              // Rebuild installed membership directly, even when the submenu is disabled.
+              previousApps(true, false, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
+            } else {
+              $(".selectedMenu").trigger("click");
+            }
           });
         }
       });
