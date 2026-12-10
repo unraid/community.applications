@@ -1107,12 +1107,12 @@ openDone = function(data) {
   return ret;
 };
 
-function ca_openPlugin(cmd,title,plg,func) {
+function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
   if ( cmd.startsWith("plugin install") ) {
     cmd = "downloadPlugin "+cmd;
   }
   setTimeout(function(){
-    openPlugin(cmd,title,plg,func,"");
+    openPlugin(cmd,title,plg,func,start,button);
   },250);
 }
 
