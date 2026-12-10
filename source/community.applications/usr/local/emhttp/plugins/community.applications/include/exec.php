@@ -1130,7 +1130,7 @@ function get_content() {
     @unlink($caPaths['community-templates-allsearchResults']);
     @unlink($caPaths['community-templates-catSearchResults']);
   }
-  $o['display'] = "<div class='ca_templatesDisplay'>".display_apps()."</div>";
+  $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false,$filter ? null : $displayApplications)."</div>";
 
   postReturn($o);
 }
