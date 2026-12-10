@@ -5147,3 +5147,7 @@ input[type="button"] {
 	.modComment {
 		margin-top: 1rem;
 	}
+
+.sweet-alert .nchan-close {
+	display: none !important;
+}
