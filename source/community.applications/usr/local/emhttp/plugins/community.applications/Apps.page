@@ -1329,13 +1329,12 @@ openDone = function(data) {
  * @param {string} plg Plugin identifier argument for `openPlugin`
  * @param {string} func Global callback name when the operation finishes (e.g. `refresh`, `actionCentre`)
  */
-function ca_openPlugin(cmd,title,plg,func) {
+function ca_openPlugin(cmd,title,plg,func,start=0,button=1) {
 	if ( cmd.startsWith("plugin install") ) {
 		cmd = "downloadPlugin "+cmd;
 	}
 	setTimeout(function(){
-		// force the install to run even if another install is already in progress
-		openPlugin(cmd,title,plg,func,"",1);
+		openPlugin(cmd,title,plg,func,start,button);
 	},250);
 }
 
