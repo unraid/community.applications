@@ -9,10 +9,14 @@
 #                                      #
 ########################################
 
-function display_apps($pageNumber=1,$selectedApps=false,$startup=false) {
+function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$displayed=null) {
   global $caPaths;
 
-  if ( is_file($caPaths['repositoriesDisplayed']) ) {
+  // $displayed: the list the caller just wrote to community-templates-displayed.
+  // Re-reading that file while the caller still holds it doubles peak memory (#144).
+  if ( $displayed !== null ) {
+    $file = $displayed;
+  } else if ( is_file($caPaths['repositoriesDisplayed']) ) {
     $file = readJsonFile($caPaths['repositoriesDisplayed']);
     //$startup = true;
   } else {
