@@ -427,6 +427,7 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 	$ignoredRepos = is_array($ignoredRepos) ? array_flip(array_filter($ignoredRepos, "is_string")) : [];
 
 	$invalidXML = [];
+	$usedTemplatePaths = [];
 	foreach ($ApplicationFeed['applist'] as $o) {
 		if ( (! isset($o['Repository']) ) && (! isset($o['Plugin']) ) && (!isset($o['Language']) )){
 			$invalidXML[] = $o;
@@ -513,11 +514,16 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 		$tag = explode(":",$o['Repository']);
 		if (! isset($tag[1]))
 			$tag[1] = "latest";
-		$o['Path'] = CA_PATHS['templates-community']."/".alphaNumeric($o['RepoName'])."/".alphaNumeric($o['Author'])."-".alphaNumeric($o['Name'])."-{$tag[1]}";
-		if ( file_exists($o['Path'].".xml") ) {
-			$o['Path'] .= "(1)";
+		$basePath = CA_PATHS['templates-community']."/".alphaNumeric($o['RepoName'])."/".alphaNumeric($o['Author'])."-".alphaNumeric($o['Name'])."-{$tag[1]}";
+		$o['Path'] = $basePath.".xml";
+		/* XML files are created later, so reserve paths in memory rather than
+		   checking disk. Start fresh on each pass so full-feed hydration assigns
+		   the same paths as the slim feed, even if XML files now exist. */
+		$suffix = 1;
+		while (isset($usedTemplatePaths[$o['Path']])) {
+			$o['Path'] = $basePath."-".$suffix++.".xml";
 		}
-		$o['Path'] .= ".xml";
+		$usedTemplatePaths[$o['Path']] = true;
 
 		$o = fixTemplates($o);
 		if ( ! $o ) continue;
@@ -951,6 +957,7 @@ function saveSettings() {
 		@unlink(CA_PATHS['pinnedV2']);
 		@unlink(CA_PATHS['warningAccepted']);
 		@unlink(CA_PATHS['caAdmin']);
+		@unlink(CA_PATHS['jsonFormat']);
 		@unlink(CA_PATHS['ignoredRepos']);
 		/* hideFromCA (from ignored repos) is baked into cached templates during
 		   feed processing, so clear the /tmp cache dir too, otherwise ignored
@@ -958,6 +965,23 @@ function saveSettings() {
 		exec("rm -rf ".escapeshellarg(dirname(CA_PATHS['tempFiles'])));
 		postReturn(["ok" => true]);
 		return;
+	}
+	/* This preference is deliberately volatile and never added to the flash cfg.
+	   Check existing admin status before applying any posted developer setting. */
+	if (caIsAdmin()) {
+		$format = getPost('fileFormat', null);
+		clearstatcache(true, CA_PATHS['jsonFormat']);
+		if ($format === 'JSON') {
+			if (!@touch(CA_PATHS['jsonFormat'])) {
+				postReturn(['ok' => false]);
+				return;
+			}
+		} elseif ($format === 'Serialized' && is_file(CA_PATHS['jsonFormat'])) {
+			if (!@unlink(CA_PATHS['jsonFormat'])) {
+				postReturn(['ok' => false]);
+				return;
+			}
+		}
 	}
 	$cfg     = @parse_ini_file(CA_PATHS['pluginSettings']) ?: [];
 	$allowed = ["yes", "no", "true", "false"];

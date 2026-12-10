@@ -1768,8 +1768,8 @@ function caBindSettingsFormHandlers() {
 	/* The Cancel / Default controls are <div role=button> (caButton), so their
 	   disabled state is the .ca_disabled class, not the disabled property. The
 	   real <input> switches still use prop("disabled"). */
-	$sidenav.off("change.caSettingsDirty", "input.caSettingSwitch")
-		.on("change.caSettingsDirty", "input.caSettingSwitch", function() {
+	$sidenav.off("change.caSettingsDirty", "input.caSettingSwitch, select.caSettingSelect")
+		.on("change.caSettingsDirty", "input.caSettingSwitch, select.caSettingSelect", function() {
 			$sidenav.find(".caSettingsCancel").removeClass("ca_disabled");
 		});
 	/* Cancel: restore every switch to the user's saved (server-rendered) state
@@ -1782,6 +1782,8 @@ function caBindSettingsFormHandlers() {
 			   during this reset - the final addClass("ca_disabled") is not racing
 			   any removeClass and the form ends up clean + Cancel disabled. */
 			$form.find("input.caSettingSwitch").each(function() { this.checked = this.defaultChecked; });
+			$form.find("select.caSettingSelect option").each(function() { this.selected = this.defaultSelected; });
+			$form.find("select.caSettingSelect").prop("disabled", false);
 			$form.find(".caFactoryReset").prop("checked", false);
 			$form.find("input.caSettingSwitch").prop("disabled", false);
 			$form.find(".ca_settingCard").not(".caFactoryResetCard").removeClass("ca_settingDisabled");
@@ -1797,6 +1799,7 @@ function caBindSettingsFormHandlers() {
 			$form.find("input.caSettingSwitch").each(function() {
 				this.checked = ($(this).attr("data-default-on") === "1");
 			});
+			$form.find("select.caSettingSelect").each(function() { $(this).val($(this).attr("data-default")); });
 			$sidenav.find(".caSettingsCancel").removeClass("ca_disabled");
 		});
 	/* Factory reset: while checked, lock out every other setting option. */
@@ -1804,7 +1807,7 @@ function caBindSettingsFormHandlers() {
 		.on("change.caFactoryReset", ".caFactoryReset", function() {
 			var on = this.checked;
 			$sidenav.find(".caSettingsCancel").removeClass("ca_disabled");
-			$form.find("input.caSettingSwitch").prop("disabled", on);
+			$form.find("input.caSettingSwitch, select.caSettingSelect").prop("disabled", on);
 			$form.find(".ca_settingCard").not(".caFactoryResetCard").toggleClass("ca_settingDisabled", on);
 			$sidenav.find(".caSettingsDefault").toggleClass("ca_disabled", on);
 			if (!on) caApplyLegacyDisables();
@@ -1842,6 +1845,9 @@ function caBindSettingsFormHandlers() {
 			settings[this.name] = this.checked
 				? this.value
 				: ($localForm.find("input[type=hidden][name='" + this.name + "']").val() || this.value);
+		});
+		$localForm.find("select.caSettingSelect:enabled").each(function() {
+			settings[this.name] = this.value;
 		});
 		/* Only raise the reload countdown once the save is confirmed — a failed
 		   save (network/server error) shouldn't reload the page onto settings

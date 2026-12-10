@@ -723,6 +723,21 @@ $(function() {
 						</div>
 						<div class='ca_settingDescription'><?tr("Complete factory reset. Also removes pinned apps and favourite repositories.");?></div>
 					</div>
+					<?php if (caIsAdmin()):
+						clearstatcache(true, CA_PATHS['jsonFormat']);
+						$caJsonFormat = is_file(CA_PATHS['jsonFormat']);
+					?>
+					<div class='ca_settingCard'>
+						<label class='ca_settingHeader'>
+							<span><?tr("File Formats");?></span>
+							<select class='caSettingSelect' name='fileFormat' data-default='Serialized'>
+								<option value='Serialized' <?=$caJsonFormat ? '' : 'selected'?>><?tr("Serialized");?></option>
+								<option value='JSON' <?=$caJsonFormat ? 'selected' : ''?>><?tr("JSON");?></option>
+							</select>
+						</label>
+						<div class='ca_settingDescription'><?tr("Write files as serialized data or pretty-printed JSON. Resets to Serialized after a reboot.");?></div>
+					</div>
+					<?php endif; ?>
 				</div>
 
 			</form>

@@ -103,6 +103,7 @@ define("CA_PATHS",[
   'application-feed-last-updated-cdn'   => "https://ca.unraid.net/cdn/feed/applicationFeed-lastUpdated.json",
 	'appFeedDownloadError'                => "$tempFiles/downloaderror.txt",
 	'rawAppFeed'                          => "$tempFiles/applicationFeed-raw.json", /* raw applicationFeed.json snapshot — populated by hydrateFullFeedWork() ONLY when dev mode is enabled, consumed by the dev-mode Diff button (caGetCachedApplicationFeed) */
+	'jsonFormat'                          => "/tmp/ca_json_format", /* volatile admin preference; survives feed cache refreshes */
 	'caAdmin'                             => "/boot/config/plugins/community.applications/admin", /* marker file: when present alongside dev mode, exposes the Internal diff button */
 	'categoryList'                        => "$tempFiles/categoryList.json",
 	'repositoryList'                      => "$tempFiles/repositoryList.json",
