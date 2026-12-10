@@ -383,7 +383,8 @@ function favouriteSort($a,$b) {
 function searchArray($array,$key,$value,$startingIndex=0) {
   $result = false;
   if (is_array($array) && count($array) ) {
-    for ($i = $startingIndex; $i <= max(array_keys($array)); $i++) {
+	$lastIndex = max(array_keys($array));
+    for ($i = $startingIndex; $i <= $lastIndex; $i++) {
       if ( ($array[$i][$key] ?? null) == $value ) {
         $result = $i;
         break;
