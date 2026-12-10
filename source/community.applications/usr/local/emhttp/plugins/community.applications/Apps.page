@@ -42,15 +42,9 @@ exec("rm $docroot/CA-Logging*.zip");
 
 $diagnosticsFile = htmlspecialchars(str_replace(' ', '_', strtolower($var['NAME'])));
 
-switch ($caSettings['maxPerPage']) {
-  case 12:
-  case 24:
-  case 48:
-  case 96:
-    break;
-  default:
-    $caSettings['maxPerPage'] = 24;
-    break;
+// Only the page sizes offered by the menu are valid, including INI string values.
+if ( ! in_array($caSettings['maxPerPage'] ?? null, [12, 24, 48, 96, "12", "24", "48", "96"], true) ) {
+  $caSettings['maxPerPage'] = 12;
 }
 
 $firstRun = is_file($caPaths['warningAccepted']) ? "false" : "true";
