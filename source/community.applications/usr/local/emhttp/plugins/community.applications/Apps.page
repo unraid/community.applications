@@ -1293,8 +1293,36 @@ function hideSortIcons() {
 function showSortIcons() {
 	$("#sortIconArea").show();
 }
+// Delay CA's automatic dismissal without closing a replacement dialog.
+const originalOpenDone = openDone;
+var donePending = null;
+
+openDone = function(data) {
+	var dialog = document.getElementById("swaltext");
+	if ( data == "_DONE_" && dialog && donePending === dialog ) {
+		return true;
+	}
+	if ( data != "_DONE_" || !ca_done_override || !dialog ) {
+		return originalOpenDone(data);
+	}
+
+	donePending = dialog;
+	ca_done_override = false;
+	var ret = originalOpenDone(data);
+	$("button.confirm").hide();
+	setTimeout(function() {
+		if ( document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible") ) {
+			$("button.confirm").trigger("click");
+		}
+		if ( donePending === dialog ) {
+			donePending = null;
+		}
+	},3000);
+	return ret;
+};
+
 /**
- * Queue a plugin operation through Unraid `openPlugin`, rewriting `plugin install` to `downloadPlugin`, and dismiss CA alerts first.
+ * Queue a plugin operation through Unraid `openPlugin`, rewriting `plugin install` to `downloadPlugin`, and let the completion flow dismiss the dialog.
  *
  * @param {string} cmd Full command (`plugin install` / `plugin update` / `multiplugin` / etc.)
  * @param {string} title Dialog title passed to `openPlugin`
@@ -1308,7 +1336,6 @@ function ca_openPlugin(cmd,title,plg,func) {
 	setTimeout(function(){
 		// force the install to run even if another install is already in progress
 		openPlugin(cmd,title,plg,func,"",1);
-		myCloseAlert();
 	},250);
 }
 
@@ -1409,7 +1436,10 @@ function updateContent(button,skipAppfeed=true) {
 			caSessRemove("ca_plugininstallpending");
 			myCloseAlert();
 			post({action:'saveMultiPluginPending',plugin:plugins},function(data) {
-				ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+				setTimeout(function() {
+					ca_done_override = true;
+					ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+				},750);
 				/* Re-arm the swal customClass default once openPlugin's modal is
 				   on screen — see the deferral note in the IIFE near line 250. */
 				setTimeout(function(){ swal.setDefaults({ customClass: "ca_sweetalert_open" }); }, 1500);
@@ -2966,7 +2996,9 @@ function installMulti() {
  * Hard reload after multi-Docker install completes (Unraid leaves the page in an indeterminate state).
  */
 function postMultiDockerInstall() {
-	window.location.reload();
+	setTimeout(function() {
+		window.location.reload();
+	},1000);
 }
 
 /* Build the .ca_templatesDisplay wrapper from structured display_data. The
