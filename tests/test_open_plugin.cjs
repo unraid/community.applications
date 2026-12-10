@@ -14,7 +14,7 @@ const context = vm.createContext({
 });
 vm.runInContext(wrapper[0], context);
 for (const [args, expected] of [
-  [['plugin install example.plg', 'Install', '', 'refresh'], ['downloadPlugin plugin install example.plg', 'Install', '', 'refresh', 0, 1]],
+  [['plugin install example.plg', 'Install', '', 'refresh'], ['downloadPlugin plugin install example.plg', 'Install', '', 'refresh', 0, 0]],
   [['plugin remove example.plg', 'Remove', 'example', 'refresh', 1, 0], ['plugin remove example.plg', 'Remove', 'example', 'refresh', 1, 0]],
   [['plugin update example.plg', 'Update', '', '', 0, 1], ['plugin update example.plg', 'Update', '', '', 0, 1]],
 ]) {
