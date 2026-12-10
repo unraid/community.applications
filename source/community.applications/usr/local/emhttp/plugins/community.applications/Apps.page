@@ -2458,12 +2458,19 @@ function uninstallDocker(application,humanName) {
 			myAlert("",sprintf("<?tr("Uninstalling %s")?>",humanName));
 			post({action:'uninstall_docker',application:application,noSpinner:true},function(result) {
 				enableSearch();
+				var category = $(".selectedMenu").data("category");
 				caRefreshInstalledMenuStates();
 				if ( $(".selectedMenu").length == 0 ) {
 					appStore();
-				} else if ( $(".selectedMenu").data("category") == "action_centre" ) {
+				} else if ( category == "action_centre" ) {
 					myCloseAlert();
 					actionCentre();
+				} else if ( category == "installed_apps" || category == "inst_docker" || category == "inst_plugins" ) {
+					myCloseAlert();
+					/* Rebuild membership: refreshDisplay only repaints the cached list.
+					   Dispatch directly so removing the last container still refreshes
+					   a submenu that the count update has disabled. */
+					previousApps(true, false, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
 				} else {
 					myCloseAlert();
 					refreshDisplay();
