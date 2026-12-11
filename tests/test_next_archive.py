@@ -30,8 +30,10 @@ class ArchiveTests(unittest.TestCase):
         git(self.root, 'config', 'user.name', 'Test')
         git(self.root, 'config', 'user.email', 'test@example.invalid')
         (self.root / 'scripts').mkdir()
-        for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py']:
+        for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py', 'update-next-plugin.py']:
             shutil.copyfile(REPO / 'scripts' / name, self.root / 'scripts' / name)
+        (self.root / 'plugins').mkdir()
+        shutil.copyfile(REPO / 'plugins/community.applications.plg', self.root / 'plugins/community.applications.plg')
         self.plugin = self.root / archive.SOURCE / archive.PLUGIN
         self.plugin.mkdir(parents=True)
         (self.plugin / 'Apps.page').write_bytes(b'Application\x00\xff')
@@ -93,7 +95,7 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Commit source changes'):
             archive.build(self.root)
 
-    def test_archive_only_push_and_noop_rerun(self):
+    def test_archive_and_installer_push_and_noop_rerun(self):
         remote = Path(self.temp.name) / 'remote.git'
         git(self.root, 'init', '--bare', str(remote))
         git(self.root, 'remote', 'add', 'origin', str(remote))
@@ -101,14 +103,16 @@ class ArchiveTests(unittest.TestCase):
         (self.root / 'notes').write_text('human staged edit')
         git(self.root, 'add', 'notes')
         script = REPO / 'scripts/refresh-next-archive.sh'
-        subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True)
+        environment = dict(os.environ, CA_NEXT_MERGE_SHA=git(self.root, 'rev-parse', 'HEAD'))
+        subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True, env=environment)
         head = git(self.root, 'rev-parse', 'HEAD')
         changed = git(self.root, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD')
         self.assertTrue(changed.startswith('archive/community.applications-'))
-        self.assertEqual(len(changed.splitlines()), 1)
+        self.assertEqual(len(changed.splitlines()), 2)
+        self.assertIn('plugins/community.applications.plg', changed.splitlines())
         self.assertEqual(git(self.root, 'diff', '--cached', '--name-only'), 'notes')
         self.assertEqual(git(remote, 'rev-parse', 'refs/heads/next'), head)
-        subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True)
+        subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True, env=environment)
         self.assertEqual(git(self.root, 'rev-parse', 'HEAD'), head)
 
     def test_date_and_letter_revision_sequence(self):
@@ -132,7 +136,7 @@ class ArchiveTests(unittest.TestCase):
         (folder / 'community.applications-2026.12.11-pr123-x86_64-1.txz').write_bytes(b'preview')
         (folder / 'community.applications-2026.99.99-x86_64-1.txz').write_bytes(b'invalid date')
         output = archive.build(self.root, date(2026, 12, 10))
-        self.assertEqual(output.name, 'community.applications-2026.12.11aa-x86_64-1.txz')
+        self.assertEqual(output.name, 'community.applications-2026.12.12-x86_64-1.txz')
 
     def test_excluded_metadata_and_normalized_modes_do_not_consume_revision(self):
         first = archive.build(self.root, date(2026, 12, 11))

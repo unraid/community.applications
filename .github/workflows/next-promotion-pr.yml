@@ -32,6 +32,7 @@ jobs:
           echo "CA_MD5SUM=$validator" >> "$GITHUB_ENV"
       - run: python3 -m unittest discover -s tests -p test_ca_md5.py
       - run: python3 -m unittest discover -s tests -p test_next_archive.py
+      - run: python3 -m unittest discover -s tests -p test_next_plugin.py
 
   eligible:
     if: >-
@@ -78,7 +79,9 @@ jobs:
           persist-credentials: true
       - name: Refresh plugin checksums on next
         run: bash scripts/refresh-ca-md5.sh
-      - name: Archive merged source on next
+      - name: Archive merged source and update next installer
+        env:
+          CA_NEXT_MERGE_SHA: ${{ github.sha }}
         run: bash scripts/refresh-next-archive.sh
       - uses: actions/github-script@v9
         with:
