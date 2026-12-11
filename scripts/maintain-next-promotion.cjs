@@ -98,12 +98,21 @@ async function maintain({github, context, core, dryRun = false}) {
   if (body.length > 60000) throw new Error('Promotion description is too long; refusing to truncate history or notes.');
   if (dryRun) return {action: current ? 'update' : 'create', number: current?.number, body, prs: prs.map(pr => pr.number)};
   if (current) {
+    if (!current.draft) {
+      const converted = await github.graphql(`mutation($id: ID!) {
+        convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
+      }`, {id: current.node_id});
+      if (!converted.convertPullRequestToDraft?.pullRequest?.isDraft) {
+        throw new Error('GitHub did not confirm draft state; refusing to update the promotion description.');
+      }
+      core.info(`Returned promotion PR #${current.number} to draft.`);
+    }
     if (current.body === body) { core.info(`PR #${current.number} is already current.`); return {action: 'none', number: current.number}; }
     await github.rest.pulls.update({...repo, pull_number: current.number, body});
     core.info(`Updated promotion PR #${current.number}.`);
     return {action: 'update', number: current.number};
   }
-  const {data} = await github.rest.pulls.create({...repo, head: 'next', base: 'beta', title: TITLE, body, draft: false});
+  const {data} = await github.rest.pulls.create({...repo, head: 'next', base: 'beta', title: TITLE, body, draft: true});
   core.info(`Created promotion PR #${data.number}.`);
   return {action: 'create', number: data.number};
 }

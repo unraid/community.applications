@@ -1,9 +1,12 @@
 # Automatic next → beta promotion PR
 
 `next-promotion-pr.yml` runs after pushes to `next` and after PRs merge into
-`next`. It creates a non-draft `next` → `beta` PR when there is a file difference,
+`next`. It creates a draft `next` → `beta` PR when there is a file difference,
 or updates the existing PR. Duplicate events are serialized and an unchanged
-body is not written again. Existing PR titles and draft status are preserved.
+body is not written again. Existing PR titles are preserved. Every maintenance run returns a ready promotion
+PR to draft, including when its description is already current. This deliberately
+revokes a manual ready-for-review toggle on the next maintenance event. A
+maintainer must explicitly mark the reviewed promotion ready before merging.
 
 The generated overview lists merged-into-next PRs whose merge commits are in
 `next` but not `beta`, ordered by merge time, with links and short excerpts from
