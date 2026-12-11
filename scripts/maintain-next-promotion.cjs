@@ -4,17 +4,19 @@ const END = '<!-- ca-next-promotion:end -->';
 const TITLE = 'chore: promote next to beta';
 
 function plain(text, limit = 240) {
-  return String(text || '').replace(/<!--[\s\S]*?-->/g, '')
+  let clean = String(text || '').replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<[^>]*>/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[`*_~]/g, '').replace(/\s+/g, ' ').trim().slice(0, limit)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/\[/g, '&#91;').replace(/\]/g, '&#93;').replace(/@/g, '&#64;');
+    .replace(/[`*~]/g, '').replace(/\s+/g, ' ').trim();
+  if (clean.length > limit) clean = clean.slice(0, limit - 1).replace(/\s+\S*$/, '') + '…';
+  return clean.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\[/g, '&#91;').replace(/\]/g, '&#93;').replace(/@/g, '&#64;').replace(/_/g, '&#95;');
 }
 
 function overview(pr) {
   // Prefer the first prose paragraph, not checklists, headings, or bot release notes.
   const body = (pr.body || '').split('<!-- This is an auto-generated comment:')[0]
-    .replace(/<!--[\s\S]*?-->/g, '').replace(/```[\s\S]*?```/g, '');
+    .replace(/<!--[\s\S]*?-->/g, '').replace(/```[\s\S]*?```/g, '')
+    .replace(/^#{1,6}\s+.*$/gm, '');
   const paragraph = body.split(/\n\s*\n/).map(part => part.trim()).find(part =>
     part && !/^(?:#|[-*+]\s|\d+\.|<|\|)/.test(part));
   return plain(paragraph || 'See the linked PR for details.');

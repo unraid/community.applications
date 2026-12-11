@@ -101,3 +101,11 @@ test('summaries treat HTML, mentions, markdown and shell syntax as inert text', 
   assert.ok(!body.includes('https://bad.test')); assert.ok(!body.includes('<img')); assert.ok(!body.includes('@team'));
   assert.match(body, /\$\(touch sentinel\)/);
 });
+
+
+test('summaries handle headings without blank lines and preserve identifier underscores', () => {
+  assert.equal(overview({body: '## Summary\nForward `CA_PATHS` to callers.\n\n## Validation\nTests passed.'}), 'Forward CA&#95;PATHS to callers.');
+  const summary = overview({body: 'A readable overview '.repeat(30)});
+  assert.ok(summary.endsWith('…'));
+  assert.ok(summary.length <= 240);
+});
