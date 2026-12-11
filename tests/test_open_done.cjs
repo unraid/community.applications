@@ -17,7 +17,7 @@ for(const auto of [true,false]) for(const outcome of ['same','replacement']) {
  if(timer)timer();assert.equal(clicks,auto&&outcome==='same'?1:0);
  assert.equal(hides,auto?1:0);
  dialog=completed;ctx.openDone('_DONE_');assert.equal(posts,1);assert.equal(original,4);
- dialog={innerHTML:'<b>output</b>',innerText:'output'};flagReads=0;ctx.openDone('_DONE_');assert.equal(posts,2);assert.equal(original,5);
- ctx.openDone('_DONE_');assert.equal(posts,2);assert.equal(original,6);
+ dialog={innerHTML:'<b>output</b>',innerText:'output'};flagReads=0;ctx.openDone('_DONE_');assert.equal(posts,1);assert.equal(original,5);assert.equal(flagReads,0);
+ ctx.openDone('_DONE_');assert.equal(posts,1);assert.equal(original,6);
 }
-console.log('Passed: save precedes autoclick check and original handler; only DONE saves; repeats call original without saving; next dialog saves; autoclick waits 3s without awaiting save; manual and replacement dialogs do not click.');
+console.log('Passed: save precedes autoclick check and original handler; only DONE saves; repeats call original without saving; later dialogs delegate without another save; autoclick waits 3s without awaiting save; manual and replacement dialogs do not click.');

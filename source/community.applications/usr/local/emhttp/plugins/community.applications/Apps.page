@@ -1191,6 +1191,7 @@ $(function(){
 			}
 		});
 		if ( caCanRestore ) {
+			caRefreshInstallLogStatus();
 			getCategories();
 			restoreState(caSavedState);
 			<? if ( $dockerSearchActive ):?>
@@ -1299,10 +1300,9 @@ var donePending = null;
 
 openDone = function(data) {
 	var dialog = document.getElementById("swaltext");
-	if ( data != "_DONE_" || !dialog ) {
+	if ( data != "_DONE_" || !dialog || donePending) {
 		return originalOpenDone(data);
 	}
-	if (donePending === dialog) return originalOpenDone(data);
 	donePending = dialog;
 
 	postNoSpin({
@@ -1312,8 +1312,8 @@ openDone = function(data) {
 
 	var autoClick = ca_done_override;
 	ca_done_override = false;
-	originalOpenDone(data);
-	if (!autoClick) return true;
+	var ret = originalOpenDone(data);
+	if (!autoClick) return ret;
 
 	$("button.confirm").hide();
 	setTimeout(function() {
@@ -1321,7 +1321,7 @@ openDone = function(data) {
 			$("button.confirm").trigger("click");
 		}
 	}, 3000);
-	return true;
+	return ret;
 };
 
 /**
@@ -1357,6 +1357,13 @@ function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
 	},250);
 }
 
+/** Refresh the Install Logs button after a feed update or restored page load. */
+function caRefreshInstallLogStatus() {
+	postNoSpin({action:"getInstallLogStatus"}, function(logResult) {
+		$(".caInstallLogs").toggleClass("ca_hide", !logResult.exists);
+	});
+}
+
 /**
  * Refresh templates and redraw the store: reset search UI, apply startup category from cookie or clicked button, POST `force_update` (or `force_update_skip`), then reload listing or restore an in-progress search.
  *
@@ -1388,9 +1395,7 @@ function updateContent(button,skipAppfeed=true) {
 	   whole tempFiles dir, so we don't double-fire there.) */
 	if (skipAppfeed && typeof caDropInfoCache === "function") caDropInfoCache();
 	post({action:postAction}, function(result) {
-		postNoSpin({action:"getInstallLogStatus"}, function(logResult) {
-			$(".caInstallLogs").toggleClass("ca_hide", !logResult.exists);
-		});
+		caRefreshInstallLogStatus();
 		if ( result.data ) {
 			updateDisplay(result.data);
 		} else {
@@ -2963,7 +2968,7 @@ function installMulti() {
 				$("#sb-nav-close").css("visibility","hidden"); // Because docker install cannot be aborted so why allow window to close
 				setTimeout(function(){
 					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','postMultiDockerInstall');
-				},1000);
+				},250);
 			} else {
 				pluginArray.forEach(function(value) {
 					hidePluginPending(value[1]);
