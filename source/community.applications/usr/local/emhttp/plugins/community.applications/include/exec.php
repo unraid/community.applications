@@ -3915,7 +3915,7 @@ function javascriptError() {
 /** Append completed dialog output, rotating before an append would exceed 20 MiB. */
 function saveInstallLog($contents): bool {
 	if (!is_string($contents)) return false;
-	$entry = $contents . "\n";
+	$entry = "\n" . $contents . "\n";
 	$file = @fopen(CA_PATHS['installLog'], 'c+b');
 	if ($file === false) return false;
 	try {
