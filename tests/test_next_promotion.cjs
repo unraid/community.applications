@@ -25,13 +25,13 @@ function fixture({commits = ['one'], associated = {one: [pr(1, 'one')]}, existin
   }}, async paginate(fn, args) { assert.equal(args.per_page, 100); return fn(args); }};
   return {github, context: {repo: {owner: 'example', repo: 'ca'}}, core: {info() {}}, writes, seen, reads: () => branchReads};
 }
-const open = body => ({number: 178, state: 'open', body, title: 'Keep my title', draft: true,
+const open = body => ({number: 178, state: 'open', body, title: 'Keep my title', draft: true, node_id: 'PR_178',
   base: {ref: 'beta'}, head: {ref: 'next', repo: repository}});
 
-test('creates a non-draft next-to-beta PR with links and a short overview', async () => {
+test('creates a draft next-to-beta PR with links and a short overview', async () => {
   const f = fixture(); const result = await maintain(f);
   assert.equal(result.action, 'create');
-  assert.equal(f.writes[0].draft, false);
+  assert.equal(f.writes[0].draft, true);
   assert.equal(f.writes[0].head, 'next'); assert.equal(f.writes[0].base, 'beta');
   assert.match(f.writes[0].body, /\[#1 — Fix 1\]\(https:\/\/github.com\/example\/ca\/pull\/1\)/);
   assert.match(f.writes[0].body, /A short overview for 1/);
@@ -122,4 +122,35 @@ test('preserves human edits made during final branch validation', async () => {
   f.github.rest.pulls.get = async () => ({data: open(latestBody)});
   await maintain(f);
   assert.ok(f.writes[0].body.includes('NEW HUMAN NOTE'), 'Human edit during branch checks must survive');
+});
+
+
+test('returns ready promotion PRs to draft even when the description is unchanged', async () => {
+  const existing = open('Human notes');
+  const initial = fixture({existing});
+  existing.body = (await maintain({...initial, dryRun: true})).body;
+  existing.draft = false;
+  const f = fixture({existing});
+  const conversions = [];
+  f.github.graphql = async (query, variables) => {
+    assert.match(query, /convertPullRequestToDraft/);
+    assert.deepEqual(variables, {id: 'PR_178'});
+    conversions.push(variables.id);
+    existing.draft = true;
+    return {convertPullRequestToDraft: {pullRequest: {isDraft: true}}};
+  };
+  await maintain({...f, dryRun: true});
+  assert.equal(conversions.length, 0, 'Dry runs never change draft state');
+  await maintain(f);
+  assert.deepEqual(conversions, ['PR_178']);
+  assert.equal(f.writes.length, 0, 'No body rewrite needed');
+  await maintain(f);
+  assert.equal(conversions.length, 1, 'Already-draft PRs need no conversion');
+});
+
+test('draft conversion failure stops the description update', async () => {
+  const f = fixture({existing: {...open('Human notes'), draft: false}});
+  f.github.graphql = async () => {throw new Error('Conversion denied');};
+  await assert.rejects(maintain(f), /Conversion denied/);
+  assert.equal(f.writes.length, 0);
 });
