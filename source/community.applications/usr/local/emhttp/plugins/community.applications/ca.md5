@@ -14,7 +14,7 @@ d6797afb25d6983720687306d6a2e61d  ./include/exec.php
 62ff34661c6c220923ddd7daf5d86564  ./include/helpers.php
 e43479779c0ec849b4ebc10f4aeb1ee3  ./include/paths.php
 ee4482bfb3c0a7f6411af18fa8db4922  ./include/pinned_apps_helpers.php
-798a9eedc722c96d470ffa171e24344a  ./include/plugin_identity.php
+86cf3ce6108431b15ee9a6acc4156272  ./include/plugin_identity.php
 fdc5cd0784fc206c2457e323f9debddf  ./include/populate_autocomplete_helpers.php
 d3a67ac4ee1d34b4d7a8566461d3c2be  ./include/previous_apps_helpers.php
 d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
