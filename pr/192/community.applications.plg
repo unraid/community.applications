@@ -2,14 +2,15 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.11-pr192-17ab7d1">
-<!ENTITY md5       "caa686742cb901663afde6d7f7bb6ef1">
+<!ENTITY version   "2026.12.11-pr192-ca81d7d">
+<!ENTITY md5       "42b62bc2352a29836fafdd720776b594">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/192/community.applications.plg">
 ]>
 
+<!-- next-merge: e419021da157a7f97405e4a5193c99849ac7fedb -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
@@ -2488,7 +2489,7 @@ if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/c
 The 'source' file.
 -->
 <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/192/community.applications-2026.12.11-pr192-17ab7d1-x86_64-1.txz</URL>
+<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/192/community.applications-2026.12.11-pr192-ca81d7d-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>
 </FILE>
 
