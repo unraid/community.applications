@@ -44,17 +44,25 @@ deterministic tar writer and the `pkg_build.sh` package layout. Staged checksums
 must be current and development metadata is excluded.
 
 The post-merge job writes `archive/community.applications-YYYY.MM.DD-x86_64-1.txz`
-for the first changed build of the day, then `YYYY.MM.DDa`, `YYYY.MM.DDb`, etc.
+for the first build of the day, then `YYYY.MM.DDa`, `YYYY.MM.DDb`, etc.
 After z, revisions continue aa, ab, etc. The build date uses America/Toronto and
-never moves backwards behind the latest dated archive. Matching packaged contents reuse the
-latest archive even on a later day; no new revision is made for duplicate events
-or merges without payload changes. Timestamp-only differences, excluded metadata,
-and file modes normalized to 0755 do not consume a revision. Older archives remain untouched.
+never moves backwards behind the latest dated archive.
 
-Only the generated archive is committed and pushed. No generated archive is
-added to the implementation PR; publication first runs after merge. Release
-plugin versions/URLs and release tags are not changed. The promotion description
-is then calculated from the updated branch head.
+Every new merged PR allocates a version, including merges without payload changes.
+The same commit publishes `plugins/community.applications-next.plg` with that
+version, the archive's MD5, and download/update URLs on `next`. It retains the
+stable plugin's identity, install/remove commands, and changelog; it is the same
+plugin on a different update channel, not a second side-by-side installation.
+The stable `plugins/community.applications.plg` is never modified.
+
+A `next-merge` XML comment records the triggering commit. A retry of that merge
+or an ancestor reuses the current version when the payload is unchanged. Older
+archives remain untouched. The local archive-only builder still deduplicates
+unchanged payloads; per-merge revision allocation belongs to the workflow's
+installer updater. The archive and installer are committed/pushed together so
+an installer never references an archive that was left out of the push. The
+promotion description is then calculated from the updated branch head.
+Release tags are not changed.
 
 The action uses `GITHUB_TOKEN` with `contents: write` and `pull-requests: write`.
 The checkout retains that token for the checksum and archive pushes and removes it during
@@ -82,7 +90,8 @@ the validator version rather than silently substituting an incompatible tool.
 
 Validation: `node --test tests/test_next_promotion.cjs tests/test_next_trigger.cjs` and
 `python3 -m unittest discover -s tests -p test_ca_md5.py`, and
-`python3 -m unittest discover -s tests -p test_next_archive.py`.
+`python3 -m unittest discover -s tests -p test_next_archive.py`, and
+`python3 -m unittest discover -s tests -p test_next_plugin.py`.
 Regenerate locally with `python3 scripts/update-ca-md5.py`; validate without
 writing with `python3 scripts/update-ca-md5.py --check`.
 `scripts/refresh-ca-md5.sh` is the workflow publisher and pushes to `next`; use

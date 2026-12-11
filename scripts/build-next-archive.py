@@ -70,7 +70,7 @@ def same_payload(previous: Path, candidate: Path) -> bool:
         return False
 
 
-def build(root: Path, build_day: date | None = None) -> Path:
+def build(root: Path, build_day: date | None = None, force: bool = False) -> Path:
     root = root.resolve()
     source = root / SOURCE
     if not (source / PLUGIN / 'Apps.page').is_file():
@@ -96,7 +96,7 @@ def build(root: Path, build_day: date | None = None) -> Path:
         latest = previous[-1] if previous else None
         # No new revision for duplicate payloads or changes to excluded metadata,
         # even if the retry happens on a later day.
-        if latest and same_payload(latest[2], candidate):
+        if not force and latest and same_payload(latest[2], candidate):
             return latest[2]
         # Never go backwards relative to the repository's latest archive date.
         day = max(build_day, latest[0]) if latest else build_day
