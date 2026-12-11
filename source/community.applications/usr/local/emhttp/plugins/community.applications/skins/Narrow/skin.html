@@ -32,28 +32,6 @@ $(function() {
 	$("html").css("--theme-dark-mode", "<?= ($ca_theme === "black" || $ca_theme === "gray") ? 1 : 0 ?>");
 <?php } ?>
 
-	// Status area placement in the page footer.
-	var $caStatusArea = $(".ca_statusArea");
-<?php if ( ! $responsiveOS ) { ?>
-	// Legacy OS: drop it in as the last item within #statusraid. Falls back to
-	// body if that element is absent.
-	var $caStatusRaid = $("#statusraid");
-	if ($caStatusRaid.length) $caStatusArea.appendTo($caStatusRaid.first());
-	else $caStatusArea.appendTo("body");
-<?php } else { ?>
-	// Modern OS: place it right after the footer-left block (prefer the id, fall
-	// back to the class). Falls back to before the footer spacer, then body.
-	var $caFooterLeft = $("#footer-left");
-	if ( ! $caFooterLeft.length) $caFooterLeft = $(".footer-left");
-	if ($caFooterLeft.length) {
-		$caStatusArea.insertAfter($caFooterLeft.first());
-	} else {
-		var $caFooterSpacer = $(".footer-spacer");
-		if ($caFooterSpacer.length) $caStatusArea.insertBefore($caFooterSpacer.first());
-		else $caStatusArea.appendTo("body");
-	}
-<?php } ?>
-
 	$("body,.content").addClass("menuAdjust");
 
 	// Override the OS switch language function so that CA can save it's current state when switching via the OS
@@ -132,16 +110,11 @@ $(function() {
 		     when results overflow, leftmost), the info button (opens Credits), and
 		     the settings gear live here, all in-flow. -->
 		<div class='caSearchRowEnd'>
+		<div class='caInstallLogs caButton hideWithMenu <?=$installLogExists ? '' : 'ca_hide'?>' role='button' tabindex='0' title="<?tr('Install Logs');?>" aria-label="<?tr('Install Logs');?>"><i class='fa fa-file-text-o' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Install Logs");?></span></div>
 		<div class='caCreditsInfo caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Credits');?>" aria-label="<?tr('Credits');?>"><i class='fa fa-info-circle' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Info");?></span></div>
 		<div class='caSettingsGear caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Settings');?>" aria-label="<?tr('Settings');?>"><i class='fa fa-cog' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Settings");?></span></div>
 		</div>
 	</div>
-</div>
-
-<!-- Status Bar.   This gets moved to the body -->
-<div class='ca_statusArea'>
-	<span class='caDownloadProgress ca_hide'><span class='caDownloadProgressText'></span></span>
-	<span class='caStatusText'></span>
 </div>
 
 <!-- Main Display Area -->

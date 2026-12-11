@@ -997,7 +997,7 @@ function postNoSpin(options,callback) {
 		options = {};
 	}
 	options.noSpinner = true;
-	post(options,callback);
+	return post(options,callback);
 }
 
 /**
@@ -1045,7 +1045,7 @@ function post(options,callback) {
 		postCount++;
 	}
 
-	$.post(execURL,options).done(function(result) {
+	return $.post(execURL,options).done(function(result) {
 		/* Server's pre-switch guard short-circuited: another tab triggered
 		   a feed download while this tab was sitting around, our per-tab
 		   displayed cache is gone, and the action we were about to do
@@ -1977,4 +1977,3 @@ function caSanitizeReadme(rawMarkdown) {
 
 	return container.innerHTML;
 }
-

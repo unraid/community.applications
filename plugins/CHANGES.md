@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Added: Install Logs saves completed installation output and lets you reopen it from the Apps toolbar.
+
 - Added: Admin-only File Formats setting for temporary pretty-printed JSON files; resets after reboot
 - Fixed: Duplicate feed templates receive distinct local paths so their details remain separate
 - Fixed: Application cards and details preserve each template’s deprecation and blacklist status

@@ -355,6 +355,28 @@ body.ca_searchModalOpen :is(#sortByButton, .dockerSearch, .templateSearch, .ca_d
 	color: var(--text-color);
 }
 
+/* Thin native scrollbars; the browser controls thumb length and hit area. */
+:is(.mainArea, .menuItems, .sidenav) {
+	scrollbar-width: auto;
+	scrollbar-color: auto;
+}
+:is(.mainArea, .menuItems, .sidenav)::-webkit-scrollbar {
+	width: 4px;
+	height: 4px;
+}
+:is(.mainArea, .menuItems, .sidenav)::-webkit-scrollbar-track {
+	background: var(--mild-background-color);
+}
+:is(.mainArea, .menuItems, .sidenav)::-webkit-scrollbar-thumb {
+	background: var(--text-color);
+	border-radius: 5px;
+}
+@supports not selector(::-webkit-scrollbar) {
+	:is(.mainArea, .menuItems, .sidenav) {
+		scrollbar-width: thin;
+	}
+}
+
 .mainArea {
 	/* Keep card capacity stable when loaded content needs a vertical scrollbar. */
 	scrollbar-gutter: stable;
@@ -453,7 +475,7 @@ body,
 	scrollbar-color: auto;
 }
 .ca_homeApps::-webkit-scrollbar {
-	height: 10px;
+	height: 4px;
 }
 .ca_homeApps::-webkit-scrollbar-track {
 	background: var(--mild-background-color);
@@ -461,6 +483,11 @@ body,
 .ca_homeApps::-webkit-scrollbar-thumb {
 	background: var(--text-color);
 	border-radius: 5px;
+}
+@supports not selector(::-webkit-scrollbar) {
+	.ca_homeApps {
+		scrollbar-width: thin;
+	}
 }
 .ca_homeApps:focus-visible {
 	outline: 2px solid var(--brand-orange);
@@ -1061,7 +1088,8 @@ body,
 		z-index: 6;
 	}
 	.menuItems {
-		overflow-inline: scroll;
+		overflow-x: auto;
+		overflow-y: auto;
 		position: fixed;
 		/* `top` handled by the shared `.ca_display_area`/`.menuItems`
 		   calc earlier in this file — don't hardcode here. */
@@ -3784,7 +3812,7 @@ input[type="button"] {
 		gap: 0.5rem;
 	}
 	.caSettingsGear,
-	.caCreditsInfo {
+	:is(.caCreditsInfo, .caInstallLogs) {
 		/* Search-row buttons (Info + Settings). They live in .caSearchRowEnd (the
 		   right group), already pushed to the right edge. Rendered as labelled
 		   .caButton pills: icon, ~1rem gap, then the text label. */
@@ -3798,7 +3826,7 @@ input[type="button"] {
 		line-height: 1;
 	}
 	.caSettingsGear .fa,
-	.caCreditsInfo .fa {
+	:is(.caCreditsInfo, .caInstallLogs) .fa {
 		font-size: 1.7rem;
 	}
 	.Theme--width-boxed .searchAreaHolder {
@@ -4192,7 +4220,7 @@ input[type="button"] {
 		margin-right: 0;
 	}
 	/* Render the mobile menu toggles and the standalone search launcher as plain
-	   icons like .caSettingsGear / .caCreditsInfo: same 1.7rem size, drop the
+	   icons like .caSettingsGear / :is(.caCreditsInfo, .caInstallLogs): same 1.7rem size, drop the
 	   .caButton pill background, tight padding so they sit close together, and
 	   recolor to brand-orange on hover instead of a hover fill. */
 	.showMenuButton,

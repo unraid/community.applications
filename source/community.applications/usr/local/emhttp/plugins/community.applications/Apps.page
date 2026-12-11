@@ -40,6 +40,7 @@ require_once("$docroot/plugins/$plugin/include/helpers.php");
 require_once("$docroot/plugins/dynamix.plugin.manager/include/PluginHelpers.php");
 
 getSettings();
+$installLogExists = is_file(CA_PATHS['installLog']);
 
 $DockerClient = new DockerClient();
 $DockerTemplates = new DockerTemplates();
@@ -1293,32 +1294,35 @@ function hideSortIcons() {
 function showSortIcons() {
 	$("#sortIconArea").show();
 }
-// Delay CA's automatic dismissal without closing a replacement dialog.
+// Save each completed dialog first, then handle optional automatic dismissal.
 const originalOpenDone = openDone;
 var donePending = null;
 
 openDone = function(data) {
 	var dialog = document.getElementById("swaltext");
-	if ( data == "_DONE_" && dialog && donePending === dialog ) {
-		return true;
-	}
-	if ( data != "_DONE_" || !ca_done_override || !dialog ) {
+	if ( data != "_DONE_" || !dialog ) {
 		return originalOpenDone(data);
 	}
-
+	if (donePending === dialog) return originalOpenDone(data);
 	donePending = dialog;
+
+	postNoSpin({
+		action: "saveInstallLog",
+		contents: dialog.innerText || dialog.textContent || ""
+	});
+
+	var autoClick = ca_done_override;
 	ca_done_override = false;
-	var ret = originalOpenDone(data);
+	originalOpenDone(data);
+	if (!autoClick) return true;
+
 	$("button.confirm").hide();
 	setTimeout(function() {
-		if ( document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible") ) {
+		if (document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible")) {
 			$("button.confirm").trigger("click");
 		}
-		if ( donePending === dialog ) {
-			donePending = null;
-		}
-	},3000);
-	return ret;
+	}, 3000);
+	return true;
 };
 
 /**

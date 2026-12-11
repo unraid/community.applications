@@ -1,0 +1,21 @@
+#!/usr/bin/php
+<?php
+// Copyright 2020-2026, Lime Technology; 2015-2026, Andrew Zawadzki.
+// SPDX-License-Identifier: GPL-2.0-or-later
+$docroot = $docroot ?? ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
+require_once "$docroot/plugins/community.applications/include/paths.php";
+
+echo "<span style='font-family:monospace'>";
+$log = @fopen(CA_PATHS['installLog'], 'rb');
+if ($log === false) {
+	echo "Install log is not available.\n</span>";
+	exit;
+}
+if (flock($log, LOCK_SH)) {
+	// openChanges inserts this output as HTML inside its preformatted dialog.
+	while (($line = fgets($log)) !== false) {
+		echo $line === "<hr>\n" ? '<hr style="display:block">' : htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
+}
+fclose($log);
+echo "</span>";

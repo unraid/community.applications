@@ -208,7 +208,7 @@ body:has(.ca_useWholeDisplayWindow) {
 	.dockerSearch .caBtnLabel,
 	.templateSearch .caBtnLabel,
 	#sortByButton .caBtnLabel,
-	.caCreditsInfo .caBtnLabel,
+	:is(.caCreditsInfo, .caInstallLogs) .caBtnLabel,
 	.caSettingsGear .caBtnLabel {
 		display: none;
 	}
@@ -224,7 +224,7 @@ body:has(.ca_useWholeDisplayWindow) {
 	.dockerSearch,
 	.templateSearch,
 	#sortByButton,
-	.caCreditsInfo,
+	:is(.caCreditsInfo, .caInstallLogs),
 	.caSettingsGear {
 		background: transparent;
 		border-radius: 0;
@@ -234,7 +234,7 @@ body:has(.ca_useWholeDisplayWindow) {
 	.dockerSearch:hover,
 	.templateSearch:hover,
 	#sortByButton:hover,
-	.caCreditsInfo:hover,
+	:is(.caCreditsInfo, .caInstallLogs):hover,
 	.caSettingsGear:hover {
 		background: transparent;
 		color: var(--brand-orange);
@@ -340,7 +340,7 @@ body:has(.ca_useWholeDisplayWindow) {
 	.Theme--sidebar .caSearchRowEnd {
 		gap: 0.125rem;
 	}
-	.Theme--sidebar .caSearchRowEnd :is(.caSettingsGear, .caCreditsInfo) {
+	.Theme--sidebar .caSearchRowEnd :is(.caSettingsGear, .caCreditsInfo, .caInstallLogs) {
 		padding-left: 0.25rem;
 		padding-right: 0.25rem;
 	}
