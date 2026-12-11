@@ -21,8 +21,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
  * Call once after DOM ready.
  */
 function caInitializeClickHandlers() {
-	$("body").on("click keydown", ".caInstallLogs", function(e) {
-		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+	$("body").on("click", ".caInstallLogs", function(e) {
 		e.preventDefault();
 		e.stopPropagation();
 		post({action: "getInstallLog"}, function(result) {
