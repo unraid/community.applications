@@ -2217,7 +2217,7 @@ function caChangeLog() {
 	   handler in the same request already loaded it. */
 	global $docroot;
 	require_once "$docroot/webGui/include/Markdown.php";
-	postReturn(["changelog"=>Markdown(ca_plugin("changes","/var/log/plugins/community.applications.plg"))."<br><br>"]);
+	postReturn(["changelog"=>Markdown(ca_plugin("changes",caInstalledPluginFile()))."<br><br>"]);
 }
 
 /**

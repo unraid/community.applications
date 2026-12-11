@@ -5415,7 +5415,7 @@ function setupActionCentre() {
 		/* Kick the CA self update check once, only after the first Action Centre response returns. */
 		if ( ! window.caPluginUpdateChecked ) {
 			window.caPluginUpdateChecked = true;
-			caPluginUpdateCheck("community.applications.plg",{
+			caPluginUpdateCheck(<?=json_encode(basename(caInstalledPluginFile()))?>,{
 				noDismiss:true,
 				name:"Community Applications",
 				debug:false,

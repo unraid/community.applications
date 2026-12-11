@@ -10,7 +10,7 @@ import subprocess
 spec = importlib.util.spec_from_file_location('next_archive', Path(__file__).with_name('build-next-archive.py'))
 archive_builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_builder)
-MANIFEST = Path('plugins/community.applications.plg')
+MANIFEST = Path('plugins/community.applications-next.plg')
 MARKER = rb'<!-- next-merge: ([0-9a-f]{40}) -->'
 
 
@@ -23,7 +23,7 @@ def render(root, archive, merge_sha=None):
     replacements = [
         (rb'(<!ENTITY version\s+")[^"]+(">)', match[1].encode()),
         (rb'(<!ENTITY md5\s+")[^"]+(">)', hashlib.md5(archive.read_bytes()).hexdigest().encode()),
-        (rb'(<!ENTITY pluginURL\s+")[^"]+(">)', b'https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg'),
+        (rb'(<!ENTITY pluginURL\s+")[^"]+(">)', b'https://raw.githubusercontent.com/&github;/next/plugins/&name;-next.plg'),
     ]
     for pattern, value in replacements:
         data, count = re.subn(pattern, lambda m: m[1] + value + m[2], data)
@@ -34,6 +34,12 @@ def render(root, archive, merge_sha=None):
     if data.count(old) != 1:
         raise ValueError('Expected exactly one source archive URL')
     data = data.replace(old, old.replace(b'/master/', b'/next/'))
+    migration = (root / 'scripts/next-plugin-preinstall.php').read_bytes().removeprefix(b'<?php\n')
+    newline = b'\r\n' if b'\r\n' in data else b'\n'
+    anchor = b'  echo "Cleaning Up Old Versions\\n";'
+    if data.count(anchor) != 1:
+        raise ValueError('Expected exactly one pre-install cleanup section')
+    data = data.replace(anchor, migration.replace(b'\n', newline) + anchor, 1)
     if merge_sha:
         if not re.fullmatch('[0-9a-f]{40}', merge_sha):
             raise ValueError('Expected a full merge commit SHA')

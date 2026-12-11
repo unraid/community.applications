@@ -659,7 +659,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 				if ($pluginSettings) {
 					$actionsContext[] = ["icon"=>"ca_fa-pluginSettings","text"=>tr("Settings"),"action"=>"openNewWindow('/Apps/$pluginSettings');"];
 				}
-				if ($pluginName != "community.applications.plg") {
+				if (!in_array($pluginName, ["community.applications.plg", "community.applications-next.plg"], true)) {
 					if (!empty($actionsContext)) {
 						$actionsContext[] = ["divider"=>true];
 					}
@@ -1034,7 +1034,7 @@ function caProcessPluginTemplate(array $template): array {
 			$actionsContext[] = ["icon" => "ca_fa-pluginSettings", "text" => tr("Settings"), "action" => "openNewWindow('/Apps/$pluginSettings');"];
 		}
 
-		if ($pluginName != "community.applications.plg") {
+		if (!in_array($pluginName, ["community.applications.plg", "community.applications-next.plg"], true)) {
 			if (! empty($actionsContext)) {
 				$actionsContext[] = ["divider" => true];
 			}

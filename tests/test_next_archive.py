@@ -30,7 +30,7 @@ class ArchiveTests(unittest.TestCase):
         git(self.root, 'config', 'user.name', 'Test')
         git(self.root, 'config', 'user.email', 'test@example.invalid')
         (self.root / 'scripts').mkdir()
-        for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py', 'update-next-plugin.py']:
+        for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py', 'update-next-plugin.py', 'next-plugin-preinstall.php']:
             shutil.copyfile(REPO / 'scripts' / name, self.root / 'scripts' / name)
         (self.root / 'plugins').mkdir()
         shutil.copyfile(REPO / 'plugins/community.applications.plg', self.root / 'plugins/community.applications.plg')
@@ -109,7 +109,7 @@ class ArchiveTests(unittest.TestCase):
         changed = git(self.root, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD')
         self.assertTrue(changed.startswith('archive/community.applications-'))
         self.assertEqual(len(changed.splitlines()), 2)
-        self.assertIn('plugins/community.applications.plg', changed.splitlines())
+        self.assertIn('plugins/community.applications-next.plg', changed.splitlines())
         self.assertEqual(git(self.root, 'diff', '--cached', '--name-only'), 'notes')
         self.assertEqual(git(remote, 'rev-parse', 'refs/heads/next'), head)
         subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True, env=environment)

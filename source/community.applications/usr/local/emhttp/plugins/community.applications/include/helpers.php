@@ -2127,7 +2127,7 @@ function caWriteDebugInfo() {
 
 	@mkdir(CA_PATHS['CA_logs']);
 
-	$caVersion = ca_plugin("version","/var/log/plugins/community.applications.plg");
+	$caVersion = ca_plugin("version",caInstalledPluginFile());
 	$lingo     = $_SESSION['locale'] ?? "en_US";
 	$phpErrors = @parse_ini_file(CA_PATHS['phpErrorSettings']);
 
@@ -2396,7 +2396,7 @@ function isTailScaleInstalled() {
  */
 function checkServerDate() {
 	$currentDate = strtotime(date("Y-m-d"));
-	$caVersion = preg_replace("/[^0-9.]/","",plugin("version","/var/log/plugins/community.applications.plg"));
+	$caVersion = preg_replace("/[^0-9.]/","",plugin("version",caInstalledPluginFile()));
 	if ( ! $caVersion )
 		return true;
 	$caVersion = str_replace(".","-",$caVersion);

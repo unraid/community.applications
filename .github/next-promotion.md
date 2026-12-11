@@ -49,12 +49,18 @@ After z, advance the date rather than using aa, which Unraid would treat as olde
 never moves backwards behind the latest dated archive.
 
 Every new merged PR allocates a version, including merges without payload changes.
-The same commit publishes `plugins/community.applications.plg` with that
+The same commit publishes `plugins/community.applications-next.plg` with that
 version, the archive's MD5, and download/update URLs on `next`. It retains the
-stable plugin's identity, install/remove commands, and changelog; it is the same
+stable plugin's payload identity, settings paths, and changelog; it is the same
 plugin on a different update channel, not a second side-by-side installation.
-The installer on `master` is unchanged; `next` maintains its own copy with the
-same filename so Unraid replaces the existing CA registration.
+The original `plugins/community.applications.plg` remains unchanged.
+The next installer's pre-install section first copies existing settings from
+`/boot/config/plugins/community.applications` to `community.applications-next`,
+then removes the original registered plugin. It restores settings to CA's existing
+runtime path after removal. Backup or removal failures stop installation; later
+next updates skip migration once the original registration is gone. CA resolves
+the installed `-next.plg` registration for its version, changelog, and self-update
+checks. The next URL is recognized as the same CA app-feed entry.
 
 A `next-merge` XML comment records the triggering commit. A retry of that merge
 or an ancestor reuses the current version when the payload is unchanged. Older

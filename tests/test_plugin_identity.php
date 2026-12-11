@@ -35,6 +35,17 @@ expectPluginIdentity("next is not another plugin", false, $next, $canonicalOther
 expectPluginIdentity("fork next rejected", false, str_replace("/unraid/", "/someone/", $next), $canonicalCa);
 expectPluginIdentity("wrong next manifest rejected", false, str_replace("community.applications.plg", "other.plg", $next), $canonicalCa);
 
+$nextFilename = str_replace("community.applications.plg", "community.applications-next.plg", $next);
+expectPluginIdentity("official next filename", true, $nextFilename, $canonicalCa);
+expectPluginIdentity("fork next filename rejected", false, str_replace("/unraid/", "/someone/", $nextFilename), $canonicalCa);
+$registration = sys_get_temp_dir() . "/ca-registration-" . bin2hex(random_bytes(8));
+mkdir($registration);
+if (caInstalledPluginFile($registration) !== "$registration/community.applications.plg") $failures++;
+touch("$registration/community.applications-next.plg");
+if (caInstalledPluginFile($registration) !== "$registration/community.applications-next.plg") $failures++;
+unlink("$registration/community.applications-next.plg");
+rmdir($registration);
+
 if ($failures > 0) {
 	fwrite(STDERR, "{$failures} plugin identity test(s) failed\n");
 	exit(1);

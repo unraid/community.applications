@@ -25,7 +25,10 @@ function caPluginUrlMatchesTemplate(string $installedUrl, string $templateUrl): 
 		return false;
 	}
 
-	if ($installedUrl === "https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg") {
+	if (in_array($installedUrl, [
+		"https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg",
+		"https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications-next.plg"
+	], true)) {
 		return true;
 	}
 
@@ -33,4 +36,10 @@ function caPluginUrlMatchesTemplate(string $installedUrl, string $templateUrl): 
 		'#^https://raw\.githubusercontent\.com/unraid/community\.applications/pr-previews/pr/[1-9][0-9]*/community\.applications\.plg$#',
 		$installedUrl
 	) === 1;
+}
+
+/** Resolve the registered CA channel for version, changelog and update checks. */
+function caInstalledPluginFile(string $directory = "/var/log/plugins"): string {
+	$next = $directory . "/community.applications-next.plg";
+	return is_file($next) ? $next : $directory . "/community.applications.plg";
 }

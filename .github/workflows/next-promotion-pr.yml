@@ -33,6 +33,8 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_ca_md5.py
       - run: python3 -m unittest discover -s tests -p test_next_archive.py
       - run: python3 -m unittest discover -s tests -p test_next_plugin.py
+      - run: python3 -m unittest discover -s tests -p test_next_migration.py
+      - run: php tests/test_plugin_identity.php
 
   eligible:
     if: >-
