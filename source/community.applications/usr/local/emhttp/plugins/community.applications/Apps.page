@@ -1293,32 +1293,42 @@ function hideSortIcons() {
 function showSortIcons() {
 	$("#sortIconArea").show();
 }
-// Delay CA's automatic dismissal without closing a replacement dialog.
+// Save each completed dialog first, then handle optional automatic dismissal.
 const originalOpenDone = openDone;
-var donePending = null;
+var caCompletedDialogs = new WeakSet();
 
 openDone = function(data) {
 	var dialog = document.getElementById("swaltext");
-	if ( data == "_DONE_" && dialog && donePending === dialog ) {
-		return true;
-	}
-	if ( data != "_DONE_" || !ca_done_override || !dialog ) {
+	if ( data != "_DONE_" || !dialog ) {
 		return originalOpenDone(data);
 	}
+	if (caCompletedDialogs.has(dialog)) return true;
+	caCompletedDialogs.add(dialog);
 
-	donePending = dialog;
-	ca_done_override = false;
-	var ret = originalOpenDone(data);
-	$("button.confirm").hide();
-	setTimeout(function() {
-		if ( document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible") ) {
-			$("button.confirm").trigger("click");
-		}
-		if ( donePending === dialog ) {
-			donePending = null;
-		}
-	},3000);
-	return ret;
+	postNoSpin({
+		action: "saveInstallLog",
+		contents: dialog.innerText || dialog.textContent || ""
+	}, function(result) {
+		continueDone(result && result.saved === true);
+	});
+
+	function continueDone(saved) {
+		if (!saved) console.error("CA could not save the installation log.");
+		if (document.getElementById("swaltext") !== dialog) return;
+
+		var autoClick = ca_done_override;
+		ca_done_override = false;
+		originalOpenDone(data);
+		if (!autoClick || !saved) return;
+
+		$("button.confirm").hide();
+		setTimeout(function() {
+			if (document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible")) {
+				$("button.confirm").trigger("click");
+			}
+		}, 3000);
+	}
+	return true;
 };
 
 /**
@@ -6611,6 +6621,17 @@ function caInitInfiniteScroll() {
 		return false;
 	});
 	var caUpdateScrollControls = window.caUpdateScrollControls = function() {
+		/* Move the compact painted grip through the full gutter, including both ends. */
+		document.querySelectorAll(".ca_homeApps").forEach(function(row) {
+			var range = row.scrollWidth - row.clientWidth;
+			var progress = range > 0 ? Math.min(1, Math.max(0, row.scrollLeft / range)) : 0;
+			row.style.setProperty("--ca-home-grip-position", (progress * 100) + "%");
+		});
+		document.querySelectorAll(".mainArea, .menuItems, .sidenav").forEach(function(pane) {
+			var range = pane.scrollHeight - pane.clientHeight;
+			var progress = range > 0 ? Math.min(1, Math.max(0, pane.scrollTop / range)) : 0;
+			pane.style.setProperty("--ca-vertical-grip-position", (progress * 100) + "%");
+		});
 		/* Fresh queries each call so a removed/re-added element or a class
 		   change still gets picked up. */
 		var $bt = $(".ca_back_to_top");

@@ -140,6 +140,18 @@ if ( ! empty($_POST['caFeedCheck']) ) {
 }
 
 switch ($_POST['action']) {
+	case 'getInstallLog':
+		$installLog = @fopen(CA_PATHS['tempFiles'] . '/installLog.txt', 'rb');
+		$contents = false;
+		if ($installLog !== false) {
+			if (flock($installLog, LOCK_SH)) $contents = stream_get_contents($installLog);
+			fclose($installLog);
+		}
+		postReturn(['contents' => $contents === false ? null : $contents]);
+		break;
+	case 'saveInstallLog':
+		postReturn(['saved' => saveInstallLog($_POST['contents'] ?? null)]);
+		break;
 	case 'registerTab':
 		/* Bootstrap-time tab registration. JS calls this once after the
 		   tab finishes its initial load and before arming the feedCheck
@@ -3907,4 +3919,32 @@ function javascriptError() {
 
 	debug("******* ERROR **********\n".print_r($_POST,true));
 }
+
+/** Append completed dialog output, rotating before an append would exceed 20 MiB. */
+function saveInstallLog($contents): bool {
+	if (!is_string($contents)) return false;
+	$entry = $contents . "\n";
+	$file = @fopen(CA_PATHS['tempFiles'] . '/installLog.txt', 'c+b');
+	if ($file === false) return false;
+	try {
+		if (!flock($file, LOCK_EX)) return false;
+		$stat = fstat($file);
+		if ($stat === false) return false;
+		if ($stat['size'] + strlen($entry) > 20 * 1024 * 1024) {
+			if (!ftruncate($file, 0)) return false;
+		}
+		if (fseek($file, 0, SEEK_END) !== 0) return false;
+		$offset = 0;
+		$length = strlen($entry);
+		while ($offset < $length) {
+			$written = fwrite($file, substr($entry, $offset));
+			if ($written === false || $written === 0) return false;
+			$offset += $written;
+		}
+		return fflush($file);
+	} finally {
+		fclose($file); // Closing also releases the lock, including on failures.
+	}
+}
+
 ?>
