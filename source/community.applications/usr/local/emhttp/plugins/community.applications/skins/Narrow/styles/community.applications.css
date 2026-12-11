@@ -1089,7 +1089,8 @@ body,
 		z-index: 6;
 	}
 	.menuItems {
-		overflow-inline: scroll;
+		overflow-x: auto;
+		overflow-y: auto;
 		position: fixed;
 		/* `top` handled by the shared `.ca_display_area`/`.menuItems`
 		   calc earlier in this file — don't hardcode here. */
