@@ -55,6 +55,17 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(plugin.update(self.root, first_sha, date(2026, 12, 12)), second)
         self.assertEqual((self.root / plugin.MANIFEST).read_bytes(), current)
 
+    def test_revision_rollover_is_newer_for_unraid(self):
+        sha = git(self.root, 'rev-parse', 'HEAD')
+        first = plugin.update(self.root, sha, date(2026, 12, 11))
+        first.rename(first.with_name('community.applications-2026.12.11z-x86_64-1.txz'))
+        git(self.root, 'commit', '--allow-empty', '-m', 'another PR')
+        output = plugin.update(self.root, git(self.root, 'rev-parse', 'HEAD'), date(2026, 12, 11))
+        version = ET.fromstring((self.root / plugin.MANIFEST).read_bytes()).attrib['version']
+        self.assertGreater(version, '2026.12.11z')
+        self.assertEqual(version, '2026.12.12')
+        self.assertIn(version, output.name)
+
     def test_invalid_merge_sha_fails_before_writing(self):
         before = (self.root / plugin.MANIFEST).read_bytes()
         with self.assertRaises(ValueError):

@@ -136,7 +136,7 @@ class ArchiveTests(unittest.TestCase):
         (folder / 'community.applications-2026.12.11-pr123-x86_64-1.txz').write_bytes(b'preview')
         (folder / 'community.applications-2026.99.99-x86_64-1.txz').write_bytes(b'invalid date')
         output = archive.build(self.root, date(2026, 12, 10))
-        self.assertEqual(output.name, 'community.applications-2026.12.11aa-x86_64-1.txz')
+        self.assertEqual(output.name, 'community.applications-2026.12.12-x86_64-1.txz')
 
     def test_excluded_metadata_and_normalized_modes_do_not_consume_revision(self):
         first = archive.build(self.root, date(2026, 12, 11))

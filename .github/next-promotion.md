@@ -45,7 +45,7 @@ must be current and development metadata is excluded.
 
 The post-merge job writes `archive/community.applications-YYYY.MM.DD-x86_64-1.txz`
 for the first build of the day, then `YYYY.MM.DDa`, `YYYY.MM.DDb`, etc.
-After z, revisions continue aa, ab, etc. The build date uses America/Toronto and
+After z, advance the date rather than using aa, which Unraid would treat as older. The build date uses America/Toronto and
 never moves backwards behind the latest dated archive.
 
 Every new merged PR allocates a version, including merges without payload changes.

@@ -2,7 +2,7 @@
 """Build an Unraid-compatible next snapshot from the source package contents."""
 from __future__ import annotations
 import argparse
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
 import shutil
@@ -101,6 +101,10 @@ def build(root: Path, build_day: date | None = None, force: bool = False) -> Pat
         # Never go backwards relative to the repository's latest archive date.
         day = max(build_day, latest[0]) if latest else build_day
         number = latest[1] + 1 if latest and latest[0] == day else 0
+        # Unraid compares plugin versions lexically: aa would sort before z.
+        if number > 26:
+            day += timedelta(days=1)
+            number = 0
         version = day.strftime('%Y.%m.%d') + revision_suffix(number)
         destination = root / 'archive' / f'community.applications-{version}-x86_64-1.txz'
         destination.parent.mkdir(parents=True, exist_ok=True)
