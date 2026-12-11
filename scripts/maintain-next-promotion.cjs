@@ -87,15 +87,15 @@ async function maintain({github, context, core, dryRun = false}) {
   }
   const prs = [...merged.values()].sort((a, b) => a.merged_at.localeCompare(b.merged_at) || a.number - b.number);
   const section = sectionFor({repo: fullName, baseSha, headSha, commits, prs, hasChanges});
-  // Read the latest body immediately before editing, preserving concurrent human notes.
+  const [latestBase, latestHead] = await Promise.all([branch('beta'), branch('next')]);
+  if (latestBase !== baseSha || latestHead !== headSha) throw new Error('Branches changed while collecting history; rerun for a consistent overview.');
+  // Fetch the body after all other reads; GitHub has no atomic compare-and-swap for PR bodies.
   const current = existing.length ? (await github.rest.pulls.get({...repo, pull_number: existing[0].number})).data : null;
   if (current && (current.state !== 'open' || current.base.ref !== 'beta' || current.head.ref !== 'next' || current.head.repo?.full_name !== fullName)) {
     throw new Error('Promotion PR changed while collecting history; rerun against the current branches.');
   }
   const body = replaceSection(current?.body ?? '## Summary\n\nPromote the current next changes into beta for integration testing.\n\n## Integration notes\n\nAdd reviewer notes here; automation preserves text outside its marked overview.', section);
   if (body.length > 60000) throw new Error('Promotion description is too long; refusing to truncate history or notes.');
-  const [latestBase, latestHead] = await Promise.all([branch('beta'), branch('next')]);
-  if (latestBase !== baseSha || latestHead !== headSha) throw new Error('Branches changed while collecting history; rerun for a consistent overview.');
   if (dryRun) return {action: current ? 'update' : 'create', number: current?.number, body, prs: prs.map(pr => pr.number)};
   if (current) {
     if (current.body === body) { core.info(`PR #${current.number} is already current.`); return {action: 'none', number: current.number}; }

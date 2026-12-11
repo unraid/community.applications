@@ -109,3 +109,17 @@ test('summaries handle headings without blank lines and preserve identifier unde
   assert.ok(summary.endsWith('…'));
   assert.ok(summary.length <= 240);
 });
+
+
+test('preserves human edits made during final branch validation', async () => {
+  let latestBody = 'Original human notes';
+  const f = fixture({existing: open(latestBody)});
+  let reads = 0;
+  f.github.rest.repos.getBranch = async ({branch}) => {
+    if (++reads === 3) latestBody += '\nNEW HUMAN NOTE';
+    return {data: {commit: {sha: branch}}};
+  };
+  f.github.rest.pulls.get = async () => ({data: open(latestBody)});
+  await maintain(f);
+  assert.ok(f.writes[0].body.includes('NEW HUMAN NOTE'), 'Human edit during branch checks must survive');
+});

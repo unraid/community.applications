@@ -15,7 +15,10 @@ exist in beta.
 Only the section between `ca-next-promotion:start` and
 `ca-next-promotion:end` is replaced. On first adoption, it is appended to the
 existing description. Human integration notes and historical summaries remain
-outside it. Do not duplicate or remove just one marker; malformed markers fail
+outside it. The body is fetched after the other API reads to reduce the chance
+of overwriting a concurrent edit. GitHub does not offer an atomic body
+compare-and-swap, so an edit in the brief final read/update interval can still
+race; avoid editing the description while maintenance is running. Do not duplicate or remove just one marker; malformed markers fail
 safely instead of overwriting notes. PR text is formatted as text and never
 executed or evaluated as instructions.
 
