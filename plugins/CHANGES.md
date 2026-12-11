@@ -23,8 +23,6 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
-- Changed: Use compact scrollbar grips in the Apps content, navigation, details, and home rows.
-
 - Added: Install Logs saves completed installation output and lets you reopen it from the Apps toolbar.
 
 - Added: Admin-only File Formats setting for temporary pretty-printed JSON files; resets after reboot
