@@ -136,12 +136,6 @@
    3a. Misc legacy layout overrides
    =========================================================================== */
 
-/* Status area sits inline within the legacy footer (#statusraid) rather than
-   as its own block — see the placement JS in skin.html. */
-.Theme--legacyOS .ca_statusArea {
-    display: inline-block;
-}
-
 /* Polyfill the screen-reader-only class dynamix ships on 7.2+ but not on
    legacy. Without it, Awesomplete's ARIA status span (libraries.js: "Type 2
    or more characters for results." / "N results found") renders as visible
