@@ -1309,28 +1309,19 @@ openDone = function(data) {
 	postNoSpin({
 		action: "saveInstallLog",
 		contents: dialog.innerText || dialog.textContent || ""
-	}, function(result) {
-		continueDone(result && result.saved === true);
-	}).fail(function() {
-		continueDone(false);
 	});
 
-	function continueDone(saved) {
-		if (!saved) console.error("CA could not save the installation log.");
-		if (document.getElementById("swaltext") !== dialog) return;
+	var autoClick = ca_done_override;
+	ca_done_override = false;
+	originalOpenDone(data);
+	if (!autoClick) return true;
 
-		var autoClick = ca_done_override;
-		ca_done_override = false;
-		originalOpenDone(data);
-		if (!autoClick || !saved) return;
-
-		$("button.confirm").hide();
-		setTimeout(function() {
-			if (document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible")) {
-				$("button.confirm").trigger("click");
-			}
-		}, 3000);
-	}
+	$("button.confirm").hide();
+	setTimeout(function() {
+		if (document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible")) {
+			$("button.confirm").trigger("click");
+		}
+	}, 3000);
 	return true;
 };
 

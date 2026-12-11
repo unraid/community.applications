@@ -9,7 +9,7 @@ const page = fs.readFileSync(path.join(root, 'Apps.page'), 'utf8');
 const postCode = helpers.slice(helpers.indexOf('function postNoSpin('), helpers.indexOf('/**\n * Per-tab session-storage'));
 const start = page.indexOf('const originalOpenDone = openDone;');
 const doneCode = page.slice(start, page.indexOf('\n/**', start));
-for (const failed of [true, false]) {
+for (const outcome of ['success', 'failure', 'feed-reset', 'pending']) {
   const successCallbacks = [], failureCallbacks = [], events = [], timers = [];
   let requests = 0, payload;
   const dialog = {innerText: 'completed output'};
@@ -36,14 +36,15 @@ for (const failed of [true, false]) {
   assert.equal(payload.action, 'saveInstallLog');
   assert.equal(payload.noSpinner, true);
   assert.equal(payload.caFeedCheck, true, 'Log saves follow the same feed-staleness guard as other requests');
-  assert.deepEqual(events, [], 'Completion must wait for the save');
-  if (failed) failureCallbacks.forEach(fn => fn({status: 500}));
-  else successCallbacks.forEach(fn => fn({saved: true}));
-  assert(events.includes('original'), 'HTTP failure must still enable manual Done');
-  assert.equal(timers.length, failed ? 0 : 1);
+  assert.deepEqual(events, ['original', 'hide'], 'Completion must proceed before any save response');
+  if (outcome === 'failure') failureCallbacks.forEach(fn => fn({status: 500}));
+  else if (outcome === 'success') successCallbacks.forEach(fn => fn({saved: true}));
+  else if (outcome === 'feed-reset') successCallbacks.forEach(fn => fn({feedUpdated: true}));
+  assert(events.includes('original'), 'Save outcome must not block Done');
+  assert.equal(timers.length, 1);
   context.openDone('_DONE_');
   assert.equal(requests, 1, 'Repeated DONE must not send a second request');
-  if (!failed) timers[0]();
-  assert.equal(events.includes('click'), !failed);
+  timers[0]();
+  assert.equal(events.includes('click'), true);
 }
-console.log('PASS: actual postNoSpin transport failure settles manual Done; success retains save-first delayed autoclick');
+console.log('PASS: success, failure, feed reset, and pending saves do not block Done or its three-second autoclick');
