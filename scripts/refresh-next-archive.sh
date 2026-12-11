@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 archive="$(python3 scripts/update-next-plugin.py --merge-sha "${CA_NEXT_MERGE_SHA:-}")"
-manifest=plugins/community.applications-next.plg
+manifest=plugins/community.applications.plg
 git add -- "$archive" "$manifest"
 if git diff --cached --quiet -- "$archive" "$manifest"; then
   echo 'Source archive and next installer are unchanged; no commit needed.'

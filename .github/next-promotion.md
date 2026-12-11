@@ -49,11 +49,12 @@ After z, revisions continue aa, ab, etc. The build date uses America/Toronto and
 never moves backwards behind the latest dated archive.
 
 Every new merged PR allocates a version, including merges without payload changes.
-The same commit publishes `plugins/community.applications-next.plg` with that
+The same commit publishes `plugins/community.applications.plg` with that
 version, the archive's MD5, and download/update URLs on `next`. It retains the
 stable plugin's identity, install/remove commands, and changelog; it is the same
 plugin on a different update channel, not a second side-by-side installation.
-The stable `plugins/community.applications.plg` is never modified.
+The installer on `master` is unchanged; `next` maintains its own copy with the
+same filename so Unraid replaces the existing CA registration.
 
 A `next-merge` XML comment records the triggering commit. A retry of that merge
 or an ancestor reuses the current version when the payload is unchanged. Older

@@ -109,7 +109,7 @@ class ArchiveTests(unittest.TestCase):
         changed = git(self.root, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD')
         self.assertTrue(changed.startswith('archive/community.applications-'))
         self.assertEqual(len(changed.splitlines()), 2)
-        self.assertIn('plugins/community.applications-next.plg', changed.splitlines())
+        self.assertIn('plugins/community.applications.plg', changed.splitlines())
         self.assertEqual(git(self.root, 'diff', '--cached', '--name-only'), 'notes')
         self.assertEqual(git(remote, 'rev-parse', 'refs/heads/next'), head)
         subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True, env=environment)

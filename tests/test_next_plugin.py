@@ -20,8 +20,8 @@ class PluginTests(unittest.TestCase):
 
     def test_manifest_matches_archive_and_preserves_plugin_and_changelog(self):
         sha = git(self.root, 'rev-parse', 'HEAD')
-        archive = plugin.update(self.root, sha, date(2026, 12, 11))
         stable = (self.root / 'plugins/community.applications.plg').read_bytes()
+        archive = plugin.update(self.root, sha, date(2026, 12, 11))
         data = (self.root / plugin.MANIFEST).read_bytes()
         self.assertEqual(re.search(rb'<CHANGES>.*?</CHANGES>', data, re.S)[0],
                          re.search(rb'<CHANGES>.*?</CHANGES>', stable, re.S)[0])
@@ -29,7 +29,8 @@ class PluginTests(unittest.TestCase):
         original = ET.fromstring(stable)
         self.assertEqual(xml.attrib['name'], original.attrib['name'])
         self.assertEqual(xml.attrib['version'], '2026.12.11')
-        self.assertEqual(xml.attrib['pluginURL'], 'https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications-next.plg')
+        self.assertEqual(Path(xml.attrib['pluginURL']).name, 'community.applications.plg')
+        self.assertEqual(xml.attrib['pluginURL'], 'https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg')
         txz = next(item for item in xml.findall('FILE') if item.find('MD5') is not None)
         self.assertEqual(txz.findtext('MD5'), hashlib.md5(archive.read_bytes()).hexdigest())
         self.assertEqual(txz.findtext('URL'), 'https://raw.githubusercontent.com/unraid/community.applications/next/archive/' + archive.name)
@@ -55,7 +56,8 @@ class PluginTests(unittest.TestCase):
         self.assertEqual((self.root / plugin.MANIFEST).read_bytes(), current)
 
     def test_invalid_merge_sha_fails_before_writing(self):
+        before = (self.root / plugin.MANIFEST).read_bytes()
         with self.assertRaises(ValueError):
             plugin.update(self.root, 'not-a-sha')
-        self.assertFalse((self.root / plugin.MANIFEST).exists())
+        self.assertEqual(before, (self.root / plugin.MANIFEST).read_bytes())
         self.assertFalse((self.root / 'archive').exists())

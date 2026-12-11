@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and update the next installer without changing the stable installer."""
+"""Build and update the next installer on the next branch."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -10,7 +10,7 @@ import subprocess
 spec = importlib.util.spec_from_file_location('next_archive', Path(__file__).with_name('build-next-archive.py'))
 archive_builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_builder)
-MANIFEST = Path('plugins/community.applications-next.plg')
+MANIFEST = Path('plugins/community.applications.plg')
 MARKER = rb'<!-- next-merge: ([0-9a-f]{40}) -->'
 
 
@@ -19,16 +19,18 @@ def render(root, archive, merge_sha=None):
     if not match or archive.parent.resolve() != (root / 'archive').resolve():
         raise ValueError('Expected a dated repository archive')
     data = (root / 'plugins/community.applications.plg').read_bytes()
+    data = re.sub(MARKER + rb'\r?\n', b'', data)
     replacements = [
         (rb'(<!ENTITY version\s+")[^"]+(">)', match[1].encode()),
         (rb'(<!ENTITY md5\s+")[^"]+(">)', hashlib.md5(archive.read_bytes()).hexdigest().encode()),
-        (rb'(<!ENTITY pluginURL\s+")[^"]+(">)', b'https://raw.githubusercontent.com/&github;/next/plugins/&name;-next.plg'),
+        (rb'(<!ENTITY pluginURL\s+")[^"]+(">)', b'https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg'),
     ]
     for pattern, value in replacements:
         data, count = re.subn(pattern, lambda m: m[1] + value + m[2], data)
         if count != 1:
             raise ValueError('Expected exactly one installer entity')
     old = b'https://raw.githubusercontent.com/&github;/master/archive/&name;-&version;-x86_64-1.txz'
+    data = data.replace(old.replace(b'/master/', b'/next/'), old)
     if data.count(old) != 1:
         raise ValueError('Expected exactly one source archive URL')
     data = data.replace(old, old.replace(b'/master/', b'/next/'))

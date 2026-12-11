@@ -29,6 +29,12 @@ expectPluginIdentity("non-numeric PR rejected", false, str_replace("/127/", "/ab
 expectPluginIdentity("wrong preview branch rejected", false, str_replace("/pr-previews/", "/beta/", $preview), $canonicalCa);
 expectPluginIdentity("wrong manifest rejected", false, str_replace("community.applications.plg", "other.plg", $preview), $canonicalCa);
 
+$next = "https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg";
+expectPluginIdentity("official CA next", true, $next, $canonicalCa);
+expectPluginIdentity("next is not another plugin", false, $next, $canonicalOther);
+expectPluginIdentity("fork next rejected", false, str_replace("/unraid/", "/someone/", $next), $canonicalCa);
+expectPluginIdentity("wrong next manifest rejected", false, str_replace("community.applications.plg", "other.plg", $next), $canonicalCa);
+
 if ($failures > 0) {
 	fwrite(STDERR, "{$failures} plugin identity test(s) failed\n");
 	exit(1);
