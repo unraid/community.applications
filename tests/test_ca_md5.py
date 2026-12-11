@@ -1,5 +1,6 @@
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -57,9 +58,10 @@ class ManifestTests(unittest.TestCase):
             text = (root / 'ca.md5').read_text()
             digest = hashlib.md5(b'data').hexdigest()
             self.assertEqual(text, f'\\{digest}  ./back\\\\slash\n\\{digest}  ./line\\nbreak\n')
-            if shutil.which('md5sum'):
-                result = subprocess.run(['md5sum', '-c', 'ca.md5'], cwd=root, text=True, capture_output=True)
-                version = subprocess.run(['md5sum', '--version'], text=True, capture_output=True).stdout
+            validator = os.environ.get('CA_MD5SUM', 'md5sum')
+            if shutil.which(validator):
+                result = subprocess.run([validator, '-c', 'ca.md5'], cwd=root, text=True, capture_output=True)
+                version = subprocess.run([validator, '--version'], text=True, capture_output=True).stdout
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr + version)
 
     def test_missing_or_empty_payload_fails(self):

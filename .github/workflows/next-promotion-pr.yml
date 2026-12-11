@@ -20,6 +20,16 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test tests/test_next_promotion.cjs
+      - name: Select GNU checksum validator
+        run: |
+          # Ubuntu's default may be uutils, whose escaped-filename parser differs.
+          if command -v gnumd5sum >/dev/null; then
+            validator=gnumd5sum
+          else
+            validator=md5sum
+          fi
+          "$validator" --version | grep -F 'GNU coreutils'
+          echo "CA_MD5SUM=$validator" >> "$GITHUB_ENV"
       - run: python3 -m unittest discover -s tests -p test_ca_md5.py
 
   maintain:

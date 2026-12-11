@@ -53,6 +53,10 @@ merged PR. If beta changes independently, the next such event refreshes the
 comparison. A new promotion cycle is created on the next change to `next` after
 the previous promotion is merged or closed.
 
+CI selects GNU `md5sum` (named `gnumd5sum` on newer Ubuntu runners) to verify
+compatibility with the appliance reader, including escaped filenames. It checks
+the validator version rather than silently substituting an incompatible tool.
+
 Validation: `node --test tests/test_next_promotion.cjs` and
 `python3 -m unittest discover -s tests -p test_ca_md5.py`.
 Regenerate locally with `python3 scripts/update-ca-md5.py`; validate without
