@@ -1296,15 +1296,15 @@ function showSortIcons() {
 }
 // Save each completed dialog first, then handle optional automatic dismissal.
 const originalOpenDone = openDone;
-var caCompletedDialogs = new WeakSet();
+var donePending = null;
 
 openDone = function(data) {
 	var dialog = document.getElementById("swaltext");
 	if ( data != "_DONE_" || !dialog ) {
 		return originalOpenDone(data);
 	}
-	if (caCompletedDialogs.has(dialog)) return true;
-	caCompletedDialogs.add(dialog);
+	if (donePending === dialog) return originalOpenDone(data);
+	donePending = dialog;
 
 	postNoSpin({
 		action: "saveInstallLog",

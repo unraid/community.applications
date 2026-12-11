@@ -11,11 +11,13 @@ for(const auto of [true,false]) for(const outcome of ['same','replacement']) {
  vm.createContext(ctx);vm.runInContext(code,ctx);
  ctx.openDone('progress');assert.equal(posts,0);assert.equal(original,1);
  ctx.openDone('_DONE_');assert.equal(posts,1);assert.equal(original,2);assert.equal(flagReads,1);assert.equal(Boolean(timer),auto);
- ctx.openDone('_DONE_');assert.equal(posts,1);
+ ctx.openDone('_DONE_');assert.equal(posts,1);assert.equal(original,3);
  const completed=dialog;if(outcome==='replacement')dialog={};
  assert.equal(Boolean(timer),auto);assert.equal(clicks,0);
  if(timer)timer();assert.equal(clicks,auto&&outcome==='same'?1:0);
  assert.equal(hides,auto?1:0);
- dialog=completed;ctx.openDone('_DONE_');assert.equal(posts,1);
+ dialog=completed;ctx.openDone('_DONE_');assert.equal(posts,1);assert.equal(original,4);
+ dialog={innerText:'output'};flagReads=0;ctx.openDone('_DONE_');assert.equal(posts,2);assert.equal(original,5);
+ ctx.openDone('_DONE_');assert.equal(posts,2);assert.equal(original,6);
 }
-console.log('Passed: save precedes autoclick check and original handler; only DONE saves; repeats ignored; autoclick waits 3s without awaiting save; manual and replacement dialogs do not click.');
+console.log('Passed: save precedes autoclick check and original handler; only DONE saves; repeats call original without saving; next dialog saves; autoclick waits 3s without awaiting save; manual and replacement dialogs do not click.');
