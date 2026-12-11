@@ -140,15 +140,6 @@ if ( ! empty($_POST['caFeedCheck']) ) {
 }
 
 switch ($_POST['action']) {
-	case 'getInstallLog':
-		$installLog = @fopen(CA_PATHS['installLog'], 'rb');
-		$contents = false;
-		if ($installLog !== false) {
-			if (flock($installLog, LOCK_SH)) $contents = stream_get_contents($installLog);
-			fclose($installLog);
-		}
-		postReturn(['contents' => $contents === false ? null : $contents]);
-		break;
 	case 'saveInstallLog':
 		$saved = saveInstallLog($_POST['contents'] ?? null);
 		postReturn(['saved' => $saved, 'script' => $saved ? "$('.caInstallLogs').removeClass('ca_hide');" : '']);

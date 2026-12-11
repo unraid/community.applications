@@ -24,17 +24,7 @@ function caInitializeClickHandlers() {
 	$("body").on("click", ".caInstallLogs", function(e) {
 		e.preventDefault();
 		e.stopPropagation();
-		post({action: "getInstallLog"}, function(result) {
-			if (!result || typeof result.contents !== "string") {
-				caShowTransientBanner(tr("Install logs could not be read. Please try again."));
-				return;
-			}
-			var content = $("<div>");
-			$("<h2>").text(tr("Install Logs")).appendTo(content);
-			$("<pre>").addClass("caInstallLogText").text(result.contents).appendTo(content);
-			window.caSidebarBackTarget = "";
-			content.showAlternateView();
-		});
+		openChanges("showInstallLog", tr("Install Logs"));
 	});
 	/* Action buttons (.caButton) carry the action's onclick on their inner
 	   <span>, but the wrapper holds the padding and the icon — so clicks on the

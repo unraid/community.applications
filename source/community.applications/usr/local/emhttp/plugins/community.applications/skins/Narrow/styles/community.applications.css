@@ -5179,9 +5179,3 @@ input[type="button"] {
 .sweet-alert .nchan-close {
 	display: none !important;
 }
-
-/* Preserve log line breaks while keeping long output inside the sidebar. */
-.caInstallLogText {
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}
