@@ -1935,9 +1935,9 @@ function formatTags($leadTemplate,$rename="false") {
  */
 function postReturn($retArray) {
 	if (is_array($retArray)) {
-		$installLog = CA_PATHS['tempFiles'] . '/installLog.txt';
+		$installLog = CA_PATHS['installLog'];
 		clearstatcache(true, $installLog);
-		$retArray['installLogExists'] = is_file($installLog);
+		$retArray['script'] = ($retArray['script'] ?? '') . ";$('.caInstallLogs').toggleClass('ca_hide'," . (is_file($installLog) ? 'false' : 'true') . ");";
 		if ( isset($GLOBALS['script']) )
 			$retArray['globalScript'] = $GLOBALS['script'];
 

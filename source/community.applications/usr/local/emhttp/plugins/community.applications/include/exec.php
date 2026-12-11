@@ -142,7 +142,7 @@ if ( ! empty($_POST['caFeedCheck']) && $_POST['action'] !== 'saveInstallLog' ) {
 
 switch ($_POST['action']) {
 	case 'getInstallLog':
-		$installLog = @fopen(CA_PATHS['tempFiles'] . '/installLog.txt', 'rb');
+		$installLog = @fopen(CA_PATHS['installLog'], 'rb');
 		$contents = false;
 		if ($installLog !== false) {
 			if (flock($installLog, LOCK_SH)) $contents = stream_get_contents($installLog);
@@ -3925,7 +3925,7 @@ function javascriptError() {
 function saveInstallLog($contents): bool {
 	if (!is_string($contents)) return false;
 	$entry = $contents . "\n";
-	$file = @fopen(CA_PATHS['tempFiles'] . '/installLog.txt', 'c+b');
+	$file = @fopen(CA_PATHS['installLog'], 'c+b');
 	if ($file === false) return false;
 	try {
 		if (!flock($file, LOCK_EX)) return false;

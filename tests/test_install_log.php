@@ -2,7 +2,7 @@
 require_once __DIR__.'/load_functions.php';
 $dir = sys_get_temp_dir().'/ca-install-log-test-'.bin2hex(random_bytes(6));
 mkdir($dir);
-define('CA_PATHS', ['tempFiles' => $dir, 'registeredTabs' => $dir.'/missing-registry']);
+define('CA_PATHS', ['tempFiles' => $dir, 'installLog' => $dir.'/installLog.txt', 'registeredTabs' => $dir.'/missing-registry']);
 caTestLoadFunctions('include/exec.php', ['saveInstallLog']);
 function check($condition, $message) {
     if (!$condition) throw new RuntimeException($message);

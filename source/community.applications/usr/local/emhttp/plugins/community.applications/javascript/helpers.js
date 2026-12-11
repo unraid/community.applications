@@ -1977,13 +1977,3 @@ function caSanitizeReadme(rawMarkdown) {
 
 	return container.innerHTML;
 }
-
-
-// Refresh log visibility from CA replies without an extra request.
-$(document).ajaxSuccess(function(event, xhr, settings) {
-	if (typeof execURL === "undefined" || settings.url !== execURL) return;
-	var result = xhr.responseJSON;
-	if (result && typeof result.installLogExists === "boolean") {
-		$(".caInstallLogs").toggleClass("ca_hide", !result.installLogExists);
-	}
-});
