@@ -10,7 +10,7 @@ function check($condition, $message) {
     if (!$condition) throw new RuntimeException($message);
 }
 $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php');
-$start = strpos($source, "case 'saveInstallLog':");
+$start = strpos($source, "case 'getInstallLogStatus':");
 check($start !== false, 'Save log action exists');
 $end = strpos($source, "case 'registerTab':", $start);
 $dispatch = 'switch ($_POST["action"]) {'.substr($source, $start, $end - $start).'}';
@@ -21,9 +21,12 @@ function requestLog($action, $contents = null) {
     return json_decode(ob_get_clean(), true, 512, JSON_THROW_ON_ERROR);
 }
 try {
+    check(requestLog('getInstallLogStatus')['exists'] === false, 'Missing log hides button');
     $result = requestLog('saveInstallLog', 'completed output');
     check($result['saved'] === true, 'Save succeeds');
     check($result['script'] === "$('.caInstallLogs').removeClass('ca_hide');", 'Save reply shows button');
+    clearstatcache(true, $log);
+    check(requestLog('getInstallLogStatus')['exists'] === true, 'Existing log shows button');
     $result = requestLog('saveInstallLog', []);
     check($result['saved'] === false && $result['script'] === '', 'Failed save does not show button');
     foreach ([[], ['Tools', 'Media'], ['saved' => true], ['script' => 'existingAction()']] as $payload) {
