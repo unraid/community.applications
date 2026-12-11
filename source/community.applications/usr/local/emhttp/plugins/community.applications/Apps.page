@@ -40,7 +40,6 @@ require_once("$docroot/plugins/$plugin/include/helpers.php");
 require_once("$docroot/plugins/dynamix.plugin.manager/include/PluginHelpers.php");
 
 getSettings();
-$installLogExists = is_file(CA_PATHS['installLog']);
 
 $DockerClient = new DockerClient();
 $DockerTemplates = new DockerTemplates();
@@ -1073,7 +1072,7 @@ $(function(){
 	   message race; the banner only fires when the user actually does
 	   something on a stale tab. */
 	function caHandleForeignFeedUpdate() {
-		/* If a plugin / docker install (or any Unraid openPlugin / openDocker
+		/* If a plugin / docker install (or any Unraid openPlugin / ca_openDocker
 		   dialog) is currently on screen, hold the "another session updated
 		   the feed" notice until it's done — otherwise the viewport blocker
 		   slams down over the install modal and the user can't reach Done. */
@@ -1308,7 +1307,7 @@ openDone = function(data) {
 
 	postNoSpin({
 		action: "saveInstallLog",
-		contents: dialog.innerText || dialog.textContent || ""
+		contents: dialog.innerHTML
 	});
 
 	var autoClick = ca_done_override;
@@ -1333,12 +1332,28 @@ openDone = function(data) {
  * @param {string} plg Plugin identifier argument for `openPlugin`
  * @param {string} func Global callback name when the operation finishes (e.g. `refresh`, `actionCentre`)
  */
-function ca_openPlugin(cmd,title,plg,func,start=0,button=1) {
+function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
 	if ( cmd.startsWith("plugin install") ) {
 		cmd = "downloadPlugin "+cmd;
 	}
+	button = ca_done_override ? 1 : button;
 	setTimeout(function(){
 		openPlugin(cmd,title,plg,func,start,button);
+	},250);
+}
+
+/**
+ * Queue a Docker operation with the same delay and Done-button override as ca_openPlugin.
+ *
+ * @param {string} cmd Docker command to run
+ * @param {string} title Dialog title
+ * @param {string} plg Plugin identifier argument
+ * @param {string} func Global callback name when the operation finishes
+ */
+function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
+	button = ca_done_override ? 1 : button;
+	setTimeout(function(){
+		openDocker(cmd,title,plg,func,start,button);
 	},250);
 }
 
@@ -1373,6 +1388,9 @@ function updateContent(button,skipAppfeed=true) {
 	   whole tempFiles dir, so we don't double-fire there.) */
 	if (skipAppfeed && typeof caDropInfoCache === "function") caDropInfoCache();
 	post({action:postAction}, function(result) {
+		postNoSpin({action:"getInstallLogStatus"}, function(logResult) {
+			$(".caInstallLogs").toggleClass("ca_hide", !logResult.exists);
+		});
 		if ( result.data ) {
 			updateDisplay(result.data);
 		} else {
@@ -2846,7 +2864,7 @@ function updateMulti() {
 
 				saveState();
 				setTimeout(function(){
-					openDocker('update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount)),'',postUpdateFunction);
+					ca_openDocker('update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount)),'',postUpdateFunction);
 				},1000);
 			} else {
 				ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
@@ -2944,7 +2962,7 @@ function installMulti() {
 				ca_done_override = true;
 				$("#sb-nav-close").css("visibility","hidden"); // Because docker install cannot be aborted so why allow window to close
 				setTimeout(function(){
-					openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','postMultiDockerInstall');
+					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','postMultiDockerInstall');
 				},1000);
 			} else {
 				pluginArray.forEach(function(value) {
@@ -3907,9 +3925,9 @@ function postLanguageRemove() {
 }
 
 /**
- * Issue `openDocker` `update_container` for one container; Action Centre uses a different completion callback than the main store.
+ * Issue `ca_openDocker` `update_container` for one container; Action Centre uses a different completion callback than the main store.
  *
- * @param {string} container Container id/path token understood by `openDocker`
+ * @param {string} container Container id/path token understood by `ca_openDocker`
  */
 function updateDocker(container) {
 	closeSidebar();
@@ -3919,7 +3937,7 @@ function updateDocker(container) {
 	} else {
 		var postFunction = "refreshDisplay";
 	}
-	openDocker('update_container '+container,'<?tr('Update Application');?>','',postFunction);
+	ca_openDocker('update_container '+container,'<?tr('Update Application');?>','',postFunction);
 }
 
 /**

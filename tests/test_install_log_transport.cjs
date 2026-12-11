@@ -12,7 +12,7 @@ const doneCode = page.slice(start, page.indexOf('\n/**', start));
 for (const outcome of ['success', 'failure', 'feed-reset', 'pending']) {
   const successCallbacks = [], failureCallbacks = [], events = [], timers = [];
   let requests = 0, payload;
-  const dialog = {innerText: 'completed output'};
+  const dialog = {innerHTML: '<b>completed output</b>', innerText: 'completed output'};
   const xhr = {
     done(fn) { successCallbacks.push(fn); return this; },
     fail(fn) { failureCallbacks.push(fn); return this; },
@@ -34,6 +34,7 @@ for (const outcome of ['success', 'failure', 'feed-reset', 'pending']) {
   context.openDone('_DONE_');
   assert.equal(requests, 1, 'DONE immediately calls the actual postNoSpin/post chain');
   assert.equal(payload.action, 'saveInstallLog');
+  assert.equal(payload.contents, '<b>completed output</b>');
   assert.equal(payload.noSpinner, true);
   assert.equal(payload.caFeedCheck, true, 'Log saves follow the same feed-staleness guard as other requests');
   assert.deepEqual(events, ['original', 'hide'], 'Completion must proceed before any save response');

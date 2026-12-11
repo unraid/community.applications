@@ -9,12 +9,13 @@ assert.ok(wrapper, 'CA plugin wrapper must exist');
 const timers = [];
 const calls = [];
 const context = vm.createContext({
+  ca_done_override: false,
   setTimeout(callback, delay) { timers.push({callback, delay}); },
   openPlugin(...args) { calls.push(args); },
 });
 vm.runInContext(wrapper[0], context);
 for (const [args, expected] of [
-  [['plugin install example.plg', 'Install', '', 'refresh'], ['downloadPlugin plugin install example.plg', 'Install', '', 'refresh', 0, 1]],
+  [['plugin install example.plg', 'Install', '', 'refresh'], ['downloadPlugin plugin install example.plg', 'Install', '', 'refresh', 0, 0]],
   [['plugin remove example.plg', 'Remove', 'example', 'refresh', 1, 0], ['plugin remove example.plg', 'Remove', 'example', 'refresh', 1, 0]],
   [['plugin update example.plg', 'Update', '', '', 0, 1], ['plugin update example.plg', 'Update', '', '', 0, 1]],
 ]) {

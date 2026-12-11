@@ -140,6 +140,9 @@ if ( ! empty($_POST['caFeedCheck']) ) {
 }
 
 switch ($_POST['action']) {
+	case 'getInstallLogStatus':
+		postReturn(['exists' => is_file(CA_PATHS['installLog'])]);
+		break;
 	case 'saveInstallLog':
 		$saved = saveInstallLog($_POST['contents'] ?? null);
 		postReturn(['saved' => $saved, 'script' => $saved ? "$('.caInstallLogs').removeClass('ca_hide');" : '']);
