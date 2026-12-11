@@ -4,9 +4,8 @@ on:
   pull_request:
     branches: [next]
     types: [opened, synchronize, reopened]
-  pull_request_target:
+  push:
     branches: [next]
-    types: [closed]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: node --test tests/test_next_promotion.cjs
+      - run: node --test tests/test_next_promotion.cjs tests/test_next_trigger.cjs
       - name: Select GNU checksum validator
         run: |
           # Ubuntu's default may be uutils, whose escaped-filename parser differs.
@@ -37,7 +36,7 @@ jobs:
   maintain:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true)
+      github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -53,11 +52,23 @@ jobs:
           ref: next
           fetch-depth: 0
           persist-credentials: true
+      - name: Check for a merged PR
+        id: merged
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const shouldMaintain = require('./scripts/should-maintain-next.cjs');
+            const publish = await shouldMaintain({github, context});
+            core.setOutput('publish', String(publish));
+            if (!publish) core.info('Direct push: skipping checksum, archive, and promotion updates.');
       - name: Refresh plugin checksums on next
+        if: steps.merged.outputs.publish == 'true'
         run: bash scripts/refresh-ca-md5.sh
       - name: Archive merged source on next
+        if: steps.merged.outputs.publish == 'true'
         run: bash scripts/refresh-next-archive.sh
       - uses: actions/github-script@v9
+        if: steps.merged.outputs.publish == 'true'
         with:
           script: |
             const maintain = require('./scripts/maintain-next-promotion.cjs');

@@ -2,9 +2,13 @@
 
 `next-promotion-pr.yml` runs maintenance only after a PR merges into `next`
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
-Direct pushes do not trigger maintenance. Publication uses `pull_request_target:
-closed` so merged fork PRs receive the base repository token; the job requires
-`merged == true` and always checks out trusted `next`, never the PR head. It creates a draft `next` → `beta` PR when there is a file difference,
+A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
+that exact pushed SHA. Maintenance requires a merged PR targeting this repository's
+`next` whose `merge_commit_sha` equals the pushed SHA. Direct pushes skip publication.
+This supports merge, squash, and rebase PR merges, including fork PRs, using the
+trusted push token. Unlike `pull_request_target`, the push trigger reads the
+workflow from `next` and does not require it on the default branch. The job
+always checks out trusted `next`, never a PR head. It creates a draft `next` → `beta` PR when there is a file difference,
 or updates the existing PR. Duplicate events are serialized and an unchanged
 body is not written again. Existing PR titles are preserved. Every maintenance run returns a ready promotion
 PR to draft, including when its description is already current. This deliberately
@@ -58,14 +62,14 @@ its post-job cleanup. The push never forces or bypasses branch rules. If another
 push wins the race, this run fails safely. A newer merged PR queues maintenance
 from a fresh checkout; a competing direct push instead requires rerunning the
 failed merge workflow. Duplicate runs make no generated commit when checksums and the latest archive
-are already current. Bot pushes do not trigger this merge-only workflow; description maintenance continues in the
+are already current. Pushes using `GITHUB_TOKEN` do not trigger another workflow; description maintenance continues in the
 same job.
 The repository must allow GitHub Actions to create pull requests. It never
 merges, resolves conflicts, approves reviews, or adds challenge signoff.
 Workflow-created PRs may require a maintainer to approve their CI runs under
 GitHub's token-event rules. The workflow has no PAT or external service dependency.
 
-Once merged into `next`, the PR-closed merge event activates this workflow and adopts the
+Once merged into `next`, the merge push activates this workflow and adopts the
 current promotion PR. `workflow_dispatch` is also declared, but GitHub only
 exposes manual dispatch after the workflow exists on the default branch.
 No scheduled refresh is used: updates happen after PRs merge into `next`. If beta changes independently, the next such event refreshes the
@@ -76,7 +80,7 @@ CI selects GNU `md5sum` (named `gnumd5sum` on newer Ubuntu runners) to verify
 compatibility with the appliance reader, including escaped filenames. It checks
 the validator version rather than silently substituting an incompatible tool.
 
-Validation: `node --test tests/test_next_promotion.cjs` and
+Validation: `node --test tests/test_next_promotion.cjs tests/test_next_trigger.cjs` and
 `python3 -m unittest discover -s tests -p test_ca_md5.py`, and
 `python3 -m unittest discover -s tests -p test_next_archive.py`.
 Regenerate locally with `python3 scripts/update-ca-md5.py`; validate without
