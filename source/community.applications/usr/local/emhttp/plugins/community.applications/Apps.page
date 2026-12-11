@@ -6624,6 +6624,17 @@ function caInitInfiniteScroll() {
 		return false;
 	});
 	var caUpdateScrollControls = window.caUpdateScrollControls = function() {
+		/* Move the compact painted grip through the full gutter, including both ends. */
+		document.querySelectorAll(".ca_homeApps").forEach(function(row) {
+			var range = row.scrollWidth - row.clientWidth;
+			var progress = range > 0 ? Math.min(1, Math.max(0, row.scrollLeft / range)) : 0;
+			row.style.setProperty("--ca-home-grip-position", (progress * 100) + "%");
+		});
+		document.querySelectorAll(".mainArea, .menuItems, .sidenav").forEach(function(pane) {
+			var range = pane.scrollHeight - pane.clientHeight;
+			var progress = range > 0 ? Math.min(1, Math.max(0, pane.scrollTop / range)) : 0;
+			pane.style.setProperty("--ca-vertical-grip-position", (progress * 100) + "%");
+		});
 		/* Fresh queries each call so a removed/re-added element or a class
 		   change still gets picked up. */
 		var $bt = $(".ca_back_to_top");
