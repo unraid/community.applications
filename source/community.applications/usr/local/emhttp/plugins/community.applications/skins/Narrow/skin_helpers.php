@@ -1610,7 +1610,7 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$host = strtolower($urlParts['host'] ?? "");
 	$fragment = $urlParts['fragment'] ?? "";
 	$path = $urlParts['path'] ?? "";
-	$pathParts = array_values(array_filter(explode("/", trim($path, "/"))));
+	$pathParts = array_values(array_filter(explode("/", trim($path, "/")), static function ($part) { return $part !== ""; }));
 	$hasReadmeFragment = (strcasecmp($fragment, "README") === 0);
 	$hasReadmeFile = preg_match("/\/README\.md$/i", $path);
 	$isRepoRootPath = (count($pathParts) === 2);

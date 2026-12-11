@@ -13,6 +13,8 @@ function readmeAttribute(string $html, string $name): string {
 }
 foreach ([
 	'https://raw.githubusercontent.com/alice/project/master/README.md',
+	'https://raw.githubusercontent.com/alice/project/0/README.md',
+	'https://raw.githubusercontent.com/alice/0/main/README.md',
 	'https://raw.githubusercontent.com/bob/another/develop/docs/readme.md',
 	'https://raw.githubusercontent.com/team/project/refs/heads/feature/docs/README.md',
 ] as $url) {
