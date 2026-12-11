@@ -9,6 +9,8 @@ import shutil
 import re
 import subprocess
 import tempfile
+import tarfile
+import hashlib
 
 SOURCE = Path('source/community.applications')
 PLUGIN = Path('usr/local/emhttp/plugins/community.applications')
@@ -47,6 +49,27 @@ def published_archives(root: Path):
     return sorted(entries)
 
 
+def package_contents(path: Path):
+    """Compare installable contents, excluding source-time-only tar metadata."""
+    with tarfile.open(path, 'r:*') as package:
+        contents = []
+        for entry in package.getmembers():
+            digest = None
+            if entry.isfile():
+                stream = package.extractfile(entry)
+                digest = hashlib.sha256(stream.read()).hexdigest()
+            contents.append((entry.name, entry.type, entry.mode, entry.uid, entry.gid,
+                             entry.uname, entry.gname, entry.linkname, digest))
+        return sorted(contents)
+
+
+def same_payload(previous: Path, candidate: Path) -> bool:
+    try:
+        return package_contents(previous) == package_contents(candidate)
+    except (tarfile.TarError, EOFError):
+        return False
+
+
 def build(root: Path, build_day: date | None = None) -> Path:
     root = root.resolve()
     source = root / SOURCE
@@ -71,9 +94,9 @@ def build(root: Path, build_day: date | None = None) -> Path:
                         str(staging), str(candidate), str(timestamp)], check=True)
         previous = published_archives(root)
         latest = previous[-1] if previous else None
-        # No new revision for a duplicate event or a merge without source changes,
+        # No new revision for duplicate payloads or changes to excluded metadata,
         # even if the retry happens on a later day.
-        if latest and latest[2].read_bytes() == candidate.read_bytes():
+        if latest and same_payload(latest[2], candidate):
             return latest[2]
         # Never go backwards relative to the repository's latest archive date.
         day = max(build_day, latest[0]) if latest else build_day

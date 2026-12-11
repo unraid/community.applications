@@ -2,7 +2,9 @@
 
 `next-promotion-pr.yml` runs maintenance only after a PR merges into `next`
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
-Direct pushes do not trigger maintenance. It creates a draft `next` → `beta` PR when there is a file difference,
+Direct pushes do not trigger maintenance. Publication uses `pull_request_target:
+closed` so merged fork PRs receive the base repository token; the job requires
+`merged == true` and always checks out trusted `next`, never the PR head. It creates a draft `next` → `beta` PR when there is a file difference,
 or updates the existing PR. Duplicate events are serialized and an unchanged
 body is not written again. Existing PR titles are preserved. Every maintenance run returns a ready promotion
 PR to draft, including when its description is already current. This deliberately
@@ -40,9 +42,10 @@ must be current and development metadata is excluded.
 The post-merge job writes `archive/community.applications-YYYY.MM.DD-x86_64-1.txz`
 for the first changed build of the day, then `YYYY.MM.DDa`, `YYYY.MM.DDb`, etc.
 After z, revisions continue aa, ab, etc. The build date uses America/Toronto and
-never moves backwards behind the latest dated archive. Matching bytes reuse the
+never moves backwards behind the latest dated archive. Matching packaged contents reuse the
 latest archive even on a later day; no new revision is made for duplicate events
-or merges without payload changes. Older archives remain untouched.
+or merges without payload changes. Timestamp-only differences, excluded metadata,
+and file modes normalized to 0755 do not consume a revision. Older archives remain untouched.
 
 Only the generated archive is committed and pushed. No generated archive is
 added to the implementation PR; publication first runs after merge. Release

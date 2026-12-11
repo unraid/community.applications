@@ -3,7 +3,10 @@ name: Maintain next to beta promotion PR
 on:
   pull_request:
     branches: [next]
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened]
+  pull_request_target:
+    branches: [next]
+    types: [closed]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +35,9 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_next_archive.py
 
   maintain:
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

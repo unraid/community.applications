@@ -1,4 +1,6 @@
 import hashlib
+import os
+from unittest import mock
 from datetime import date
 import importlib.util
 from pathlib import Path
@@ -131,3 +133,18 @@ class ArchiveTests(unittest.TestCase):
         (folder / 'community.applications-2026.99.99-x86_64-1.txz').write_bytes(b'invalid date')
         output = archive.build(self.root, date(2026, 12, 10))
         self.assertEqual(output.name, 'community.applications-2026.12.11aa-x86_64-1.txz')
+
+    def test_excluded_metadata_and_normalized_modes_do_not_consume_revision(self):
+        first = archive.build(self.root, date(2026, 12, 11))
+        original = first.read_bytes()
+        (self.plugin / '.DS_Store').write_text('changed metadata')
+        with mock.patch.dict(os.environ, {'GIT_AUTHOR_DATE': '2030-01-01T00:00:00Z',
+                                          'GIT_COMMITTER_DATE': '2030-01-01T00:00:00Z'}):
+            self.save_source()
+        self.assertEqual(archive.build(self.root, date(2026, 12, 12)), first)
+        (self.plugin / 'run').chmod(0o755)
+        with mock.patch.dict(os.environ, {'GIT_AUTHOR_DATE': '2030-01-02T00:00:00Z',
+                                          'GIT_COMMITTER_DATE': '2030-01-02T00:00:00Z'}):
+            self.save_source()
+        self.assertEqual(archive.build(self.root, date(2026, 12, 13)), first)
+        self.assertEqual(first.read_bytes(), original)
