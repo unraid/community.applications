@@ -1590,7 +1590,8 @@ function caResolveAuthor(array $template, string $repoName): string {
  * Build an inline ReadMe section placeholder for GitHub README links.
  *
  * Parses the URL and only emits a section for github.com URLs that point at a repo root,
- * a README fragment, or a README.md file. The actual content is fetched lazily client-side.
+ * a README fragment, or a README.md file. Direct HTTPS raw.githubusercontent.com
+ * README.md links retain their exact branch and path. Content is fetched lazily client-side.
  *
  * @param  array<string,mixed> $template Template entry (uses `ReadMe` field).
  * @return string HTML markup, or empty string if URL is missing/invalid.
@@ -1609,12 +1610,17 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$host = strtolower($urlParts['host'] ?? "");
 	$fragment = $urlParts['fragment'] ?? "";
 	$path = $urlParts['path'] ?? "";
-	$pathParts = array_values(array_filter(explode("/", trim($path, "/"))));
+	$pathParts = array_values(array_filter(explode("/", trim($path, "/")), static function ($part) { return $part !== ""; }));
 	$hasReadmeFragment = (strcasecmp($fragment, "README") === 0);
 	$hasReadmeFile = preg_match("/\/README\.md$/i", $path);
 	$isRepoRootPath = (count($pathParts) === 2);
 
-	if (!in_array($host, ["github.com", "www.github.com"], true) || (!$hasReadmeFragment && !$hasReadmeFile && !$isRepoRootPath)) {
+	$isRawReadme = $host === "raw.githubusercontent.com"
+		&& strtolower($urlParts['scheme'] ?? "") === "https"
+		&& count($pathParts) >= 4 && $hasReadmeFile;
+	$isGithubReadme = in_array($host, ["github.com", "www.github.com"], true)
+		&& ($hasReadmeFragment || $hasReadmeFile || $isRepoRootPath);
+	if (!$isRawReadme && !$isGithubReadme) {
 		return "";
 	}
 
@@ -1639,6 +1645,12 @@ function caBuildReadmeSectionDiv(array $template): string {
 	}
 	$rawMainUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/main/README.md{$readmeCacheBust}";
 	$rawMasterUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/master/README.md{$readmeCacheBust}";
+	if ($isRawReadme) {
+		// Direct links identify the intended file; do not substitute another branch.
+		$rawMainUrl = explode("#", $readmeUrl, 2)[0];
+		$rawMainUrl .= isset($urlParts['query']) ? str_replace("?", "&", $readmeCacheBust) : $readmeCacheBust;
+		$rawMasterUrl = "";
+	}
 	// Stable cache key derived from the template-provided README URL (avoids re-trying main/master on repeat views).
 	$cacheKey = hash("sha256", $readmeUrl);
 	$readmeId = "ca_readme_" . $cacheKey;
