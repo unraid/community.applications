@@ -1935,12 +1935,6 @@ function formatTags($leadTemplate,$rename="false") {
  */
 function postReturn($retArray) {
 	if (is_array($retArray)) {
-		// List responses (for example categories) must remain JSON arrays.
-		if (!array_is_list($retArray)) {
-			$installLog = CA_PATHS['installLog'];
-			clearstatcache(true, $installLog);
-			$retArray['script'] = ($retArray['script'] ?? '') . ";$('.caInstallLogs').toggleClass('ca_hide'," . (is_file($installLog) ? 'false' : 'true') . ");";
-		}
 		if ( isset($GLOBALS['script']) )
 			$retArray['globalScript'] = $GLOBALS['script'];
 

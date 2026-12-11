@@ -140,6 +140,9 @@ if ( ! empty($_POST['caFeedCheck']) ) {
 }
 
 switch ($_POST['action']) {
+	case 'checkInstallLog':
+		postReturn(['script' => "$('.caInstallLogs').toggleClass('ca_hide'," . (is_file(CA_PATHS['installLog']) ? 'false' : 'true') . ");"]);
+		break;
 	case 'getInstallLog':
 		$installLog = @fopen(CA_PATHS['installLog'], 'rb');
 		$contents = false;
@@ -150,7 +153,8 @@ switch ($_POST['action']) {
 		postReturn(['contents' => $contents === false ? null : $contents]);
 		break;
 	case 'saveInstallLog':
-		postReturn(['saved' => saveInstallLog($_POST['contents'] ?? null)]);
+		$saved = saveInstallLog($_POST['contents'] ?? null);
+		postReturn(['saved' => $saved, 'script' => $saved ? "$('.caInstallLogs').removeClass('ca_hide');" : '']);
 		break;
 	case 'registerTab':
 		/* Bootstrap-time tab registration. JS calls this once after the
