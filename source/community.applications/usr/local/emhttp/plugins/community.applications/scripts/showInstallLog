@@ -5,9 +5,10 @@
 $docroot = $docroot ?? ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
 require_once "$docroot/plugins/community.applications/include/paths.php";
 
+echo "<span style='font-family:monospace'>";
 $log = @fopen(CA_PATHS['installLog'], 'rb');
 if ($log === false) {
-	echo "Install log is not available.\n";
+	echo "Install log is not available.\n</span>";
 	exit;
 }
 if (flock($log, LOCK_SH)) {
@@ -17,3 +18,4 @@ if (flock($log, LOCK_SH)) {
 	}
 }
 fclose($log);
+echo "</span>";
