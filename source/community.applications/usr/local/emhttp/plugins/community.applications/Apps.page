@@ -1336,14 +1336,13 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
 	if ( cmd.startsWith("plugin install") ) {
 		cmd = "downloadPlugin "+cmd;
 	}
-	button = ca_done_override ? 1 : button;
 	setTimeout(function(){
 		openPlugin(cmd,title,plg,func,start,button);
 	},250);
 }
 
 /**
- * Queue a Docker operation with the same delay and Done-button override as ca_openPlugin.
+ * Queue a Docker operation with the same delay as ca_openPlugin, preserving caller options.
  *
  * @param {string} cmd Docker command to run
  * @param {string} title Dialog title
@@ -1351,7 +1350,6 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
  * @param {string} func Global callback name when the operation finishes
  */
 function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
-	button = ca_done_override ? 1 : button;
 	setTimeout(function(){
 		openDocker(cmd,title,plg,func,start,button);
 	},250);

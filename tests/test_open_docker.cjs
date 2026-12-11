@@ -19,9 +19,9 @@ for (const name of ['Docker', 'Plugin']) {
       context['ca_open' + name]('update_container example', 'Title', 'identifier', 'refresh', ...options);
       assert.equal(forwarded, undefined, 'Opening remains delayed');
       pending();
-      assert.deepEqual(forwarded, ['update_container example', 'Title', 'identifier', 'refresh', options[0] ?? 0, override ? 1 : (options[1] ?? 0)]);
+      assert.deepEqual(forwarded, ['update_container example', 'Title', 'identifier', 'refresh', options[0] ?? 0, options[1] ?? 0]);
     }
   }
 }
 assert.equal((page.match(/\bopenDocker\s*\(/g) || []).length, 1, 'Only the wrapper may call openDocker directly');
-console.log('PASS: Docker and plugin defaults, explicit options, automatic Done override, delayed forwarding, and wrapper-only Docker dispatch');
+console.log('PASS: Docker and plugin defaults, explicit options, unchanged options with automatic Done enabled, delayed forwarding, and wrapper-only Docker dispatch');
