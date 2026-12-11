@@ -34,6 +34,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
  * @param {...*} _args Forwarded to console.log
  * @returns {void}
  */
+
 function caDebug() {
 	if (!caHasSetting("dev")) return;
 	try { console.log.apply(console, arguments); } catch (e) { /* no-op */ }
