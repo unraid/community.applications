@@ -1,0 +1,44 @@
+name: Maintain next to beta promotion PR
+
+on:
+  push:
+    branches: [next]
+  pull_request:
+    branches: [next]
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --test tests/test_next_promotion.cjs
+
+  maintain:
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: next-to-beta-promotion
+      cancel-in-progress: false
+    steps:
+      # Execute only code already on this repository's next branch, never a PR head.
+      - uses: actions/checkout@v7
+        with:
+          ref: next
+          persist-credentials: false
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const maintain = require('./scripts/maintain-next-promotion.cjs');
+            await maintain({github, context, core});
