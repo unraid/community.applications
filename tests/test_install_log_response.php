@@ -20,6 +20,11 @@ try {
         check($result['saved'] === true, 'Preserve callback payload');
         check(!array_key_exists('installLogExists', $result), 'No redundant visibility response field');
     }
+	unset($GLOBALS['script']);
+	foreach ([[], ['Tools', 'Media']] as $list) {
+		postReturn($list);
+		check(json_decode(ob_get_clean(), true, 512, JSON_THROW_ON_ERROR) === $list, 'Preserve JSON list responses');
+	}
 } finally {
     if (is_file($log)) unlink($log);
 }
