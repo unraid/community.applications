@@ -1310,6 +1310,8 @@ openDone = function(data) {
 		contents: dialog.innerText || dialog.textContent || ""
 	}, function(result) {
 		continueDone(result && result.saved === true);
+	}).fail(function() {
+		continueDone(false);
 	});
 
 	function continueDone(saved) {

@@ -2,10 +2,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const page=fs.readFileSync(path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'),'utf8'),start=page.indexOf('const originalOpenDone = openDone;');
 const code=page.slice(start,page.indexOf('\n/**',start));
-for(const auto of [true,false]) for(const outcome of ['success','failure','replacement']) {
+for(const auto of [true,false]) for(const outcome of ['success','failure','network','replacement']) {
  let dialog={innerText:'output'},timer,posts=0,clicks=0,hides=0,original=0,done,fail,flagReads=0;
  const $=()=>({hide(){hides++},is(){return true},trigger(){clicks++}});
- const postNoSpin=(opts,callback)=>{posts++;assert.equal(opts.action,'saveInstallLog');assert.equal(opts.contents,'output');done=callback;};
+ const postNoSpin=(opts,callback)=>{posts++;assert.equal(opts.action,'saveInstallLog');assert.equal(opts.contents,'output');done=callback;return {fail(fn){fail=fn;return this}};};
  const ctx={$,postNoSpin,document:{getElementById:()=>dialog},execURL:'/exec',openDone(){original++;return true},setTimeout(fn,ms){assert.equal(ms,3000);timer=fn},console:{error(){}}};
  Object.defineProperty(ctx,'ca_done_override',{get(){flagReads++;return auto},set(){}});
  vm.createContext(ctx);vm.runInContext(code,ctx);
