@@ -355,20 +355,20 @@ body.ca_searchModalOpen :is(#sortByButton, .dockerSearch, .templateSearch, .ca_d
 	color: var(--text-color);
 }
 
-/* Compact vertical grips for the content, navigation, and details panes. */
+/* Thin native scrollbars; the browser controls thumb length and hit area. */
 :is(.mainArea, .menuItems, .sidenav) {
 	scrollbar-width: auto;
 	scrollbar-color: auto;
 }
 :is(.mainArea, .menuItems, .sidenav)::-webkit-scrollbar {
-	width: 10px;
+	width: 4px;
+	height: 4px;
 }
 :is(.mainArea, .menuItems, .sidenav)::-webkit-scrollbar-track {
 	background: var(--mild-background-color);
 }
 :is(.mainArea, .menuItems, .sidenav)::-webkit-scrollbar-thumb {
-	background: linear-gradient(var(--text-color), var(--text-color)) center var(--ca-vertical-grip-position, 0%) / 4px 50% no-repeat;
-	min-height: 48px;
+	background: var(--text-color);
 	border-radius: 5px;
 }
 @supports not selector(::-webkit-scrollbar) {
@@ -475,14 +475,13 @@ body,
 	scrollbar-color: auto;
 }
 .ca_homeApps::-webkit-scrollbar {
-	height: 10px;
+	height: 4px;
 }
 .ca_homeApps::-webkit-scrollbar-track {
 	background: var(--mild-background-color);
 }
 .ca_homeApps::-webkit-scrollbar-thumb {
-	/* Paint a compact grip inside the native thumb, retaining its full hit area. */
-	background: linear-gradient(var(--text-color), var(--text-color)) var(--ca-home-grip-position, 0%) center / 50% 4px no-repeat;
+	background: var(--text-color);
 	border-radius: 5px;
 }
 @supports not selector(::-webkit-scrollbar) {
