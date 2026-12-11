@@ -31,9 +31,10 @@ Entries are sorted and use GNU `md5sum -c` format. The manifest excludes itself,
 symlinks, macOS metadata, local `.claude` files, and `sftp-config.json`, matching
 the package exclusions. Added and removed payload files are reflected in each run.
 After the checksum commit, the action builds an XZ-compressed tar snapshot under
-`archive/community.applications-YYYY.MM.DD_next_<source-revision>-x86_64-1.txz`.
-The date is the UTC date of the latest committed source change; the revision
-suffix prevents same-day snapshots from overwriting each other. A full checkout
+`archive/community.applications-YYYY.MM.DD-x86_64-1.txz`, matching the existing
+repository archive naming convention.
+The date is the UTC date of the latest committed source change. Source changes
+on the same date update that day’s archive, just as `pkg_build.sh` does. A full checkout
 history makes this identity stable across subsequent non-source commits.
 
 The archive contains the **contents** of `source/community.applications`, so
@@ -42,10 +43,9 @@ It reuses `create-reproducible-tar.py` to set every file/directory to `0755` and
 `root:root` (UID/GID 0), matching `pkg_build.sh` and Slackware/Unraid installation.
 Mac/dev metadata is excluded and the staged manifest must already be current.
 
-Only the new archive is committed and pushed. Repeated events rebuild and compare
-bytes but do not rewrite identical snapshots. Source changes create a new name;
-old snapshots remain. A corrupt or different existing snapshot fails rather than
-silently replacing it. No release plugin version, archive URL, or release tag is
+Only the generated archive is committed and pushed. Repeated events rebuild and compare
+bytes but do not rewrite identical snapshots. Source changes on a later date create a new archive; earlier dates remain. A
+different or corrupt same-day archive is replaced with the regenerated package. No release plugin version, archive URL, or release tag is
 changed. The promotion description is then calculated from the updated branch head.
 
 The action uses `GITHUB_TOKEN` with `contents: write` and `pull-requests: write`.

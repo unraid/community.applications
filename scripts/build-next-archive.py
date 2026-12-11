@@ -27,7 +27,7 @@ def build(root: Path) -> Path:
         raise ValueError('No committed source revision found')
     timestamp = int(git(root, 'show', '-s', '--format=%ct', revision))
     date = datetime.fromtimestamp(timestamp, timezone.utc).strftime('%Y.%m.%d')
-    destination = root / 'archive' / f'community.applications-{date}_next_{revision[:12]}-x86_64-1.txz'
+    destination = root / 'archive' / f'community.applications-{date}-x86_64-1.txz'
     with tempfile.TemporaryDirectory(prefix='ca-next-archive-') as temporary:
         staging = Path(temporary) / 'payload'
         shutil.copytree(source, staging, symlinks=True,
@@ -38,12 +38,9 @@ def build(root: Path) -> Path:
         candidate = Path(temporary) / 'package.txz'
         subprocess.run(['python3', str(root / 'scripts/create-reproducible-tar.py'),
                         str(staging), str(candidate), str(timestamp)], check=True)
-        # Rebuilding the same source must be byte-identical, even on a different OS.
-        # Do not silently replace an existing archive with different bytes.
-        if destination.exists():
-            if destination.read_bytes() != candidate.read_bytes():
-                raise ValueError(f'Existing snapshot differs from rebuilt source: {destination.name}')
-        else:
+        # Match pkg_build.sh: source changes on the same date replace that day's
+        # package. Leave identical bytes untouched so repeat events are no-ops.
+        if not destination.exists() or destination.read_bytes() != candidate.read_bytes():
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(candidate, destination)
     return destination

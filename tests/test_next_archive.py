@@ -1,5 +1,6 @@
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,7 +15,9 @@ spec.loader.exec_module(archive)
 
 
 def git(root, *args):
-    return subprocess.check_output(['git', '-C', str(root), *args], text=True, stderr=subprocess.DEVNULL).strip()
+    return subprocess.check_output(['git', '-C', str(root), *args], text=True, stderr=subprocess.DEVNULL,
+                                   env={**os.environ, 'GIT_AUTHOR_DATE': '2026-12-11T12:00:00+00:00',
+                                        'GIT_COMMITTER_DATE': '2026-12-11T12:00:00+00:00'}).strip()
 
 
 class ArchiveTests(unittest.TestCase):
@@ -77,14 +80,16 @@ class ArchiveTests(unittest.TestCase):
         (self.plugin / 'run').write_text('new version')
         self.save_source()
         second = archive.build(self.root)
-        self.assertNotEqual(second, first)
-        self.assertEqual(first.read_bytes(), original)
+        self.assertEqual(second, first)
+        self.assertNotEqual(first.read_bytes(), original)
+        self.assertEqual(second.name, "community.applications-2026.12.11-x86_64-1.txz")
 
-    def test_dirty_source_and_corrupt_existing_archive_fail(self):
+    def test_dirty_source_fails_and_corrupt_existing_archive_is_rebuilt(self):
         output = archive.build(self.root)
         output.write_bytes(b'corrupt')
-        with self.assertRaisesRegex(ValueError, 'differs'):
-            archive.build(self.root)
+        self.assertEqual(archive.build(self.root), output)
+        with tarfile.open(output, 'r:xz') as package:
+            self.assertIn('./' + str(archive.PLUGIN / 'Apps.page'), package.getnames())
         (self.plugin / 'run').write_text('not committed')
         with self.assertRaisesRegex(ValueError, 'Commit source changes'):
             archive.build(self.root)
