@@ -14,7 +14,7 @@ if ($log === false) {
 if (flock($log, LOCK_SH)) {
 	// openChanges inserts this output as HTML inside its preformatted dialog.
 	while (($line = fgets($log)) !== false) {
-		echo htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		echo $line === "<hr>\n" ? '<hr>' : htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	}
 }
 fclose($log);
