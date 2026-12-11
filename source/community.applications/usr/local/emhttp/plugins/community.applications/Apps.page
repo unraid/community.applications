@@ -1276,24 +1276,6 @@ $(function(){
 	<?endif;?>
 });
 
-/**
- * Hide sort controls (flows such as startup views where the user should not change sort).
- */
-function disableSort() {
-	hideSortIcons();
-}
-/**
- * Hide the sort-by control row (`#sortIconArea`).
- */
-function hideSortIcons() {
-	$("#sortIconArea").hide();
-}
-/**
- * Show the sort-by control row (`#sortIconArea`).
- */
-function showSortIcons() {
-	$("#sortIconArea").show();
-}
 // Save each completed dialog first, then handle optional automatic dismissal.
 const originalOpenDone = openDone;
 var donePending = null;
@@ -1560,18 +1542,6 @@ function changePage(pageNumber, append) {
 		updateDisplay(result.display_data || result.display, mode);
 		if (mode === false) scrollToTop();
 	});
-}
-
-/**
- * Close SweetAlert and spinner chrome and call {@link enableSearch}.
- *
- * @param {boolean} [force=false] When true, `swal.close` bypasses some guard paths (legacy)
- */
-function myCloseAlert(force=false) {
-
-	swal.close();
-	$("div.spinner, .sweet-alert").hide();
-	enableSearch();
 }
 
 /**
@@ -2183,45 +2153,6 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 }
 
 /**
- * Hide Action Centre rows for a plugin whose install is now underway (match full URL or basename).
- *
- * @param {string} pluginURL
- */
-function hidePluginPending(pluginURL) {
-	if ( pluginURL.includes("/") ) {
-		$(".actionsButton").each(function() {
-			if ( $(this).data("pluginurl") == pluginURL || $(this).data("pluginurl")+"&deprecated" == pluginURL ) {
-				$(this).hide();
-			}
-		});
-	} else {
-		$(".actionsButton").each(function() {
-			if ( $(this).data("pluginurl").basename() == pluginURL ) {
-				$(this).hide();
-			}
-		});
-	}
-}
-
-/**
- * Hide Action Centre rows for a language pack about to be installed/updated/removed.
- *
- * @param {string} language Pack id or filename (`lang-` prefix / `.xml` stripped)
- */
-function hideLanguagePending(language) {
-	language = language.replace("lang-","");
-	language = language.replace(".xml","");
-	if ( ! language )
-		return;
-
-	$(".actionsButton").each(function() {
-		if ( $(this).data("languagepack") == language ) {
-			$(this).hide();
-		}
-	});
-}
-
-/**
  * After plugin install flows: reload the page when PHP reports startup, otherwise refresh the grid and reopen any saved sidebar app.
  */
 function OpenSidebarAndRefreshDisplay() {
@@ -2564,21 +2495,6 @@ function pinApp(button,repository,name) {
 }
 
 /**
- * Reset pagination to the first page before category or list switches.
- */
-function setPageOne() {
-	data.currentpage = 1;
-}
-
-/**
- * Clear the persisted category title cookie (UI category line is driven elsewhere).
- */
-function clearCategory() {
- // $(".category").html("&nbsp;");
-	caSessRemove("ca_categoryText");
-}
-
-/**
  * Show pinned templates: ensure sort, then {@link pins}.
  */
 function pinnedApps() {
@@ -2645,85 +2561,6 @@ function displayTags(leadTemplate,rename=false) {
 }
 
 /**
- * Check every `.ca_multiselect` on Previous/Action views and sync {@link getSelectedApps}.
- */
-function selectAllPrevious() {
-	$(".ca_multiselect").prop("checked",true);
-	getSelectedApps();
-}
-
-/**
- * Merge checkbox state into `data.selected` JSON (plugin, docker, language, deletePaths) and return the parsed object.
- *
- * @returns {object} Selected ids grouped by type
- */
-function getSelectedApps() {
-	if ( data.selected ) {
-		try {
-			var selected = JSON.parse(data.selected);
-		} catch(e) {
-			var selected = new Object();
-			var deletePaths = new Array();
-			var docker = new Array();
-			var plugin = new Array();
-			var language = new Array();
-		}
-		var deletePaths = selected.deletePaths;
-		var docker = selected.docker;
-		var plugin = selected.plugin;
-		var language = selected.language;
-	} else {
-		var selected = new Object();
-		var deletePaths = new Array();
-		var docker = new Array();
-		var plugin = new Array();
-		var language = new Array();
-	}
-	$(".ca_multiselect").each(function() {
-		var name = $(this).attr("data-name");
-		var lingo = $(this).attr("data-language");
-		var deletechecked = $(this).attr("data-deletepath");
-		if ( $(this).is(':checked') ) {
-			deletePaths.push(deletechecked);
-			switch ( $(this).attr("data-type") ) {
-				case 'plugin':
-					plugin.push(name);
-					break;
-				case 'docker':
-					docker.push(name);
-					break;
-				case 'language':
-					language.push(lingo);
-					break;
-			}
-		} else {
-			var index= deletePaths.indexOf(deletechecked);
-			if ( index > -1 ) {
-				deletePaths.splice(index,1);
-			}
-			var index = plugin.indexOf(name);
-			if ( index > -1 ) {
-				plugin.splice(index,1);
-			}
-			var index = docker.indexOf(name);
-			if (index > -1 ) {
-				docker.splice(index,1);
-			}
-			var index = language.indexOf(lingo);
-			if (index > -1) {
-				language.splice(index,1);
-			}
-		}
-	});
-	selected.docker = docker.uniqueArrayElements();
-	selected.plugin = plugin.uniqueArrayElements();
-	selected.language = language.uniqueArrayElements();
-	selected.deletePaths = deletePaths.uniqueArrayElements();
-	data.selected = JSON.stringify(selected);
-	return selected;
-}
-
-/**
  * Enable/disable multi-install controls from {@link getSelectedApps} counts and update button labels.
  */
 function enableMultiInstall() {
@@ -2743,33 +2580,6 @@ function enableMultiInstall() {
 	}
 	getSelectedApps();
 }
-
-/**
- * Uncheck all `.ca_multiselect` rows and clear `data.selected`.
- */
-function clearMultiInstall() {
-	data.selected = "";
-	$(".ca_multiselect").each(function() {
-		$(this).prop("checked",false);
-	});
-	$(".multi_install,.multi_installClear").attr("disabled",true);
-	enableMultiInstall();
-}
-
-/**
- * Hide the multi-install chrome and drop any remembered selection.
- *
- * The multi-install row is only ever shown for the Previous Apps subs and
- * Action Centre, so hiding it means we are leaving that context. Selection
- * is intentionally kept while moving between the Previous Apps All/Docker/
- * Plugins subs (that path shows the row again without hiding it first), so
- * clearing here only fires when the user navigates to any other view.
- */
-function hideMultiInstall() {
-	$(".multi_installDiv").hide();
-	clearMultiInstall();
-}
-
 
 /**
  * Confirm bulk removal of checked templates from the previous-apps list (`remove_multiApplications`).
@@ -3099,16 +2909,6 @@ function caUpdateAlphaBar(entries) {
 			render(makeTicks(maxFit));
 		}
 	}
-}
-
-function caAlphaEntryFor(list, globalIndex) {
-	if (!$.isArray(list) || !list.length) return null;
-	var active = list[0];
-	for (var k = 0; k < list.length; k++) {
-		if (list[k].i <= globalIndex) active = list[k];
-		else break;
-	}
-	return active;
 }
 
 function caUpdateAlphaActive(globalIndex) {
@@ -3631,42 +3431,6 @@ function showMenu() {
 }
 
 /**
- * Hide every `.subCategory` wrapper that doesn't contain `.selectedMenu`.
- * Wrappers with an active selection stay fully expanded — clicking another
- * parent never collapses the branch holding the current pick.
- *
- * @param {jQuery} [$keepOpen] Optional wrapper to leave visible regardless
- */
-function caHideUnselectedSubs($keepOpen) {
-	$(".subCategory").each(function() {
-		var $sub = $(this);
-		if ($keepOpen && $keepOpen.is && $keepOpen.is($sub)) return;
-		if ($sub.find(".selectedMenu").length) return;
-		/* The Home sections submenu sits adjacent to the Home button, so its
-		   active marker (.selectedMenu) lives on the preceding .startupButton,
-		   not inside the sub — the .find() test above misses it. Keep it open
-		   while Home is the active view; it collapses (with the same slide)
-		   only once Home loses .selectedMenu. */
-		if ($sub.hasClass("caHomeSectionsMenu") && $sub.prev(".startupButton").hasClass("selectedMenu")) return;
-		if ($sub.is(":visible")) $sub.hide("fast");
-	});
-}
-
-/* Back-compat alias for older call sites. */
-function caCollapseUnselectedSubs($keepOpen) { caHideUnselectedSubs($keepOpen); }
-function caNormalizeSubs($keepOpen) { caHideUnselectedSubs($keepOpen); }
-
-/**
- * Collapse mobile menu when the close control is in the expanded state.
- */
-function closeMenu() {
-	if ( ! $(".closeMenuButton").hasClass("menuShowing") ) {
-		return;
-	}
-	$(".menuAdjust,.hideWithMenu,.mobileMenu").addClass("menuHidden").removeClass("menuShowing");
-}
-
-/**
  * Fetch rendered changelog HTML (`caChangeLog`) and show it in the alternate view.
  */
 function caChangeLog() {
@@ -3678,24 +3442,6 @@ function caChangeLog() {
 		   clickHandlers.js routes it there when caSidebarBackTarget is credits). */
 		if (window.caSidebarBackTarget === "credits") $(".popUpBack").removeClass("ca_hide");
 	});
-}
-
-/**
- * Toggle a single sidebar menu item between enabled/disabled state by adding/
- * removing caMenuEnabled and caMenuDisabled. caMenuDisabled is what the
- * .sectionMenu click handler checks to swallow clicks on empty submenus.
- *
- * @param {string} category Value of the menu item's `data-category` attribute
- * @param {boolean} enabled True to enable, false to grey out and swallow clicks
- */
-function caToggleMenuItem(category, enabled) {
-	var $item = $(".caMenuItem[data-category='" + category + "']");
-	if ( ! $item.length) return;
-	if (enabled) {
-		$item.removeClass("caMenuDisabled").addClass("caMenuEnabled");
-	} else {
-		$item.removeClass("caMenuEnabled").addClass("caMenuDisabled");
-	}
 }
 
 /**
@@ -4250,34 +3996,6 @@ function caBuildLiveSmoothie(extra) {
 		timestampFormatter: function(date) { return ''; }
 	};
 	return new SmoothieChart($.extend(true, base, extra || {}));
-}
-
-/**
- * Format a byte-rate (bytes/sec) into human-readable form for the summary
- * panel and disk/network chart axes. Picks B/s → KB/s → MB/s based on
- * magnitude.
- *
- * @param {number} bps Bytes per second
- * @returns {string}
- */
-function caFmtRate(bps) {
-	if (!isFinite(bps) || bps < 0) bps = 0;
-	if (bps < 1024)        return bps.toFixed(0) + " B/s";
-	if (bps < 1024 * 1024) return (bps / 1024).toFixed(1) + " KB/s";
-	return (bps / 1048576).toFixed(2) + " MB/s";
-}
-
-/**
- * Format a memory value (in MB) into MB or GB depending on magnitude. Used
- * for both the memory chart's axis labels and the donut's center text.
- *
- * @param {number} mb Megabytes
- * @returns {string}
- */
-function caFmtMB(mb) {
-	if (!isFinite(mb) || mb < 0) mb = 0;
-	if (mb < 1024) return mb.toFixed(0) + " MB";
-	return (mb / 1024).toFixed(2) + " GB";
 }
 
 /**
@@ -4867,43 +4585,6 @@ function showAlternateView(content="") {
 
 	slideInSidebar();
 	$(".sidenav").removeClass("sidenavHide").addClass("sidenavShow");
-}
-
-/**
- * Detach the per-app action + support button strip from the freshly-rendered
- * sidebar content and append it into the fixed-bottom .popupActionsAreaInner
- * container. Server keeps emitting the strip inline with the popup body (so
- * it ships with the right per-app actions for the template); this just
- * relocates it after each render so the buttons stay glued to the bottom
- * edge of the viewport while the user scrolls the popup content above.
- * The top bar (.popupCloseAreaButtons) is left with just CLOSE/BACK/STAT.
- */
-function caRelocatePopupActions() {
-	$(".popupActionsAreaInner .popupStickyActions").remove();   // clear any stragglers
-	var $strip = $("#sidenavContent .popupStickyActions").first();
-	if ($strip.length) $strip.detach().appendTo(".popupActionsAreaInner");
-	caSyncSidenavBottomPadding();
-}
-
-/**
- * Measure the rendered .popupActionsArea height and stamp it into the
- * --ca-sidenav-bottom CSS variable so #sidenavContent's bottom padding always
- * clears the action bar — even when buttons wrap to multiple rows on narrow
- * sidebars. CSS keeps a 9rem fallback for the pre-measure paint. We re-run on
- * every relocation and on resize (caRelocatePopupActions itself is also bound
- * to viewport changes elsewhere).
- */
-function caSyncSidenavBottomPadding() {
-	var $bar = $(".popupActionsArea").first();
-	if (!$bar.length || !$bar.is(":visible")) {
-		document.documentElement.style.removeProperty("--ca-sidenav-bottom");
-		return;
-	}
-	/* outerHeight(true) includes margin so any future spacing change on the
-	   action bar carries straight into the padding. Add a 1rem breathing gap
-	   below the last row so content doesn't kiss the buttons. */
-	var h = $bar.outerHeight(true) + 16;
-	document.documentElement.style.setProperty("--ca-sidenav-bottom", h + "px");
 }
 
 /**
@@ -5717,65 +5398,6 @@ function caRefreshSortMenu() {
 }
 
 /**
- * Map the active sort to its indicator glyph class + label, for the icon shown
- * inside the Sort button. Returns {cls, title} for name asc/desc, downloads, or
- * date added; null when nothing concrete is selected (eg. a home "Show More"
- * view tags every sort icon `startupMore`).
- *
- * @returns {{cls:string,title:string}|null}
- */
-function caSortIndicatorClass() {
-	var $active = $(".sortIcons.enabledIcon").not(".startupMore").first();
-	if (!$active.length) return null;
-	return { cls: caSortGlyphClass($active.attr("data-sortBy"), $active.attr("data-sortDir")), title: $.trim($active.text()) };
-}
-
-/**
- * Map a sortBy/sortDir pair to its indicator glyph class (shared by the Sort
- * button indicator and the dropdown rows): name asc/desc, downloads, date.
- *
- * @param {string} by  data-sortBy (Name / downloads / FirstSeen)
- * @param {string} dir data-sortDir (Up / Down)
- * @returns {string}
- */
-function caSortGlyphClass(by, dir) {
-	by  = (by  || "").toLowerCase();
-	dir = (dir || "").toLowerCase();
-	if (by === "downloads") return "ca_sortInd_downloads";
-	if (by === "previousmonthdownloads" || by === "totaldownloads")
-		return (dir === "down") ? "ca_sortInd_numDesc" : "ca_sortInd_numAsc";
-	if (by === "firstseen") return "ca_sortInd_date";
-	return (dir === "down") ? "ca_sortInd_nameDesc" : "ca_sortInd_nameAsc";
-}
-
-/**
- * Build context-menu descriptor objects for each `.sortIcons` row (checkmark + click triggers native sort icon).
- *
- * @returns {Array<object>} Items for `context.attach`
- */
-function getSortOpts() {
-	var sortOpts = [];
-	$(".sortIcons").each(function() {
-		var sortOption = this;
-		var $sortOption = $(sortOption);
-		var sortText = $.trim($sortOption.text());
-		var isSelected = $sortOption.hasClass("enabledIcon") && !$sortOption.hasClass("startupMore");
-		/* Lead each row with the same order glyph used on the Sort button, before
-		   the description, so the menu reads the icons and the labels together. */
-		var glyph = "<span class='caSortIndIcon caSortMenuIcon " + caSortGlyphClass($sortOption.attr("data-sortBy"), $sortOption.attr("data-sortDir")) + "'></span>";
-		var label = isSelected ? "<span class='ca_green'>" + sortText + "</span>" : sortText;
-		sortOpts.push({
-			icon: isSelected ? "ca_fa-checkmark" : " ",
-			text: glyph + label,
-			action: function() {
-				$(sortOption).trigger("click");
-			}
-		});
-	});
-	return sortOpts;
-}
-
-/**
  * Background poll: POST `enableActionCentre` to toggle visibility of Action Centre menu entry.
  */
 function setupActionCentre() {
@@ -5998,64 +5620,6 @@ function caVirtUnfetchedAboveHeight() {
 	}
 	if (rowHeight <= 0) return 0;
 	return Math.ceil(off / perRow) * rowHeight;
-}
-/**
- * Count how many `.ca_holder` cards share the first row’s `offsetTop` (cards per row for float layout).
- *
- * @param {jQuery} $cards Card collection
- * @returns {number}
- */
-function caVirtCardsPerRow($cards) {
-	if (!$cards.length) return 0;
-	var firstTop = $cards[0].offsetTop;
-	for (var i = 1; i < $cards.length; i++) {
-		if ($cards[i].offsetTop !== firstTop) return i;
-	}
-	return $cards.length;
-}
-/**
- * Vertical distance between the first card in row 0 and the first card in row 1.
- *
- * @param {jQuery} $cards Card collection
- * @param {number} perRow From {@link caVirtCardsPerRow}
- * @returns {number}
- */
-function caVirtRowHeight($cards, perRow) {
-	if (perRow < 1 || $cards.length <= perRow) return 0;
-	return $cards[perRow].offsetTop - $cards[0].offsetTop;
-}
-/**
- * Single source of truth for "which global card row sits at the top of the
- * viewport", derived from the scrollbar fraction across the FULL scroll height
- * (spacers included). The display-count label AND the random-access jump both
- * read this, so the position the user sees and the page that gets fetched can
- * never disagree (a drift there lands you on blank cards). Also returns the
- * measured per-row / row-height so callers can map the row back to a pixel
- * scrollTop in the same layout. Null when the grid is not measurable.
- *
- * @param {HTMLElement} el Scroll container (.mainArea)
- * @param {jQuery} $cards Rendered .ca_holder cards
- * @param {number} total data.totalApps
- * @returns {{perRow:number,rowHeight:number,rowsVisible:number,totalRows:number,topRow:number}|null}
- */
-function caVirtScrollRow(el, $cards, total) {
-	if (!el || !$cards || !$cards.length) return null;
-	var perRow = caVirtCardsPerRow($cards);
-	if (perRow < 1) return null;
-	var rowHeight = caVirtRowHeight($cards, perRow);
-	if (rowHeight <= 0) {
-		var rc = $cards[0].getBoundingClientRect();
-		var rs = getComputedStyle($cards[0]);
-		rowHeight = rc.height + (parseFloat(rs.marginTop) || 0) + (parseFloat(rs.marginBottom) || 0);
-	}
-	if (rowHeight <= 0) return null;
-	var t = parseInt(total, 10) || 0;
-	var rowsVisible = Math.max(1, Math.ceil(el.clientHeight / rowHeight));
-	var totalRows = Math.ceil(t / perRow);
-	var maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
-	var frac = Math.max(0, Math.min(1, el.scrollTop / maxScroll));
-	var topRow = Math.round(frac * Math.max(0, totalRows - rowsVisible));
-	return { perRow: perRow, rowHeight: rowHeight, rowsVisible: rowsVisible, totalRows: totalRows, topRow: topRow };
 }
 /**
  * Bound the cached-but-evicted rows ABOVE the DOM window. Keeps roughly a few
