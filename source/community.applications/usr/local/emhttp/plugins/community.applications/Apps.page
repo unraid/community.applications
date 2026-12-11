@@ -40,6 +40,7 @@ require_once("$docroot/plugins/$plugin/include/helpers.php");
 require_once("$docroot/plugins/dynamix.plugin.manager/include/PluginHelpers.php");
 
 getSettings();
+$installLogExists = is_file(CA_PATHS['installLog']);
 
 $DockerClient = new DockerClient();
 $DockerTemplates = new DockerTemplates();
@@ -814,7 +815,6 @@ window.caEnableLegacyExternalLinkGuard = <?=version_compare($GLOBALS['caSettings
 window.caAutoplayVideos = <?=($GLOBALS['caSettings']['autoplayVideos'] ?? "yes") === "yes" ? "true" : "false"?>;
 
 $(function(){
-	postNoSpin({action: "checkInstallLog"});
 
 	// always set unlimited width
 	$("html").addClass("Theme--width-unlimited").removeClass("Theme--width-boxed");

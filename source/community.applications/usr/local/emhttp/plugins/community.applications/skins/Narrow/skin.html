@@ -132,7 +132,7 @@ $(function() {
 		     when results overflow, leftmost), the info button (opens Credits), and
 		     the settings gear live here, all in-flow. -->
 		<div class='caSearchRowEnd'>
-		<div class='caInstallLogs caButton hideWithMenu ca_hide' role='button' tabindex='0' title="<?tr('Install Logs');?>" aria-label="<?tr('Install Logs');?>"><i class='fa fa-file-text-o' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Install Logs");?></span></div>
+		<div class='caInstallLogs caButton hideWithMenu <?=$installLogExists ? '' : 'ca_hide'?>' role='button' tabindex='0' title="<?tr('Install Logs');?>" aria-label="<?tr('Install Logs');?>"><i class='fa fa-file-text-o' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Install Logs");?></span></div>
 		<div class='caCreditsInfo caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Credits');?>" aria-label="<?tr('Credits');?>"><i class='fa fa-info-circle' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Info");?></span></div>
 		<div class='caSettingsGear caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Settings');?>" aria-label="<?tr('Settings');?>"><i class='fa fa-cog' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Settings");?></span></div>
 		</div>

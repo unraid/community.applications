@@ -140,9 +140,6 @@ if ( ! empty($_POST['caFeedCheck']) ) {
 }
 
 switch ($_POST['action']) {
-	case 'checkInstallLog':
-		postReturn(['script' => "$('.caInstallLogs').toggleClass('ca_hide'," . (is_file(CA_PATHS['installLog']) ? 'false' : 'true') . ");"]);
-		break;
 	case 'getInstallLog':
 		$installLog = @fopen(CA_PATHS['installLog'], 'rb');
 		$contents = false;
