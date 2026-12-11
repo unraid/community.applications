@@ -1029,9 +1029,7 @@ $(function(){
 		}
 	} catch (e) { /* no-op */ }
 
-	var betaCaBanner = "Beta CA - report issues <a href='https://github.com/unraid/community.applications/issues' target='_blank' rel='noopener noreferrer'>here</a>";
-	$.cookie(betaCaBanner.replace(/[^a-z0-9]/gi,''), null);
-	addBannerWarning(betaCaBanner,false,true);
+	addBannerWarning("Beta CA - report issues <a href='https://github.com/unraid/community.applications/issues' target='_blank' rel='noopener noreferrer'>here</a>",false,true);
 	if ( "<?=$date?>" == "12/24" ) addBannerWarning("<i style='float:initial;cursor:initial;' class='fa fa-snowflake-o'></i> <?tr("Happy Holidays from Andrew, Tracey, and family");?> <i style='float:initial;cursor:initial;' class='fa fa-snowflake-o'></i>",false);
 	if ( "<?=$date?>" == "12/25" ) addBannerWarning("<i style='float:initial;cursor:initial;' class='fa fa-snowflake-o'></i> <?tr("Happy Holidays from Andrew, Tracey, and family");?> <i style='float:initial;cursor:initial;' class='fa fa-snowflake-o'></i>",false);
 	if ( "<?=$date?>" == "1/01" )  addBannerWarning("<?tr("Happy New Year!");?>",false);
