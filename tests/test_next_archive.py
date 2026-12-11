@@ -1,0 +1,108 @@
+import hashlib
+import importlib.util
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('next_archive', REPO / 'scripts/build-next-archive.py')
+archive = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(archive)
+
+
+def git(root, *args):
+    return subprocess.check_output(['git', '-C', str(root), *args], text=True, stderr=subprocess.DEVNULL).strip()
+
+
+class ArchiveTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'repo'
+        self.root.mkdir()
+        git(self.root, 'init', '-b', 'next')
+        git(self.root, 'config', 'user.name', 'Test')
+        git(self.root, 'config', 'user.email', 'test@example.invalid')
+        (self.root / 'scripts').mkdir()
+        for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py']:
+            shutil.copyfile(REPO / 'scripts' / name, self.root / 'scripts' / name)
+        self.plugin = self.root / archive.SOURCE / archive.PLUGIN
+        self.plugin.mkdir(parents=True)
+        (self.plugin / 'Apps.page').write_bytes(b'Application\x00\xff')
+        (self.plugin / 'run').write_text('#!/bin/sh\necho works\n')
+        (self.plugin / 'run').chmod(0o600)
+        for name in ['.DS_Store', '._metadata', 'sftp-config.json']:
+            (self.plugin / name).write_text('excluded')
+        (self.plugin / '.claude').mkdir()
+        (self.plugin / '.claude/local').write_text('excluded')
+        self.save_source()
+
+    def save_source(self):
+        subprocess.run(['python3', str(self.root / 'scripts/update-ca-md5.py')], cwd=self.root,
+                       check=True, stdout=subprocess.DEVNULL)
+        git(self.root, 'add', '.')
+        git(self.root, 'commit', '-m', 'source fixture')
+
+    def test_layout_ownership_permissions_bytes_and_exclusions(self):
+        output = archive.build(self.root)
+        with tarfile.open(output, 'r:xz') as package:
+            names = package.getnames()
+            expected = './usr/local/emhttp/plugins/community.applications/Apps.page'
+            self.assertIn(expected, names)
+            self.assertFalse(any(name.startswith('./source') or name.startswith('./community.applications') for name in names))
+            self.assertFalse(any('.DS_Store' in name or '/._' in name or '.claude' in name or 'sftp-config.json' in name for name in names))
+            for member in package.getmembers():
+                self.assertEqual((member.uid, member.gid, member.uname, member.gname, member.mode), (0, 0, 'root', 'root', 0o755))
+            self.assertEqual(package.extractfile(expected).read(), (self.plugin / 'Apps.page').read_bytes())
+            manifest = package.extractfile('./' + str(archive.PLUGIN / 'ca.md5')).read().decode()
+            for line in manifest.splitlines():
+                digest, name = line.split('  ', 1)
+                data = package.extractfile('./' + str(archive.PLUGIN / name[2:])).read()
+                self.assertEqual(hashlib.md5(data).hexdigest(), digest)
+
+    def test_repeated_build_and_unrelated_commit_reuse_snapshot(self):
+        first = archive.build(self.root)
+        original = first.read_bytes()
+        stamp = first.stat().st_mtime_ns
+        self.assertEqual(archive.build(self.root), first)
+        self.assertEqual(first.stat().st_mtime_ns, stamp)
+        (self.root / 'notes').write_text('unrelated')
+        git(self.root, 'add', 'notes')
+        git(self.root, 'commit', '-m', 'unrelated commit')
+        self.assertEqual(archive.build(self.root), first)
+        self.assertEqual(first.read_bytes(), original)
+        (self.plugin / 'run').write_text('new version')
+        self.save_source()
+        second = archive.build(self.root)
+        self.assertNotEqual(second, first)
+        self.assertEqual(first.read_bytes(), original)
+
+    def test_dirty_source_and_corrupt_existing_archive_fail(self):
+        output = archive.build(self.root)
+        output.write_bytes(b'corrupt')
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            archive.build(self.root)
+        (self.plugin / 'run').write_text('not committed')
+        with self.assertRaisesRegex(ValueError, 'Commit source changes'):
+            archive.build(self.root)
+
+    def test_archive_only_push_and_noop_rerun(self):
+        remote = Path(self.temp.name) / 'remote.git'
+        git(self.root, 'init', '--bare', str(remote))
+        git(self.root, 'remote', 'add', 'origin', str(remote))
+        git(self.root, 'push', '-u', 'origin', 'next')
+        (self.root / 'notes').write_text('human staged edit')
+        git(self.root, 'add', 'notes')
+        script = REPO / 'scripts/refresh-next-archive.sh'
+        subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True)
+        head = git(self.root, 'rev-parse', 'HEAD')
+        changed = git(self.root, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD')
+        self.assertTrue(changed.startswith('archive/community.applications-'))
+        self.assertEqual(len(changed.splitlines()), 1)
+        self.assertEqual(git(self.root, 'diff', '--cached', '--name-only'), 'notes')
+        self.assertEqual(git(remote, 'rev-parse', 'refs/heads/next'), head)
+        subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True)
+        self.assertEqual(git(self.root, 'rev-parse', 'HEAD'), head)

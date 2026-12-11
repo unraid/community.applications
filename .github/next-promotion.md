@@ -30,14 +30,30 @@ payload's `ca.md5`, then commits and pushes that file to `next` only if it chang
 Entries are sorted and use GNU `md5sum -c` format. The manifest excludes itself,
 symlinks, macOS metadata, local `.claude` files, and `sftp-config.json`, matching
 the package exclusions. Added and removed payload files are reflected in each run.
-The promotion description is then calculated from the updated branch head.
+After the checksum commit, the action builds an XZ-compressed tar snapshot under
+`archive/community.applications-YYYY.MM.DD_next_<source-revision>-x86_64-1.txz`.
+The date is the UTC date of the latest committed source change; the revision
+suffix prevents same-day snapshots from overwriting each other. A full checkout
+history makes this identity stable across subsequent non-source commits.
+
+The archive contains the **contents** of `source/community.applications`, so
+installed paths begin at `./usr/` rather than `source/` or `community.applications/`.
+It reuses `create-reproducible-tar.py` to set every file/directory to `0755` and
+`root:root` (UID/GID 0), matching `pkg_build.sh` and Slackware/Unraid installation.
+Mac/dev metadata is excluded and the staged manifest must already be current.
+
+Only the new archive is committed and pushed. Repeated events rebuild and compare
+bytes but do not rewrite identical snapshots. Source changes create a new name;
+old snapshots remain. A corrupt or different existing snapshot fails rather than
+silently replacing it. No release plugin version, archive URL, or release tag is
+changed. The promotion description is then calculated from the updated branch head.
 
 The action uses `GITHUB_TOKEN` with `contents: write` and `pull-requests: write`.
-The checkout retains that token only for the checksum push and removes it during
+The checkout retains that token for the checksum and archive pushes and removes it during
 its post-job cleanup. The push never forces or bypasses branch rules. If another
 push wins the race, this run fails safely and that update's queued maintenance
-run regenerates from a fresh checkout. Duplicate runs make no checksum commit
-when the manifest is already current. Bot pushes made with `GITHUB_TOKEN` do not
+run regenerates from a fresh checkout. Duplicate runs make no generated commit when the checksums and archive are
+already current. Bot pushes made with `GITHUB_TOKEN` do not
 recursively trigger this push workflow; description maintenance continues in the
 same job.
 The repository must allow GitHub Actions to create pull requests. It never
@@ -58,9 +74,13 @@ compatibility with the appliance reader, including escaped filenames. It checks
 the validator version rather than silently substituting an incompatible tool.
 
 Validation: `node --test tests/test_next_promotion.cjs` and
-`python3 -m unittest discover -s tests -p test_ca_md5.py`.
+`python3 -m unittest discover -s tests -p test_ca_md5.py`, and
+`python3 -m unittest discover -s tests -p test_next_archive.py`.
 Regenerate locally with `python3 scripts/update-ca-md5.py`; validate without
 writing with `python3 scripts/update-ca-md5.py --check`.
 `scripts/refresh-ca-md5.sh` is the workflow publisher and pushes to `next`; use
-the Python generator for local-only work. The script exports an
-optional `dryRun` argument for read-only previews with an injected GitHub client.
+the Python generator for local-only work. Build a local archive from committed
+source with `python3 scripts/build-next-archive.py`; this does not push.
+`scripts/refresh-next-archive.sh` publishes that archive to `next` and is intended
+only for the workflow. The promotion-description JavaScript exports an optional
+`dryRun` argument for read-only previews with an injected GitHub client.
