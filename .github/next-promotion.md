@@ -4,7 +4,7 @@
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
 A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
 that exact pushed SHA. Maintenance requires a merged PR targeting this repository's
-`next` whose `merge_commit_sha` equals the pushed SHA. Direct pushes skip publication.
+`next` whose `merge_commit_sha` equals the pushed SHA. A separate read-only eligibility job checks this before entering publication concurrency, so direct pushes cannot replace a queued merge job. Direct pushes skip publication.
 This supports merge, squash, and rebase PR merges, including fork PRs, using the
 trusted push token. Unlike `pull_request_target`, the push trigger reads the
 workflow from `next` and does not require it on the default branch. The job

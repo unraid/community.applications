@@ -33,10 +33,34 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_ca_md5.py
       - run: python3 -m unittest discover -s tests -p test_next_archive.py
 
-  maintain:
+  eligible:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      publish: ${{ steps.merged.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: next
+          persist-credentials: false
+      - name: Check for a merged PR
+        id: merged
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const shouldMaintain = require('./scripts/should-maintain-next.cjs');
+            const publish = await shouldMaintain({github, context});
+            core.setOutput('publish', String(publish));
+            if (!publish) core.info('Direct push: skipping checksum, archive, and promotion updates.');
+
+  maintain:
+    needs: eligible
+    if: needs.eligible.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -52,23 +76,11 @@ jobs:
           ref: next
           fetch-depth: 0
           persist-credentials: true
-      - name: Check for a merged PR
-        id: merged
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const shouldMaintain = require('./scripts/should-maintain-next.cjs');
-            const publish = await shouldMaintain({github, context});
-            core.setOutput('publish', String(publish));
-            if (!publish) core.info('Direct push: skipping checksum, archive, and promotion updates.');
       - name: Refresh plugin checksums on next
-        if: steps.merged.outputs.publish == 'true'
         run: bash scripts/refresh-ca-md5.sh
       - name: Archive merged source on next
-        if: steps.merged.outputs.publish == 'true'
         run: bash scripts/refresh-next-archive.sh
       - uses: actions/github-script@v9
-        if: steps.merged.outputs.publish == 'true'
         with:
           script: |
             const maintain = require('./scripts/maintain-next-promotion.cjs');

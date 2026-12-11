@@ -7,6 +7,9 @@ test('trigger works from next without a default-branch workflow', () => {
   const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/next-promotion-pr.yml'), 'utf8');
   assert.match(yaml, /^  push:\n    branches: \[next\]/m);
   assert.doesNotMatch(yaml, /^  pull_request_target:/m);
+  assert.match(yaml, /  maintain:\n    needs: eligible\n    if: needs\.eligible\.outputs\.publish == 'true'/);
+  const eligible = yaml.split('  eligible:')[1].split('  maintain:')[0];
+  assert.doesNotMatch(eligible, /concurrency:/);
 });
 
 const context = {eventName: 'push', ref: 'refs/heads/next', sha: 'merge-sha', payload: {}, repo: {owner: 'unraid', repo: 'community.applications'}};
