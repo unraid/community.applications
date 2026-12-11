@@ -14,10 +14,9 @@ archive = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive)
 
 
-def git(root, *args):
+def git(root, *args, date='2026-12-11T12:00:00+00:00'):
     return subprocess.check_output(['git', '-C', str(root), *args], text=True, stderr=subprocess.DEVNULL,
-                                   env={**os.environ, 'GIT_AUTHOR_DATE': '2026-12-11T12:00:00+00:00',
-                                        'GIT_COMMITTER_DATE': '2026-12-11T12:00:00+00:00'}).strip()
+                                   env={**os.environ, 'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date}).strip()
 
 
 class ArchiveTests(unittest.TestCase):
@@ -43,11 +42,11 @@ class ArchiveTests(unittest.TestCase):
         (self.plugin / '.claude/local').write_text('excluded')
         self.save_source()
 
-    def save_source(self):
+    def save_source(self, date='2026-12-11T12:00:00+00:00'):
         subprocess.run(['python3', str(self.root / 'scripts/update-ca-md5.py')], cwd=self.root,
                        check=True, stdout=subprocess.DEVNULL)
         git(self.root, 'add', '.')
-        git(self.root, 'commit', '-m', 'source fixture')
+        git(self.root, 'commit', '-m', 'source fixture', date=date)
 
     def test_layout_ownership_permissions_bytes_and_exclusions(self):
         output = archive.build(self.root)
@@ -78,11 +77,11 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(archive.build(self.root), first)
         self.assertEqual(first.read_bytes(), original)
         (self.plugin / 'run').write_text('new version')
-        self.save_source()
+        self.save_source(date='2027-01-10T12:00:00+00:00')
         second = archive.build(self.root)
         self.assertEqual(second, first)
         self.assertNotEqual(first.read_bytes(), original)
-        self.assertEqual(second.name, "community.applications-2026.12.11-x86_64-1.txz")
+        self.assertEqual(second.name, "community.applications-2026.11.22-x86_64-1.txz")
 
     def test_dirty_source_fails_and_corrupt_existing_archive_is_rebuilt(self):
         output = archive.build(self.root)

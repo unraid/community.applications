@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build an Unraid-compatible next snapshot from the source package contents."""
 import argparse
-from datetime import datetime, timezone
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,6 +8,8 @@ import tempfile
 
 SOURCE = Path('source/community.applications')
 PLUGIN = Path('usr/local/emhttp/plugins/community.applications')
+# Keep next's existing version fixed; source dates only control tar timestamps.
+ARCHIVE_NAME = 'community.applications-2026.11.22-x86_64-1.txz'
 
 
 def git(root, *args):
@@ -26,8 +27,7 @@ def build(root: Path) -> Path:
     if not revision:
         raise ValueError('No committed source revision found')
     timestamp = int(git(root, 'show', '-s', '--format=%ct', revision))
-    date = datetime.fromtimestamp(timestamp, timezone.utc).strftime('%Y.%m.%d')
-    destination = root / 'archive' / f'community.applications-{date}-x86_64-1.txz'
+    destination = root / 'archive' / ARCHIVE_NAME
     with tempfile.TemporaryDirectory(prefix='ca-next-archive-') as temporary:
         staging = Path(temporary) / 'payload'
         shutil.copytree(source, staging, symlinks=True,
@@ -38,8 +38,8 @@ def build(root: Path) -> Path:
         candidate = Path(temporary) / 'package.txz'
         subprocess.run(['python3', str(root / 'scripts/create-reproducible-tar.py'),
                         str(staging), str(candidate), str(timestamp)], check=True)
-        # Match pkg_build.sh: source changes on the same date replace that day's
-        # package. Leave identical bytes untouched so repeat events are no-ops.
+        # Keep next's fixed package name, replacing its contents on source changes.
+        # Leave identical bytes untouched so repeat events are no-ops.
         if not destination.exists() or destination.read_bytes() != candidate.read_bytes():
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(candidate, destination)
