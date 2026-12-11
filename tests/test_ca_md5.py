@@ -58,7 +58,9 @@ class ManifestTests(unittest.TestCase):
             digest = hashlib.md5(b'data').hexdigest()
             self.assertEqual(text, f'\\{digest}  ./back\\\\slash\n\\{digest}  ./line\\nbreak\n')
             if shutil.which('md5sum'):
-                subprocess.run(['md5sum', '-c', 'ca.md5'], cwd=root, check=True, capture_output=True)
+                result = subprocess.run(['md5sum', '-c', 'ca.md5'], cwd=root, text=True, capture_output=True)
+                version = subprocess.run(['md5sum', '--version'], text=True, capture_output=True).stdout
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr + version)
 
     def test_missing_or_empty_payload_fails(self):
         with tempfile.TemporaryDirectory() as folder:
