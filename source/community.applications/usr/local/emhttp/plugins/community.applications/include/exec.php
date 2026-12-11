@@ -131,8 +131,7 @@ $GLOBALS['action'] = $_POST['action'] ?? "Unknown";
    race. The tab that initiated the download re-registers itself inside
    DownloadApplicationFeed before returning, so the driving tab stays
    in sync. */
-// Saving completed output does not depend on the application's feed snapshot.
-if ( ! empty($_POST['caFeedCheck']) && $_POST['action'] !== 'saveInstallLog' ) {
+if ( ! empty($_POST['caFeedCheck']) ) {
 	$_caTabIdForCheck = (string)($_POST['tabId'] ?? '');
 	if ($_caTabIdForCheck === '' || ! file_exists(CA_PATHS['registeredTabs'] . '/' . basename($_caTabIdForCheck))) {
 		postReturn(['feedUpdated' => true]);

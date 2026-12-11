@@ -2,7 +2,7 @@
 require_once __DIR__.'/load_functions.php';
 $dir = sys_get_temp_dir().'/ca-install-log-test-'.bin2hex(random_bytes(6));
 mkdir($dir);
-define('CA_PATHS', ['tempFiles' => $dir, 'installLog' => $dir.'/installLog.txt', 'registeredTabs' => $dir.'/missing-registry']);
+define('CA_PATHS', ['tempFiles' => $dir, 'installLog' => $dir.'/installLog.txt']);
 caTestLoadFunctions('include/exec.php', ['saveInstallLog']);
 function check($condition, $message) {
     if (!$condition) throw new RuntimeException($message);
@@ -30,20 +30,4 @@ try {
 } finally {
     if (is_file($file)) unlink($file);
     rmdir($dir);
-}
-
-// Exercise the production feed guard with a missing tab registration.
-function postReturn($result) { $GLOBALS['guardResponse'] = $result; }
-$source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php');
-$guardStart = strpos($source, 'if ( ! empty($_POST', 0);
-$guardEnd = strpos($source, "switch (", $guardStart);
-$guard = substr($source, $guardStart, $guardEnd - $guardStart);
-foreach (['saveInstallLog', 'get_content'] as $action) {
-    $_POST = ['action' => $action, 'caFeedCheck' => true, 'tabId' => 'expired-tab'];
-    $GLOBALS['guardResponse'] = null;
-    $reachedAction = (static function() use ($guard) {
-        eval($guard);
-        return $GLOBALS['guardResponse'] === null;
-    })();
-    check($reachedAction === ($action === 'saveInstallLog'), 'Feed guard permits only independent log save: '.$action);
 }

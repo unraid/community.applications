@@ -35,7 +35,7 @@ for (const failed of [true, false]) {
   assert.equal(requests, 1, 'DONE immediately calls the actual postNoSpin/post chain');
   assert.equal(payload.action, 'saveInstallLog');
   assert.equal(payload.noSpinner, true);
-  assert.equal(payload.caFeedCheck, true, 'Server must exempt log saves from feed-staleness validation');
+  assert.equal(payload.caFeedCheck, true, 'Log saves follow the same feed-staleness guard as other requests');
   assert.deepEqual(events, [], 'Completion must wait for the save');
   if (failed) failureCallbacks.forEach(fn => fn({status: 500}));
   else successCallbacks.forEach(fn => fn({saved: true}));
