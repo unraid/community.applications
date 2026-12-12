@@ -1747,8 +1747,9 @@ function changePage(pageNumber, append) {
 	   append/prepend would corrupt the freshly reset cache, so drop it. The reset
 	   already cleared data.loadingMore and issued its own page-1 fetch. */
 	var reqGen = caCardCache.generation || 0;
+	var reqEpoch = data.searchEpoch || 0;
 	postFn({action:'display_content',pageNumber:pageNumber,selected:selected,maxPerPage:data.maxPerPage},function(result) {
-		if ((caCardCache.generation || 0) !== reqGen) return;
+		if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 		updateDisplay(result.display_data || result.display, mode);
 		if (mode === false) scrollToTop();
 	});
