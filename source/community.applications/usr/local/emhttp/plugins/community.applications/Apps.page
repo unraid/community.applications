@@ -432,6 +432,7 @@ window.onYouTubeIframeAPIReady = function() {
 
 function caAttachYTPlayer(iframeEl, origUrl) {
 	if (!iframeEl) return;
+	iframeEl.caAutoplayCancelled = false;
 	if (!iframeEl.id) iframeEl.id = "caYT_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
 	var setup = function() {
 		if (!document.documentElement.contains(iframeEl) || iframeEl.src.indexOf("about:blank") !== -1) return;
@@ -444,7 +445,8 @@ function caAttachYTPlayer(iframeEl, origUrl) {
 						if (!m || !m.isOpen || !m.currItem || m.currItem.src !== origUrl ||
 							!m.content || m.content.find("iframe")[0] !== iframeEl ||
 							!window.caYTPlayers[iframeEl.id] ||
-							window.caYTPlayers[iframeEl.id].player !== event.target) return;
+							window.caYTPlayers[iframeEl.id].player !== event.target ||
+							iframeEl.caAutoplayCancelled) return;
 						try { event.target.playVideo(); }
 						catch (e) { /* Browser or player may refuse autoplay. */ }
 					}, 250);
@@ -722,6 +724,7 @@ function caMfpPauseVideo() {
 	if (!m || !m.currItem || m.currItem.type !== 'iframe' || !m.content) return;
 	var iframe = m.content.find('iframe')[0];
 	if (!iframe) return;
+	iframe.caAutoplayCancelled = true;
 	var rec = window.caYTPlayers[iframe.id];
 	if (rec && rec.player && typeof rec.player.pauseVideo === 'function') {
 		try {
