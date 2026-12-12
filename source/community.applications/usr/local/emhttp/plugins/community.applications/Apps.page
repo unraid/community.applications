@@ -333,18 +333,16 @@ var caCardCache = {
 			document.cookie = c + "=; Max-Age=0; path=/; SameSite=Lax";
 		} catch (e) { /* no-op */ }
 	});
-	/* When the page is reloading specifically to kick off a pending multi-plugin
-	   install (see updateContent → ca_openPlugin via the ca_plugininstallpending
-	   cookie), defer setting the swal `customClass` default. Unraid's openPlugin
-	   uses swal internally, and our customClass leaks our `body:has(.ca_sweetalert_open)`
-	   stacking rules into that modal, leaving it parked behind the main display.
-	   We re-arm the default right after the openPlugin call so subsequent CA
-	   swals still pick it up. */
-	var caPendingPluginInstall = false;
-	try { caPendingPluginInstall = !!sessionStorage.getItem("ca_plugininstallpending"); } catch (e) {}
-	if ( ! caPendingPluginInstall ) {
-		swal.setDefaults({ customClass: "ca_sweetalert_open" });
-	}
+	swal.setDefaults({ customClass: "ca_sweetalert_open" });
+	/* Confirm through the dialog's native button so SweetAlert runs its
+	   callback, validation, loading, and close behavior. */
+	swal.confirm = function() {
+		var dialog = document.querySelector(".sweet-alert.showSweetAlert");
+		var button = dialog && dialog.querySelector("button.confirm");
+		if (!button || button.disabled) return false;
+		button.click();
+		return true;
+	};
 
 	var key = "ca_tabId";
 	var id = "";
@@ -1475,7 +1473,7 @@ var donePending = null;
 
 openDone = function(data) {
 	var dialog = document.getElementById("swaltext");
-	if ( data != "_DONE_" || !dialog || donePending) {
+	if ( data != "_DONE_" || !dialog || donePending === dialog) {
 		return originalOpenDone(data);
 	}
 	donePending = dialog;
@@ -1493,7 +1491,7 @@ openDone = function(data) {
 	$("button.confirm").hide();
 	setTimeout(function() {
 		if (document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible")) {
-			$("button.confirm").trigger("click");
+			swal.confirm();
 		}
 	}, 3000);
 	return ret;
@@ -1630,20 +1628,6 @@ function updateContent(button,skipAppfeed=true) {
 			});
 		});
 		getCategories(); /* now also re-applies count-based submenu gating */
-		if ( caSessGet("ca_plugininstallpending") ) {
-			var plugins = caSessGet("ca_plugininstallpending");
-			caSessRemove("ca_plugininstallpending");
-			myCloseAlert();
-			post({action:'saveMultiPluginPending',plugin:plugins},function(data) {
-				setTimeout(function() {
-					ca_done_override = true;
-					ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
-				},750);
-				/* Re-arm the swal customClass default once openPlugin's modal is
-				   on screen — see the deferral note in the IIFE near line 250. */
-				setTimeout(function(){ swal.setDefaults({ customClass: "ca_sweetalert_open" }); }, 1500);
-			});
-		}
 	});
 }
 
@@ -2897,27 +2881,27 @@ function installMultiPluginUpdatesAfterDocker() {
 }
 
 /**
- * Bulk-install checked plugins and/or Docker templates (cookies coordinate plugin install after Docker when both selected).
+ * Bulk-install checked plugins and/or Docker templates in one dialog sequence.
  */
 function installMulti() {
 	var docker = new Array();
-	var pluginArray = new Array();
-	var plugin = "";
-	var pluginCount = 0;
+
 	var dockerCount = 0;
 	var selected = getSelectedApps();
-	var cookieWarning = "";
+	caMultiPluginInstall.pluginArray = new Array();
+	caMultiPluginInstall.plugin = "";
+	caMultiPluginInstall.pluginCount = 0;
 
 	$.each(selected.plugin,function(i,el) {
-		pluginArray.push([el.basename().replace(".plg",""),el]);
-		pluginCount += 1;
+		caMultiPluginInstall.pluginArray.push([el.basename().replace(".plg",""),el]);
+		caMultiPluginInstall.pluginCount += 1;
 	});
 // Sort them so that the install in the same order as if the system was booting.
 // NOTE: The sort drops the .plg from the order so that UD+ winds up installing after UD.  This differs from the boot sequence.
-	pluginArray.sort(installSort);
-	if (pluginCount) {
-		pluginArray.forEach( function(value) {
-			plugin += value[1] + "*";
+	caMultiPluginInstall.pluginArray.sort(installSort);
+	if (caMultiPluginInstall.pluginCount) {
+		caMultiPluginInstall.pluginArray.forEach( function(value) {
+			caMultiPluginInstall.plugin += value[1] + "*";
 		});
 	}
 
@@ -2926,20 +2910,16 @@ function installMulti() {
 		dockerCount += 1;
 	});
 	disableSearch();
-	if ( ! cookiesEnabled() && dockerCount && pluginCount ) {
-		pluginCount = 0;
-		cookieWarning = "<br><?tr("Cookies not enabled.  Plugins must be separately installed from docker applications");?>";
-	}
-	if ( (dockerCount + pluginCount) > 1 ) {
+
+	if ( (dockerCount + caMultiPluginInstall.pluginCount) > 1 ) {
 		var buttonText = "<?tr("Yes, install them");?>";
 	} else {
 		var buttonText = "<?tr("Yes, install it");?>";
 	}
-	var text = sprintf("<?tr("Are you sure you want to install %s docker and %s plugin application(s)?")?>",dockerCount,pluginCount);
+	var text = sprintf("<?tr("Are you sure you want to install %s docker and %s plugin application(s)?")?>",dockerCount,caMultiPluginInstall.pluginCount);
 	text = text.concat(dockerCount ? "<br><span class='ca_italic'><?tr("Docker applications will be installed utilizing the most recently saved template with no user input on your part");?></span>" : "");
-	text = text.concat(cookieWarning ? "<br><span class='caHighlight>"+cookieWarning+"</span>" : "");
 	swal({
-		title: dockerCount+pluginCount > 1 ? tr("Install Applications") : tr("Install Application"),
+		title: dockerCount+caMultiPluginInstall.pluginCount > 1 ? tr("Install Applications") : tr("Install Application"),
 		text: text,
 		type: "info",
 		showCancelButton: true,
@@ -2955,32 +2935,26 @@ function installMulti() {
 			enableSearch();
 			return;
 		}
-		var proceed = function() {
+
+		function proceed() {
 			myCloseAlert();
-			if ( ! docker.length && ! plugin.length ) {
+			if ( ! docker.length && ! caMultiPluginInstall.plugin.length ) {
 				enableSearch();
 				return;
 			}
-			if ( docker.length && plugin.length ) {
-				caSessSet("ca_plugininstallpending",plugin);
-			}
+			clearMultiInstall();
+
 			if ( docker.length ) {
 				ca_done_override = true;
-				$("#sb-nav-close").css("visibility","hidden"); // Because docker install cannot be aborted so why allow window to close
 				setTimeout(function(){
-					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','postMultiDockerInstall');
-				},250);
+					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','installMultiPlugins');
+				},500);
 			} else {
-				pluginArray.forEach(function(value) {
-					hidePluginPending(value[1]);
-				});
-				post({action:'saveMultiPluginPending',plugin:plugin},function(data) {
-					ca_openPlugin('multiplugin install '+plugin,tr('Install '+makePlural("Application",pluginCount)),'','refreshDisplay');
-				});
-
-				enableSearch();
+				installMultiPlugins();
 			}
-		};
+		}
+
+
 		if ( ! docker.length ) {
 			proceed();
 			return;
@@ -3025,16 +2999,24 @@ function installMulti() {
 		});
 	});
 }
+var caMultiPluginInstall = {plugin: "", pluginCount: 0, pluginArray: []};
 
-/**
- * Hard reload after multi-Docker install completes (Unraid leaves the page in an indeterminate state).
- */
-function postMultiDockerInstall() {
+function installMultiPlugins() {
+	if (caMultiPluginInstall.pluginCount === 0) {
+		previousApps();
+		return;
+	}
+	caMultiPluginInstall.pluginArray.forEach(function(value) {
+			hidePluginPending(value[1]);
+	});
 	setTimeout(function() {
-		window.location.reload();
-	},1000);
+		post({action:'saveMultiPluginPending',plugin:caMultiPluginInstall.plugin},function(data) {
+			ca_done_override = true;
+			ca_openPlugin('multiplugin install '+caMultiPluginInstall.plugin,tr('Install '+makePlural("Application",caMultiPluginInstall.pluginCount)),'','previousApps');
+			enableSearch();
+		},500);
+	});
 }
-
 /* Build the .ca_templatesDisplay wrapper from structured display_data. The
    header may contain inline scripts (showSidebarApp / hideSortIcons / etc.);
    the trailing scripts string holds caRenderPageNavigation, which only

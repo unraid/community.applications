@@ -21,7 +21,7 @@ for (const outcome of ['success', 'failure', 'feed-reset', 'pending']) {
   $.post = (url, options) => { requests++; payload = options; return xhr; };
   const context = {
     $, window: {caFeedTrackingArmed: true}, data: {tabId: 'test-tab-123', quittingUpdate: false},
-    execURL: '/exec.php', postCount: 0, ca_done_override: true,
+    execURL: '/exec.php', postCount: 0, ca_done_override: true, swal: {confirm() {events.push('click');}},
     document: {getElementById() {return dialog;}}, console: {error() {}},
     caDebug() {}, tr: text => text, caBlockViewportForReload() {},
     caShowFatalErrorBanner() {events.push('error-banner');},
