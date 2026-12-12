@@ -1564,7 +1564,7 @@ function caNormalizeCategory(?string $category): string {
  */
 function caResolveAuthor(array $template, string $repoName): string {
 	if (!empty($template['DockerHub'])) {
-		return $template['Author'] ?? "";
+		return html_entity_decode((string)($template['Author'] ?? ""), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 
 	if (!empty($template['Plugin'])) {
@@ -1574,8 +1574,10 @@ function caResolveAuthor(array $template, string $repoName): string {
 	}
 
 	$author = $author ?? "";
+	$isRepoName = ($author === $repoName);
+	$author = html_entity_decode((string)$author, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-	if ($author === $repoName) {
+	if ($isRepoName) {
 		if (strpos($author, "' Repository") !== false) {
 			$author = sprintf(tr("%s's Repository"), str_replace("' Repository", "", $author));
 		} elseif (strpos($author, "'s Repository") !== false) {
@@ -1585,7 +1587,7 @@ function caResolveAuthor(array $template, string $repoName): string {
 		}
 	}
 
-	return $author;
+	return html_entity_decode($author, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
 /**
@@ -1684,7 +1686,7 @@ function caBuildRepositoryContext(array $template, string $repoName, string $aut
 	/* No supportContext built here — repo cards don't render support buttons.
 	   The sidebar's own caBuildSupportContext() handles that on click. */
 
-	$name = str_replace(["' Repository", "'s Repository", " Repository"], "", html_entity_decode($author, ENT_QUOTES));
+	$name = str_replace(["' Repository", "'s Repository", " Repository"], "", html_entity_decode($author, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 	$name = str_replace(["&apos;s", "'s"], "", $name);
 
 	$fieldsToClear = [
