@@ -2545,6 +2545,7 @@ function uninstallApp(application,humanName) {
 				if (isConfirm) {
 					application = application.basename();
 					hidePluginPending(application);
+					overrideSweetAlertConfirm();
 					ca_openPlugin('plugin remove '+application,"<?tr('Uninstall Plugin');?>",'','postUninstallPlugin');
 				} else {
 					enableSearch();
@@ -2558,6 +2559,7 @@ function uninstallApp(application,humanName) {
  * Re-enable search, re-click the current menu, and refresh Action Centre after plugin removal.
  */
 function postUninstallPlugin() {
+	myCloseAlert();
 	enableSearch();
 	$(".selectedMenu").trigger("click");
 	setupActionCentre();
@@ -2791,24 +2793,22 @@ function deleteMulti() {
  */
 function updateMulti() {
 	var docker = new Array();
-	var pluginArray = new Array();
 	var languageArray = new Array();
-	var plugin = "";
-	var language = "";
-	var pluginCount = 0;
 	var dockerCount = 0;
 	var languageCount = 0;
 	var selected = getSelectedApps();
-	var cookieWarning = "";
+	caMultiPluginUpdate.pluginArray = new Array();
+	caMultiPluginUpdate.plugin = "";
+	caMultiPluginUpdate.pluginCount = 0;
 
 	$.each(selected.plugin,function(i,el) {
-		pluginArray.push([el.basename().replace(".plg",""),el]);
-		pluginCount += 1;
+		caMultiPluginUpdate.pluginArray.push([el.basename().replace(".plg",""),el]);
+		caMultiPluginUpdate.pluginCount += 1;
 	});
 
-	if (pluginCount) {
-		pluginArray.forEach( function(value) {
-			plugin += value[1] + "*";
+	if (caMultiPluginUpdate.pluginCount) {
+		caMultiPluginUpdate.pluginArray.forEach( function(value) {
+			caMultiPluginUpdate.plugin += value[1] + "*";
 		});
 	}
 
@@ -2823,13 +2823,13 @@ function updateMulti() {
 	});
 	if ( languageCount ) {
 		languageArray.forEach( function(value) {
-			plugin += value + "*";
+			caMultiPluginUpdate.plugin += value + "*";
 		});
 	}
 
 	swal({
 		title: "<?tr("Update Applications");?>",
-		text: sprintf("<?tr("Are you sure you want to update %s applications?")?>",languageCount+dockerCount+pluginCount),
+		text: sprintf("<?tr("Are you sure you want to update %s applications?")?>",languageCount+dockerCount+caMultiPluginUpdate.pluginCount),
 		type: "info",
 		showCancelButton: true,
 		cancelButtonText: "<?tr("Cancel");?>",
@@ -2841,34 +2841,32 @@ function updateMulti() {
 		html: true
 	}, function( isConfirm ) {
 		if ( isConfirm ) {
-			function installPlugins() {
-				if (!plugin.length) {
-					actionCentre();
-					return;
-				}
-				setTimeout(function() {
-					overrideSweetAlertConfirm();
-					ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
-					enableSearch();
-				},500);
-			}	
-
 			myCloseAlert();
 
 			if ( docker.length ) {
 				setTimeout(function(){
 					overrideSweetAlertConfirm();
-					ca_openDocker('update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount)),'','installPlugins');
+					ca_openDocker('update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount)),'','multiUpdatePlugins');
 				},500);
 			} else {
-				installPlugins();
+				multiUpdatePlugins();
 			}
 		} else {
 			enableSearch();
 		}
 	});
 }
-
+function multiUpdatePlugins() {
+	if (!caMultiPluginUpdate.plugin.length) {
+		actionCentre();
+		return;
+	}
+	setTimeout(function() {
+		overrideSweetAlertConfirm();
+		ca_openPlugin('multiplugin update '+caMultiPluginUpdate.plugin,tr('Update '+makePlural("Application",caMultiPluginUpdate.pluginCount)),'','actionCentre');
+		enableSearch();
+	},500);
+}
 
 /**
  * Bulk-install checked plugins and/or Docker templates (cookies coordinate plugin install after Docker when both selected).
@@ -2992,6 +2990,7 @@ function installMulti() {
 		});
 	});
 }
+var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pluginArray: []};
 var caMultiPluginInstall =  new Object();
 caMultiPluginInstall.plugin = "";
 caMultiPluginInstall.pluginCount = 0;
