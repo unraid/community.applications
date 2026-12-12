@@ -1,0 +1,49 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname,
+	'../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
+const block = source.match(/function caRenderSidebarRequires\(\) \{[\s\S]*?\n\}\n/);
+assert.ok(block, 'requirements renderer exists');
+
+function render(raw) {
+	let sanitized = false;
+	const section = {
+		value: JSON.stringify(raw),
+		output: '',
+		attr(name) { return name === 'data-requires' ? this.value : ''; },
+		text(value) { this.output = value; return this; },
+		html(value) { this.output = value; return this; },
+		removeAttr() { return this; },
+		removeClass() { return this; },
+	};
+	const context = {
+		$: target => typeof target === 'string'
+			? { length: 1, each(callback) { callback.call(section); } }
+			: section,
+		caSanitizeReadme: value => { sanitized = true; return value; },
+		caApplySidebarSearchLinksJs: value => value,
+	};
+	vm.runInNewContext(`${block[0]}\ncaRenderSidebarRequires();`, context);
+	assert.ok(sanitized, 'requirements pass through the sanitizer');
+	return section.output;
+}
+
+const localAI = '<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;The images for this container are several gigabytes (standard images upwards of ~17 GB, AIO images upwards of ~40 GB). \\r<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If you receive a &quot;no space left on device&quot; warning during installation, please increase the vDisk size in your Docker settings. \\r<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Additional image variants are also available: https://localai.io/basics/container/#standard-container-images \\r<br>&nbsp;&nbsp;&nbsp;&nbsp;';
+const expected = 'The images for this container are several gigabytes (standard images upwards of ~17 GB, AIO images upwards of ~40 GB).  \nIf you receive a &quot;no space left on device&quot; warning during installation, please increase the vDisk size in your Docker settings.  \nAdditional image variants are also available: https://localai.io/basics/container/#standard-container-images';
+assert.equal(render(localAI), expected, 'LocalAI feed text renders as three clean lines');
+assert.equal(render('&lt;br&gt;&amp;nbsp;&amp;nbsp;First line\\r&lt;br&gt;&amp;nbsp;&amp;nbsp;Second line'),
+	'First line  \nSecond line', 'escaped layout markers render as clean lines');
+assert.equal(render('br&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;First line\\r\nbr&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Second line'),
+	'First line  \nSecond line', 'stray br text before indentation is removed');
+assert.equal(render('Store logs in C:\\reports before installation.'),
+	'Store logs in C:\\reports before installation.', 'literal paths keep their backslash');
+assert.equal(render('First line\\r'), 'First line', 'trailing feed padding is removed');
+assert.equal(render('First line\\r <br>Second line'),
+	'First line  \nSecond line', 'feed padding before a spaced break is removed');
+assert.equal(render('br&nbsp;&nbsp;is the language code for Breton.'),
+	'br  is the language code for Breton.', 'intentional br text is preserved');
+
+console.log('PASS: Additional Requirements layout markers render as clean lines');
