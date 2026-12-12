@@ -1747,8 +1747,9 @@ function changePage(pageNumber, append) {
 	   append/prepend would corrupt the freshly reset cache, so drop it. The reset
 	   already cleared data.loadingMore and issued its own page-1 fetch. */
 	var reqGen = caCardCache.generation || 0;
+	var reqEpoch = data.searchEpoch || 0;
 	postFn({action:'display_content',pageNumber:pageNumber,selected:selected,maxPerPage:data.maxPerPage},function(result) {
-		if ((caCardCache.generation || 0) !== reqGen) return;
+		if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 		updateDisplay(result.display_data || result.display, mode);
 		if (mode === false) scrollToTop();
 	});
@@ -1980,7 +1981,9 @@ function changeSortOrder(button,buttonClass,previousApps) {
 	   (no spinner, no inline-collapse). Otherwise treat it as a user
 	   interaction that should fold the pill away. */
 	var postFn = data.searchInProgress ? postNoSpin : post;
+	var reqEpoch = data.searchEpoch || 0;
 	postFn(postOpts,function(result) {
+		if ((data.searchEpoch || 0) !== reqEpoch) return;
 		updateDisplay(result.display_data || result.display);
 		/* A sort change refetches only page 1, so the user expects to land at
 		   the top. Without this, a deep-scrolled viewport stays put over the new
@@ -3309,6 +3312,10 @@ function updateDisplay(content, append) {
 		data.alphaValStep = (isStructured && content.alphaValStep) ? (parseInt(content.alphaValStep, 10) || 1) : 1;
 		caUpdateAlphaBar(isStructured ? content.alphaBar : null);
 	}
+	/* Empty result payloads have no navigation script. Clear the previous
+	   search's next page before caEnsureScrollable can request it again. */
+	if (isStructured && content.totalApps === 0)
+		caRenderPageNavigation({pageNumber: 1, totalApps: 0, maxPerPage: data.maxPerPage});
 
 	if (isStructured) {
 		if (append === "prepend") {
@@ -3398,9 +3405,11 @@ function updateDisplay(content, append) {
 	$(".betaPopupText,.upgradePopupText,.LTOfficialPopupText").fitText(true);
 
 	if ( $("html").hasClass("translated-ltr") || $("html").hasClass("translated-rtl") || $("head").hasClass("translated-ltr") || $("head").hasClass("translated-rtl") ) {
-		data.translationBanner = addBannerWarning("<?=tr("Browser translation detected.  Display issues may result");?>");
-	}	else {
+		if (data.translationBanner === undefined || data.translationBanner === false)
+			data.translationBanner = addBannerWarning("<?=tr("Browser translation detected.  Display issues may result");?>");
+	} else if (data.translationBanner !== undefined && data.translationBanner !== false) {
 		removeBannerWarning(data.translationBanner);
+		data.translationBanner = undefined;
 	}
 //	saveState();
 
@@ -6249,7 +6258,9 @@ function caInitInfiniteScroll() {
 		var targetPage = Math.floor((targetRow * pos.perRow) / perPage) + 1;
 		data.loadingMore = true;
 		var postFn = data.searchInProgress ? postNoSpin : post;
+		var reqEpoch = data.searchEpoch || 0;
 		postFn({action:'display_content', pageNumber:targetPage, selected:data.selected, maxPerPage:perPage}, function(result) {
+			if ((data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			/* Land by ROW in the freshly-rendered layout, not the pixel scrollTop
 			   captured before the fetch. The fetched page's cards start at the top
@@ -6383,7 +6394,9 @@ function caInitInfiniteScroll() {
 		var lastPage = Math.max(1, Math.ceil(total / perPage));
 		data.currentpage = lastPage;
 		var postFnEnd = data.searchInProgress ? postNoSpin : post;
+		var reqEpoch = data.searchEpoch || 0;
 		postFnEnd({action:'display_content', pageNumber:lastPage, selected:data.selected, maxPerPage:perPage}, function(result) {
+			if ((data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			/* Drop straight to the bottom; the top spacer holds the (empty) space
 			   for all earlier pages, which backfill on scroll-up. */
@@ -6396,6 +6409,7 @@ function caInitInfiniteScroll() {
 			   page 1 is reached. Mirrors caEnsureScrollable for the upward case. */
 			var fillIter = 0;
 			var fillUp = function() {
+				if ((data.searchEpoch || 0) !== reqEpoch) return;
 				var m = $(".mainArea")[0];
 				if (!m || fillIter++ > 40) return;
 				if (data.loadingMore) { setTimeout(fillUp, 80); return; }
@@ -6563,7 +6577,9 @@ function caInitInfiniteScroll() {
 		var targetPage = Math.floor(G / newMax) + 1;
 		data.loadingMore = true;
 		var postFn = data.searchInProgress ? postNoSpin : post;
+		var reqEpoch = data.searchEpoch || 0;
 		postFn({action:'display_content', pageNumber:targetPage, selected:data.selected, maxPerPage:newMax}, function(result) {
+			if ((data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			var ma = $(".mainArea")[0];
 			var $c = $("#templates_content .ca_templatesDisplay").find(".ca_holder");
