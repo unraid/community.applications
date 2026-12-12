@@ -408,7 +408,8 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false)
 
   if ( $count == 1 && ! isset($template['homeScreen']) && $pageNumber == 1 ) {
     if ( $template['RepositoryTemplate'] ) {
-      $displayHeader .= "<script>showRepoPopup('".htmlentities($template['RepoName'],ENT_QUOTES)."');</script>";
+      $repoArg = json_encode($template['RepoName'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+      $displayHeader .= "<script>showRepoPopup($repoArg);</script>";
     } else {
       if ($template['InstallPath'])
         $template['Path'] = $template['InstallPath'];
@@ -937,7 +938,7 @@ function getRepoDescriptionSkin($repository) {
 
     if ( $template['Blacklist'] ) continue;
     if ( $template['Deprecated'] && $caSettings['hideDeprecated'] !== "false" ) continue;
-    if ( ! $template['Compatible'] && $caSettings['hideIncompatible'] !== "false" ) continue;
+    if ( ! ($template['Compatible'] ?? versionCheck($template)) && $caSettings['hideIncompatible'] !== "false" ) continue;
 
     if ( $template['Registry'] ?? null ) {
       $totalDocker++;
@@ -1207,7 +1208,7 @@ function displayCard($template) {
   } else {
     $holderClass='repositoryCard';
     $cardClass = "ca_repoinfo";
-    $ID = str_replace(" ","",$RepoName);
+    $ID = bin2hex($RepoName);
     $supportContext = [];
     if ( $profile ?? false )
       $supportContext[] = ["icon"=>"ca_profile","link"=>$profile,"text"=>tr("Profile")];

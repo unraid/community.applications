@@ -718,20 +718,20 @@ function checkRandomApp($test) {
 ##############################################################
 # Gets the repositories that are listed on any given display #
 ##############################################################
-function displayRepositories() {
+function displayRepositories($useFullTemplates=false, $filter=false) {
   global $caPaths, $caSettings;
 
   getGlobals();
 
   $repositories = readJsonFile($caPaths['repositoryList']);
-  if ( is_file($caPaths['community-templates-allSearchResults']) ) {
+  if ( $filter && is_file($caPaths['community-templates-allSearchResults']) ) {
     $temp = readJsonFile($caPaths['community-templates-allSearchResults']);
     $templates = &$temp['community'];
   } else {
     $temp = readJsonFile($caPaths['community-templates-displayed']);
     $templates = &$temp['community'];
   }
-  if ( is_file($caPaths['startupDisplayed']) ) {
+  if ( $useFullTemplates && ! $filter ) {
     $templates = &$GLOBALS['templates'];
   }
   $templates = $templates ?: [];
@@ -740,7 +740,7 @@ function displayRepositories() {
   foreach ($templates as $template) {
     if ( $template['Blacklist'] ) continue;
     if ( $template['Deprecated'] && $caSettings['hideDeprecated'] == "true" ) continue;
-    if ( ! $template['Compatible'] && $caSettings['hideIncompatible'] == "true" ) continue;
+    if ( $caSettings['hideIncompatible'] == "true" && ! ($template['Compatible'] ?? versionCheck($template)) ) continue;
     $repoName = $template['RepoName'];
     if ( ! $repoName ) continue;
     if ( $repoName == $caSettings['favourite'] ) {
@@ -771,6 +771,8 @@ function displayRepositories() {
   if ( isset($fav) )
     array_unshift($allRepos,$fav);
   $file['community'] = $allRepos;
+  $file['filter'] = $filter;
+  $file['fullTemplates'] = $useFullTemplates;
   writeJsonFile($caPaths['repositoriesDisplayed'],$file);
 }
 
@@ -793,7 +795,7 @@ function get_content() {
   $maxHomeApps = getPost("maxHomeApps",12);
 
   $caSettings['startup'] = getPost("startupDisplay",false);
-  @unlink($caPaths['repositoriesDisplayed']);
+  if ( $category !== "repos" ) @unlink($caPaths['repositoriesDisplayed']);
   @unlink($caPaths['dockerSearchActive']);
 
   $noInstallComment = "";
@@ -822,8 +824,15 @@ function get_content() {
       $noInstallComment = tr("While highly not recommended to do, incompatible applications can be installed by enabling Display Incompatible Applications within CA's General Settings")."<br><br>";
       break;
     case "repos":
-      postReturn(displayRepositories());
-      break;
+      $cachedRepos = is_file($caPaths['repositoriesDisplayed']) ? readJsonFile($caPaths['repositoriesDisplayed']) : [];
+      if ( ! is_array($cachedRepos) ) $cachedRepos = [];
+      $fromHome = is_file($caPaths['startupDisplayed']) || ($cachedRepos['fullTemplates'] ?? false);
+      if ( is_file($caPaths['startupDisplayed']) || ! array_key_exists('filter',$cachedRepos) || $cachedRepos['filter'] !== $filter )
+        displayRepositories($fromHome,$filter);
+      @unlink($caPaths['startupDisplayed']);
+      $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false)."</div>";
+      postReturn($o);
+      return;
     case "":
       $category = false;
       break;
@@ -2049,7 +2058,7 @@ function getPopupDescription() {
 # Get the html for a repo popup #
 #################################
 function getRepoDescription() {
-  $repository = html_entity_decode(getPost("repository",""),ENT_QUOTES);
+  $repository = $_POST['repository'] ?? "";
   postReturn(getRepoDescriptionSkin($repository));
 }
 
