@@ -388,11 +388,11 @@ var startupTemplateURL = <?= json_encode($startupTemplateURL, JSON_HEX_TAG | JSO
 /* MagnificPopup iframe URL patterns for the media gallery. The lib's defaults
    only match `youtube.com/watch?v=...` (so `youtu.be/...` short links never
    get rewritten to the embed URL). Override to handle both forms.
-   The full-size MFP popup never autoplays — opening it is a deliberate
-   "watch this" action, so the user presses play. (Inline sidebar tiles are
-   the opposite: they always autoplay muted — see caMountInlineVideoPreviews.) */
+   The full-size MFP popup asks the YouTube player to start when ready.
+   Inline sidebar tiles separately autoplay muted (see caMountInlineVideoPreviews). */
 var caYtParams    = "?playsinline=1";
 var caVimeoParams = "";
+var caMfpIframeMarkup = '<div class="mfp-iframe-scaler"><div class="mfp-close"></div><iframe referrerpolicy="strict-origin-when-cross-origin" class="mfp-iframe" src="//about:blank" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>';
 
 /* ────────────────────────────────────────────────────────────────────────
    YouTube resume-from-timestamp for MagnificPopup video galleries.
@@ -436,7 +436,18 @@ function caAttachYTPlayer(iframeEl, origUrl) {
 	var setup = function() {
 		if (!document.documentElement.contains(iframeEl) || iframeEl.src.indexOf("about:blank") !== -1) return;
 		try {
-			var player = new YT.Player(iframeEl.id, {});
+			var player = new YT.Player(iframeEl.id, {
+				events: { onReady: function(event) {
+					if (!window.caAutoplayVideos) return;
+					setTimeout(function() {
+						var m = $.magnificPopup.instance;
+						if (!m || !m.isOpen || !m.currItem || m.currItem.src !== origUrl ||
+							!m.content || m.content.find("iframe")[0] !== iframeEl) return;
+						try { event.target.playVideo(); }
+						catch (e) { /* Browser or player may refuse autoplay. */ }
+					}, 250);
+				} }
+			});
 			window.caYTPlayers[iframeEl.id] = { player: player, url: origUrl };
 		} catch (e) { /* iframe gone / not ready — harmless */ }
 	};
@@ -895,10 +906,8 @@ function caBuildInlinePreviewEmbed(url) {
 	if ((m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)))                             return "https://player.vimeo.com/video/" + m[1] + "?background=1&autoplay=1&muted=1&loop=1";
 	return null; // unknown provider — leave the static thumbnail in place
 }
-/* Mount an inline muted-autoplay preview into every sidebar video tile.
-   Always on — sidebar tiles are previews, so they always autoplay muted (the
-   full-size MFP popup is the one that never autoplays). Multiple videos on one
-   app are rare, so the extra embeds are just bandwidth, not a real concern. */
+/* Mount an inline muted-autoplay preview into each sidebar video tile when
+   autoplay is enabled. The full-size MFP popup uses the same setting. */
 function caMountInlineVideoPreviews() {
 	caBindMediaHoverShift();
 	/* Autoplay videos setting (default yes). When off, leave the poster
@@ -4825,7 +4834,7 @@ function showSidebarApp(apppath,appname) {
 				mainClass: 'mfp-fade',
 				gallery: { enabled: true, navigateByImgClick: false, preload: [0,1] },
 				zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
-				iframe: { patterns: caMfpIframePatterns },
+				iframe: { markup: caMfpIframeMarkup, patterns: caMfpIframePatterns },
 				callbacks: caWithVideoResumeCallbacks({
 					beforeOpen: function() {
 						/* keepIdentity=true: afterClose below reopens the same
@@ -5270,7 +5279,7 @@ function showRepoPopup(repository) {
 			mainClass: 'mfp-fade',
 			gallery: { enabled: true, navigateByImgClick: false, preload: [0,1] },
 			zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
-			iframe: { patterns: caMfpIframePatterns },
+			iframe: { markup: caMfpIframeMarkup, patterns: caMfpIframePatterns },
 			callbacks: caWithVideoResumeCallbacks({
 				beforeOpen: function() {
 					/* keepIdentity=true so afterClose's showRepoPopup() reopens
