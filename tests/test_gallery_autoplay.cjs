@@ -15,7 +15,7 @@ let events;
 let timer;
 let delay;
 let plays = 0;
-const player = {playVideo() { plays++; }};
+let player;
 const context = vm.createContext({
   document: {documentElement: {contains: node => node === iframe}},
   window: {caYTApiReady: true, caYTPlayers: {}, caAutoplayVideos: false},
@@ -23,6 +23,7 @@ const context = vm.createContext({
   YT: {Player: function(id, options) {
     assert.equal(id, iframe.id);
     events = options.events;
+    player = {playVideo() { plays++; }};
     return player;
   }},
   setTimeout(callback, ms) { timer = callback; delay = ms; },
@@ -44,4 +45,14 @@ popup.currItem.src = 'https://youtu.be/another';
 events.onReady({target: player});
 timer();
 assert.equal(plays, 1, 'A stale player must not start after a slide change');
+
+popup.currItem.src = videoUrl;
+events.onReady({target: player});
+const oldTimer = timer;
+context.caAttachYTPlayer(iframe, videoUrl);
+oldTimer();
+assert.equal(plays, 1, 'An old timer must not start a reopened copy of the same video');
+events.onReady({target: player});
+timer();
+assert.equal(plays, 2, 'The reopened player can start after its own delay');
 console.log('PASS: gallery autoplay setting, delay, and stale slide guard');

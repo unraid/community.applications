@@ -442,7 +442,9 @@ function caAttachYTPlayer(iframeEl, origUrl) {
 					setTimeout(function() {
 						var m = $.magnificPopup.instance;
 						if (!m || !m.isOpen || !m.currItem || m.currItem.src !== origUrl ||
-							!m.content || m.content.find("iframe")[0] !== iframeEl) return;
+							!m.content || m.content.find("iframe")[0] !== iframeEl ||
+							!window.caYTPlayers[iframeEl.id] ||
+							window.caYTPlayers[iframeEl.id].player !== event.target) return;
 						try { event.target.playVideo(); }
 						catch (e) { /* Browser or player may refuse autoplay. */ }
 					}, 250);
