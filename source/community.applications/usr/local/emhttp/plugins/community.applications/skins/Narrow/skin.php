@@ -1484,11 +1484,12 @@ function getRepoDescriptionSkin($repository) {
 	   to apply here too. */
 	$iconIsPublic = ($iconUrl && caIsPublicHttpUrl($iconUrl));
 	$safeIconUrl = $iconIsPublic ? htmlspecialchars($iconUrl, ENT_QUOTES) : "";
-	$repoIcon = $safeIconUrl ?: "/plugins/dynamix.docker.manager/images/question.png";
 	/* Same pattern as the app popup: real public icons become gallery
 	   triggers (caIconOpensGallery → MFP open at idx 0 of the hidden seed),
-	   question-mark fallbacks stay non-clickable. */
-	$iconClass = $iconIsPublic ? "popupIcon caIconOpensGallery" : "popupIcon";
+	   fallback glyphs stay non-clickable. */
+	$repoIconMarkup = $iconIsPublic
+		? "<img class='popupIcon caIconOpensGallery' src='{$safeIconUrl}' referrerpolicy='no-referrer'>"
+		: "<i class='popupIcon caLogoIcon' aria-hidden='true'></i>";
 	$repoBio = isset($repo['bio']) ? markdown($repo['bio']) : "<br><center>".tr("No description present");
 	$favRepoClass = ($GLOBALS['caSettings']['favourite'] == $repository) ? "fav" : "nonfav";
 	$encodedRepository = htmlentities($repository, ENT_QUOTES);
@@ -1522,7 +1523,7 @@ function getRepoDescriptionSkin($repository) {
 		<div class='popupContent'>
 			<div class='ca_popupIconArea'>
 				<div class='popupIcon'>
-					<img class='{$iconClass}' src='{$repoIcon}' referrerpolicy='no-referrer'>
+					{$repoIconMarkup}
 				</div>
 				<div class='popupInfo'>
 					<div class='popupName ellipsis'>$repository</div>
