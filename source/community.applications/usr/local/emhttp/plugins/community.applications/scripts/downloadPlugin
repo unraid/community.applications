@@ -68,6 +68,10 @@ if (!filter_var($argv[3], FILTER_VALIDATE_URL)) {
 }
 
 $url = $argv[3];
+if (!caPluginInstallUrlInFeed($url)) {
+	write("URL passed for installation does not exist in application feed\n");
+	done(1);
+}
 $plgFile = "/tmp/community.applications/".basename($url);
 $result = download_url($url,$plgFile);
 if ( $result === false ) {

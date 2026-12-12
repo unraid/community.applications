@@ -2488,7 +2488,7 @@ function removeApp(application, humanName) {
 	disableSearch();
 	swal({
 		title: "<?tr("Remove Template?");?>",
-		text: sprintf("<?tr("Are you sure you want to remove %s from the list of previously installed applications?")?>","<span class='ca_italic ca_bold caHighlight'>"+humanName+"</span>")+"<br><font size='0'>"+application+"</font>",
+		text: sprintf("<?tr("Are you sure you want to remove %s from the list of previously installed applications?")?>","<span class='ca_italic ca_bold caHighlight'>"+caHtmlText(humanName)+"</span>")+"<br><font size='0'>"+caHtmlText(application)+"</font>",
 		type: "warning",
 		confirmButtonText: "<?tr("Yes, remove it!");?>",
 		cancelButtonText: "<?tr("Cancel");?>",
@@ -2498,7 +2498,7 @@ function removeApp(application, humanName) {
 		html: true
 	}, function(isConfirm) {
 		if (isConfirm) {
-			$('input[type="checkbox"][data-humanName="'+humanName+'"]').prop("checked",false);			// remove the checkbox from the app
+			$("input.ca_multiselect").filter(function() { return $(this).attr("data-humanName") === humanName; }).prop("checked",false);
 			enableMultiInstall(); // update the count
 			post({action:'remove_application',application:application}, function(result) {
 				enableSearch();
@@ -2545,7 +2545,7 @@ function uninstallApp(application,humanName) {
 		} else {
 			swal({
 				title: "<?tr("Uninstall Application?");?>",
-				text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+humanName+"</span>"),
+				text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+caHtmlText(humanName)+"</span>"),
 				type: "warning",
 				showCancelButton: true,
 				showConfirmButton: true,
@@ -2589,7 +2589,7 @@ function uninstallDocker(application,humanName) {
 	disableSearch();
 	swal({
 		title: "<?tr("Uninstall Application?");?>",
-		text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+humanName+"</span>"),
+		text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+caHtmlText(humanName)+"</span>"),
 		type: "warning",
 		showCancelButton: true,
 		showConfirmButton: true,
@@ -2601,7 +2601,7 @@ function uninstallDocker(application,humanName) {
 		html: true
 	}, function( isConfirm ) {
 		if ( isConfirm ) {
-			myAlert("",sprintf("<?tr("Uninstalling %s")?>",humanName));
+			myAlert("",sprintf("<?tr("Uninstalling %s")?>",caHtmlText(humanName)));
 			post({action:'uninstall_docker',application:application,noSpinner:true},function(result) {
 				enableSearch();
 				var category = $(".selectedMenu").data("category");
