@@ -554,9 +554,9 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 			if (caIsDockerRunning()) {
 				if ($selected) {
 					if (($info[$name]['url'] ?? false) && ($info[$name]['running'] ?? false)) {
-						$actionsContext[] = ["icon"=>"ca_fa-globe","text"=>tr("WebUI"),"action"=>"openNewWindow('{$info[$name]['url']}','_blank');"];
+						$actionsContext[] = ["icon"=>"ca_fa-globe","text"=>tr("WebUI"),"action"=>"openNewWindow(".caJsArg((string)$info[$name]['url']).",'_blank');"];
 						if ($info[$name]['TSurl'] ?? false) {
-							$actionsContext[] = ["icon"=>"ca_fa-globe","text"=>tr("TS WebUI"),"action"=>"openNewWindow('{$info[$name]['TSurl']}','_blank');"];
+							$actionsContext[] = ["icon"=>"ca_fa-globe","text"=>tr("TS WebUI"),"action"=>"openNewWindow(".caJsArg((string)$info[$name]['TSurl']).",'_blank');"];
 						}
 					}
 					/* Detect image tag presence by checking for `:` AFTER the last `/`
@@ -904,9 +904,9 @@ function caProcessDockerTemplate(array $template, array $info, array $dockerUpda
 		if ($selected) {
 			$ind = searchArray($info, "Name", $name);
 			if ($ind !== false && ($info[$ind]['url'] ?? false) && ($info[$ind]['running'] ?? false)) {
-				$actionsContext[] = ["icon" => "ca_fa-globe", "text" => tr("WebUI"), "action" => "openNewWindow('{$info[$ind]['url']}','_blank');"];
+				$actionsContext[] = ["icon" => "ca_fa-globe", "text" => tr("WebUI"), "action" => "openNewWindow(".caJsArg((string)$info[$ind]['url']).",'_blank');"];
 				if ($info[$ind]['TSurl'] ?? false) {
-					$actionsContext[] = ["icon" => "ca_fa-globe", "text" => tr("TS WebUI"), "action" => "openNewWindow('{$info[$ind]['TSurl']}','_blank');"];
+					$actionsContext[] = ["icon" => "ca_fa-globe", "text" => tr("TS WebUI"), "action" => "openNewWindow(".caJsArg((string)$info[$ind]['TSurl']).",'_blank');"];
 				}
 			}
 
@@ -1259,7 +1259,7 @@ function caBuildRepoDonationSection(array $repo): string {
 		return "";
 	}
 
-	$donateText = $repo['DonateText'] ?? "";
+	$donateText = htmlspecialchars((string)($repo['DonateText'] ?? ""), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	$donateLabel = tr("Donate");
 	$safeDonate = htmlspecialchars($donateLink, ENT_QUOTES);
 
