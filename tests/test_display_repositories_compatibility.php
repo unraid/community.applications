@@ -73,8 +73,20 @@ get_content();
 eq('home to repositories sends one response', 1, count($responses));
 eq('home to repositories renders the slash named repository',
     "<div class='ca_templatesDisplay'>repositories:0x1917/3U</div>", $responses[0]['display'] ?? null);
-unlink($startupFlag);
+eq('home marker is removed after repository selection', false, is_file($startupFlag));
+if (is_file($startupFlag)) unlink($startupFlag);
 restore_error_handler();
+
+$start = strpos($source, 'function getRepoDescription() {');
+$end = strpos($source, "\n###########################################", $start);
+if ($start === false || $end === false) throw new RuntimeException('getRepoDescription source not found');
+function getRepoDescriptionSkin($repository) { return ['repository' => $repository]; }
+eval(substr($source, $start, $end - $start));
+$posted = ['repository' => 'A &amp; B Repository'];
+$responses = [];
+getRepoDescription();
+eq('popup endpoint preserves literal entity text in repository names',
+    'A &amp; B Repository', $responses[0]['repository'] ?? null);
 
 $skin = file_get_contents($root . 'skins/Narrow/skin.php');
 if (!preg_match('/\$ID = (?:str_replace\(" ","",\$RepoName\)|bin2hex\(\$RepoName\));/', $skin, $match)) {

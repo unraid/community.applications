@@ -823,6 +823,7 @@ function get_content() {
       break;
     case "repos":
       displayRepositories();
+      @unlink($caPaths['startupDisplayed']);
       $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false)."</div>";
       postReturn($o);
       return;
@@ -2051,7 +2052,7 @@ function getPopupDescription() {
 # Get the html for a repo popup #
 #################################
 function getRepoDescription() {
-  $repository = html_entity_decode(getPost("repository",""),ENT_QUOTES);
+  $repository = getPost("repository","");
   postReturn(getRepoDescriptionSkin($repository));
 }
 
