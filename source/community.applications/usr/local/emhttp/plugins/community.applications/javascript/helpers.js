@@ -1156,7 +1156,14 @@ function post(options,callback) {
 	});
 }
 
+function overrideSweetAlertConfirm() {
+	$("body").addClass("ca_done_override");
+}
+function restoreSweetAlertConfirm() {
+	$("body").removeClass("ca_done_override");
+}
 /**
+ * 
  * Per-tab session-storage helpers used in place of cookies for transient CA
  * state (sidebar app, plugin-install round-trip, language update, etc.) so two
  * CA tabs in the same browser can't overwrite each other's state. Wrapped in

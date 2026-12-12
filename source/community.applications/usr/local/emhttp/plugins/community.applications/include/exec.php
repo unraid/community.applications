@@ -1873,7 +1873,7 @@ function previous_apps($enableActionCentre=false) {
 	$installed = $context['installed'];
 	$filter = $context['filter'];
 
-	$info = getAllInfo();
+	$info = getAllInfo(true);
 
 	$file = &$GLOBALS['templates'];
 	$extraBlacklist = readJsonFile(CA_PATHS['extraBlacklist']) ?: [];

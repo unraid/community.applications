@@ -59,6 +59,12 @@ assert.equal(moves.length, priorMoves + 1, 'Uninterrupted small momentum must no
 now += 200;
 wheel(20);
 assert.equal(moves.length, priorMoves + 2, 'Actual silence still permits a fresh gesture');
+context.caMfpBindGalleryScroll();
+wheel(20);
+for (let i = 0; i < 10; i++) wheel(1);
+const beforeQuietSwipe = moves.length;
+for (let i = 0; i < 6; i++) wheel(3.5);
+assert.equal(moves.length, beforeQuietSwipe + 1, 'A slow new swipe works after a long tiny momentum tail');
 popup.caGalleryScrollCleanup();
 assert.equal(Object.keys(handlers).length, 0, 'Close removes gesture listeners');
 

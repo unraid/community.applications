@@ -245,7 +245,12 @@ body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 .sweet-alert.showSweetAlert.visible:not(.nchan) {
 	display: block !important;
 }
-
+.ca_done_override button.confirm {
+	display: none !important;
+  }
+  #sb-nav-close {
+	visibility: hidden !important;
+  }
 .subCategory ul {
 	padding-left: 1.5rem;
 	list-style: none;

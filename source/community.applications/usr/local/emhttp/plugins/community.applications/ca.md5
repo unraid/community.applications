@@ -1,4 +1,4 @@
-1d311c24fcbb5ded803a264cb6976e2a  ./Apps.page
+6731f075a7e72dc704d0393e5ccae006  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -8,7 +8,7 @@ ded36f72268bd8df6705a691b0e2e845  ./include/_ide_stubs.php
 bfd072eb79339ba28a97b76e33efc355  ./include/diff.php
 363160ade58e4cf004c775421a6950bb  ./include/downloadlog.php
 c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
-ecaa8952b59c8edf1477a80d4b536c99  ./include/exec.php
+b612e5fcaca2fb3d0e19dd592592a158  ./include/exec.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 2ee8bea9cdc197bc28e29dd6c576e4eb  ./include/get_content_helpers.php
 ebb35e41c89141cebfb2f1dd70772192  ./include/helpers.php
@@ -20,7 +20,7 @@ d3a67ac4ee1d34b4d7a8566461d3c2be  ./include/previous_apps_helpers.php
 d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
 0446eff86a952fa232b1d9dc031f0a19  ./javascript/clickHandlers.js
 0919040edc290fd5698eb5709138c9f7  ./javascript/diff.js
-366d40f2d9f5e6e000d0f1c615fc934c  ./javascript/helpers.js
+70af4ca4d8b176212f3b8cd8cc4d3335  ./javascript/helpers.js
 bab0b502cb9e22ec8cc6a9888a7e0a7a  ./javascript/libraries.js
 5e8d03c099cd7db88c5c03d94397c7aa  ./javascript/statistics.js
 5d4bd67852f602f59d6e7da06eb97e01  ./phpstan.neon
@@ -43,7 +43,7 @@ d7266041f53ee912a562c4af9ad9dbf7  ./skins/Narrow/skin.html
 a71dc04d8de63a4b72cb15fe667c9e62  ./skins/Narrow/skin.php
 0f2fccb548a9671eea79e02ee0cfa58e  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
-e292f6b82e7915249c6648c63e3e9398  ./skins/Narrow/styles/community.applications.css
+2c597e3352a79fed397ce6288e85ed70  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
 709edb97d9f364699d24da4acd943166  ./skins/Narrow/styles/community.applications.overrides.css
 4487e5e81f50787d644a9f16df98a642  ./skins/Narrow/styles/community.applications.responsive.css
