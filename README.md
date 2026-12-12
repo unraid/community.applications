@@ -1,0 +1,170 @@
+# Community Applications: a visual walkthrough
+
+This guide walks through Community Applications (CA) in Unraid's **Apps** tab. The screenshots were taken on a running test server on 12 December 2026, using Unraid OS 7.4.1 and CA 2026.12.12f. App names, counts, rankings, and resource readings change over time. The steps and screenshots show what was actually visible during this walkthrough.
+
+## Start here
+
+Open **Apps** in the Unraid navigation bar. CA is a catalog for Docker containers and Unraid plugins. A Docker app normally opens Unraid's container template so you can configure it. A plugin installs through CA. A batch of saved Docker apps from **Previous Apps** also runs through CA; that distinction matters when you look for CA's **Install Logs**.
+
+## 1. Find your way around
+
+![CA home with discovery rows and left navigation](docs/images/01-home.png)
+
+The left side has three useful groups:
+
+| Area | What it does |
+| --- | --- |
+| **Home** | Shows Recently Added, Spotlight, Trending, Top Installs, Popular Plugins, and Random rows. Use a row's **Show More** tile to open its full list. |
+| **Installed Apps** | Shows what is installed now. Choose **All**, **Docker**, or **Plugins**. |
+| **Previous Apps** | Shows apps whose saved templates can be installed again. Its **Docker** and **Plugins** filters are useful for batch selection. |
+| **Pinned Apps** | Shows apps you pinned from a details panel. |
+| **Favourite Repo** | Shows apps from repositories you marked as favourites. |
+| **Action Centre** | Collects apps that need attention, including available updates. |
+| **Categories** | Browse by purpose, such as Backup, Downloaders, Game Servers, Media Applications, Media Servers, Network Services, Plugins, Security, and Tools / Utilities. |
+| **All Apps** and **Repositories** | Browse the whole catalog or repository profiles. |
+
+The other visible categories are AI, Cloud, Crypto Currency, Drivers, Home Automation, Language, Other, and Productivity. The search box, sort control, **Install Logs**, **Info**, and **Settings** sit above the results. A card shows the app name, maintainer or repository, short description, actions, and badges such as **Installed**, **Stopped**, **Update Available**, **Deprecated**, **Docker Official**, or **Unraid Official**.
+
+## 2. Search while you type
+
+Click the CA search box and type a few letters. The cards update as the query changes; you do not have to submit a form. With `se` typed, CA showed matching cards and a horizontal row of suggested terms above them. Those suggestions are **buttons**: click one to use it as the query.
+
+![Live CA results and autocomplete buttons for se](docs/images/13-search-live.png)
+
+Clicking the `searxng` suggestion replaced the query and narrowed the visible results to ten in this capture. **Clear Search** in the left navigation, or the **×** in the search box, returns to browsing. The **DockerHub** button beside the result controls is available for any search and runs the same query against Docker Hub.
+
+![Search after choosing the searxng autocomplete button](docs/images/14-search-chosen.png)
+
+The exact result count can change with the feed. In this walkthrough, the search moved from 4,734 matches for `se` to ten for `searxng`.
+
+## 3. Browse a category without page buttons
+
+Choose **Media Servers → All**. The first visible group showed `1 - 12 of 493`. Scroll down repeatedly: CA brings later cards into the same scrolling view. The counter moved to `33 - 44 of 493` and then `101 - 112 of 493`. There is no **Next page** button to press. This is the virtual paging behavior: CA keeps a manageable set of cards on screen while the scroll position moves through the larger result set.
+
+![Media Servers at the start of the result list](docs/images/10-media-start.png)
+
+![Media Servers after scrolling down](docs/images/11-media-scroll.png)
+
+![Media Servers farther down the same list](docs/images/12-media-deeper.png)
+
+The same card controls work wherever a card appears. The number at the top tells you which part of the filtered list is in view; it is not a separate page number.
+
+## 4. Read a card before installing
+
+The **Spotlight** row is a useful place to see the full app details. This walkthrough opened **SearXNG** from Spotlight. Its details panel shows the app type, description, spotlight note, links to the project, support, and image registry, the maintainer, download information, and other metadata. **Pin** saves the app to Pinned Apps; the repository/profile controls lead to more apps by that maintainer.
+
+![SearXNG Spotlight details panel](docs/images/03-spotlight-details.png)
+
+Use **Details** when you want to check an app's description, requirements, repository, or install route. **Install** is the next action only after those details make sense for your server.
+
+## 5. Open pictures and video in the media popup
+
+Click the large app icon or media preview in a details panel to open CA's enlarged media popup. It dims and blurs the catalog behind the media. Use the thumbnail strip or left and right arrows to move between items. The counter shows your place; **Full size** enlarges the current image, and **×** or Escape closes the viewer.
+
+![SearXNG icon enlarged in the CA media popup](docs/images/15-image-popup.png)
+
+**Muse360** is the picture-heavy example. From **Recently Added → Show More**, open its details and media viewer. Its gallery had nine items: the icon and eight screenshots. Clicking a thumbnail jumped straight to item `8 of 9`, shown below. The row of thumbnails makes it easy to inspect a particular screen without stepping through every picture.
+
+![Muse360 media popup with nine thumbnails and image eight selected](docs/images/21-muse360-gallery.png)
+
+**User Scripts** shows how a mixed gallery works. Open its details from search or Installed Apps, then open the media viewer. Item `2 of 3` was a screenshot of its interface; the last thumbnail was a video. The popup keeps the same arrows and thumbnail strip when you move from a photo to video.
+
+![User Scripts image in a mixed photo and video gallery](docs/images/22-user-scripts-photo.png)
+
+Selecting the video thumbnail opened an embedded player inside the same popup. The playback controls belong to the video player; the popup's close button remains at the top right. CA's **Autoplay videos** setting controls automatic playback.
+
+![User Scripts video playing in the media popup](docs/images/20-user-scripts-video.png)
+
+## 6. Install one Docker app from Spotlight
+
+For the single-container example, click **Install** on Spotlight's **SearXNG**. CA passes the app's template to Unraid's **Add Container** form. Review the name, repository, network, ports, appdata path, and other fields there. In this capture, **Community Applications adjusted the suggested host port** from 8080 to 8082 because 8080 was already in use. This behavior is optional: control it with **Adjust Ports** in CA's Settings. **Apply** in Unraid would perform the install after you review the form.
+
+![Unraid Add Container form opened from SearXNG Spotlight](docs/images/04-spotlight-add-container.png)
+
+The walkthrough stopped at this form; it did **not** apply the SearXNG template. This normal single-Docker path is an Unraid install handoff, so it does not create a CA Install Logs entry. For an installed container, use its **Manage** action or Unraid's **Docker** tab to operate it.
+
+## 7. Search Docker Hub from CA
+
+Search CA for `blah`. CA showed **No Matching Applications Found**. The **DockerHub** button is still present beside the search box; it is available on searches even when CA does have matches. Click it to run the same search against Docker Hub.
+
+![CA search for blah with no catalog matches and the DockerHub button](docs/images/25-blah-no-results.png)
+
+The Docker Hub results appeared as cards in CA. In this capture the first card was **kglueck/blah**. Click **Install** on that card to let CA build a container template from the image information. The card's separate **Docker Hub** link opens the third-party registry page.
+
+![Docker Hub search results inside CA with kglueck/blah first](docs/images/26-blah-dockerhub-results.png)
+
+On **Add Container**, scroll all the way down to review what CA filled in. For `kglueck/blah`, CA automatically added the image's exposed **port 5000** and its declared variables. CA also fills in declared paths when an image exposes them; this particular image had **no Path entries** to add. Check the generated fields against the image's documentation before applying it. Opening this form did not install the container; **Apply** would do that.
+
+![Bottom of the generated kglueck/blah Add Container form showing port 5000 and variables](docs/images/27-blah-generated-template.png)
+
+## 8. Install several saved Docker apps through CA
+
+This part was carried out on the test server. Open **Previous Apps → Docker**, tick the checkboxes for the saved apps you want, then click the bottom **Install 2 Selected Applications** button. We selected **binhex-makemkv** and **Terraria**.
+
+![Two Docker apps selected in Previous Apps](docs/images/07-previous-selected.png)
+
+CA then asks for confirmation. The prompt explains that it uses each app's most recently saved template **without asking you to edit its fields**. After **Yes, Install Them**, the **Install Applications** popup reported **In Progress** while the images were pulled and the containers were created. This is the actual installation, not a mockup.
+
+![CA installing both selected Docker apps](docs/images/08-multi-install-progress.png)
+
+When the batch finished, both install commands reported success and the apps appeared in **Installed Apps**. That confirms the install commands completed; it does not by itself prove an app is healthy or configured the way you want. Check the app's status and settings before relying on it.
+
+**Saved-template check:** this batch reused saved values, including empty VNC/game password fields and published host ports. Review those settings in Unraid before exposing either service beyond your trusted network. The log includes saved paths and ports. Review those values for your own server before repeating a batch install.
+
+## 9. Read CA's Install Logs
+
+After CA completed the batch, an **Install Logs** button appeared above the catalog. Click it to inspect what CA ran. The screenshot below is the bottom of that log, including Terraria's `docker run` command and **The command finished successfully!** Scroll inside the modal to inspect earlier output for the other selected app. **Done** closes the log.
+
+![CA Install Logs after the two-app batch finished](docs/images/09-install-logs.png)
+
+**What belongs in this log:** actions installed directly by CA, such as a multiple-app install from **Previous Apps** or a plugin installed within CA. A single Docker app's Unraid **Add Container → Apply** path is handled by Unraid and is outside this CA log. **Info → Logs** is a different diagnostic view.
+
+## 10. Check installed apps and resource use
+
+Open **Installed Apps → All** to see plugins and containers together, or choose **Docker** or **Plugins**. The screenshot shows 35 installed catalog entries after the two-app batch; binhex-makemkv is visible in the second row. Cards offer **Details** and **Manage**. A badge can also say **Stopped**, **Update Available**, or **Deprecated**, so look at the card state before acting.
+
+![Installed Apps after the batch install](docs/images/16-installed-apps.png)
+
+For live resource information, open **Installed Apps → Docker → LocalAI → Details**. The **Summary** tab uses four dial-style gauges for the container's CPU, Unraid host CPU, memory, and network traffic. These numbers are live readings; the screenshot's values are just one moment on the test server.
+
+![LocalAI details with CPU, host CPU, memory, and network dials](docs/images/23-localai-dials.png)
+
+Choose **CPU** for a history graph comparing the container and host. **Memory** and **Network I/O** have their own tabs. The dials answer “what is happening now?” while the graph shows how the reading changed over time.
+
+![LocalAI CPU history graph](docs/images/24-localai-cpu-history.jpg)
+
+## 11. Handle updates in Action Centre
+
+Open **Action Centre** to see items that need attention. In this capture it showed one deprecated plugin and two Docker apps with **Update Available** badges. Tick the update checkboxes and use **Update Selected Applications** when you are ready, or use **Select All** and **Clear** to manage the selection. The screenshot documents the controls; no update was run during this walkthrough.
+
+![Action Centre with update checkboxes and batch actions](docs/images/17-action-centre.png)
+
+## 12. Pin apps and browse repositories
+
+Use **Pin** in an app's details panel when you want a shortcut in **Pinned Apps**. In a repository profile, **Favourite** adds that repository to **Favourite Repo**. The **Repositories** view shows repository cards; **Details** opens a profile with its description, links, and catalog statistics. **See All Apps** then lists that repository's apps.
+
+![Repository cards in CA](docs/images/18-repositories.png)
+
+![Repository profile with Favourite and See All Apps](docs/images/19-repository-details.png)
+
+## 13. Adjust CA's own settings
+
+Click **Settings** above the catalog. These are CA display and behavior preferences, separate from the settings of any Docker container or plugin. The captured panel includes switches for second-instance installs, CA update checks, using the whole display window, limiting search results, showing usage graphs, video autoplay, Cloudflare CDN, hiding deprecated or incompatible apps, featured apps, port adjustment, and developer mode. **Delete all setting files** is a reset action; check its wording before using it.
+
+![Community Applications settings panel](docs/images/05-settings.png)
+
+The **Display usage graphs** switch controls the graphs and dials described in the LocalAI section. **Adjust Ports** helps avoid a suggested host-port collision when opening a Docker template. Close the panel after reviewing preferences, or use its **Default** and **Cancel** controls as appropriate.
+
+## 14. Find information and diagnostics
+
+Use **Info** above the catalog for CA's version and supporting views, including **Statistics**, **Changes**, **Logs**, and **Help**. The Statistics screen shown here reports feed and catalog information. It is separate from a repository's own statistics and from the **Install Logs** of a CA-run installation.
+
+![CA Statistics view from Info](docs/images/06-statistics.png)
+
+If an install fails, start with the log for the route that actually ran it: CA **Install Logs** for a CA batch or direct plugin install, and Unraid's container/install views for a single Docker template. The card's **Support** link is the next place to check app-specific requirements.
+
+---
+
+### About this capture
+
+The screenshots show a test server on 12 December 2026. Names, paths, ports, and catalog data are examples. The only app installs performed for the walkthrough were the two saved Docker apps in the batch above; SearXNG and kglueck/blah were opened to their Unraid templates but not applied, and no plugin or update was installed.
