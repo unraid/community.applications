@@ -938,7 +938,7 @@ function getRepoDescriptionSkin($repository) {
 
     if ( $template['Blacklist'] ) continue;
     if ( $template['Deprecated'] && $caSettings['hideDeprecated'] !== "false" ) continue;
-    if ( ! $template['Compatible'] && $caSettings['hideIncompatible'] !== "false" ) continue;
+    if ( ! ($template['Compatible'] ?? versionCheck($template)) && $caSettings['hideIncompatible'] !== "false" ) continue;
 
     if ( $template['Registry'] ?? null ) {
       $totalDocker++;

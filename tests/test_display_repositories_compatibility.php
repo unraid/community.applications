@@ -3,15 +3,23 @@ require_once __DIR__ . '/lib.php';
 
 $root = dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/';
 $source = file_get_contents($root . 'include/exec.php');
-$start = strpos($source, 'function displayRepositories() {');
+$start = strpos($source, 'function displayRepositories(');
 $end = strpos($source, "\n######################################################################################", $start);
 if ($start === false || $end === false) throw new RuntimeException('displayRepositories source not found');
 
 function getGlobals() {}
 function readJsonFile($path) {
+    if ($path === ($GLOBALS['caPaths']['repositoriesDisplayed'] ?? null) && is_file($path)) {
+        return unserialize(file_get_contents($path));
+    }
     return $path === 'repositories' ? $GLOBALS['repositoryFixtures'] : ['community' => $GLOBALS['templateFixtures']];
 }
-function writeJsonFile($path, $data) { $GLOBALS['displayedRepositories'] = $data['community']; }
+function writeJsonFile($path, $data) {
+    $GLOBALS['displayedRepositories'] = $data['community'];
+    if ($path !== 'output' && $path === ($GLOBALS['caPaths']['repositoriesDisplayed'] ?? null)) {
+        file_put_contents($path, serialize($data));
+    }
+}
 function addMissingVars($value) { return $value; }
 function mySort($a, $b) { return strcmp($a['RepoName'], $b['RepoName']); }
 function versionCheck($template) {
@@ -21,7 +29,9 @@ eval(substr($source, $start, $end - $start));
 $start = strpos($source, 'function get_content() {');
 $end = strpos($source, "\n########################################################", $start);
 if ($start === false || $end === false) throw new RuntimeException('get_content source not found');
-function getPost($key, $fallback) { return $GLOBALS['posted'][$key] ?? $fallback; }
+function getPost($key, $fallback) {
+    return isset($GLOBALS['posted'][$key]) ? urldecode($GLOBALS['posted'][$key]) : $fallback;
+}
 function display_apps($page, $selected, $startup) {
     return 'repositories:' . implode(',', array_column($GLOBALS['displayedRepositories'], 'RepoName'));
 }
@@ -75,20 +85,73 @@ eq('home to repositories renders the slash named repository',
     "<div class='ca_templatesDisplay'>repositories:0x1917/3U</div>", $responses[0]['display'] ?? null);
 eq('home marker is removed after repository selection', false, is_file($startupFlag));
 if (is_file($startupFlag)) unlink($startupFlag);
-restore_error_handler();
+
+$repoCache = tempnam(sys_get_temp_dir(), 'ca-repositories-');
+unlink($repoCache);
+$caPaths['repositoriesDisplayed'] = $repoCache;
+$caPaths['startupDisplayed'] = tempnam(sys_get_temp_dir(), 'ca-startup-');
+$repositoryFixtures['Alpha'] = ['bio' => ''];
+$repositoryFixtures['Beta'] = ['bio' => ''];
+$templateFixtures = [['RepoName' => 'Alpha', 'Blacklist' => false, 'Deprecated' => false]];
+$GLOBALS['templates'] = [
+    ['RepoName' => 'Alpha', 'Blacklist' => false, 'Deprecated' => false],
+    ['RepoName' => 'Beta', 'Blacklist' => false, 'Deprecated' => false],
+];
+$responses = [];
+get_content();
+eq('first Home to Repositories selection shows the full set',
+    "<div class='ca_templatesDisplay'>repositories:Alpha,Beta</div>", $responses[0]['display'] ?? null);
+$responses = [];
+get_content();
+eq('repeated Repositories selection keeps the full set',
+    "<div class='ca_templatesDisplay'>repositories:Alpha,Beta</div>", $responses[0]['display'] ?? null);
+$posted['filter'] = 'Alpha';
+$responses = [];
+get_content();
+eq('filtering Repositories narrows the set',
+    "<div class='ca_templatesDisplay'>repositories:Alpha</div>", $responses[0]['display'] ?? null);
+$posted['filter'] = false;
+$responses = [];
+get_content();
+eq('clearing a repository filter restores the full Home set',
+    "<div class='ca_templatesDisplay'>repositories:Alpha,Beta</div>", $responses[0]['display'] ?? null);
+if (is_file($repoCache)) unlink($repoCache);
+if (is_file($caPaths['startupDisplayed'])) unlink($caPaths['startupDisplayed']);
+$caPaths['repositoriesDisplayed'] = 'output';
 
 $start = strpos($source, 'function getRepoDescription() {');
 $end = strpos($source, "\n###########################################", $start);
 if ($start === false || $end === false) throw new RuntimeException('getRepoDescription source not found');
-function getRepoDescriptionSkin($repository) { return ['repository' => $repository]; }
-eval(substr($source, $start, $end - $start));
-$posted = ['repository' => 'A &amp; B Repository'];
-$responses = [];
-getRepoDescription();
-eq('popup endpoint preserves literal entity text in repository names',
-    'A &amp; B Repository', $responses[0]['repository'] ?? null);
-
 $skin = file_get_contents($root . 'skins/Narrow/skin.php');
+$popupStart = strpos($skin, 'function getRepoDescriptionSkin($repository) {');
+$popupEnd = strpos($skin, "\n########################################################################################", $popupStart);
+if ($popupStart === false || $popupEnd === false) throw new RuntimeException('getRepoDescriptionSkin source not found');
+function markdown($text) { return $text; }
+eval(substr($skin, $popupStart, $popupEnd - $popupStart));
+eval(substr($source, $start, $end - $start));
+$caSettings['dev'] = 'no';
+$caSettings['hideIncompatible'] = 'true';
+$GLOBALS['templates'] = [['RepoName' => 'Ready', 'Blacklist' => false, 'Deprecated' => false]];
+$warnings = [];
+$popup = getRepoDescriptionSkin('Ready');
+eq('popup with missing compatibility emits no warning', [], $warnings);
+ok('popup counts a compatible template missing the cached flag',
+    strpos($popup['description'], "Total Applications</td><td class='repoRight'>1</td>") !== false);
+
+foreach (['A &amp; B Repository', 'C++ Repository', 'A%26B Repository'] as $name) {
+    $repositoryFixtures[$name] = ['bio' => ''];
+    $GLOBALS['templates'] = [['RepoName' => $name, 'Blacklist' => false, 'Deprecated' => false, 'Compatible' => true]];
+    $_POST['repository'] = $name;
+    $posted = ['repository' => $name];
+    $responses = [];
+    $warnings = [];
+    getRepoDescription();
+    eq('popup lookup emits no warning for exact repository name', [], $warnings);
+    ok('popup lookup keeps the exact repository name',
+        strpos($responses[0]['description'] ?? '', "Total Applications</td><td class='repoRight'>1</td>") !== false);
+}
+restore_error_handler();
+
 if (!preg_match('/\$ID = (?:str_replace\(" ","",\$RepoName\)|bin2hex\(\$RepoName\));/', $skin, $match)) {
     throw new RuntimeException('repository card ID generation not found');
 }
