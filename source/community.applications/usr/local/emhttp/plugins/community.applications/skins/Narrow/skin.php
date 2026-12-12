@@ -1207,7 +1207,7 @@ function displayCard($template) {
   } else {
     $holderClass='repositoryCard';
     $cardClass = "ca_repoinfo";
-    $ID = str_replace(" ","",$RepoName);
+    $ID = bin2hex($RepoName);
     $supportContext = [];
     if ( $profile ?? false )
       $supportContext[] = ["icon"=>"ca_profile","link"=>$profile,"text"=>tr("Profile")];

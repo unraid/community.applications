@@ -740,7 +740,7 @@ function displayRepositories() {
   foreach ($templates as $template) {
     if ( $template['Blacklist'] ) continue;
     if ( $template['Deprecated'] && $caSettings['hideDeprecated'] == "true" ) continue;
-    if ( ! $template['Compatible'] && $caSettings['hideIncompatible'] == "true" ) continue;
+    if ( $caSettings['hideIncompatible'] == "true" && ! ($template['Compatible'] ?? versionCheck($template)) ) continue;
     $repoName = $template['RepoName'];
     if ( ! $repoName ) continue;
     if ( $repoName == $caSettings['favourite'] ) {
@@ -822,8 +822,10 @@ function get_content() {
       $noInstallComment = tr("While highly not recommended to do, incompatible applications can be installed by enabling Display Incompatible Applications within CA's General Settings")."<br><br>";
       break;
     case "repos":
-      postReturn(displayRepositories());
-      break;
+      displayRepositories();
+      $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false)."</div>";
+      postReturn($o);
+      return;
     case "":
       $category = false;
       break;
