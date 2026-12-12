@@ -42,15 +42,9 @@ exec("rm $docroot/CA-Logging*.zip");
 
 $diagnosticsFile = htmlspecialchars(str_replace(' ', '_', strtolower($var['NAME'])));
 
-switch ($caSettings['maxPerPage']) {
-  case 12:
-  case 24:
-  case 48:
-  case 96:
-    break;
-  default:
-    $caSettings['maxPerPage'] = 24;
-    break;
+// Only the page sizes offered by the menu are valid, including INI string values.
+if ( ! in_array($caSettings['maxPerPage'] ?? null, [12, 24, 48, 96, "12", "24", "48", "96"], true) ) {
+  $caSettings['maxPerPage'] = 12;
 }
 
 $firstRun = is_file($caPaths['warningAccepted']) ? "false" : "true";
@@ -1084,13 +1078,41 @@ function hideSortIcons() {
 function showSortIcons() {
   $("#sortIconArea").show();
 }
-function ca_openPlugin(cmd,title,plg,func) {
+
+// Delay CA's automatic dismissal without closing a replacement dialog.
+const originalOpenDone = openDone;
+var donePending = null;
+
+openDone = function(data) {
+  var dialog = document.getElementById("swaltext");
+  if ( data == "_DONE_" && dialog && donePending === dialog ) {
+    return true;
+  }
+  if ( data != "_DONE_" || !ca_done_override || !dialog ) {
+    return originalOpenDone(data);
+  }
+
+  donePending = dialog;
+  ca_done_override = false;
+  var ret = originalOpenDone(data);
+  $("button.confirm").hide();
+  setTimeout(function() {
+    if ( document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible") ) {
+      $("button.confirm").trigger("click");
+    }
+    if ( donePending === dialog ) {
+      donePending = null;
+    }
+  },3000);
+  return ret;
+};
+
+function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
   if ( cmd.startsWith("plugin install") ) {
     cmd = "downloadPlugin "+cmd;
   }
   setTimeout(function(){
-    openPlugin(cmd,title,plg,func,"");
-    myCloseAlert();
+    openPlugin(cmd,title,plg,func,start,button);
   },250);
 }
 
@@ -1128,7 +1150,10 @@ function updateContent(button) {
       $.removeCookie("ca_plugininstallpending");
       myCloseAlert();
       post({action:'saveMultiPluginPending',plugin:plugins},function(data) {
-        ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+        setTimeout(function() {
+          ca_done_override = true;
+          ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+        },750);
       });
     }
   });
@@ -1782,7 +1807,13 @@ function uninstallDocker(application,humanName) {
         } else {
           post({action:'getPortsInUse'},function(data) {
             portsInUse = data.portsInUse;
-            $(".selectedMenu").trigger("click");
+            var category = $(".selectedMenu").data("category");
+            if ( category == "installed_apps" || category == "inst_docker" || category == "inst_plugins" ) {
+              // Rebuild installed membership directly, even when the submenu is disabled.
+              previousApps(true, false, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
+            } else {
+              $(".selectedMenu").trigger("click");
+            }
           });
         }
       });
@@ -2249,7 +2280,9 @@ function installMulti() {
 }
 
 function postMultiDockerInstall() {
-  window.location.reload();
+  setTimeout(function() {
+    window.location.reload();
+  },1000);
 }
 function updateDisplay(content) {
   // This has to be first.  If this doesn't happen, performance gets worse the more you click around
