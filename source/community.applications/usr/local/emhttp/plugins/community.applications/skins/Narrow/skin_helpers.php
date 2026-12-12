@@ -570,7 +570,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 					$tmpRepo = strpos($tmpRepo, "/") !== false ? $tmpRepo : "library/$tmpRepo";
 					if ( ($dockerUpdateStatus[$tmpRepo]['status'] ?? "") == "false") {
 						$template['UpdateAvailable'] = true;
-						$actionsContext[] = ["icon"=>"ca_fa-update","text"=>tr("Update"),"action"=>"updateDocker('$name');"];
+						$actionsContext[] = ["icon"=>"ca_fa-update","text"=>tr("Update"),"action"=>"updateDocker(".caJsArg((string)$name).");"];
 					} else {
 						$template['UpdateAvailable'] = false;
 					}
@@ -586,7 +586,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 					}
 					$actionsContext[] = ["divider"=>true];
 					if ($info[$name]['template'] ?? false) {
-						$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"uninstallDocker('".addslashes($info[$name]['template'])."','{$template['Name']}');"];
+						$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"uninstallDocker(".caJsArg((string)$info[$name]['template']).",".caJsArg((string)$template['Name']).");"];
 						$template['Installed'] = true;
 					}
 				} elseif (!$template['Blacklist']) {
@@ -602,7 +602,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 							}
 							$actionsContext[] = ["divider"=>true];
 						}
-						$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Remove"),"action"=>"removeApp('{$template['InstallPath']}','{$template['Name']}');"];
+						$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Remove"),"action"=>"removeApp(".caJsArg((string)$template['InstallPath']).",".caJsArg((string)$template['Name']).");"];
 					} else {
 						if (!$template['Blacklist']) {
 							$caPrevTemplate = CA_PATHS['dockerManTemplates']."/my-{$template['Name']}.xml";
@@ -918,7 +918,7 @@ function caProcessDockerTemplate(array $template, array $info, array $dockerUpda
 
 			if (($dockerUpdateStatus[$tmpRepo]['status'] ?? null) === "false") {
 				$template['UpdateAvailable'] = true;
-				$actionsContext[] = ["icon" => "ca_fa-update", "text" => tr("Update"), "action" => "updateDocker('$name');"];
+				$actionsContext[] = ["icon" => "ca_fa-update", "text" => tr("Update"), "action" => "updateDocker(".caJsArg((string)$name).");"];
 			} else {
 				$template['UpdateAvailable'] = false;
 			}
@@ -939,7 +939,7 @@ function caProcessDockerTemplate(array $template, array $info, array $dockerUpda
 
 			$actionsContext[] = ["divider" => true];
 			if ($ind !== false && ($info[$ind]['template'] ?? false)) {
-				$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "uninstallDocker('".addslashes($info[$ind]['template'])."','{$template['Name']}');"];
+				$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "uninstallDocker(".caJsArg((string)$info[$ind]['template']).",".caJsArg((string)$template['Name']).");"];
 			}
 		} elseif (! ($template['Blacklist'] ?? false)) {
 			/* The Install/Reinstall branch fires for non-blacklisted templates
@@ -958,7 +958,7 @@ function caProcessDockerTemplate(array $template, array $info, array $dockerUpda
 					}
 				}
 				$actionsContext[] = ["divider" => true];
-				$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Remove"), "action" => "removeApp('{$template['InstallPath']}','{$template['Name']}');"];
+				$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Remove"), "action" => "removeApp(".caJsArg((string)$template['InstallPath']).",".caJsArg((string)$template['Name']).");"];
 			} else {
 				$canFreshInstall = (($template['Compatible'] ?? false) || ($GLOBALS['caSettings']['hideIncompatible'] ?? "true") !== "true")
 					&& (! ($template['Deprecated'] ?? false) || ($GLOBALS['caSettings']['hideDeprecated'] ?? "true") !== "true");
@@ -1822,7 +1822,7 @@ function caBuildBottomLineSection(
 			}
 		}
 		$cardStart = "
-			<div class='ca_holder {$class} {$popupType} {$holderClass}' data-apppath='".($template['Path'] ?? "")."' data-appname='{$name}' data-repository='".htmlentities($repoName, ENT_QUOTES)."' {$dataPluginURL}>";
+			<div class='ca_holder {$class} {$popupType} {$holderClass}' data-apppath='".caHtml((string)($template['Path'] ?? ""))."' data-appname='".caHtml($name)."' data-repository='".caHtml((string)$repoName)."' {$dataPluginURL}>";
 		$card .= "
 			<div class='ca_bottomLine {$bottomClass}'>
 			<div class='caButton infoButton {$cardClass}'>".tr("Details")."</div>
@@ -1873,7 +1873,7 @@ function caRenderActionsButtons(array $actionsContext, string $pluginUrl, string
  * @return string HTML span markup.
  */
 function caRenderFavouriteSpan(array $template, string $repoName, bool $repositoryTemplate): string {
-	$repositoryAttr = str_replace("'", "", $repoName);
+	$repositoryAttr = caHtml($repoName);
 
 	if (!empty($template['ca_fav'])) {
 		$favText = $repositoryTemplate ? tr("This is your favourite repository") : tr("This application is from your favourite repository");
@@ -1931,11 +1931,11 @@ function caRenderCheckbox(array $template, string $previousAppName, string $name
 	$checked = $template['checked'] ?? "";
 
 	if (!empty($template['Removable']) && empty($template['DockerInfo']) && empty($template['Installed']) && empty($template['Blacklist'])) {
-		return "<input class='ca_multiselect' title='".tr("Check off to select multiple reinstalls")."' type='checkbox' data-name='{$previousAppName}' data-humanName='{$name}' data-type='{$type}' data-deletepath='".($template['InstallPath'] ?? "")."' {$checked}>";
+		return "<input class='ca_multiselect' title='".tr("Check off to select multiple reinstalls")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-deletepath='".caHtml((string)($template['InstallPath'] ?? ""))."' {$checked}>";
 	}
 
 	if (!empty($template['actionCentre']) && !empty($template['UpdateAvailable'])) {
-		return "<input class='ca_multiselect' title='".tr("Check off to select multiple updates")."' type='checkbox' data-name='{$previousAppName}' data-humanName='{$name}' data-type='{$type}' data-language='".($template['LanguagePack'] ?? "")."' {$checked}>";
+		return "<input class='ca_multiselect' title='".tr("Check off to select multiple updates")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-language='".caHtml((string)($template['LanguagePack'] ?? ""))."' {$checked}>";
 	}
 
 	return "";
@@ -1986,7 +1986,7 @@ function caBuildIconMarkup(array $template, bool $dockerHub): string {
  */
 function caBuildApplicationHeader(array $template, string $name, string $author, string $category): string {
 	$header = "
-		<div class='ca_applicationName ellipsis'>{$name}
+		<div class='ca_applicationName ellipsis'>".caHtml($name)."
 	";
 
 	/* Author label tier:
@@ -2006,7 +2006,7 @@ function caBuildApplicationHeader(array $template, string $name, string $author,
 	   at full size. $category is still accepted for signature stability. */
 	$header .= "
 				</div>
-				<div class='ca_author ellipsis'>{$authorDisplay}</div>
+				<div class='ca_author ellipsis'>".caHtml($authorDisplay)."</div>
 	";
 
 	return $header;
@@ -2035,9 +2035,10 @@ function caNormalizeOverview(array $template, string $name): string {
 	$uninstallOnly = $template['UninstallOnly'] ?? false;
 
 	if ($uninstallOnly && $featured && is_file("/var/log/plugins/".basename($template['PluginURL'] ?? ""))) {
-		$overview = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Either uninstall %s or update the OS"), $name, $name)."</span>&nbsp;&nbsp;{$overview}";
+		$safeName = caHtml($name);
+		$overview = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Either uninstall %s or update the OS"), $safeName, $safeName)."</span>&nbsp;&nbsp;{$overview}";
 	} elseif ( ((!($template['Compatible'] ?? null)) || $uninstallOnly) && $featured) {
-		$overview = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Please update the OS to proceed"), $name)."</span>&nbsp;&nbsp;{$overview}";
+		$overview = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Please update the OS to proceed"), caHtml($name))."</span>&nbsp;&nbsp;{$overview}";
 	}
 
 	return $overview;

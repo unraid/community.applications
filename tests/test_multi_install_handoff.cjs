@@ -23,6 +23,7 @@ function harness(selected) {
     cookiesEnabled: () => true, caSessSet() {}, caSessGet() {return '';}, caSessRemove() {}, saveState() {},
     installSort: () => 0,
     disableSearch() {}, enableSearch() {}, myCloseAlert() {}, clearMultiInstall() {calls.push('clear');},
+    overrideSweetAlertConfirm() {calls.push('overrideConfirm');},
     hidePluginPending(url) {calls.push(['hide', url]);},
     refreshDisplay() {calls.push('refresh');}, previousApps() {calls.push('previousApps');}, actionCentre() {calls.push('actionCentre');},
     tr: text => text, sprintf: (text, ...values) => text.replace(/%s/g, () => values.shift()),
