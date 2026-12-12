@@ -1,4 +1,4 @@
-36a7ab748f9658fe7863daf2509e1f01  ./Apps.page
+6b0476dee975d7461684fca96aba5a07  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -39,7 +39,7 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 59fce500cf8b4ee355c993a1cfbf5640  ./scripts/showInstallLog
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
-d7266041f53ee912a562c4af9ad9dbf7  ./skins/Narrow/skin.html
+2323c72d075ebbca8829d848b6e041c1  ./skins/Narrow/skin.html
 a71dc04d8de63a4b72cb15fe667c9e62  ./skins/Narrow/skin.php
 0eb700b14d5bf38ac01902a763fa572d  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
