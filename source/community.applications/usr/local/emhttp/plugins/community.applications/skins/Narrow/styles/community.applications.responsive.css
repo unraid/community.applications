@@ -474,6 +474,7 @@ body:has(.ca_useWholeDisplayWindow) {
 		height: 48px;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-container {
+		--caMfpVideoBottom: calc(1rem + 80px);
 		padding-bottom: 7rem !important;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-figure img.mfp-img {
@@ -507,6 +508,7 @@ body:has(.ca_useWholeDisplayWindow) {
 		height: 48px;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-container {
+		--caMfpVideoBottom: calc(1rem + 80px);
 		padding-bottom: 7rem !important;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-figure img.mfp-img {

@@ -51,6 +51,14 @@ function swipe(dx, dy = 0) {
 swipe(-100); swipe(100); swipe(10, 100);
 assert.deepEqual(moves.slice(4), ['next', 'prev'], 'Touch swipe direction and vertical gesture rejection');
 context.caMfpBindGalleryScroll();
+const priorMoves = moves.length;
+wheel(20);
+for (let i = 0; i < 10; i++) wheel(2);
+for (let i = 0; i < 7; i++) wheel(3);
+assert.equal(moves.length, priorMoves + 1, 'Uninterrupted small momentum must not rearm from a stale meaningful-event timestamp');
+now += 200;
+wheel(20);
+assert.equal(moves.length, priorMoves + 2, 'Actual silence still permits a fresh gesture');
 popup.caGalleryScrollCleanup();
 assert.equal(Object.keys(handlers).length, 0, 'Close removes gesture listeners');
 

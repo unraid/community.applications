@@ -4882,10 +4882,23 @@ input[type="button"] {
 		padding-bottom: 40px;
 	}
 
+	/* Keep the entire 16:9 player above the thumbnail row, including
+	   its playback controls. The reserve includes the strip's bottom
+	   offset, 100px maximum height, and 12px of separation. */
+	.mfp-wrap.caHasThumbStrip {
+		--caMfpVideoBottom: calc(5rem + 112px);
+	}
+
+	.mfp-wrap .mfp-container.mfp-iframe-holder,
+	.mfp-wrap.caHasThumbStrip .mfp-container.mfp-iframe-holder {
+		padding-top: 40px;
+		padding-bottom: var(--caMfpVideoBottom, 40px) !important;
+	}
+
 	.mfp-iframe-holder .mfp-content {
 		line-height: 0;
 		width: 100%;
-		max-width: 900px;
+		max-width: min(900px, max(0px, calc((100vh - 48px - var(--caMfpVideoBottom, 40px)) * 16 / 9)));
 	}
 
 	.mfp-iframe-holder .mfp-close {
