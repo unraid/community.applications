@@ -3308,6 +3308,10 @@ function updateDisplay(content, append) {
 		data.alphaVals = (isStructured && $.isArray(content.alphaVals)) ? content.alphaVals : null;
 		data.alphaValStep = (isStructured && content.alphaValStep) ? (parseInt(content.alphaValStep, 10) || 1) : 1;
 		caUpdateAlphaBar(isStructured ? content.alphaBar : null);
+		/* Empty result payloads have no navigation script. Clear the previous
+		   search's next page before caEnsureScrollable can request it again. */
+		if (isStructured && content.totalApps === 0)
+			caRenderPageNavigation({pageNumber: 1, totalApps: 0, maxPerPage: data.maxPerPage});
 	}
 
 	if (isStructured) {
@@ -3398,7 +3402,8 @@ function updateDisplay(content, append) {
 	$(".betaPopupText,.upgradePopupText,.LTOfficialPopupText").fitText(true);
 
 	if ( $("html").hasClass("translated-ltr") || $("html").hasClass("translated-rtl") || $("head").hasClass("translated-ltr") || $("head").hasClass("translated-rtl") ) {
-		data.translationBanner = addBannerWarning("<?=tr("Browser translation detected.  Display issues may result");?>");
+		if (data.translationBanner === undefined || data.translationBanner === false)
+			data.translationBanner = addBannerWarning("<?=tr("Browser translation detected.  Display issues may result");?>");
 	} else if (data.translationBanner !== undefined && data.translationBanner !== false) {
 		removeBannerWarning(data.translationBanner);
 		data.translationBanner = undefined;

@@ -27,7 +27,10 @@ assert.deepEqual(removed, [], 'normal redraws leave the banner rotation alone');
 
 translated = true;
 update();
+update();
+update();
 assert.equal(data.translationBanner, 0, 'the first warning can occupy index zero');
+assert.equal(nextIndex, 1, 'translated redraws add only one warning');
 
 translated = false;
 update();
