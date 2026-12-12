@@ -2613,6 +2613,7 @@ body,
 		font-size: 5.5rem;
 		color: var(--ca-grey-color);
 		padding-top: 0.25rem;
+		font-style: normal;
 	}
 
 	img.licence {
@@ -3198,6 +3199,7 @@ input[type="button"] {
 		color: var(--ca-grey-color);
 		font-size: 10rem;
 		padding-left: 1rem;
+		font-style: normal;
 	}
 
 	img.popupIcon {

@@ -40,10 +40,10 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 2323c72d075ebbca8829d848b6e041c1  ./skins/Narrow/skin.html
-a71dc04d8de63a4b72cb15fe667c9e62  ./skins/Narrow/skin.php
-5fe4bd4fb97848bae58f593af0c5c59c  ./skins/Narrow/skin_helpers.php
+738d1c1b505bab362cc37ccd46b11708  ./skins/Narrow/skin.php
+84b8cb29d26094f0aadb959918f0b0ce  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
-c7555e0b8772ef49a12de3b634422e1f  ./skins/Narrow/styles/community.applications.css
+e91a154da34c1c8ddf8f27812cc71eed  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
 eb0f13b3d3eb04bf715083d1d8599769  ./skins/Narrow/styles/community.applications.overrides.css
 6726c4321d14f0830b1e079ba95b57aa  ./skins/Narrow/styles/community.applications.responsive.css

@@ -1965,13 +1965,16 @@ function caRenderCheckbox(array $template, string $previousAppName, string $name
  */
 function caBuildIconMarkup(array $template, bool $dockerHub): string {
 	$imageNoClick = $dockerHub ? "noClick" : ($template['imageNoClick'] ?? "");
+	$iconCandidate = (string)($template['Icon'] ?? "");
+	if (!empty($template['RepositoryTemplate']) && !caIsPublicHttpUrl($iconCandidate)) {
+		return "<i class='caLogoIcon displayIcon' aria-hidden='true'></i>";
+	}
 
 	if (empty($template['IconFA'])) {
 		/* Same protection as the popup icon path: caIsPublicHttpUrl rejects
 		   not just non-http(s) but also RFC1918, link-local, mDNS .local, etc.
 		   Icons auto-load when the card renders, so a malicious template URL
 		   pointing at a LAN device would otherwise CSRF on every page paint. */
-		$iconCandidate = (string)($template['Icon'] ?? "");
 		$safeIcon = caIsPublicHttpUrl($iconCandidate) ? $iconCandidate : "/plugins/dynamix.docker.manager/images/question.png";
 		$safeIconAttr = htmlspecialchars($safeIcon, ENT_QUOTES);
 		return "
