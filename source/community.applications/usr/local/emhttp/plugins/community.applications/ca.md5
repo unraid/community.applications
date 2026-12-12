@@ -1,4 +1,4 @@
-5c2dbd55c4406e8457013b684eb77273  ./Apps.page
+20ba8fc589f178be21b64e21bf84f767  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -21,7 +21,7 @@ d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
 0446eff86a952fa232b1d9dc031f0a19  ./javascript/clickHandlers.js
 0919040edc290fd5698eb5709138c9f7  ./javascript/diff.js
 371f0804b7e004ebea524a74a208696d  ./javascript/helpers.js
-c4d8be6f4261dfb3ec1301dc602f994a  ./javascript/libraries.js
+bab0b502cb9e22ec8cc6a9888a7e0a7a  ./javascript/libraries.js
 5e8d03c099cd7db88c5c03d94397c7aa  ./javascript/statistics.js
 5d4bd67852f602f59d6e7da06eb97e01  ./phpstan.neon
 488b71146cccc768ee6fbf847893d157  ./pluginPreAndPostScripts/CA_postHook
@@ -40,11 +40,11 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 d7266041f53ee912a562c4af9ad9dbf7  ./skins/Narrow/skin.html
-db04a6eb2b04892e7abba2887b15b4a5  ./skins/Narrow/skin.php
+a71dc04d8de63a4b72cb15fe667c9e62  ./skins/Narrow/skin.php
 77d126fe1c0af0713e51162e980ffb02  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
-3b8e075b51f5220614e280c5470743f4  ./skins/Narrow/styles/community.applications.css
+17a47abfa15e3966fa69e8d0bb0558bb  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
 709edb97d9f364699d24da4acd943166  ./skins/Narrow/styles/community.applications.overrides.css
-a61fc2eef413d9e412e1d504f6ef242f  ./skins/Narrow/styles/community.applications.responsive.css
+f85def253efda555ab5a9f5a8e8c9a11  ./skins/Narrow/styles/community.applications.responsive.css
 8db94580949aedb6da0c298f984b6c9c  ./webImages/monthly_spotlight_sprite.svg

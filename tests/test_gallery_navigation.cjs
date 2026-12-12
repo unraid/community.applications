@@ -1,0 +1,88 @@
+// Run with: node tests/test_gallery_navigation.cjs
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const payload = path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications');
+const page = fs.readFileSync(path.join(payload, 'Apps.page'), 'utf8');
+function source(name) {
+  const match = page.match(new RegExp('^function ' + name + '\\([^]*?^}', 'm'));
+  assert.ok(match, `${name} must exist`);
+  return match[0];
+}
+const handlers = {};
+const moves = [];
+let now = 1000;
+const wrap = {
+  clientHeight: 800,
+  addEventListener(name, fn) { assert.ok(!handlers[name], 'No duplicate event listeners'); handlers[name] = fn; },
+  removeEventListener(name) { delete handlers[name]; },
+};
+const popup = {wrap: [wrap], items: [{}, {}, {}], next() { moves.push('next'); }, prev() { moves.push('prev'); }};
+const context = vm.createContext({$: {magnificPopup: {instance: popup}}, Date: {now: () => now}});
+vm.runInContext(source('caMfpBindGalleryScroll'), context);
+context.caMfpBindGalleryScroll();
+function wheel(delta, extras = {}) {
+  now += 16;
+  handlers.wheel({target: {closest: () => null}, deltaX: delta, deltaY: 0, deltaMode: 0, preventDefault() {}, ...extras});
+}
+[10, 10, 40, 30, 20, 10, 5, 2, 1, 1].forEach(value => wheel(value));
+assert.deepEqual(moves, ['next'], 'One swipe plus momentum advances once');
+[4, 8, 8].forEach(value => wheel(value));
+assert.deepEqual(moves, ['next', 'next'], 'A fresh light swipe works with a stationary pointer');
+for (let i = 0; i < 500; i++) wheel(25);
+assert.equal(moves.length, 2, 'A long sustained swipe still advances once');
+for (let i = 0; i < 20; i++) wheel(1);
+wheel(-20);
+assert.deepEqual(moves, ['next', 'next', 'prev']);
+now += 200;
+wheel(60, {ctrlKey: true});
+assert.equal(moves.length, 3, 'Pinch zoom does not navigate');
+function swipe(dx, dy = 0) {
+  handlers.touchstart({target: {closest: () => true}, touches: [{clientX: 200, clientY: 100}]});
+  handlers.touchend({changedTouches: [{clientX: 200 + dx, clientY: 100 + dy}], preventDefault() {}});
+}
+swipe(-100); swipe(100); swipe(10, 100);
+assert.deepEqual(moves.slice(3), ['next', 'prev'], 'Touch swipe direction and vertical gesture rejection');
+context.caMfpBindGalleryScroll();
+popup.caGalleryScrollCleanup();
+assert.equal(Object.keys(handlers).length, 0, 'Close removes gesture listeners');
+
+// Exercise the actual bundled MagnificPopup boundary methods.
+const lib = fs.readFileSync(path.join(payload, 'javascript/libraries.js'), 'utf8');
+const methods = lib.match(/next:function\(\)\{var e=M\(m.index\+1\).*?(?=,goTo:function)/)[0];
+const buttons = lib.match(/updateGalleryButtons:function\(\)\{.*?(?=\}\}\}\),"retina")/)[0] + '}';
+const arrow = () => ({show() { this.visible = true; return this; }, prop(k, v) { this[k] = v; return this; }, attr(k, v) { this[k] = v; return this; }});
+const gallery = {index: 0, items: [{}, {}, {}], st: {gallery: {loop: false}}, updateItemHTML() {}, arrowPrev: arrow(), arrowNext: arrow()};
+const nav = vm.runInNewContext('({' + methods + ',' + buttons + '})', {m: gallery, M: i => (i + gallery.items.length) % gallery.items.length});
+for (const [index, left, right] of [[0, true, false], [1, false, false], [2, false, true], [0, true, false]]) {
+  gallery.index = index; nav.updateGalleryButtons();
+  assert.ok(gallery.arrowPrev.visible && gallery.arrowNext.visible);
+  assert.equal(gallery.arrowPrev.disabled, left); assert.equal(gallery.arrowNext.disabled, right);
+  assert.equal(gallery.arrowPrev['aria-disabled'], String(left));
+}
+nav.prev(); assert.equal(gallery.index, 0);
+gallery.index = 2; nav.next(); assert.equal(gallery.index, 2);
+
+// The expand action must pause/read before opening the original URL.
+let button;
+let calls = [];
+const iframe = {id: 'video'};
+const media = {currItem: {type: 'iframe', src: 'https://www.youtube.com/watch?v=example&t=12&list=playlist'}, content: {find: s => s === 'iframe' ? [iframe] : {remove() {}}, append(b) { button = b; }}};
+const $ = () => ({attr() { return this; }, append() { return this; }, on(name, fn) { this[name] = fn; return this; }});
+$.magnificPopup = {instance: media};
+const mediaContext = vm.createContext({$, URL, document: {baseURI: 'https://example.invalid'}, tr: s => s, window: {
+  caVideoTimes: {}, caYTPlayers: {video: {url: media.currItem.src, player: {pauseVideo() { calls.push('pause'); }, getCurrentTime() { calls.push('time'); return 83.9; }}}},
+  open(url, target, features) { calls.push({url, target, features}); },
+}});
+for (const name of ['caMfpPauseVideo', 'caMfpUpdateFullSizeLink']) vm.runInContext(source(name), mediaContext);
+function expand() { mediaContext.caMfpUpdateFullSizeLink(); button.click({preventDefault() {}, stopImmediatePropagation() {}}); }
+expand();
+assert.deepEqual(calls.slice(0, 2), ['pause', 'time']);
+let opened = new URL(calls[2].url);
+assert.equal(opened.searchParams.get('t'), '83'); assert.equal(opened.searchParams.getAll('t').length, 1);
+assert.equal(opened.searchParams.get('v'), 'example'); assert.equal(opened.searchParams.get('list'), 'playlist');
+assert.equal(calls[2].target, '_blank'); assert.equal(calls[2].features, 'noopener,noreferrer');
+media.currItem = {type: 'image', src: 'https://example.invalid/image.png'}; calls = []; expand();
+assert.equal(calls.length, 1); assert.equal(calls[0].url, media.currItem.src);
+console.log('PASS: swipe gestures, lifecycle cleanup, visible disabled boundaries, pause/timestamp/new-tab actions');

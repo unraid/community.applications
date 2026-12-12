@@ -457,19 +457,27 @@ body:has(.ca_useWholeDisplayWindow) {
 		display: none;
 	}
 
-	/* MagnificPopup gallery thumbnail strip — phone viewports don't have
-	   the horizontal room for a useful filmstrip, and reserving 10rem of
-	   bottom height (see .caHasThumbStrip in Apps.page) eats the slide
-	   itself. Drop the strip + its reserve so the slide takes the full
-	   popup area; left/right arrows still cycle. */
+	/* Retain thumbnail navigation in a compact row on small screens. */
 	.caMfpThumbs {
-		display: none !important;
+		bottom: 1rem !important;
+		gap: .5rem !important;
+	}
+	.caMfpThumb {
+		height: 36px !important;
+	}
+	.caMfpThumb.active {
+		height: 48px !important;
+	}
+	.mfp-wrap .caMfpThumbs button.mfp-arrow {
+		flex-basis: 36px;
+		width: 36px;
+		height: 48px;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-container {
-		padding-bottom: 0 !important;
+		padding-bottom: 7rem !important;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-figure img.mfp-img {
-		max-height: 100vh !important;
+		max-height: calc(100vh - 9rem) !important;
 	}
 
 }
@@ -482,15 +490,26 @@ body:has(.ca_useWholeDisplayWindow) {
 		bottom: 0;
 	}
 
-	/* Same reasoning as the max-width: 767px block above — short
-	   viewports can't spare the 10rem reserve for the filmstrip. */
+	/* Retain thumbnail navigation in a compact row on small screens. */
 	.caMfpThumbs {
-		display: none !important;
+		bottom: 1rem !important;
+		gap: .5rem !important;
+	}
+	.caMfpThumb {
+		height: 36px !important;
+	}
+	.caMfpThumb.active {
+		height: 48px !important;
+	}
+	.mfp-wrap .caMfpThumbs button.mfp-arrow {
+		flex-basis: 36px;
+		width: 36px;
+		height: 48px;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-container {
-		padding-bottom: 0 !important;
+		padding-bottom: 7rem !important;
 	}
 	.mfp-wrap.caHasThumbStrip .mfp-figure img.mfp-img {
-		max-height: 100vh !important;
+		max-height: calc(100vh - 9rem) !important;
 	}
 }
