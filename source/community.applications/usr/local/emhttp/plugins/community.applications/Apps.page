@@ -603,7 +603,7 @@ function caMfpBindGalleryScroll() {
 	if (m.caGalleryScrollCleanup) m.caGalleryScrollCleanup();
 	if (!m.wrap || !m.items || m.items.length < 2) return;
 	var wrap = m.wrap[0];
-	var wheelTotal = 0, wheelGestureConsumed = false;
+	var wheelTotal = 0, lastWheel = 0, wheelGestureConsumed = false;
 	var wheelPeak = 0, lastWheelMagnitude = 0, wheelTailSamples = 0, lastWheelEvent = 0;
 	var touchStart = null, suppressClickUntil = 0;
 	function advance(direction) {
@@ -616,6 +616,7 @@ function caMfpBindGalleryScroll() {
 		if (!delta) return;
 		ev.preventDefault();
 		var now = Date.now();
+		var gap = now - lastWheel;
 		var eventGap = now - lastWheelEvent;
 		lastWheelEvent = now;
 		/* Genuine silence starts a new gesture even when its first
@@ -634,13 +635,14 @@ function caMfpBindGalleryScroll() {
 			lastWheelMagnitude = magnitude;
 			return;
 		}
+		lastWheel = now;
 		/* Browsers expose no trackpad finger-up event. Recognize a new
 		   gesture after silence OR a fresh impulse following a decayed
 		   momentum tail; never depend on pointer movement. Requiring two
 		   small tail samples avoids rearming on a single noisy event. */
 		var freshImpulse = wheelGestureConsumed && wheelTailSamples >= 2 &&
 			magnitude >= 4 && magnitude >= lastWheelMagnitude * 1.5;
-		if (freshImpulse) {
+		if ((gap > 120 && magnitude > 3 && magnitude >= lastWheelMagnitude * 1.5) || freshImpulse) {
 			wheelTotal = 0;
 			wheelGestureConsumed = false;
 			wheelPeak = 0;
