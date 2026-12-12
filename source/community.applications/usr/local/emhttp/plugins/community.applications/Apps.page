@@ -3399,8 +3399,9 @@ function updateDisplay(content, append) {
 
 	if ( $("html").hasClass("translated-ltr") || $("html").hasClass("translated-rtl") || $("head").hasClass("translated-ltr") || $("head").hasClass("translated-rtl") ) {
 		data.translationBanner = addBannerWarning("<?=tr("Browser translation detected.  Display issues may result");?>");
-	}	else {
+	} else if (data.translationBanner !== undefined && data.translationBanner !== false) {
 		removeBannerWarning(data.translationBanner);
+		data.translationBanner = undefined;
 	}
 //	saveState();
 
