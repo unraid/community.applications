@@ -28,6 +28,20 @@ body {
 	cursor: default !important;
 }
 
+/* Safari-specific layout positions. Dynamix adds progressFrame globally, but CA
+   saves Settings through JavaScript and Safari paints its fixed box as overflow. */
+@supports (background: -webkit-named-image(i)) {
+	.mainArea {
+		top: 0;
+	}
+	.menuItems {
+		top: 15rem;
+	}
+	iframe#progressFrame {
+		display: none;
+	}
+}
+
 .caChangelogTitle {
 	font-size: 2rem;
 }
@@ -3774,6 +3788,12 @@ input[type="button"] {
 		position: fixed;
 		z-index: 6;
 		padding-right: 0;
+	}
+	/* Safari's toolbar otherwise tucks under the navigation bar. */
+	@supports (background: -webkit-named-image(i)) {
+		.searchAreaHolder {
+			top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--search-area-top) + 1rem);
+		}
 	}
 	/* When the search modal is open, raise the holder's stacking context above
 	   the .ca_modal_overlay (z-index 999). Without this, the fixed #searchFilter

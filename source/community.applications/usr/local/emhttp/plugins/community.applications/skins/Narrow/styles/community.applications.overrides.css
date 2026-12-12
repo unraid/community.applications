@@ -56,6 +56,11 @@
 .Theme--sidebar .mainArea {
 	top: 1rem;
 }
+@supports (background: -webkit-named-image(i)) {
+	.Theme--sidebar .mainArea {
+		top: 0;
+	}
+}
 
 .Theme--sidebar .ca_display_area {
 	left: var(--ca-sidebar-left, 65px);

@@ -4,7 +4,7 @@ This guide walks through Community Applications (CA) in Unraid's **Apps** tab. T
 
 ## Start here
 
-Open **Apps** in the Unraid navigation bar. CA is a catalog for Docker containers and Unraid plugins. A Docker app normally opens Unraid's container template so you can configure it. A plugin installs through CA. A batch of saved Docker apps from **Previous Apps** also runs through CA; that distinction matters when you look for CA's **Install Logs**.
+ Open **Apps** in the Unraid navigation bar. CA is a catalog for Docker containers and Unraid plugins. A Docker app normally opens Unraid's container template so you can configure it. A plugin installs through CA. A batch of saved Docker apps from **Previous Apps** also runs through CA; that distinction matters when you look for CA's **Install Logs**.
 
 ## 1. Find your way around
 
