@@ -1051,14 +1051,38 @@ $(function(){
 	   (see setupActionCentre) so a CA plugin check kicked off here can't leave
 	   enableActionCentre blocking on an update that this same load started. */
 
+	function caSuggestionItem(text, input, index, extraClass) {
+		var label = String(text);
+		var li = document.createElement("li");
+		li.classList.add("caButton");
+		if (extraClass) li.classList.add(extraClass);
+		li.setAttribute("role", "option");
+		li.setAttribute("aria-selected", "false");
+		li.id = "awesomplete_list_" + this.count + "_item_" + index;
+
+		var query = input.trim();
+		if (!query) {
+			li.textContent = label;
+			return li;
+		}
+		var matcher = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+		var offset = 0;
+		var match;
+		while ((match = matcher.exec(label)) !== null) {
+			li.appendChild(document.createTextNode(label.slice(offset, match.index)));
+			var mark = document.createElement("mark");
+			mark.textContent = match[0];
+			li.appendChild(mark);
+			offset = matcher.lastIndex;
+		}
+		li.appendChild(document.createTextNode(label.slice(offset)));
+		return li;
+	}
 
 	searchBoxInput = $("#searchBox").get(0);
 	searchBoxAwesomplete = new Awesomplete(searchBoxInput, {
-		item: function(text, input) {
-			/* Preserve Awesomplete's default markup (<mark> highlighting), just add our class */
-			var li = Awesomplete.ITEM(text, input);
-			try { li.classList.add("caButton"); } catch (e) { /* no-op */ }
-			return li;
+		item: function(text, input, index) {
+			return caSuggestionItem.call(this, text, input, index);
 		}
 	});
 
@@ -1070,13 +1094,8 @@ $(function(){
 	var inlineSearchInput = $("#caInlineSearchBox").get(0);
 	if (inlineSearchInput && typeof Awesomplete === "function") {
 		inlineSearchAwesomplete = new Awesomplete(inlineSearchInput, {
-			item: function(text, input) {
-				var li = Awesomplete.ITEM(text, input);
-				try {
-					li.classList.add("caButton");
-					li.classList.add("caInlineSuggestion");
-				} catch (e) { /* no-op */ }
-				return li;
+			item: function(text, input, index) {
+				return caSuggestionItem.call(this, text, input, index, "caInlineSuggestion");
 			},
 			minChars: 2,
 			maxItems: 100

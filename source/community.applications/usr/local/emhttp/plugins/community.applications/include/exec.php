@@ -3021,7 +3021,7 @@ function createXML() {
 			$portChanges = adjustTemplatePorts($template, $portsInUse);
 			$lines = [];
 			foreach ($portChanges as $c) {
-				$label = $c['label'] ?? "";
+				$label = htmlspecialchars($c['label'] ?? "", ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 				if ( $label !== "" )
 					$lines[] = sprintf(tr('<strong>%1$s</strong> port <strong>%2$s</strong> to <strong>%3$s</strong>'), $label, $c['from'], $c['to']);
 				else
@@ -3059,7 +3059,7 @@ function createXML() {
 				$lines = [];
 				foreach ( findTemplatePortConflicts($storedTemplate, $portsInUse) as $c ) {
 					if ( $c['label'] !== "" )
-						$lines[] = sprintf(tr('<strong>%1$s</strong> port <strong>%2$s</strong>'), $c['label'], $c['port']);
+						$lines[] = sprintf(tr('<strong>%1$s</strong> port <strong>%2$s</strong>'), htmlspecialchars($c['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), $c['port']);
 					else
 						$lines[] = sprintf(tr('port <strong>%1$s</strong>'), $c['port']);
 				}
