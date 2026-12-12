@@ -2792,23 +2792,26 @@ function deleteMulti() {
  * Bulk-update checked plugins, Docker containers, and language packs (Docker first when mixed; may chain plugin pass via cookies).
  */
 function updateMulti() {
+	/* The Docker completion callback reads this batch later. Keep another update
+	   from replacing its plugin list before that callback runs. */
+	if (caMultiPluginUpdate.pending) return;
 	var docker = new Array();
+	var pluginArray = new Array();
 	var languageArray = new Array();
+	var plugin = "";
+	var pluginCount = 0;
 	var dockerCount = 0;
 	var languageCount = 0;
 	var selected = getSelectedApps();
-	caMultiPluginUpdate.pluginArray = new Array();
-	caMultiPluginUpdate.plugin = "";
-	caMultiPluginUpdate.pluginCount = 0;
 
 	$.each(selected.plugin,function(i,el) {
-		caMultiPluginUpdate.pluginArray.push([el.basename().replace(".plg",""),el]);
-		caMultiPluginUpdate.pluginCount += 1;
+		pluginArray.push([el.basename().replace(".plg",""),el]);
+		pluginCount += 1;
 	});
 
-	if (caMultiPluginUpdate.pluginCount) {
-		caMultiPluginUpdate.pluginArray.forEach( function(value) {
-			caMultiPluginUpdate.plugin += value[1] + "*";
+	if (pluginCount) {
+		pluginArray.forEach( function(value) {
+			plugin += value[1] + "*";
 		});
 	}
 
@@ -2823,13 +2826,13 @@ function updateMulti() {
 	});
 	if ( languageCount ) {
 		languageArray.forEach( function(value) {
-			caMultiPluginUpdate.plugin += value + "*";
+			plugin += value + "*";
 		});
 	}
 
 	swal({
 		title: "<?tr("Update Applications");?>",
-		text: sprintf("<?tr("Are you sure you want to update %s applications?")?>",languageCount+dockerCount+caMultiPluginUpdate.pluginCount),
+		text: sprintf("<?tr("Are you sure you want to update %s applications?")?>",languageCount+dockerCount+pluginCount),
 		type: "info",
 		showCancelButton: true,
 		cancelButtonText: "<?tr("Cancel");?>",
@@ -2841,6 +2844,10 @@ function updateMulti() {
 		html: true
 	}, function( isConfirm ) {
 		if ( isConfirm ) {
+			if (caMultiPluginUpdate.pending) return;
+			caMultiPluginUpdate.plugin = plugin;
+			caMultiPluginUpdate.pluginCount = pluginCount;
+			caMultiPluginUpdate.pending = !!docker.length;
 			myCloseAlert();
 
 			if ( docker.length ) {
@@ -2857,13 +2864,16 @@ function updateMulti() {
 	});
 }
 function multiUpdatePlugins() {
-	if (!caMultiPluginUpdate.plugin.length) {
+	var plugin = caMultiPluginUpdate.plugin;
+	var pluginCount = caMultiPluginUpdate.pluginCount;
+	caMultiPluginUpdate.pending = false;
+	if (!plugin.length) {
 		actionCentre();
 		return;
 	}
 	setTimeout(function() {
 		overrideSweetAlertConfirm();
-		ca_openPlugin('multiplugin update '+caMultiPluginUpdate.plugin,tr('Update '+makePlural("Application",caMultiPluginUpdate.pluginCount)),'','actionCentre');
+		ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
 		enableSearch();
 	},500);
 }
@@ -2990,7 +3000,7 @@ function installMulti() {
 		});
 	});
 }
-var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pluginArray: []};
+var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pending: false};
 var caMultiPluginInstall =  new Object();
 caMultiPluginInstall.plugin = "";
 caMultiPluginInstall.pluginCount = 0;
