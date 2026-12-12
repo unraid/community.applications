@@ -539,6 +539,10 @@ function caPrepareLanguagePack(array &$template, array &$language) {
  * @param  ?string                         $pluginName         Resolved plugin basename.
  * @return array<int,array<string,mixed>> Ordered list of action descriptors.
  */
+function caIsHttpWebUiUrl($url): bool {
+	return is_string($url) && preg_match('~^https?://~i', $url) === 1;
+}
+
 function caBuildActionsContext(array &$template, array $info, array $dockerUpdateStatus, $selected, $name, $pluginName) {
 		$actionsContext = [];
 
@@ -553,9 +557,10 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 		if (!$template['Plugin']) {
 			if (caIsDockerRunning()) {
 				if ($selected) {
-					if (($info[$name]['url'] ?? false) && ($info[$name]['running'] ?? false)) {
-						$actionsContext[] = ["icon"=>"ca_fa-globe","text"=>tr("WebUI"),"action"=>"openNewWindow(".caJsArg((string)$info[$name]['url']).",'_blank');"];
-						if ($info[$name]['TSurl'] ?? false) {
+					if ($info[$name]['running'] ?? false) {
+						if (caIsHttpWebUiUrl($info[$name]['url'] ?? null))
+							$actionsContext[] = ["icon"=>"ca_fa-globe","text"=>tr("WebUI"),"action"=>"openNewWindow(".caJsArg((string)$info[$name]['url']).",'_blank');"];
+						if (caIsHttpWebUiUrl($info[$name]['TSurl'] ?? null)) {
 							$actionsContext[] = ["icon"=>"ca_fa-globe","text"=>tr("TS WebUI"),"action"=>"openNewWindow(".caJsArg((string)$info[$name]['TSurl']).",'_blank');"];
 						}
 					}
@@ -903,9 +908,10 @@ function caProcessDockerTemplate(array $template, array $info, array $dockerUpda
 		$template['Installed'] = $selected;
 		if ($selected) {
 			$ind = searchArray($info, "Name", $name);
-			if ($ind !== false && ($info[$ind]['url'] ?? false) && ($info[$ind]['running'] ?? false)) {
-				$actionsContext[] = ["icon" => "ca_fa-globe", "text" => tr("WebUI"), "action" => "openNewWindow(".caJsArg((string)$info[$ind]['url']).",'_blank');"];
-				if ($info[$ind]['TSurl'] ?? false) {
+			if ($ind !== false && ($info[$ind]['running'] ?? false)) {
+				if (caIsHttpWebUiUrl($info[$ind]['url'] ?? null))
+					$actionsContext[] = ["icon" => "ca_fa-globe", "text" => tr("WebUI"), "action" => "openNewWindow(".caJsArg((string)$info[$ind]['url']).",'_blank');"];
+				if (caIsHttpWebUiUrl($info[$ind]['TSurl'] ?? null)) {
 					$actionsContext[] = ["icon" => "ca_fa-globe", "text" => tr("TS WebUI"), "action" => "openNewWindow(".caJsArg((string)$info[$ind]['TSurl']).",'_blank');"];
 				}
 			}
