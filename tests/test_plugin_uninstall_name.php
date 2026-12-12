@@ -1,0 +1,38 @@
+<?php
+/* Plugin uninstall actions must keep feed names inside one JavaScript argument. */
+require_once __DIR__ . "/lib.php";
+
+define("CA_PATHS", [
+	"pluginTempDownload" => "/tmp/ca-uninstall-name-missing",
+	"pluginPending" => "/tmp/ca-uninstall-name-pending/",
+]);
+function checkInstalledPlugin($template) { return true; }
+function ca_plugin($field, $path) { return $field === "version" ? "1.0" : false; }
+
+require_once dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin_helpers.php";
+
+$name = "Bob's <Tool> & \"More\" );alert(1);//";
+$template = [
+	"Name" => $name,
+	"Plugin" => true,
+	"PluginURL" => "https://example.com/sample.plg",
+	"pluginVersion" => "1.0",
+	"UpdateAvailable" => false,
+	"Language" => false,
+	"NoInstall" => false,
+	"pluginPending" => false,
+];
+$GLOBALS["caSettings"] = ["NoInstalls" => false];
+
+$sidebar = caBuildActionsContext($template, [], [], false, null, "sample.plg");
+[$cardTemplate, $card] = caProcessPluginTemplate($template);
+$expectedName = json_encode($name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+$expectedAction = "uninstallApp('/var/log/plugins/sample.plg',{$expectedName});";
+
+foreach (["sidebar" => $sidebar, "card" => $card] as $source => $actions) {
+	$uninstall = array_values(array_filter($actions, fn($action) => ($action["text"] ?? "") === "Uninstall"));
+	eq("{$source} has one uninstall action", 1, count($uninstall));
+	eq("{$source} quotes and escapes the full display name", $expectedAction, $uninstall[0]["action"] ?? null);
+}
+
+suite_done();

@@ -663,7 +663,8 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 					if (!empty($actionsContext)) {
 						$actionsContext[] = ["divider"=>true];
 					}
-					$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"uninstallApp('/var/log/plugins/$pluginName','".str_replace(" ","&nbsp;",$template['Name'])."');"];
+					$humanNameJs = json_encode($template['Name'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+					$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"uninstallApp('/var/log/plugins/$pluginName',{$humanNameJs});"];
 				}
 			} elseif (!$template['Blacklist']) {
 				if (($template['Compatible'] || $GLOBALS['caSettings']['hideIncompatible'] !== "true") && !($template['UninstallOnly'] ?? false)) {
@@ -1038,7 +1039,8 @@ function caProcessPluginTemplate(array $template): array {
 			if (! empty($actionsContext)) {
 				$actionsContext[] = ["divider" => true];
 			}
-			$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "uninstallApp('/var/log/plugins/$pluginName','".str_replace(" ", "&#32;", $template['Name'])."');"];
+			$humanNameJs = json_encode($template['Name'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+			$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "uninstallApp('/var/log/plugins/$pluginName',{$humanNameJs});"];
 		}
 	} elseif (! $template['Blacklist']) {
 		$buttonTitle = $template['InstallPath'] ? tr("Reinstall") : tr("Install");
