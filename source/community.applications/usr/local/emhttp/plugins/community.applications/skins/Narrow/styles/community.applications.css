@@ -4717,14 +4717,12 @@ input[type="button"] {
 		background: var(--text-color) !important;
 		color: var(--background-color) !important;
 	}
-	/* Hover — flip the × to Unraid 66 orange. !important required to beat
-	   the resting rule above which also paints `color` with !important
-	   (otherwise the inverse-paint --background-color leaks through on
-	   hover). Selector specificity is 0,4,0, one higher than the resting
-	   rule so the orange wins on the hover state. */
+	/* Orange hover background with a black close glyph. Override the
+	   resting inverse colors for both image and video popups. */
 	.mfp-image-holder .mfp-close.caButton:hover,
 	.mfp-iframe-holder .mfp-close.caButton:hover {
-		color: var(--brand-orange) !important;
+		background: var(--brand-orange) !important;
+		color: #000 !important;
 	}
 
 	.mfp-image-holder .mfp-close,
@@ -4746,6 +4744,12 @@ input[type="button"] {
 		white-space: nowrap;
 	}
 
+	/* Navigation stays above the image/action layer (1101), including
+	   wide images that extend beneath the arrows. */
+	.mfp-wrap button.mfp-arrow {
+		z-index: 1102;
+	}
+
 	.mfp-arrow {
 		position: absolute;
 		opacity: 0.65;
@@ -4758,6 +4762,29 @@ input[type="button"] {
 		width: 55px;
 		height: 64px;
 		-webkit-tap-highlight-color: transparent;
+	}
+
+	/* Keep the navigation controls beside the thumbnail row. */
+	.mfp-wrap .caMfpThumbs button.mfp-arrow {
+		position: relative;
+		inset: auto;
+		flex: 0 0 55px;
+		align-self: center;
+		margin: 0;
+		transform: none;
+	}
+
+	.mfp-wrap .caMfpThumbs button.mfp-arrow:disabled {
+		opacity: .25;
+		cursor: default;
+	}
+
+	.mfp-wrap .caMfpThumbs button.mfp-arrow:disabled:after {
+		color: var(--text-color);
+	}
+
+	.Theme--sidebar .mfp-wrap .caMfpThumbs {
+		left: 65px;
 	}
 
 	/* No position shift on :active — the original `margin-top: -54px` rule
@@ -4855,10 +4882,23 @@ input[type="button"] {
 		padding-bottom: 40px;
 	}
 
+	/* Keep the entire 16:9 player above the thumbnail row, including
+	   its playback controls. The reserve includes the strip's bottom
+	   offset, 100px maximum height, and 12px of separation. */
+	.mfp-wrap.caHasThumbStrip {
+		--caMfpVideoBottom: calc(5rem + 112px);
+	}
+
+	.mfp-wrap .mfp-container.mfp-iframe-holder,
+	.mfp-wrap.caHasThumbStrip .mfp-container.mfp-iframe-holder {
+		padding-top: 40px;
+		padding-bottom: var(--caMfpVideoBottom, 40px) !important;
+	}
+
 	.mfp-iframe-holder .mfp-content {
 		line-height: 0;
 		width: 100%;
-		max-width: 900px;
+		max-width: min(900px, max(0px, calc((100vh - 48px - var(--caMfpVideoBottom, 40px)) * 16 / 9)));
 	}
 
 	.mfp-iframe-holder .mfp-close {
@@ -4947,8 +4987,65 @@ input[type="button"] {
 		max-width: 100%;
 	}
 
-	.mfp-gallery .mfp-image-holder .mfp-figure {
-		cursor: pointer;
+	.mfp-image-holder .mfp-figure,
+	.mfp-image-holder img.mfp-img {
+		cursor: default;
+	}
+
+	.mfp-figure figure {
+		position: relative;
+	}
+
+	/* Keep image actions above the thumbnail strip's hit area. */
+	.mfp-container .mfp-content:has(.caMfpFullSize) {
+		z-index: 1101;
+	}
+
+	/* Full size sits immediately left of the fixed close button. */
+	.mfp-wrap .caMfpFullSize {
+		position: fixed;
+		top: 1.5rem;
+		right: calc(1.5rem + 56px);
+		display: flex;
+		box-sizing: border-box;
+		z-index: 1;
+		pointer-events: auto;
+		margin: 0;
+		background: color-mix(in srgb, var(--text-color) 8%, var(--mild-background-color));
+	}
+
+	/* Equal 44px icon buttons with a 12px gap, including mobile views. */
+	.mfp-image-holder .mfp-close.caButton,
+	.mfp-iframe-holder .mfp-close.caButton,
+	.mfp-wrap .caMfpFullSize.caButton {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 44px !important;
+		height: 44px;
+		padding: 0;
+		margin: 0;
+		box-sizing: border-box;
+		font-size: 22px;
+		line-height: 1;
+		border-radius: .5rem;
+	}
+
+	.mfp-close.caButton .fa,
+	.caMfpFullSize.caButton .fa {
+		font-size: inherit;
+		line-height: 1;
+		pointer-events: none;
+	}
+
+	.mfp-wrap .caMfpFullSize:hover {
+		background: var(--brand-orange);
+		color: #000;
+	}
+
+	.mfp-wrap .caMfpFullSize:focus-visible {
+		outline: 2px solid var(--brand-orange);
+		outline-offset: 2px;
 	}
 
 	/* Mobile styles */

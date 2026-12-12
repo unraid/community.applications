@@ -863,8 +863,8 @@ function displayPopup($template) {
 			<?= $ModeratorCommentBlock ?>
 			<div class='popupDescription popup_readmore'><?= $display_ovr ?></div>
 			<?= $CACommentBlock ?>
-			<?= $RequiresMessage ?>
 			<?= $mediaBlock ?>
+			<?= $RequiresMessage ?>
 			<?= $readmeSection ?>
 			<?= $RecommendedBlock ?>
 			<?= $chartBlock ?>

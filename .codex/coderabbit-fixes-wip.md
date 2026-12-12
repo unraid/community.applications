@@ -3,42 +3,41 @@
 ## Context
 
 - Repo: unraid/community.applications
-- Branch: feat/footer-status-logs-icon-contrast
-- PR: #101
-- PR URL: https://github.com/unraid/community.applications/pull/101
-- Generated at: 2026-06-09
+- Branch: feat/gallery-navigation-controls
+- PR: #197
+- PR URL: https://github.com/unraid/community.applications/pull/197
+- Scope: CodeRabbit fixes for PR #197. User requested push and asked to skip another AI challenge.
 
 ## Inputs Pulled
 
-- [x] Unresolved CodeRabbit review threads pulled (4)
-- [x] Top-level CodeRabbit review notes pulled (2 outside-diff actionable)
-- [x] Top-level nitpicks extracted into queue (none)
+- [x] Unresolved CodeRabbit review threads pulled: 2
+- [x] Top-level CodeRabbit review notes pulled
+- [x] Top-level nitpicks extracted into queue: none beyond the two inline findings
 
 ## Fix Queue
 
-| Item ID | Type | File | Line | Summary | Status | Link |
-| --- | --- | --- | --- | --- | --- | --- |
-| CR-001 | thread | Apps.page | 3397 | restoreState always switches to Apps chrome; persist + restore Docker Hub mode | DONE | https://github.com/unraid/community.applications/pull/101#discussion_r3378472879 |
-| CR-002 | thread | Apps.page | 5551 | `dockerConvert()` callback uses `result.xml` unconditionally; gate redirect on success | DONE | https://github.com/unraid/community.applications/pull/101#discussion_r3378472886 |
-| CR-003 | thread | include/helpers.php | 2290 | New curl helpers ignore proxy.cfg; extract `caApplyProxyCfg()` and apply | DONE | https://github.com/unraid/community.applications/pull/101#discussion_r3378472903 |
-| CR-004 | thread | include/helpers.php | 2397 | `:latest` fallback only tries one tag — make arch-aware via Hub `images` metadata | DONE | https://github.com/unraid/community.applications/pull/101#discussion_r3378472909 |
-| CR-OD1 | review/outside-diff | Apps.page | 1852-1860 | Reset `data.allLoaded` on every Docker→Apps exit path (extract `caLeaveDockerMode()`) | DONE | https://github.com/unraid/community.applications/pull/101 |
-| CR-OD2 | review/outside-diff | include/exec.php | 3459-3498 | Single-page Docker Hub flow publishing upstream totals — clamp + expose separately | DONE | https://github.com/unraid/community.applications/pull/101 |
+| Item ID | Type | File | Line | Summary | Status | Link | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CR-001 | thread | Apps.page | 645 | Continuous momentum can rearm navigation using the wrong clock | DONE | https://github.com/unraid/community.applications/pull/197#discussion_r4895776621 | Navigation regression passes |
+| CR-002 | thread | community.applications.css | 4988 | Video overlaps thumbnail controls on short viewports | DONE | https://github.com/unraid/community.applications/pull/197#discussion_r4895776626 | Chromium layout and click checks pass |
 
 ## Execution Log
 
-- CR-001 — saveState persists `dockerMode: !!data.docker`; restoreState branches on it. Docker-mode path sets `data.docker = "searching docker"`, hides sort icons, shows `.templateSearch`, hides `.dockerSearch`. Apps-mode path unchanged.
-- CR-002 — dockerConvert post() callback reads `result.xml` defensively; drops the redirect + surfaces `addBannerWarning(tr("Unable to convert..."))` when empty / malformed instead of navigating to `default:undefined`.
-- CR-003 — added `caApplyProxyCfg(&$opts)` helper that reads `proxy.cfg` with the same precedence as `download_url()` (env-var override). All three new Docker Hub functions (`caGetDockerHubToken`, `caRegistryGet`, `caGetMostRecentDockerHubTag`) call it before `curl_setopt_array`.
-- CR-004 — `caGetMostRecentDockerHubTag` accepts optional `$arch` param; when set, iterates the Hub tags list (page_size=25) and only returns tags whose `images[]` entry has `os=linux` + matching `architecture`. `caFetchDockerImageConfig` passes `$arch` to the fallback.
-- CR-OD1 — added `caLeaveDockerMode()` helper that resets `data.docker = ""` + `data.allLoaded = false`. Replaced 8 transition sites: getContent (canonical), doSearch, clear-search block, previousApps, actionCentre, home-soft-reset, pins, caShowInApps. Init-time L290 left alone (initial state).
-- CR-OD2 — `num_pages` clamped to 1; `num_results` reflects page's `count($dockerResults)`. Upstream totals moved to `upstream_num_pages` / `upstream_num_results`.
+### CR-001
+- Reproduced with new test: 20px, ten 2px events, seven 3px events, 16ms apart; failed 8 !== 7.
+- Removed the redundant meaningful-event clock; only actual event silence or a fresh impulse rearms navigation.
+- Validation: `node tests/test_gallery_navigation.cjs` passes, including genuine-silence and low-magnitude gesture cases.
 
-Validation: `php -l` clean on exec.php + Apps.page + helpers.php.
+
+### CR-002
+- Reproduced in headless Chromium with actual popup CSS: at 1280x400 the video extended to y=550 and covered the thumbnail hit target.
+- Reserve the full thumbnail row below the player and constrain its 16:9 width by available viewport height; responsive layouts use the compact row reserve.
+- Validation: `/tmp/ca-gallery-layout-check.cjs` passed actual thumbnail and iframe-play-button clicks across 1280x400, 1280x800, 900x600, 390x844, and 667x375, each at 10px and 16px root font sizes. All video bottoms stay above the strip.
+- Both fixes applied to the running test server with backups and verified checksums.
 
 ## Final Checks
 
 - [x] Queue reviewed: no TODO left
-- [x] Remaining BLOCKED items documented with reason (none)
-- [ ] Re-pulled CodeRabbit threads and reviews (pending push)
-- [ ] No unhandled top-level nitpick remains (pending push; none in initial pull)
+- [x] Re-pulled review inputs: same two findings; local fixes validated, remote threads left open until publication
+- [x] No unhandled top-level nitpicks
+- Resolve GitHub threads after the fix commit is published and verified.

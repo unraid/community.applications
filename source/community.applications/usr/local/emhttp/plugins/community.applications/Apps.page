@@ -402,7 +402,7 @@ var caVimeoParams = "";
    the user returns to it. We avoid that by:
      1. Embedding `enablejsapi=1` (+ origin) in every YouTube iframe URL so
         we can talk to the player via the IFrame API.
-     2. On each fresh iframe build (callbacks.change), lazy-loading the
+     2. After each fresh iframe is mounted, lazy-loading the
         YouTube IFrame API and wiring a `YT.Player` to the iframe element.
      3. On `beforeChange` / `beforeClose`, reading `getCurrentTime()` from
         the player that's still in the DOM and stashing it keyed by the
@@ -434,6 +434,7 @@ function caAttachYTPlayer(iframeEl, origUrl) {
 	if (!iframeEl) return;
 	if (!iframeEl.id) iframeEl.id = "caYT_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
 	var setup = function() {
+		if (!document.documentElement.contains(iframeEl) || iframeEl.src.indexOf("about:blank") !== -1) return;
 		try {
 			var player = new YT.Player(iframeEl.id, {});
 			window.caYTPlayers[iframeEl.id] = { player: player, url: origUrl };
@@ -444,14 +445,16 @@ function caAttachYTPlayer(iframeEl, origUrl) {
 }
 
 function caCaptureActiveYTTime() {
-	/* MFP only renders one iframe at a time inside .mfp-iframe-scaler. */
-	var iframe = document.querySelector(".mfp-iframe-scaler iframe");
+	/* BeforeChange runs after MFP detaches the old slide. Read the
+	   retained content rather than searching the live document. */
+	var m = $.magnificPopup.instance;
+	var iframe = m && m.content && m.content.find ? m.content.find('iframe')[0] : null;
 	if (!iframe || !iframe.id) return;
 	var rec = window.caYTPlayers[iframe.id];
 	if (!rec || !rec.player || typeof rec.player.getCurrentTime !== "function") return;
 	try {
 		var t = rec.player.getCurrentTime();
-		if (typeof t === "number" && t > 0) window.caVideoTimes[rec.url] = t;
+		if (typeof t === "number" && isFinite(t) && t >= 0) window.caVideoTimes[rec.url] = t;
 	} catch (e) { /* player not fully ready — leave saved time as-is */ }
 }
 
@@ -573,7 +576,11 @@ function caMfpRenderThumbsStrip() {
 		});
 		$strip.append($thumb);
 	});
+	/* Keep navigation in the same row as the thumbnails. */
+	if (m.arrowPrev) $strip.prepend(m.arrowPrev);
+	if (m.arrowNext) $strip.append(m.arrowNext);
 	m.wrap.append($strip);
+	m.updateGalleryButtons();
 }
 
 function caMfpUpdateActiveThumb() {
@@ -589,6 +596,180 @@ function caMfpUpdateActiveThumb() {
    (YouTube resume) plus the thumbnail-strip render/update so gallery
    initializers can keep their own beforeOpen/afterClose etc. without
    duplicating the plumbing. */
+/* Scroll the open gallery one item at a time. Keep wheel bursts/trackpad
+   momentum at a readable pace, and leave video controls alone. */
+function caMfpBindGalleryScroll() {
+	var m = $.magnificPopup.instance;
+	if (m.caGalleryScrollCleanup) m.caGalleryScrollCleanup();
+	if (!m.wrap || !m.items || m.items.length < 2) return;
+	var wrap = m.wrap[0];
+	var wheelTotal = 0, wheelGestureConsumed = false;
+	var wheelPeak = 0, lastWheelMagnitude = 0, wheelTailSamples = 0, lastWheelEvent = 0;
+	var touchStart = null, suppressClickUntil = 0;
+	function advance(direction) {
+		if (direction > 0) m.next();
+		else m.prev();
+	}
+	function onWheel(ev) {
+		if (ev.ctrlKey || ev.target.closest('iframe, input, textarea, select')) return;
+		var delta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+		if (!delta) return;
+		ev.preventDefault();
+		var now = Date.now();
+		var eventGap = now - lastWheelEvent;
+		lastWheelEvent = now;
+		/* Genuine silence starts a new gesture even when its first
+		   events are too small to distinguish from residual momentum. */
+		if (eventGap > 120) {
+			wheelTotal = 0;
+			wheelGestureConsumed = false;
+			wheelPeak = 0;
+			wheelTailSamples = 0;
+		}
+		delta *= ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? wrap.clientHeight : 1;
+		var magnitude = Math.abs(delta);
+		/* Tiny residual momentum must not keep extending the gesture. */
+		if (wheelGestureConsumed && magnitude < 3) {
+			wheelTailSamples++;
+			lastWheelMagnitude = magnitude;
+			return;
+		}
+		/* Browsers expose no trackpad finger-up event. Recognize a new
+		   gesture after silence OR a fresh impulse following a decayed
+		   momentum tail; never depend on pointer movement. Requiring two
+		   small tail samples avoids rearming on a single noisy event. */
+		var freshImpulse = wheelGestureConsumed && wheelTailSamples >= 2 &&
+			magnitude >= 4 && magnitude >= lastWheelMagnitude * 1.5;
+		if (freshImpulse) {
+			wheelTotal = 0;
+			wheelGestureConsumed = false;
+			wheelPeak = 0;
+			wheelTailSamples = 0;
+		}
+		wheelPeak = Math.max(wheelPeak, magnitude);
+		wheelTailSamples = magnitude <= wheelPeak * .25 ? wheelTailSamples + 1 : 0;
+		lastWheelMagnitude = magnitude;
+		if (wheelGestureConsumed) return;
+		if (wheelTotal * delta < 0) wheelTotal = 0;
+		wheelTotal += delta;
+		if (Math.abs(wheelTotal) < 20) return;
+		wheelGestureConsumed = true;
+		advance(wheelTotal);
+		wheelTotal = 0;
+	}
+	function onTouchStart(ev) {
+		touchStart = ev.touches.length === 1 && ev.target.closest('.mfp-img')
+			? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+	}
+	function onTouchMove(ev) {
+		if (ev.touches.length !== 1) { touchStart = null; return; }
+		if (!touchStart) return;
+		var dx = ev.touches[0].clientX - touchStart.x;
+		var dy = ev.touches[0].clientY - touchStart.y;
+		if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) ev.preventDefault();
+	}
+	function onTouchEnd(ev) {
+		if (!touchStart || !ev.changedTouches.length) return;
+		var dx = ev.changedTouches[0].clientX - touchStart.x;
+		var dy = ev.changedTouches[0].clientY - touchStart.y;
+		touchStart = null;
+		if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return;
+		ev.preventDefault();
+		suppressClickUntil = Date.now() + 700;
+		advance(-dx);
+	}
+	function onTouchCancel() { touchStart = null; }
+	function onClick(ev) {
+		if (Date.now() >= suppressClickUntil) return;
+		ev.preventDefault();
+		ev.stopImmediatePropagation();
+	}
+	wrap.addEventListener('wheel', onWheel, { passive: false });
+	wrap.addEventListener('touchstart', onTouchStart, { passive: true });
+	wrap.addEventListener('touchmove', onTouchMove, { passive: false });
+	wrap.addEventListener('touchend', onTouchEnd, { passive: false });
+	wrap.addEventListener('touchcancel', onTouchCancel);
+	wrap.addEventListener('click', onClick, true);
+	m.caGalleryScrollCleanup = function() {
+		wrap.removeEventListener('wheel', onWheel);
+		wrap.removeEventListener('touchstart', onTouchStart);
+		wrap.removeEventListener('touchmove', onTouchMove);
+		wrap.removeEventListener('touchend', onTouchEnd);
+		wrap.removeEventListener('touchcancel', onTouchCancel);
+		wrap.removeEventListener('click', onClick, true);
+		m.caGalleryScrollCleanup = null;
+	};
+}
+
+/* Pause the embedded player without unloading it or losing its position. */
+function caMfpPauseVideo() {
+	var m = $.magnificPopup.instance;
+	if (!m || !m.currItem || m.currItem.type !== 'iframe' || !m.content) return;
+	var iframe = m.content.find('iframe')[0];
+	if (!iframe) return;
+	var rec = window.caYTPlayers[iframe.id];
+	if (rec && rec.player && typeof rec.player.pauseVideo === 'function') {
+		try {
+			rec.player.pauseVideo();
+			var seconds = rec.player.getCurrentTime();
+			if (typeof seconds === 'number' && isFinite(seconds) && seconds >= 0) {
+				window.caVideoTimes[rec.url] = seconds;
+				return Math.floor(seconds);
+			}
+			return;
+		} catch (e) { /* Fall back to the iframe command if the API is not ready. */ }
+	}
+	try {
+		var src = new URL(iframe.src, document.baseURI);
+		var command;
+		if (/^(www\.)?youtube(-nocookie)?\.com$/.test(src.hostname)) {
+			command = { event: 'command', func: 'pauseVideo', args: [] };
+		} else if (src.hostname === 'player.vimeo.com') {
+			command = { method: 'pause' };
+		}
+		if (command && iframe.contentWindow) {
+			iframe.contentWindow.postMessage(JSON.stringify(command), src.origin);
+		}
+	} catch (e) { /* A removed/not-yet-loaded iframe must not block the new tab. */ }
+}
+
+/* Use the original media URL, not the transformed video embed URL. */
+function caMfpUpdateFullSizeLink() {
+	var m = $.magnificPopup.instance;
+	if (!m || !m.content) return;
+	m.content.find('.caMfpFullSize').remove();
+	if (!m.currItem || (m.currItem.type !== 'image' && m.currItem.type !== 'iframe')) return;
+	var url;
+	try { url = new URL(m.currItem.src, document.baseURI); }
+	catch (e) { return; }
+	if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+	var $link = $('<div class="caMfpFullSize caButton mfp-prevent-close" role="button" tabindex="0"></div>')
+		.attr('aria-label', tr('Full size'))
+		.attr('title', tr('Full size'))
+		.append($('<i class="fa fa-expand" aria-hidden="true"></i>'))
+		.on('click', function(ev) {
+			ev.preventDefault();
+			ev.stopImmediatePropagation();
+			var seconds = caMfpPauseVideo();
+			var target = new URL(url.href);
+			if (m.currItem.type === 'iframe' && typeof seconds === 'number' &&
+				/^(www\.|m\.)?(youtube\.com|youtu\.be)$/.test(target.hostname)) {
+				/* URLSearchParams preserves the video ID and other parameters,
+				   and replaces an existing timestamp rather than duplicating it. */
+				target.searchParams.set('t', seconds);
+				if (/^#t=/.test(target.hash)) target.hash = '';
+			}
+			window.open(target.href, '_blank', 'noopener,noreferrer');
+		})
+		.on('keydown', function(ev) {
+			if (ev.key !== 'Enter' && ev.key !== ' ') return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			if (!ev.repeat) $(this).trigger('click');
+		});
+	m.content.append($link);
+}
+
 function caWithVideoResumeCallbacks(userCbs) {
 	userCbs = userCbs || {};
 	var wrap = function(extra) {
@@ -598,31 +779,40 @@ function caWithVideoResumeCallbacks(userCbs) {
 			if (typeof orig === "function") orig.apply(this, arguments);
 		};
 	};
-	var onOpen = function() { caMfpRenderThumbsStrip(); };
+	var onOpen = function() { caMfpRenderThumbsStrip(); caMfpBindGalleryScroll(); attachCurrentPlayer.call(this); };
 	onOpen._name = "open";
 	var onBeforeChange = function() { caCaptureActiveYTTime(); };
 	onBeforeChange._name = "beforeChange";
-	var onBeforeClose  = function() { caCaptureActiveYTTime(); };
+	var onBeforeClose  = function() {
+		caCaptureActiveYTTime();
+		if (this.caGalleryScrollCleanup) this.caGalleryScrollCleanup();
+	};
 	onBeforeClose._name = "beforeClose";
-	var onChange = function() {
+	var attachCurrentPlayer = function() {
 		if (this.currItem && this.currItem.type === "iframe") {
 			var origUrl = this.currItem.src || "";
 			if (/youtube\.com|youtu\.be/.test(origUrl)) {
-				/* this.content is the MFP-managed jQuery wrapper around the
-				   freshly built `.mfp-iframe-scaler` div; at `change` time it
-				   may still be detached from the wrap container, so query
-				   inward off `this.content` rather than the global DOM. */
+				/* Open/AfterChange run after the iframe is mounted, so the
+				   YouTube API can resolve its ID in the document. */
 				var iframe = this.content && this.content.find ? this.content.find("iframe")[0] : null;
 				if (iframe) caAttachYTPlayer(iframe, origUrl);
 			}
 		}
+	};
+	var onAfterChange = function() {
+		if (this.isOpen) attachCurrentPlayer.call(this);
+	};
+	onAfterChange._name = "afterChange";
+	var onChange = function() {
 		caMfpUpdateActiveThumb();
+		caMfpUpdateFullSizeLink();
 	};
 	onChange._name = "change";
 	return $.extend({}, userCbs, {
 		open:         wrap(onOpen),
 		beforeChange: wrap(onBeforeChange),
 		change:       wrap(onChange),
+		afterChange:  wrap(onAfterChange),
 		beforeClose:  wrap(onBeforeClose)
 	});
 }
@@ -4630,14 +4820,12 @@ function showSidebarApp(apppath,appname) {
 			   never enabled the module — `r.enabled` was undefined). */
 			$('.caMediaGallery').magnificPopup({
 				delegate: '.screenshot',
-				closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'>&times;</span>",
-				/* Gallery mode: don't close on content click — gallery's own
-				   navigateByImgClick handles image clicks (advances to next).
-				   Otherwise the click both advances AND closes. */
+				closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
+				/* Clicking the full-size image neither advances nor closes it. */
 				closeOnContentClick: false,
 				removalDelay: 100,
 				mainClass: 'mfp-fade',
-				gallery: { enabled: true, navigateByImgClick: true, preload: [0,1] },
+				gallery: { enabled: true, navigateByImgClick: false, preload: [0,1] },
 				zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
 				iframe: { patterns: caMfpIframePatterns },
 				callbacks: caWithVideoResumeCallbacks({
@@ -4648,15 +4836,9 @@ function showSidebarApp(apppath,appname) {
 						   reopen would silently fall through to the first app
 						   in displayed.json. */
 						closeSidebar(true);
-						/* MFP binds keydown(left/right) to gallery.next/prev
-						   regardless of item count. With the default loop:true,
-						   a single-item gallery wraps back to itself on each
-						   key, which re-runs updateItemHTML() and rebuilds the
-						   iframe from scratch — reloading the video and losing
-						   playback position. Disabling loop makes next()/prev()
-						   early-return at both boundaries (0 and length-1), so
-						   the keys are no-ops when items.length === 1. */
-						this.st.gallery.loop = (this.items && this.items.length > 1);
+						/* Stop arrows, keys, scrolling and swipes at both ends.
+						   This also avoids reloading single-item video galleries. */
+						this.st.gallery.loop = false;
 					},
 					afterClose: function() {
 						showSidebarApp(data.sidebarapppath,data.sidebarappname);
@@ -4673,7 +4855,7 @@ function showSidebarApp(apppath,appname) {
 			   app's thumb strip would still be hanging off it. */
 			$('.screenshot').not($('.caMediaGallery').find('.screenshot')).magnificPopup({
 				type:'image',
-				closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'>&times;</span>",
+				closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
 				closeOnContentClick: true,
 				removalDelay: 100,
 				mainClass: 'mfp-fade',
@@ -5084,11 +5266,11 @@ function showRepoPopup(repository) {
 		   from their own `mfp-image`/`mfp-iframe` class. */
 		$('.caMediaGallery').magnificPopup({
 			delegate: '.screenshot',
-			closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'>&times;</span>",
-			closeOnContentClick: false,    /* gallery's navigateByImgClick handles image clicks */
+			closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
+			closeOnContentClick: false,    /* Image clicks leave the gallery open. */
 			removalDelay: 100,
 			mainClass: 'mfp-fade',
-			gallery: { enabled: true, navigateByImgClick: true, preload: [0,1] },
+			gallery: { enabled: true, navigateByImgClick: false, preload: [0,1] },
 			zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
 			iframe: { patterns: caMfpIframePatterns },
 			callbacks: caWithVideoResumeCallbacks({
@@ -5100,10 +5282,8 @@ function showRepoPopup(repository) {
 					   only thing holding identity together (the in-memory copy
 					   used by saveState() would already be gone). */
 					closeSidebar(true);
-					/* See app-popup gallery: disable loop for 1-item galleries
-					   so arrow keys can't re-trigger updateItemHTML() and
-					   rebuild the iframe (reloading the video). */
-					this.st.gallery.loop = (this.items && this.items.length > 1);
+					/* Match app galleries: navigation stops at both ends. */
+					this.st.gallery.loop = false;
 				},
 				afterClose: function() {
 					$('body').removeClass("mfp-zoom-out-cur");
@@ -5119,7 +5299,7 @@ function showRepoPopup(repository) {
 		   leftover on the detached m.wrap. */
 		$('.screenshot').not($('.caMediaGallery').find('.screenshot')).magnificPopup({
 			type:'image',
-			closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'>&times;</span>",
+			closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
 			closeOnContentClick: true,
 			removalDelay: 100,
 			mainClass: 'mfp-fade',
