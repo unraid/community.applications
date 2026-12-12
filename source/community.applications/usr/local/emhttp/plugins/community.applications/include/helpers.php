@@ -673,12 +673,6 @@ function download_url($url, $path = "", $timeout = 0, $userAgent = "") {
 			curl_setopt_array($ch,$curl_options);
 			$out = curl_exec($ch);
 		}
-		/* FOLLOWLOCATION only checked the first URL. Refuse a hop onto a
-		   private, loopback, or non-http address before the body is stored. */
-		if ( $out !== false && !caDownloadLandedOnPublicUrl($ch) ) {
-			debug("DOWNLOAD refused non-public result for $url");
-			$out = false;
-		}
 		if ( $path ) {
 			ca_file_put_contents($path,$out);
 		}
@@ -1017,99 +1011,6 @@ function searchArray($array,$key,$value,$startingIndex=0,$caseInsensitive=false)
 	}
 	return false;
 }
-
-/**
- * Find a container row by Name. A missing name is null, never index 0.
- * searchArray() returns false on a miss, and PHP treats false as 0.
- *
- * @param  array<int|string,array<string,mixed>> $containers
- * @param  string                                 $name
- * @return array<string,mixed>|null
- */
-function caContainerByName(array $containers, string $name): ?array {
-	$index = searchArray($containers, "Name", $name);
-	if ( $index === false || !isset($containers[$index]) || !is_array($containers[$index]) ) {
-		return null;
-	}
-	return $containers[$index];
-}
-
-/**
- * HTML-escape a feed value for text or an attribute.
- */
-function caHtml(string $value): string {
-	return htmlspecialchars($value, ENT_QUOTES);
-}
-
-/**
- * JSON literal safe to place in an HTML onclick or a single-quoted attribute.
- * The browser decodes entities before JavaScript runs, so htmlspecialchars
- * alone does not keep a quote inside a feed name from ending the JS string.
- */
-function caJsArg(string $value): string {
-	$encoded = json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
-	return $encoded === false ? '""' : $encoded;
-}
-
-/**
- * True when curl followed redirects and the address it landed on is public http(s).
- *
- * @param  \CurlHandle|resource $curlHandle
- */
-function caDownloadLandedOnPublicUrl($curlHandle): bool {
-	$effective = curl_getinfo($curlHandle, CURLINFO_EFFECTIVE_URL);
-	return is_string($effective) && caIsPublicHttpUrl($effective);
-}
-
-/**
- * True when $url, or the same URL with the CA download proxy prefix removed,
- * is a PluginURL in the current application feed.
- */
-function caPluginInstallUrlInFeed(string $url): bool {
-	$candidates = [$url];
-	$proxy = (string)(CA_PATHS['pluginProxy'] ?? "");
-	if ( $proxy !== "" && str_starts_with($url, $proxy) ) {
-		$candidates[] = substr($url, strlen($proxy));
-	}
-	$apps = readJsonFile(CA_PATHS['community-templates-info']);
-	if ( !is_array($apps) ) return false;
-	foreach ( $candidates as $candidate ) {
-		$candidate = str_replace(["&deprecated", "&incompatible"], "", $candidate);
-		if ( $candidate !== "" && searchArray($apps, "PluginURL", $candidate) !== false ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/**
- * Accept only the default locale or one language-directory name inside $root.
- * en_US is stored as an empty locale. ".." and nested paths are rejected.
- */
-function caLanguageSelectionAllowed(string $language, string $root): bool {
-	if ( $language === "" ) return is_dir($root);
-	if ( !preg_match('/^[A-Za-z0-9_-]+$/', $language) ) return false;
-	$realRoot = realpath($root);
-	$real = realpath($root."/".$language);
-	if ( $realRoot === false || $real === false || !is_dir($real) ) return false;
-	return $real === $realRoot.DIRECTORY_SEPARATOR.$language;
-}
-
-/**
- * Settings values are written as one quoted INI line. A quote or newline
- * would close that line and create another key.
- */
-function caSettingsValueIsSingleLine(string $value): bool {
-	return preg_match('/[\r\n\0"\\\\]/', $value) !== 1;
-}
-
-/**
- * Drop characters that would break out of a double-quoted INI value.
- */
-function caIniScalar(string $value): string {
-	return str_replace(["\r", "\n", "\0", '"', '\\'], "", $value);
-}
-
 /**
  * Synthesize docker-style trend arrays for plugin templates from `pluginStats`.
  *
@@ -2127,10 +2028,10 @@ function write_ini_file($file,$array) {
 		if(is_array($val)) {
 			$res[] = "[$key]";
 			foreach($val as $skey => $sval)
-				$res[] = $skey.'="'.caIniScalar((string)$sval).'"';
+				$res[] = $skey.'="'.$sval.'"';
 		}
 		else
-			$res[] = $key.'="'.caIniScalar((string)$val).'"';
+			$res[] = $key.'="'.$val.'"';
 	}
 	ca_file_put_contents($file,implode("\r\n", $res),LOCK_EX);
 }

@@ -1873,7 +1873,7 @@ function previous_apps($enableActionCentre=false) {
 	$installed = $context['installed'];
 	$filter = $context['filter'];
 
-	$info = getAllInfo();
+	$info = getAllInfo(true);
 
 	$file = &$GLOBALS['templates'];
 	$extraBlacklist = readJsonFile(CA_PATHS['extraBlacklist']) ?: [];
@@ -1985,17 +1985,13 @@ function uninstall_docker() {
 	$containerName  = stripslashes($doc->getElementsByTagName( "Name" )->item(0)->nodeValue);
 
 	$dockerRunning = $DockerClient->getDockerContainers();
-	$container = caContainerByName(is_array($dockerRunning) ? $dockerRunning : [], (string)$containerName);
-	if ( $container === null ) {
-		postReturn(["error"=>"Container $containerName is not installed"]);
-		return;
-	}
+	$container = searchArray($dockerRunning,"Name",$containerName);
 
-	if ( $container['Running'] )
-		myStopContainer($container['Id']);
+	if ( $dockerRunning[$container]['Running'] )
+		myStopContainer($dockerRunning[$container]['Id']);
 
-	$DockerClient->removeContainer($containerName,$container['Id']);
-	$DockerClient->removeImage($container['ImageId']);
+	$DockerClient->removeContainer($containerName,$dockerRunning[$container]['Id']);
+	$DockerClient->removeImage($dockerRunning[$container]['ImageId']);
 	exec("/usr/bin/docker volume prune");
 	caDropInfoCache();
 	postReturn(['status'=>"Uninstalled"]);
@@ -3090,11 +3086,11 @@ function createXML() {
  */
 function switchLanguage() {
 
-	$language = (string)getPost("language","");
+	$language = getPost("language","");
 	if ( $language == "en_US" )
 		$language = "";
 
-	if ( ! caLanguageSelectionAllowed($language, "/usr/local/emhttp/languages") )  {
+	if ( ! is_dir("/usr/local/emhttp/languages/$language") )  {
 		postReturn(["error"=>"language $language is not installed"]);
 		return;
 	}
@@ -3181,21 +3177,12 @@ function getCategoriesPresent() {
  */
 function toggleFavourite() {
 
-	$repository = html_entity_decode((string)getPost("repository",""),ENT_QUOTES);
-	if ( !caSettingsValueIsSingleLine($repository) ) {
-		postReturn(["error"=>"Invalid repository"]);
-		return;
-	}
-	if ( ($GLOBALS['caSettings']['favourite'] ?? "") == $repository )
+	$repository = html_entity_decode(getPost("repository",""),ENT_QUOTES);
+	if ( $GLOBALS['caSettings']['favourite'] == $repository )
 		$repository = "";
 
-	/* Update only the favourite key. Writing the whole runtime settings
-	   array let a newline in this value add dev or debugging lines. */
-	$cfg = @parse_ini_file(CA_PATHS['pluginSettings']) ?: [];
-	if ( !is_array($cfg) ) $cfg = [];
-	$cfg['favourite'] = str_replace("'", "*", $repository);
 	$GLOBALS['caSettings']['favourite'] = $repository;
-	write_ini_file(CA_PATHS['pluginSettings'],$cfg);
+	write_ini_file(CA_PATHS['pluginSettings'],$GLOBALS['caSettings']);
 	postReturn(['status'=>"ok",'fav'=>$repository]);
 }
 

@@ -128,15 +128,6 @@ function stripTags(str) {
 }
 
 /**
- * Escape a feed value for insertion into an HTML string.
- * @param {string} value
- * @returns {string}
- */
-function caHtmlText(value) {
-	return $("<div>").text(value == null ? "" : String(value)).html();
-}
-
-/**
  * Fire-and-forget invalidate of the server-side getAllInfo() cache file.
  * Used by saveState / restoreState, init paths that don't trigger a feed
  * update, and the ca_browser_back_helper.page child-page detector — all spots where
@@ -1156,7 +1147,14 @@ function post(options,callback) {
 	});
 }
 
+function overrideSweetAlertConfirm() {
+	$("body").addClass("ca_done_override");
+}
+function restoreSweetAlertConfirm() {
+	$("body").removeClass("ca_done_override");
+}
 /**
+ * 
  * Per-tab session-storage helpers used in place of cookies for transient CA
  * state (sidebar app, plugin-install round-trip, language update, etc.) so two
  * CA tabs in the same browser can't overwrite each other's state. Wrapped in

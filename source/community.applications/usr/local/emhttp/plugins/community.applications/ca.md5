@@ -1,4 +1,4 @@
-5cbd89ec3d6381b3543824cb1b484394  ./Apps.page
+20e4a85664554831ca2c219a85623802  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -8,10 +8,10 @@ ded36f72268bd8df6705a691b0e2e845  ./include/_ide_stubs.php
 bfd072eb79339ba28a97b76e33efc355  ./include/diff.php
 363160ade58e4cf004c775421a6950bb  ./include/downloadlog.php
 c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
-ecaa8952b59c8edf1477a80d4b536c99  ./include/exec.php
+4236145f7f0bca2b63eec736bfd35a24  ./include/exec.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 2ee8bea9cdc197bc28e29dd6c576e4eb  ./include/get_content_helpers.php
-ebb35e41c89141cebfb2f1dd70772192  ./include/helpers.php
+62ff34661c6c220923ddd7daf5d86564  ./include/helpers.php
 e43479779c0ec849b4ebc10f4aeb1ee3  ./include/paths.php
 ee4482bfb3c0a7f6411af18fa8db4922  ./include/pinned_apps_helpers.php
 86cf3ce6108431b15ee9a6acc4156272  ./include/plugin_identity.php
@@ -20,7 +20,7 @@ d3a67ac4ee1d34b4d7a8566461d3c2be  ./include/previous_apps_helpers.php
 d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
 0446eff86a952fa232b1d9dc031f0a19  ./javascript/clickHandlers.js
 0919040edc290fd5698eb5709138c9f7  ./javascript/diff.js
-366d40f2d9f5e6e000d0f1c615fc934c  ./javascript/helpers.js
+767ece79a9e14f10dd8e203d170de13a  ./javascript/helpers.js
 bab0b502cb9e22ec8cc6a9888a7e0a7a  ./javascript/libraries.js
 5e8d03c099cd7db88c5c03d94397c7aa  ./javascript/statistics.js
 5d4bd67852f602f59d6e7da06eb97e01  ./phpstan.neon
@@ -29,7 +29,7 @@ bab0b502cb9e22ec8cc6a9888a7e0a7a  ./javascript/libraries.js
 4aed048f0c98c3aadf740c466886b1a0  ./scripts/caLiveStats.php
 18902cbc31b2246441d06e574ea21097  ./scripts/checkForUpdates.php
 963fd861b9938ff32c4c1a801fa49909  ./scripts/checkForUpdates.sh
-e10b0c6a273ba6e1102567a66253e14c  ./scripts/downloadPlugin
+495dafd03c18571178dd4789296e0ec3  ./scripts/downloadPlugin
 aca8479982ba3bb13092dcb4ce26c540  ./scripts/installMulti.php
 8c12dfafe399f76c884e6cd02df7bb32  ./scripts/installMultiPlugin.php
 7949b4410a95ab2ec1420adc5875c05d  ./scripts/installPluginUpdate.sh
@@ -41,9 +41,9 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 d7266041f53ee912a562c4af9ad9dbf7  ./skins/Narrow/skin.html
 a71dc04d8de63a4b72cb15fe667c9e62  ./skins/Narrow/skin.php
-0f2fccb548a9671eea79e02ee0cfa58e  ./skins/Narrow/skin_helpers.php
+77d126fe1c0af0713e51162e980ffb02  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
-e292f6b82e7915249c6648c63e3e9398  ./skins/Narrow/styles/community.applications.css
+2c597e3352a79fed397ce6288e85ed70  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
 709edb97d9f364699d24da4acd943166  ./skins/Narrow/styles/community.applications.overrides.css
 4487e5e81f50787d644a9f16df98a642  ./skins/Narrow/styles/community.applications.responsive.css

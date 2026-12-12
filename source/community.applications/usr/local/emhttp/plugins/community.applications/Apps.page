@@ -333,9 +333,12 @@ var caCardCache = {
 			document.cookie = c + "=; Max-Age=0; path=/; SameSite=Lax";
 		} catch (e) { /* no-op */ }
 	});
-	swal.setDefaults({ customClass: "ca_sweetalert_open" });
-	/* Confirm through the dialog's native button so SweetAlert runs its
-	   callback, validation, loading, and close behavior. */
+
+		swal.setDefaults({ customClass: "ca_sweetalert_open" });
+	
+	/* Use SweetAlert's own Confirm click path, including its callback,
+	   validation, loading, and close behavior. Hidden auto-dismiss buttons
+	   can still be confirmed programmatically. */
 	swal.confirm = function() {
 		var dialog = document.querySelector(".sweet-alert.showSweetAlert");
 		var button = dialog && dialog.querySelector("button.confirm");
@@ -381,7 +384,6 @@ var restoreStateHomeSection = false;
 var resizeTimer;
 var startupSearch = <?= json_encode($startupSearch, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 var startupTemplateURL = <?= json_encode($startupTemplateURL, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
-var ca_done_override = false;
 
 /* MagnificPopup iframe URL patterns for the media gallery. The lib's defaults
    only match `youtube.com/watch?v=...` (so `youtu.be/...` short links never
@@ -1472,29 +1474,27 @@ const originalOpenDone = openDone;
 var donePending = null;
 
 openDone = function(data) {
-	var dialog = document.getElementById("swaltext");
-	if ( data != "_DONE_" || !dialog || donePending === dialog) {
+	if ( data != "_DONE_" || donePending) {
 		return originalOpenDone(data);
 	}
-	donePending = dialog;
+	donePending = true;
 
 	postNoSpin({
 		action: "saveInstallLog",
-		contents: dialog.innerHTML
+		contents: $("#swaltext").html() || ""	
 	});
 
-	var autoClick = ca_done_override;
-	ca_done_override = false;
 	var ret = originalOpenDone(data);
-	if (!autoClick) return ret;
-
-	$("button.confirm").hide();
-	setTimeout(function() {
-		if (document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible")) {
+	if ( $("body").hasClass("ca_done_override") ) {
+		setTimeout(function() {
+			donePending = null;
+			restoreSweetAlertConfirm();
 			swal.confirm();
-		}
-	}, 3000);
-	return ret;
+		}, 3000);
+		return ret;
+	} else {
+		return ret;
+	}
 };
 
 /**
@@ -2474,7 +2474,7 @@ function removeApp(application, humanName) {
 	disableSearch();
 	swal({
 		title: "<?tr("Remove Template?");?>",
-		text: sprintf("<?tr("Are you sure you want to remove %s from the list of previously installed applications?")?>","<span class='ca_italic ca_bold caHighlight'>"+caHtmlText(humanName)+"</span>")+"<br><font size='0'>"+caHtmlText(application)+"</font>",
+		text: sprintf("<?tr("Are you sure you want to remove %s from the list of previously installed applications?")?>","<span class='ca_italic ca_bold caHighlight'>"+humanName+"</span>")+"<br><font size='0'>"+application+"</font>",
 		type: "warning",
 		confirmButtonText: "<?tr("Yes, remove it!");?>",
 		cancelButtonText: "<?tr("Cancel");?>",
@@ -2484,7 +2484,7 @@ function removeApp(application, humanName) {
 		html: true
 	}, function(isConfirm) {
 		if (isConfirm) {
-			$("input.ca_multiselect").filter(function() { return $(this).attr("data-humanName") === humanName; }).prop("checked",false);
+			$('input[type="checkbox"][data-humanName="'+humanName+'"]').prop("checked",false);			// remove the checkbox from the app
 			enableMultiInstall(); // update the count
 			post({action:'remove_application',application:application}, function(result) {
 				enableSearch();
@@ -2531,7 +2531,7 @@ function uninstallApp(application,humanName) {
 		} else {
 			swal({
 				title: "<?tr("Uninstall Application?");?>",
-				text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+caHtmlText(humanName)+"</span>"),
+				text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+humanName+"</span>"),
 				type: "warning",
 				showCancelButton: true,
 				showConfirmButton: true,
@@ -2575,7 +2575,7 @@ function uninstallDocker(application,humanName) {
 	disableSearch();
 	swal({
 		title: "<?tr("Uninstall Application?");?>",
-		text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+caHtmlText(humanName)+"</span>"),
+		text: sprintf("<?tr("Are you sure you want to uninstall %s?")?>","<span class='ca_italic ca_bold caHighlight'>"+humanName+"</span>"),
 		type: "warning",
 		showCancelButton: true,
 		showConfirmButton: true,
@@ -2587,7 +2587,7 @@ function uninstallDocker(application,humanName) {
 		html: true
 	}, function( isConfirm ) {
 		if ( isConfirm ) {
-			myAlert("",sprintf("<?tr("Uninstalling %s")?>",caHtmlText(humanName)));
+			myAlert("",sprintf("<?tr("Uninstalling %s")?>",humanName));
 			post({action:'uninstall_docker',application:application,noSpinner:true},function(result) {
 				enableSearch();
 				var category = $(".selectedMenu").data("category");
@@ -2841,24 +2841,27 @@ function updateMulti() {
 		html: true
 	}, function( isConfirm ) {
 		if ( isConfirm ) {
+			function installPlugins() {
+				if (!plugin.length) {
+					actionCentre();
+					return;
+				}
+				setTimeout(function() {
+					overrideSweetAlertConfirm();
+					ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
+					enableSearch();
+				},500);
+			}	
+
 			myCloseAlert();
 
 			if ( docker.length ) {
-				var postUpdateFunction = "actionCentre";
-				if ( plugin.length ) {
-					postUpdateFunction = "installMultiPluginUpdatesAfterDocker";
-					caSessSet("pluginVar",plugin);
-					caSessSet("pluginCountVar",pluginCount);
-					ca_done_override = true;
-				}
-
-				saveState();
 				setTimeout(function(){
-					ca_openDocker('update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount)),'',postUpdateFunction);
-				},1000);
+					overrideSweetAlertConfirm();
+					ca_openDocker('update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount)),'','installPlugins');
+				},500);
 			} else {
-				ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
-				enableSearch();
+				installPlugins();
 			}
 		} else {
 			enableSearch();
@@ -2866,28 +2869,16 @@ function updateMulti() {
 	});
 }
 
-/**
- * Second phase of {@link updateMulti}: run queued `multiplugin update` after Docker finishes (reads `pluginVar` cookie).
- */
-function installMultiPluginUpdatesAfterDocker() {
-	var plugin = caSessGet("pluginVar");
-	var pluginCount = caSessGet("pluginCountVar");
-	caSessRemove("pluginVar");
-	caSessRemove("pluginCountVar");
-	setTimeout(function(){
-		ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
-		enableSearch();
-	},1000);
-}
 
 /**
- * Bulk-install checked plugins and/or Docker templates in one dialog sequence.
+ * Bulk-install checked plugins and/or Docker templates (cookies coordinate plugin install after Docker when both selected).
  */
 function installMulti() {
 	var docker = new Array();
 
 	var dockerCount = 0;
 	var selected = getSelectedApps();
+	var cookieWarning = "";
 	caMultiPluginInstall.pluginArray = new Array();
 	caMultiPluginInstall.plugin = "";
 	caMultiPluginInstall.pluginCount = 0;
@@ -2918,6 +2909,7 @@ function installMulti() {
 	}
 	var text = sprintf("<?tr("Are you sure you want to install %s docker and %s plugin application(s)?")?>",dockerCount,caMultiPluginInstall.pluginCount);
 	text = text.concat(dockerCount ? "<br><span class='ca_italic'><?tr("Docker applications will be installed utilizing the most recently saved template with no user input on your part");?></span>" : "");
+	text = text.concat(cookieWarning ? "<br><span class='caHighlight>"+cookieWarning+"</span>" : "");
 	swal({
 		title: dockerCount+caMultiPluginInstall.pluginCount > 1 ? tr("Install Applications") : tr("Install Application"),
 		text: text,
@@ -2945,8 +2937,9 @@ function installMulti() {
 			clearMultiInstall();
 
 			if ( docker.length ) {
-				ca_done_override = true;
+				overrideSweetAlertConfirm();
 				setTimeout(function(){
+					overrideSweetAlertConfirm();
 					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','installMultiPlugins');
 				},500);
 			} else {
@@ -2999,7 +2992,10 @@ function installMulti() {
 		});
 	});
 }
-var caMultiPluginInstall = {plugin: "", pluginCount: 0, pluginArray: []};
+var caMultiPluginInstall =  new Object();
+caMultiPluginInstall.plugin = "";
+caMultiPluginInstall.pluginCount = 0;
+caMultiPluginInstall.pluginArray = new Array();
 
 function installMultiPlugins() {
 	if (caMultiPluginInstall.pluginCount === 0) {
@@ -3011,12 +3007,21 @@ function installMultiPlugins() {
 	});
 	setTimeout(function() {
 		post({action:'saveMultiPluginPending',plugin:caMultiPluginInstall.plugin},function(data) {
-			ca_done_override = true;
+			overrideSweetAlertConfirm();
 			ca_openPlugin('multiplugin install '+caMultiPluginInstall.plugin,tr('Install '+makePlural("Application",caMultiPluginInstall.pluginCount)),'','previousApps');
 			enableSearch();
 		},500);
 	});
 }
+/**
+ * Hard reload after multi-Docker install completes (Unraid leaves the page in an indeterminate state).
+ */
+function postMultiDockerInstall() {
+	setTimeout(function() {
+		window.location.reload();
+	},1000);
+}
+
 /* Build the .ca_templatesDisplay wrapper from structured display_data. The
    header may contain inline scripts (showSidebarApp / hideSortIcons / etc.);
    the trailing scripts string holds caRenderPageNavigation, which only
