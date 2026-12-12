@@ -128,6 +128,15 @@ function stripTags(str) {
 }
 
 /**
+ * Escape a feed value for insertion into an HTML string.
+ * @param {string} value
+ * @returns {string}
+ */
+function caHtmlText(value) {
+	return $("<div>").text(value == null ? "" : String(value)).html();
+}
+
+/**
  * Fire-and-forget invalidate of the server-side getAllInfo() cache file.
  * Used by saveState / restoreState, init paths that don't trigger a feed
  * update, and the ca_browser_back_helper.page child-page detector — all spots where

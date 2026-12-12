@@ -16,6 +16,7 @@ function run(category, confirm = true) {
     closeSidebar() {}, disableSearch() {}, enableSearch() {},
     swal(options, callback) { callback(confirm); },
     sprintf(text) { return text; }, myAlert() {}, myCloseAlert() {},
+    caHtmlText(value) { return String(value ?? ""); },
     $(selector) {
       assert.equal(selector, '.selectedMenu');
       return {length: category === null ? 0 : 1, data: () => category};
