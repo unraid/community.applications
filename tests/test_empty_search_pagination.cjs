@@ -20,6 +20,6 @@ assert.equal(data.totalApps, 0);
 
 data.nextpage = 5;
 context.beginDisplay({ cards: [], totalApps: 0, pageNumber: 1 }, true);
-assert.equal(data.nextpage, 5, 'an appended response leaves navigation to its script');
+assert.equal(data.nextpage, 0, 'an empty appended page also clears stale navigation');
 
 console.log('PASS: empty search results clear stale pagination');

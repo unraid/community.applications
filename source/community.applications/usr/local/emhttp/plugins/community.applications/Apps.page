@@ -3311,11 +3311,11 @@ function updateDisplay(content, append) {
 		data.alphaVals = (isStructured && $.isArray(content.alphaVals)) ? content.alphaVals : null;
 		data.alphaValStep = (isStructured && content.alphaValStep) ? (parseInt(content.alphaValStep, 10) || 1) : 1;
 		caUpdateAlphaBar(isStructured ? content.alphaBar : null);
-		/* Empty result payloads have no navigation script. Clear the previous
-		   search's next page before caEnsureScrollable can request it again. */
-		if (isStructured && content.totalApps === 0)
-			caRenderPageNavigation({pageNumber: 1, totalApps: 0, maxPerPage: data.maxPerPage});
 	}
+	/* Empty result payloads have no navigation script. Clear the previous
+	   search's next page before caEnsureScrollable can request it again. */
+	if (isStructured && content.totalApps === 0)
+		caRenderPageNavigation({pageNumber: 1, totalApps: 0, maxPerPage: data.maxPerPage});
 
 	if (isStructured) {
 		if (append === "prepend") {
