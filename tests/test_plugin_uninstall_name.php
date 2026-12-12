@@ -27,12 +27,25 @@ $GLOBALS["caSettings"] = ["NoInstalls" => false];
 $sidebar = caBuildActionsContext($template, [], [], false, null, "sample.plg");
 [$cardTemplate, $card] = caProcessPluginTemplate($template);
 $expectedName = json_encode($name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
-$expectedAction = "uninstallApp('/var/log/plugins/sample.plg',{$expectedName});";
+$expectedPath = json_encode("/var/log/plugins/sample.plg", JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+$expectedAction = "uninstallApp({$expectedPath},{$expectedName});";
 
 foreach (["sidebar" => $sidebar, "card" => $card] as $source => $actions) {
 	$uninstall = array_values(array_filter($actions, fn($action) => ($action["text"] ?? "") === "Uninstall"));
 	eq("{$source} has one uninstall action", 1, count($uninstall));
 	eq("{$source} quotes and escapes the full display name", $expectedAction, $uninstall[0]["action"] ?? null);
+}
+
+$pluginName = "x');alert(1);void('q.plg";
+$template["PluginURL"] = "https://example.com/{$pluginName}";
+$sidebar = caBuildActionsContext($template, [], [], false, null, $pluginName);
+[$cardTemplate, $card] = caProcessPluginTemplate($template);
+$expectedPath = json_encode("/var/log/plugins/{$pluginName}", JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+$expectedAction = "uninstallApp({$expectedPath},{$expectedName});";
+
+foreach (["sidebar" => $sidebar, "card" => $card] as $source => $actions) {
+	$uninstall = array_values(array_filter($actions, fn($action) => ($action["text"] ?? "") === "Uninstall"));
+	eq("{$source} keeps a hostile plugin path inside one argument", $expectedAction, $uninstall[0]["action"] ?? null);
 }
 
 suite_done();
