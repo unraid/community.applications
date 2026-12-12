@@ -2,15 +2,15 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.12e">
-<!ENTITY md5       "92fd2213b11bfd67fa10cd823294e4b1">
+<!ENTITY version   "2026.12.12f">
+<!ENTITY md5       "17e7dc8272e1afb9e94a16d70b74a19b">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: ede9727fb1cd7233396a38f42cffe2c28a46f462 -->
+<!-- next-merge: 559ec4f0ae257a8c247e74d884b37a1c78fb0067 -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
