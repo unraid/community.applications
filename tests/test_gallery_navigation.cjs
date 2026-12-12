@@ -38,12 +38,18 @@ assert.deepEqual(moves, ['next', 'next', 'prev']);
 now += 200;
 wheel(60, {ctrlKey: true});
 assert.equal(moves.length, 3, 'Pinch zoom does not navigate');
+// A new slow swipe after actual silence must accumulate even 2px events.
+now += 1000;
+for (let i = 0; i < 20; i++) wheel(2);
+assert.equal(moves.length, 4, 'A slow fresh swipe after silence must not remain consumed');
+for (let i = 0; i < 100; i++) wheel(1);
+assert.equal(moves.length, 4, 'An uninterrupted tiny momentum tail must not rearm itself');
 function swipe(dx, dy = 0) {
   handlers.touchstart({target: {closest: () => true}, touches: [{clientX: 200, clientY: 100}]});
   handlers.touchend({changedTouches: [{clientX: 200 + dx, clientY: 100 + dy}], preventDefault() {}});
 }
 swipe(-100); swipe(100); swipe(10, 100);
-assert.deepEqual(moves.slice(3), ['next', 'prev'], 'Touch swipe direction and vertical gesture rejection');
+assert.deepEqual(moves.slice(4), ['next', 'prev'], 'Touch swipe direction and vertical gesture rejection');
 context.caMfpBindGalleryScroll();
 popup.caGalleryScrollCleanup();
 assert.equal(Object.keys(handlers).length, 0, 'Close removes gesture listeners');

@@ -604,7 +604,7 @@ function caMfpBindGalleryScroll() {
 	if (!m.wrap || !m.items || m.items.length < 2) return;
 	var wrap = m.wrap[0];
 	var wheelTotal = 0, lastWheel = 0, wheelGestureConsumed = false;
-	var wheelPeak = 0, lastWheelMagnitude = 0, wheelTailSamples = 0;
+	var wheelPeak = 0, lastWheelMagnitude = 0, wheelTailSamples = 0, lastWheelEvent = 0;
 	var touchStart = null, suppressClickUntil = 0;
 	function advance(direction) {
 		if (direction > 0) m.next();
@@ -617,6 +617,16 @@ function caMfpBindGalleryScroll() {
 		ev.preventDefault();
 		var now = Date.now();
 		var gap = now - lastWheel;
+		var eventGap = now - lastWheelEvent;
+		lastWheelEvent = now;
+		/* Genuine silence starts a new gesture even when its first
+		   events are too small to distinguish from residual momentum. */
+		if (eventGap > 120) {
+			wheelTotal = 0;
+			wheelGestureConsumed = false;
+			wheelPeak = 0;
+			wheelTailSamples = 0;
+		}
 		delta *= ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? wrap.clientHeight : 1;
 		var magnitude = Math.abs(delta);
 		/* Tiny residual momentum must not keep extending the gesture. */
