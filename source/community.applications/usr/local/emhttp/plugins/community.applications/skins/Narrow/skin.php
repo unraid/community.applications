@@ -408,7 +408,8 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false)
 
   if ( $count == 1 && ! isset($template['homeScreen']) && $pageNumber == 1 ) {
     if ( $template['RepositoryTemplate'] ) {
-      $displayHeader .= "<script>showRepoPopup('".htmlentities($template['RepoName'],ENT_QUOTES)."');</script>";
+      $repoArg = json_encode($template['RepoName'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+      $displayHeader .= "<script>showRepoPopup($repoArg);</script>";
     } else {
       if ($template['InstallPath'])
         $template['Path'] = $template['InstallPath'];

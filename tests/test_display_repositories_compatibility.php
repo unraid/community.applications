@@ -88,4 +88,18 @@ $otherRepoName = '0x19173U';
 $RepoName = $otherRepoName;
 eval($match[0]);
 eq('repository card IDs preserve punctuation differences', false, $ID === $firstId);
+
+$start = strpos($skin, 'if ( $count == 1 && ! isset($template[\'homeScreen\']) && $pageNumber == 1 ) {');
+$end = strpos($skin, '  // Handle MaxPerPage', $start);
+if ($start === false || $end === false) throw new RuntimeException('single repository popup source not found');
+$count = 1;
+$pageNumber = 1;
+foreach (["Bob's Repository", 'Bobs & Sons Repository', '</script> Repository'] as $name) {
+    $template = ['RepositoryTemplate' => true, 'RepoName' => $name];
+    $displayHeader = '';
+    eval(substr($skin, $start, $end - $start));
+    preg_match('~<script>showRepoPopup\\((.*)\\);</script>~', $displayHeader, $popup);
+    eq('single repository popup keeps the exact name', $name, json_decode($popup[1] ?? 'null'));
+    eq('single repository popup emits one script tag', 1, substr_count($displayHeader, '</script>'));
+}
 suite_done();
