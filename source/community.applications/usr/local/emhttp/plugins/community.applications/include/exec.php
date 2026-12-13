@@ -698,6 +698,11 @@ function hydrateFullFeedLocked(): string {
 	$label = (($GLOBALS['caSettings']['useCloudflareCDN'] ?? "no") === "yes")
 		? "Cloudflare CDN (full)"
 		: "Primary Server (full)";
+	if (!is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist'])
+		|| !isset($ApplicationFeed['last_updated_timestamp'])) {
+		@unlink($downloadURL);
+		return 'failed';
+	}
 	$generation = readJsonFile(CA_PATHS['lastUpdated-old']);
 	if (!isset($generation['last_updated_timestamp'], $ApplicationFeed['last_updated_timestamp'])
 		|| (string)$generation['last_updated_timestamp'] !== (string)$ApplicationFeed['last_updated_timestamp']) {
@@ -715,9 +720,6 @@ function hydrateFullFeedLocked(): string {
 	}
 	@unlink($downloadURL);
 
-	if ( ! is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist']) ) {
-		return 'failed';
-	}
 
 	if ( ! processApplicationFeed($ApplicationFeed, $label) ) {
 		return 'failed';
@@ -1735,7 +1737,8 @@ function force_update_locked() {
 	   download regardless, so a failed probe still recovers from a cold start. */
 	$probeSucceeded = is_finite((float)($latestUpdate['last_updated_timestamp'] ?? INF));
 
-	if ($probeSucceeded && ForceUpdateHelpers::shouldRefreshTemplates($latestUpdate, $lastUpdatedOld)) {
+	if (getPost("forceFeedRefresh", "false") === "true"
+		|| ($probeSucceeded && ForceUpdateHelpers::shouldRefreshTemplates($latestUpdate, $lastUpdatedOld))) {
 		ForceUpdateHelpers::resetTemplatesCache();
 	}
 

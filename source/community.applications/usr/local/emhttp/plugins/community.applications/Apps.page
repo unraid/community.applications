@@ -1388,8 +1388,7 @@ $(function(){
 			(document.referrer.indexOf("/Apps/") > 1)
 			|| (caSessGet("ca_apps_referrer") === "true")
 		);
-		var caForceFeedReload = caSessGet("ca_forceFeedReload") === "true";
-		caSessRemove("ca_forceFeedReload");
+		var caForceFeedReload = window.caForceFeedReload = caSessGet("ca_forceFeedReload") === "true";
 		var caCanRestore = (
 			!caForceFeedReload &&
 			/* An explicit templateURL deep link is a direct request for one
@@ -1582,6 +1581,7 @@ function caRefreshInstallLogStatus() {
  * @param {boolean} [skipAppfeed=true] When true, use `force_update_skip` to avoid blocking on full appfeed work
  */
 function updateContent(button,skipAppfeed=true) {
+	if (window.caForceFeedReload) skipAppfeed = false;
 	clearSearchBox();
 	clearCategory();
 	$(".caMenuItem").removeClass("selectedMenu");
@@ -1605,7 +1605,11 @@ function updateContent(button,skipAppfeed=true) {
 	   snapshot can't leak through. (A feed update path already wipes the
 	   whole tempFiles dir, so we don't double-fire there.) */
 	if (skipAppfeed && typeof caDropInfoCache === "function") caDropInfoCache();
-	post({action:postAction}, function(result) {
+	post({action:postAction, forceFeedRefresh:window.caForceFeedReload === true}, function(result) {
+		if (result.status === "ok") {
+			window.caForceFeedReload = false;
+			caSessRemove("ca_forceFeedReload");
+		}
 		caRefreshInstallLogStatus();
 		if ( result.data ) {
 			updateDisplay(result.data);

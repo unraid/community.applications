@@ -12,3 +12,11 @@ message='unset';env.result={feedUpdated:true};env.postCount=1;
 vm.runInContext('(function(){'+block+'})()',env);assert.equal(message,undefined);
 assert.ok(!page.includes('caHandleHydrationFailure'));
 console.log('PASS: mismatch uses existing reload notice, stops stale callbacks, and bypasses saved-state restore');
+
+const update=page.match(/^function updateContent\(.*?^}/ms)[0];
+let request;
+const chain=new Proxy({}, {get:()=>()=>chain});
+const boot={window:{caForceFeedReload:true},$:()=>chain,clearSearchBox(){},clearCategory(){},caLocalGet(){return '';},caLocalSet(){},disableSearch(){},post:o=>request=o};
+vm.createContext(boot);vm.runInContext(update,boot);boot.updateContent(false,true);
+assert.equal(request.action,'force_update');assert.equal(request.forceFeedRefresh,true);
+console.log('PASS: mismatch recovery sends an explicit forced-feed refresh through normal bootstrap');

@@ -1,4 +1,4 @@
-f3a31045719c7a2926e41b1aabdb7d5e  ./Apps.page
+479e4a7035488f0bcae9699263cdd3b2  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -8,7 +8,7 @@ ded36f72268bd8df6705a691b0e2e845  ./include/_ide_stubs.php
 bfd072eb79339ba28a97b76e33efc355  ./include/diff.php
 363160ade58e4cf004c775421a6950bb  ./include/downloadlog.php
 c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
-0e790284c23fb2e679ee6a28360527da  ./include/exec.php
+57fabf3406c3846acc6b6a4fbe3b880b  ./include/exec.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 b96ff22cff952ec8476e5ccf40c385bc  ./include/get_content_helpers.php
 4e7610a8e3d44fe3d3235451c5e4190f  ./include/helpers.php
