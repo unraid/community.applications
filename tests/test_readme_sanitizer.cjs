@@ -1,0 +1,100 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { test } = require('node:test');
+
+const source = fs.readFileSync(path.join(__dirname,
+	'../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/helpers.js'), 'utf8');
+const block = source.match(/function caSanitizeReadme\(rawMarkdown\) \{[\s\S]*?\n\}/);
+assert.ok(block, 'README sanitizer exists');
+
+// Exercise the production control flow with benign text. These doubles do not
+// validate marked, DOMPurify, or the browser's DOM implementation.
+function harness(overrides = {}) {
+	const calls = { marked: [], sanitize: [], errors: [], dom: 0 };
+	const window = {
+		marked(text, options) {
+			calls.marked.push({ text, options });
+			return '<p>rendered text</p>';
+		},
+		DOMPurify: {
+			isSupported: true,
+			sanitize(html, options) {
+				calls.sanitize.push({ html, options });
+				return '<p>sanitized text</p>';
+			},
+		},
+		...overrides,
+	};
+	const context = {
+		window,
+		console: { error: (...args) => calls.errors.push(args) },
+		stripTags: text => text,
+		caEscapeAttr: text => text, // Supports comparison with the base fallback.
+		document: { createElement() { calls.dom++; return { innerHTML: '' }; } },
+		$: () => ({ find: () => ({ each() {} }) }),
+	};
+	vm.runInNewContext(block[0], context);
+	return { render: context.caSanitizeReadme, calls, window };
+}
+
+for (const [name, overrides] of [
+	['missing renderer', { marked: undefined }],
+	['non-callable renderer', { marked: {} }],
+	['missing sanitizer', { DOMPurify: undefined }],
+	['null sanitizer', { DOMPurify: null }],
+	['missing sanitize method', { DOMPurify: { isSupported: true } }],
+	['unsupported sanitizer', { DOMPurify: { isSupported: false, sanitize() { assert.fail('must not sanitize'); } } }],
+	['missing support flag', { DOMPurify: { sanitize() { assert.fail('must not sanitize'); } } }],
+	['non-boolean support flag', { DOMPurify: { isSupported: 'true', sanitize() { assert.fail('must not sanitize'); } } }],
+]) {
+	test(name + ' returns no content and logs the failure', () => {
+		const { render, calls } = harness(overrides);
+		assert.equal(render('hello'), '');
+		assert.equal(calls.errors.length, 1);
+		assert.match(calls.errors[0][0], /unavailable or unsupported/);
+		assert.equal(calls.marked.length, 0);
+		assert.equal(calls.sanitize.length, 0);
+		assert.equal(calls.dom, 0);
+	});
+}
+
+test('renderer exception returns no content and logs the original error', () => {
+	const error = new Error('test renderer failure');
+	const { render, calls } = harness({ marked() { throw error; } });
+	assert.equal(render('hello'), '');
+	assert.equal(calls.errors.length, 1);
+	assert.match(calls.errors[0][0], /Markdown rendering failed/);
+	assert.equal(calls.errors[0][1], error);
+	assert.equal(calls.sanitize.length, 0);
+	assert.equal(calls.dom, 0);
+});
+
+test('supported rendering returns sanitizer output, not raw renderer output', () => {
+	const { render, calls } = harness();
+	assert.equal(render('hello'), '<p>sanitized text</p>');
+	assert.equal(calls.marked.length, 1);
+	assert.equal(calls.marked[0].text, 'hello');
+	assert.equal(calls.sanitize.length, 1);
+	assert.equal(calls.sanitize[0].html, '<p>rendered text</p>');
+	assert.equal(calls.sanitize[0].options.USE_PROFILES.html, true);
+	assert.equal(calls.dom, 1);
+	assert.equal(calls.errors.length, 0);
+});
+
+test('successful empty sanitization is not reported as a rendering failure', () => {
+	const { render, calls, window } = harness();
+	window.DOMPurify.sanitize = () => '';
+	assert.equal(render('hello'), '');
+	assert.equal(calls.marked.length, 1);
+	assert.equal(calls.dom, 1);
+	assert.equal(calls.errors.length, 0);
+});
+
+test('empty and non-string input bypass dependencies without logging errors', () => {
+	const { render, calls } = harness({ marked: undefined, DOMPurify: undefined });
+	for (const input of ['', null, undefined, 42, {}]) assert.equal(render(input), '');
+	assert.equal(calls.errors.length, 0);
+	assert.equal(calls.dom, 0);
+});
