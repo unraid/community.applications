@@ -2618,12 +2618,12 @@ function postUninstallPlugin() {
 }
 
 /**
- * Confirm and remove a Docker template (`uninstall_docker`), refreshing Action Centre or current view when done.
+ * Confirm and run the Docker uninstall task, refreshing the current view when done.
  *
- * @param {string} application Container/template key for the server action
+ * @param {string} containerName Installed Docker container name
  * @param {string} humanName Shown in confirmation and progress
  */
-function uninstallDocker(application,humanName) {
+function uninstallDocker(containerName,humanName) {
 	closeSidebar();
 	disableSearch();
 	swal({
@@ -2640,31 +2640,41 @@ function uninstallDocker(application,humanName) {
 		html: true
 	}, function( isConfirm ) {
 		if ( isConfirm ) {
-			myAlert("",sprintf("<?tr("Uninstalling %s")?>",caHtmlText(humanName)));
-			post({action:'uninstall_docker',application:application,noSpinner:true},function(result) {
+			// Only Docker name characters may enter the task command.
+			if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(containerName) || /[\r\n]/.test(containerName)) {
 				enableSearch();
-				var category = $(".selectedMenu").data("category");
-				caRefreshInstalledMenuStates();
-				if ( $(".selectedMenu").length == 0 ) {
-					appStore();
-				} else if ( category == "action_centre" ) {
-					myCloseAlert();
-					actionCentre();
-				} else if ( category == "installed_apps" || category == "inst_docker" || category == "inst_plugins" ) {
-					myCloseAlert();
-					/* Rebuild membership: refreshDisplay only repaints the cached list.
-					   Dispatch directly so removing the last container still refreshes
-					   a submenu that the count update has disabled. */
-					previousApps(true, false, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
-				} else {
-					myCloseAlert();
-					refreshDisplay();
-				}
-			});
+				swal({title:"<?tr('Unable to uninstall application');?>",text:"<?tr('Invalid container name');?>",type:'error'});
+				return;
+			}
+			myCloseAlert();
+			overrideSweetAlertConfirm();
+			ca_openDocker('uninstallDocker.php '+containerName+' nchan',"<?tr('Uninstall Application');?>",'','postUninstallDocker');
 		} else {
 			enableSearch();
 		}
 	});
+}
+
+/** Refresh the current view after the Docker uninstall task finishes. */
+function postUninstallDocker() {
+	enableSearch();
+	var category = $(".selectedMenu").data("category");
+	caRefreshInstalledMenuStates();
+	if ( $(".selectedMenu").length == 0 ) {
+		appStore();
+	} else if ( category == "action_centre" ) {
+		myCloseAlert();
+		actionCentre();
+	} else if ( category == "installed_apps" || category == "inst_docker" || category == "inst_plugins" ) {
+		myCloseAlert();
+		/* Rebuild membership: refreshDisplay only repaints the cached list.
+		   Dispatch directly so removing the last container still refreshes
+		   a submenu that the count update has disabled. */
+		previousApps(true, false, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
+	} else {
+		myCloseAlert();
+		refreshDisplay();
+	}
 }
 
 /**
@@ -2999,7 +3009,7 @@ function installMulti() {
 				overrideSweetAlertConfirm();
 				setTimeout(function(){
 					overrideSweetAlertConfirm();
-					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','installMultiPlugins');
+					ca_openDocker('update_container '+docker.join('*'),tr('Install '+makePlural("Application",dockerCount)),'','installMultiPlugins');
 				},500);
 			} else {
 				installMultiPlugins();

@@ -9,21 +9,26 @@ const end = page.indexOf('\nfunction appStore(', start);
 assert.ok(start >= 0 && end > start);
 const source = page.slice(start, end).replace(/<\?[\s\S]*?\?>/g, 'translation');
 
-function run(category, confirm = true) {
+function run(category, confirm = true, name = 'test') {
   const events = [];
   let complete;
+  let confirmOverridden = false;
   const context = {
     closeSidebar() {}, disableSearch() {}, enableSearch() {},
-    swal(options, callback) { callback(confirm); },
+    swal(options, callback) { if (callback) callback(confirm); else events.push(['error']); },
     sprintf(text) { return text; }, myAlert() {}, myCloseAlert() {},
     caHtmlText(value) { return String(value ?? ""); },
     $(selector) {
       assert.equal(selector, '.selectedMenu');
       return {length: category === null ? 0 : 1, data: () => category};
     },
-    post(request, callback) {
-      assert.equal(request.action, 'uninstall_docker');
-      complete = callback;
+    overrideSweetAlertConfirm() { confirmOverridden = true; },
+    ca_openDocker(command, title, plugin, callback) {
+      assert.ok(confirmOverridden, "Restore the task dialog confirm behavior before opening");
+      assert.equal(command, 'uninstallDocker.php '+name+' nchan');
+      assert.equal(plugin, '');
+      assert.equal(callback, 'postUninstallDocker');
+      complete = () => context[callback]();
     },
     caRefreshInstalledMenuStates() { events.push(['counts']); },
     previousApps(...args) { events.push(['installed', ...args]); },
@@ -32,7 +37,11 @@ function run(category, confirm = true) {
     appStore() { events.push(['home']); },
   };
   vm.runInNewContext(source, context);
-  context.uninstallDocker('/boot/config/plugins/dockerMan/templates-user/my-test.xml', 'test');
+  context.uninstallDocker(name, 'Displayed name');
+  if (/[^a-zA-Z0-9_.-]/.test(name) || !/^[a-zA-Z0-9]/.test(name)) {
+    assert.equal(complete, undefined);
+    return events;
+  }
   assert.deepEqual(events, [], 'Do not refresh before uninstall finishes');
   if (confirm) complete({status: 'Uninstalled'});
   else assert.equal(complete, undefined, 'Cancel must not uninstall');
@@ -47,4 +56,8 @@ assert.deepEqual(run('action_centre'), [['counts'], ['action']]);
 assert.deepEqual(run('all_apps'), [['counts'], ['refresh']]);
 assert.deepEqual(run(null), [['counts'], ['home']]);
 assert.deepEqual(run('inst_docker', false), []);
-console.log('Docker uninstall refresh tests passed');
+assert.deepEqual(run('all_apps', true, 'custom-container_2.0'), [['counts'], ['refresh']]);
+for (const name of ['bad;name', 'bad name', 'bad\n', '-bad']) {
+  assert.deepEqual(run('all_apps', true, name), [['error']]);
+}
+console.log('Docker uninstall task and refresh tests passed');

@@ -592,7 +592,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 					}
 					$actionsContext[] = ["divider"=>true];
 					if ($info[$name]['template'] ?? false) {
-						$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"uninstallDocker(".caJsArg((string)$info[$name]['template']).",".caJsArg((string)$template['Name']).");"];
+						$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"uninstallDocker(".caJsArg((string)$name).",".caJsArg((string)$template['Name']).");"];
 						$template['Installed'] = true;
 					}
 				} elseif (!$template['Blacklist']) {
@@ -948,7 +948,7 @@ function caProcessDockerTemplate(array $template, array $info, array $dockerUpda
 
 			$actionsContext[] = ["divider" => true];
 			if ($ind !== false && ($info[$ind]['template'] ?? false)) {
-				$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "uninstallDocker(".caJsArg((string)$info[$ind]['template']).",".caJsArg((string)$template['Name']).");"];
+				$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "uninstallDocker(".caJsArg((string)$name).",".caJsArg((string)$template['Name']).");"];
 			}
 		} elseif (! ($template['Blacklist'] ?? false)) {
 			/* The Install/Reinstall branch fires for non-blacklisted templates
