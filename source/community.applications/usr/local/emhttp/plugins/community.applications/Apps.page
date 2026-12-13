@@ -3009,7 +3009,7 @@ function installMulti() {
 				overrideSweetAlertConfirm();
 				setTimeout(function(){
 					overrideSweetAlertConfirm();
-					ca_openDocker('update_container '+docker.join('*'),tr('Install '+makePlural("Application",dockerCount)),'','installMultiPlugins');
+					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','installMultiPlugins');
 				},500);
 			} else {
 				installMultiPlugins();
