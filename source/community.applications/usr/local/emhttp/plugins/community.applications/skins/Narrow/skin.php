@@ -447,8 +447,11 @@ function displayPopup($template) {
 		/* Same stricter check as the popup icon + media gallery above — a
 		   licence URL pointing at a LAN host would auto-fetch on popup open. */
 		if (caIsPublicHttpUrl($Licence)) {
-			$safeLicence = htmlspecialchars($Licence, ENT_QUOTES);
-			$Licence = "<img class='licence' src='$safeLicence' referrerpolicy='no-referrer' onerror='this.outerHTML=&quot;<a href=$safeLicence target=_blank>".tr("Click Here")."</a>&quot;;this.onerror=null;' ></img>";
+			$safeLicence = caHtml((string)$Licence);
+			$Licence = "<img class='licence' src='$safeLicence' referrerpolicy='no-referrer' onerror='this.hidden=true;this.nextElementSibling.hidden=false;'>"
+				."<a hidden href='$safeLicence' target='_blank' rel='noopener noreferrer'>".tr("Click Here")."</a>";
+		} else {
+			$Licence = caHtml((string)$Licence);
 		}
 		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Licence")."</td><td class='popupTableRight'>$Licence</td></tr>";
 	}
@@ -687,10 +690,10 @@ function displayPopup($template) {
 			<div class='ca_popupIconArea'>
 				<div class='popupIcon'><?= $display_icon ?></div>
 				<div class='popupInfo'>
-					<div class='popupName ellipsis'><?= $Name ?></div>
+					<div class='popupName ellipsis'><?= caHtml((string)$Name) ?></div>
 
 					<?php if (! $Language): ?>
-						<div class='popupAuthorMain'><?= $Author ?></div>
+						<div class='popupAuthorMain'><?= caHtml((string)$Author) ?></div>
 					<?php endif; ?>
 
 					<?php /* Support buttons stay in the popup body and scroll

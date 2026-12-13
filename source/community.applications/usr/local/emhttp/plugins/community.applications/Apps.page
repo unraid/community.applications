@@ -2237,6 +2237,7 @@ function clearSearchBox() {
    name `cookie` is kept as an alias because external callers (helpers.js, the
    install/update paths) still use it positionally. */
 function closeSidebar(keepIdentity=false,visible=false) {
+	window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* Sidebar is closing - leave the Credits view-stack so a later app-back
 	   doesn't get routed to Credits. */
 	window.caSidebarBackTarget = "";
@@ -4836,6 +4837,7 @@ function caStopLiveStats() {
  * @param {string} [content=''] Optional HTML for `#sidenavContent`
  */
 function showAlternateView(content="") {
+	window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* In-place swap of #sidenavContent — if a live-stats subscription is
 	   running for a previously-open container sidebar its callbacks would
 	   keep firing against detached gauge/chart DOM after this replaces
@@ -4861,6 +4863,7 @@ function showAlternateView(content="") {
  * @param {string} appname Human-readable application name
  */
 function showSidebarApp(apppath,appname) {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* Opening an app popup leaves the Credits view-stack, so its top-left back
 	   arrow goes back to the app (default), not Credits. */
 	window.caSidebarBackTarget = "";
@@ -4881,6 +4884,7 @@ function showSidebarApp(apppath,appname) {
 	$("#sidenavContent").html($("#sidebarLoading").html());
 	$(".sidebar").show();
 		post({action:'getPopupDescription',appName:appname,appPath:apppath},function(result) {
+			if (requestId !== window.caSidebarRequestId) return;
 			myCloseSpinner();
 			$("#sidenavContent").html(result.description);
 			caRelocatePopupActions();

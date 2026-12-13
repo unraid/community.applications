@@ -2525,6 +2525,12 @@ The 'remove' script.
 -->
 <FILE Run="/bin/bash" Method="remove">
 <INLINE>
+# Remove only hook links still owned by Community Applications.
+for hook in pre post; do
+  link="/usr/local/emhttp/plugins/dynamix.plugin.manager/${hook}-hooks/CA_${hook}Hook"
+  target="/usr/local/emhttp/plugins/&name;/pluginPreAndPostScripts/CA_${hook}Hook"
+  if [[ -L "$link" &#38;&#38; "$(readlink "$link")" == "$target" ]]; then rm -- "$link"; fi
+done
 removepkg &name;-&version;-x86_64-1
 rm -rf &plugdir;
 rm -rf /boot/config/plugins/&name;

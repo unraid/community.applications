@@ -747,22 +747,22 @@ function caBuildLanguageActions(array &$template, ?string $countryCode, array $a
 
 		if (in_array($countryCode,$installedLanguages)) {
 			if ($currentLanguage != $countryCode) {
-				$actionsContext[] = ["icon"=>"ca_fa-switchto","text"=>$template['SwitchLanguage'],"action"=>"CAswitchLanguage('$countryCode');"];
+				$actionsContext[] = ["icon"=>"ca_fa-switchto","text"=>$template['SwitchLanguage'],"action"=>"CAswitchLanguage(".caJsArg($countryCode).");"];
 			}
 		} else {
-			$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Install"),"action"=>"installLanguage('".($template['TemplateURL'] ?? '')."','$countryCode');"];
+			$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Install"),"action"=>"installLanguage(".caJsArg($template['TemplateURL'] ?? '').",".caJsArg($countryCode).");"];
 		}
 
 		if (file_exists("/var/log/plugins/lang-$countryCode.xml")) {
 			if (languageCheck($template)) {
 				$template['UpdateAvailable'] = true;
-				$actionsContext[] = ["icon"=>"ca_fa-update","text"=>$template['UpdateLanguage'],"action"=>"updateLanguage('$countryCode');"];
+				$actionsContext[] = ["icon"=>"ca_fa-update","text"=>$template['UpdateLanguage'],"action"=>"updateLanguage(".caJsArg($countryCode).");"];
 			}
 			if ($currentLanguage != $countryCode) {
 				if (!empty($actionsContext)) {
 					$actionsContext[] = ["divider"=>true];
 				}
-				$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"removeLanguage('$countryCode');"];
+				$actionsContext[] = ["icon"=>"ca_fa-delete","text"=>tr("Uninstall"),"action"=>"removeLanguage(".caJsArg($countryCode).");"];
 			}
 		}
 
@@ -1126,23 +1126,23 @@ function caProcessLanguageTemplate(array $template, array $actionsContext): arra
 
 	if (in_array($countryCode, $installedLanguages)) {
 		if ($currentLanguage != $countryCode) {
-			$actionsContext[] = ["icon" => "ca_fa-switchto", "text" => $template['SwitchLanguage'], "action" => "CAswitchLanguage('$countryCode');"];
+			$actionsContext[] = ["icon" => "ca_fa-switchto", "text" => $template['SwitchLanguage'], "action" => "CAswitchLanguage(".caJsArg($countryCode).");"];
 		}
 	} else {
-		$actionsContext[] = ["icon" => "ca_fa-install", "text" => tr("Install"), "action" => "installLanguage('".($template['TemplateURL'] ?? '')."','$countryCode');"];
+		$actionsContext[] = ["icon" => "ca_fa-install", "text" => tr("Install"), "action" => "installLanguage(".caJsArg($template['TemplateURL'] ?? '').",".caJsArg($countryCode).");"];
 	}
 
 	if (file_exists("/var/log/plugins/lang-$countryCode.xml")) {
 		$template['Installed'] = true;
 		if (languageCheck($template)) {
 			$template['UpdateAvailable'] = true;
-			$actionsContext[] = ["icon" => "ca_fa-update", "text" => $template['UpdateLanguage'], "action" => "updateLanguage('$countryCode');"];
+			$actionsContext[] = ["icon" => "ca_fa-update", "text" => $template['UpdateLanguage'], "action" => "updateLanguage(".caJsArg($countryCode).");"];
 		}
 		if ($currentLanguage != $countryCode) {
 			if (! empty($actionsContext)) {
 				$actionsContext[] = ["divider" => true];
 			}
-			$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "removeLanguage('$countryCode');"];
+			$actionsContext[] = ["icon" => "ca_fa-delete", "text" => tr("Uninstall"), "action" => "removeLanguage(".caJsArg($countryCode).");"];
 		}
 	}
 
@@ -1905,9 +1905,10 @@ function caRenderPinnedSpan(array $template): string {
 	$repository = $template['Repository'] ?? "";
 	$pindata = (strpos($repository, "/") !== false) ? $repository : "library/{$repository}";
 	$sortName = $template['SortName'] ?? "";
+	$pinnedData = caHtml($pindata.$sortName);
 	$pinStyle = !empty($template['Pinned']) ? "" : "display:none;";
 
-	return "<span class='pinnedCard' title='".htmlentities(tr("This application is pinned for later viewing"))."' data-pindata='{$pindata}{$sortName}' style='{$pinStyle}'></span>";
+	return "<span class='pinnedCard' title='".htmlentities(tr("This application is pinned for later viewing"))."' data-pindata='{$pinnedData}' style='{$pinStyle}'></span>";
 }
 
 /**
@@ -1964,7 +1965,7 @@ function caRenderCheckbox(array $template, string $previousAppName, string $name
  * @return string HTML icon markup (img or i element).
  */
 function caBuildIconMarkup(array $template, bool $dockerHub): string {
-	$imageNoClick = $dockerHub ? "noClick" : ($template['imageNoClick'] ?? "");
+	$imageNoClick = ($dockerHub || !empty($template['imageNoClick'])) ? "noClick" : "";
 	$iconCandidate = (string)($template['Icon'] ?? "");
 	if (!empty($template['RepositoryTemplate']) && !caIsPublicHttpUrl($iconCandidate)) {
 		return "<i class='caLogoIcon displayIcon' aria-hidden='true'></i>";
@@ -1982,7 +1983,7 @@ function caBuildIconMarkup(array $template, bool $dockerHub): string {
 		";
 	}
 
-	$displayIcon = $template['IconFA'] ?: ($template['Icon'] ?? "");
+	$displayIcon = preg_replace('/[^A-Za-z0-9_ -]/', '', (string)($template['IconFA'] ?: ($template['Icon'] ?? "")));
 	$displayIconClass = startsWith($displayIcon, "icon-") ? $displayIcon : "fa fa-{$displayIcon}";
 
 	return "<i class='ca_appPopup {$displayIconClass} displayIcon {$imageNoClick}'></i>";

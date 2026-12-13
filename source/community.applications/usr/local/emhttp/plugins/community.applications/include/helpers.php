@@ -544,27 +544,29 @@ function writeJsonFile($filename,$jsonArray) {
  * @return int|false Bytes written or false
  */
 function ca_file_put_contents($filename,$data,$flags=0) {
-	$result = @file_put_contents($filename."~",$data,$flags);
-
-	/* A false result usually means the parent directory doesn't exist yet.
-	   Create the path and try once more before surfacing the error. */
-	if ( $result === false ) {
-		debug("Failed to write to $filename - creating ".dirname($filename)." and retrying");
-		@unlink($filename."~");
-		@mkdir(dirname($filename), 0777, true);
-		$result = @file_put_contents($filename."~",$data,$flags);
+	$data = (string)$data;
+	$dir = dirname($filename);
+	if (!is_dir($dir)) @mkdir($dir, 0777, true);
+	// Unique staging files keep concurrent writers from sharing an inode.
+	$tmp = @tempnam($dir, '.ca-write-');
+	$ok = false;
+	if ($tmp !== false) {
+		try {
+			// tempnam can fall back to the system temp directory: refuse that.
+			if (realpath(dirname($tmp)) === realpath($dir)) {
+				$mode = is_file($filename) ? (fileperms($filename) & 0777) : (0666 & ~umask());
+				$ok = @file_put_contents($tmp, $data, $flags) === strlen($data)
+					&& @chmod($tmp, $mode) && @rename($tmp, $filename);
+			}
+		} finally {
+			if (is_file($tmp)) @unlink($tmp);
+		}
 	}
-
-	if ( $result === strlen($data) ) {
-		@rename($filename."~",$filename);
-	}
-
-	if ( $result === false ) {
-		@unlink($filename."~");
+	if (!$ok) {
 		debug("Failed to write to $filename");
-		$GLOBALS['script'] = "alert('Failed to write to ".htmlentities($filename,ENT_QUOTES)."');";
+		$GLOBALS['script'] = "alert(".caJsArg("Failed to write to $filename").");";
 	}
-	return ($result === strlen($data)) ? strlen($data) : false;
+	return $ok ? strlen($data) : false;
 }
 
 /**
@@ -618,7 +620,7 @@ function download_url($url, $path = "", $timeout = 0, $userAgent = "") {
 		    CURLOPT_ENCODING=>"",
 			CURLOPT_FRESH_CONNECT=>true,
 			CURLOPT_RETURNTRANSFER=>true,
-			CURLOPT_FOLLOWLOCATION=>true,
+			CURLOPT_FOLLOWLOCATION=>false,
 			CURLOPT_FAILONERROR=>true,
 			CURLOPT_NOPROGRESS=>false,
 			CURLOPT_URL=>$url,
@@ -645,7 +647,7 @@ function download_url($url, $path = "", $timeout = 0, $userAgent = "") {
 		$ch = curl_init();
 		curl_setopt_array($ch,$curl_options);
 
-		$out = curl_exec($ch);
+		$out = caCurlExecPublic($ch, $curl_options, $url);
 
 		if ( curl_errno($ch) == 23 ) {
 			debug("cURL error 23.  Switching encoding to deflate");
@@ -658,7 +660,7 @@ function download_url($url, $path = "", $timeout = 0, $userAgent = "") {
 			$curl_options[CURLOPT_ENCODING] = "deflate";
 			$ch = curl_init();
 			curl_setopt_array($ch,$curl_options);
-			$out = curl_exec($ch);
+			$out = caCurlExecPublic($ch, $curl_options, $url);
 		}
 
 		if ( curl_error($ch) && startsWith($url,CA_PATHS['pluginProxy']) ) {
@@ -671,16 +673,10 @@ function download_url($url, $path = "", $timeout = 0, $userAgent = "") {
 			sleep(3);
 			$ch = curl_init();
 			curl_setopt_array($ch,$curl_options);
-			$out = curl_exec($ch);
+			$out = caCurlExecPublic($ch, $curl_options, $url);
 		}
-		/* FOLLOWLOCATION only checked the first URL. Refuse a hop onto a
-		   private, loopback, or non-http address before the body is stored. */
-		if ( $out !== false && !caDownloadLandedOnPublicUrl($ch) ) {
-			debug("DOWNLOAD refused non-public result for $url");
+		if ($path && $out !== false && ca_file_put_contents($path, $out) === false) {
 			$out = false;
-		}
-		if ( $path ) {
-			ca_file_put_contents($path,$out);
 		}
 		if ( $out === false ) {
 			debug("cURL error: ".curl_error($ch));
@@ -3032,4 +3028,102 @@ spl_autoload_register(static function ($class) {
 	}
 });
 
-?>
+
+
+/** Check generated XML destinations, including existing parent symlinks. */
+function caIsTemplateWritePath(string $path): bool {
+	$root = rtrim(CA_PATHS['templates-community'], '/');
+	if (strpos($path, $root.'/') !== 0 || strpos($path, "\0") !== false || strpos($path, "\\") !== false) return false;
+	$parts = explode('/', substr($path, strlen($root) + 1));
+	foreach ($parts as $part) if ($part === '' || $part === '.' || $part === '..') return false;
+	if (substr($path, -4) !== '.xml' || is_link($path)) return false;
+	$realRoot = realpath($root);
+	if ($realRoot === false) return false;
+	$parent = dirname($path);
+	while (!file_exists($parent) && !is_link($parent)) $parent = dirname($parent);
+	$realParent = realpath($parent);
+	return $realParent !== false && ($realParent === $realRoot || strpos($realParent, $realRoot.'/') === 0);
+}
+
+/** Resolve a public destination once; the returned IP is pinned for this hop. */
+function caPublicConnectTarget(string $url) {
+	if (!caIsPublicHttpUrl($url)) return false;
+	$parts = parse_url($url);
+	if (!$parts || isset($parts['user']) || isset($parts['pass'])) return false;
+	$host = trim($parts['host'], '[]');
+	if (filter_var($host, FILTER_VALIDATE_IP)) {
+		$addresses = [$host];
+	} else {
+		// Avoid alternate numeric host syntax and libcurl/DNS parser differences.
+		if (!preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i', $host) || strpos($host, '.') === false) return false;
+		$addresses = @gethostbynamel($host) ?: [];
+		if (!$addresses) {
+			foreach ((@dns_get_record($host, DNS_AAAA) ?: []) as $record) {
+				if (isset($record['ipv6'])) $addresses[] = $record['ipv6'];
+			}
+		}
+	}
+	foreach ($addresses as $address) {
+		if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) || caIsPrivateOrLoopbackHost($address)) continue;
+		if (strpos($address, ':') === false) {
+			$octets = array_map('intval', explode('.', $address));
+			if ($octets[0] >= 224 || ($octets[0] === 100 && $octets[1] >= 64 && $octets[1] <= 127)
+				|| ($octets[0] === 198 && in_array($octets[1], [18, 19], true))) continue;
+		} else {
+			// Only global unicast IPv6; exclude mapped/translation/local addresses.
+			$packed = inet_pton($address);
+			if ((ord($packed[0]) & 0xe0) !== 0x20 || substr($packed, 0, 2) === "\x20\x02"
+				|| substr($packed, 0, 4) === "\x20\x01\x00\x00") continue;
+			$address = '['.$address.']';
+		}
+		$port = $parts['port'] ?? (strtolower($parts['scheme']) === 'https' ? 443 : 80);
+		return $parts['host'].':'.$port.':'.$address.':'.$port;
+	}
+	return false;
+}
+
+/** Follow redirects explicitly so each destination is checked BEFORE connecting. */
+function caCurlExecPublic(&$ch, array $options, string $url) {
+	$deadline = microtime(true) + max(1, (int)($options[CURLOPT_TIMEOUT] ?? 60));
+	for ($hop = 0; $hop <= 5; $hop++) {
+		$target = caPublicConnectTarget($url);
+		$remaining = (int)ceil($deadline - microtime(true));
+		if ($target === false || $remaining <= 0) return false;
+		$options[CURLOPT_URL] = $url;
+		$options[CURLOPT_FOLLOWLOCATION] = false;
+		$options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+		$options[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+		// CONNECT_TO preserves Host/SNI and also pins the target of proxy tunnels.
+		$options[CURLOPT_CONNECT_TO] = [$target];
+		$options[CURLOPT_TIMEOUT] = $remaining;
+		$options[CURLOPT_CONNECTTIMEOUT] = min(30, $remaining);
+		$options[CURLOPT_HTTPPROXYTUNNEL] = true;
+		if ($ch && PHP_MAJOR_VERSION < 8) call_user_func('curl_close', $ch);
+		$ch = curl_init();
+		if (!curl_setopt_array($ch, $options)) return false;
+		$body = curl_exec($ch);
+		if ($body === false) return false;
+		$status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+		if (!in_array($status, [301, 302, 303, 307, 308], true)) return $body;
+		$url = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+		if ($url === '') return false;
+	}
+	return false;
+}
+
+/** Serialize feed writers; process exit releases flock even after fatal errors. */
+function caWithFeedLock(callable $work, float $waitSeconds = 60) {
+	$handle = @fopen(CA_PATHS['gettingTemplates'].'.lock', 'c');
+	if (!$handle) return false;
+	$deadline = microtime(true) + $waitSeconds;
+	try {
+		while (!flock($handle, LOCK_EX | LOCK_NB)) {
+			if (microtime(true) >= $deadline) return false;
+			usleep(100000);
+		}
+		return $work();
+	} finally {
+		flock($handle, LOCK_UN);
+		fclose($handle);
+	}
+}
