@@ -1175,16 +1175,13 @@ function appOfDay($file, $max = 6) {
 			$oldAppDay = intval($oldAppDay / 86400);
 			$currentDay = intval(time() / 86400);
 			if ( $oldAppDay == $currentDay ) {
-				$appOfDay = readJsonFile(CA_PATHS['appOfTheDay']);
-				$flag = false;
-				foreach ($appOfDay as $testApp) {
-					if ( ! isset($file[$testApp]) || ! checkRandomApp($file[$testApp]) ) {
-						$flag = true;
-						break;
+				$cachedApps = readJsonFile(CA_PATHS['appOfTheDay']);
+				/* Keep the daily order of survivors when a hidden or removed app drops out. */
+				foreach ($cachedApps as $testApp) {
+					if ( isset($file[$testApp]) && checkRandomApp($file[$testApp]) ) {
+						$appOfDay[] = $testApp;
 					}
 				}
-				if ( $flag )
-					$appOfDay = null;
 			}
 			if ( $appOfDay && ($max === null || count($appOfDay) < $max) ) {
 				/* Preserve today's ordering and append newly eligible IDs. */
@@ -1516,6 +1513,15 @@ function get_content() {
 	@unlink(CA_PATHS['dockerSearchActive']);
 
 	$categoryContext = GetContentHelpers::resolveCategoryContext($categoryRaw);
+
+	if ($categoryContext['action'] === 'homeRandom' && !$filter) {
+		$display = GetContentHelpers::randomHomeTemplates($GLOBALS['templates']);
+		@unlink(CA_PATHS['startupDisplayed']);
+		changeMax(getPost('maxPerPage', $GLOBALS['caSettings']['maxPerPage']));
+		GetContentHelpers::cacheDisplayApplications(false, false, ['community' => $display]);
+		postReturn(['display_data' => display_apps(1, false, false, true)]);
+		return;
+	}
 
 	if ( $categoryContext['action'] === 'repos' ) {
 			 displayRepositories(); // writes repositoriesDisplayed cache

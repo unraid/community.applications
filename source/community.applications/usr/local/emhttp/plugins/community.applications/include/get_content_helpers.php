@@ -43,6 +43,10 @@ class GetContentHelpers {
 				$context['displayIncompatible'] = true;
 				$context['noInstallComment'] = tr("While highly not recommended to do, incompatible applications can be installed by enabling Display Incompatible Applications within CA's General Settings")."<br><br>";
 				break;
+			case "homeRandom":
+				$context['categoryString'] = false;
+				$context['action'] = 'homeRandom';
+				return $context;
 			case "repos":
 				$context['action'] = 'repos';
 				return $context;
@@ -64,6 +68,31 @@ class GetContentHelpers {
 		}
 
 		return $context;
+	}
+
+	/** Return Random's full listing in the exact order saved for this tab's Home row. */
+	public static function randomHomeTemplates(array $templates) {
+		$cache = readJsonFile(CA_PATHS['home-sections']);
+		$ids = $cache['sections']['random'] ?? null;
+		if ($ids === null) {
+			/* The submenu can be opened before this tab has rendered Home. */
+			$startup = $GLOBALS['caSettings']['startup'];
+			$GLOBALS['caSettings']['startup'] = 'random';
+			$ids = appOfDay($templates, null);
+			$GLOBALS['caSettings']['startup'] = $startup;
+		}
+		$display = [];
+		foreach ($ids as $id) {
+			if (!isset($templates[$id]) || !checkRandomApp($templates[$id])) continue;
+			$template = $templates[$id];
+			$template['NewApp'] = false;
+			$template['NoInstall'] = '';
+			if (($template['Plugin'] ?? false) && file_exists('/var/log/plugins/'.basename($template['PluginURL']))) {
+				$template['InstallPath'] = $template['PluginURL'];
+			}
+			$display[] = $template;
+		}
+		return $display;
 	}
 
 	/**

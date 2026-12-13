@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Fixed: Random Apps keeps the Home order when opening Show More, and removing hidden apps no longer reshuffles the remaining daily list.
+
 - Added: Home sections scroll through their full app lists while keeping at most twelve cards loaded per row.
 - Added: Home rows show a loading message in the visible empty area while waiting for more apps.
 
