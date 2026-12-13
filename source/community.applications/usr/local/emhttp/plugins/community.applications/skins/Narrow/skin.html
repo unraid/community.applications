@@ -439,7 +439,7 @@ $(function() {
 	</div>
 	<!-- Standalone walkthrough view -->
 	<div id='caReadme'>
-		<div class='caReadmeView' role='document' aria-label='<?tr("ReadMe");?>'>
+		<div class='caReadmeView' role='dialog' aria-modal='true' aria-label='<?tr("ReadMe");?>'>
 			<h2 class='caReadmeTitle'><?tr("ReadMe");?></h2>
 			<section class='ReadmeSection' id='caReadmeContent' data-readme-url='<?=htmlspecialchars(CA_PATHS["creditsReadmeURL"], ENT_QUOTES, "UTF-8")?>' data-readme-expanded='1'>
 				<div class='ca_readme_body'><?tr("Loading");?>...</div>
