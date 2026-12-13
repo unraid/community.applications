@@ -566,11 +566,12 @@ function caInitializeClickHandlers() {
 	 * body-delegated, so the handlers also reach the Credits buttons after the
 	 * panel is cloned into the live sidebar.
 	 */
-	$("body").on("click keydown", ".caCreditsInfo, .caCreditsStatistics, .caCreditsChangeLog, .caCreditsDebugging", function(e) {
+	$("body").on("click keydown", ".caCreditsInfo, .caReadmeButton, .caCreditsStatistics, .caCreditsChangeLog, .caCreditsDebugging", function(e) {
 		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
 		e.preventDefault();
 		e.stopPropagation();
 		if ($(this).hasClass("caCreditsInfo")) showCredits();
+		else if ($(this).hasClass("caReadmeButton")) showReadme();
 		/* Mark the origin so Statistics / Change Log show a back arrow to Credits
 		   (and outside-click returns there). showCredits clears it again. */
 		else if ($(this).hasClass("caCreditsStatistics")) { window.caSidebarBackTarget = "credits"; showStatistics(); }

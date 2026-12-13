@@ -4745,6 +4745,7 @@ input[type="button"] {
 	   position:fixed at top/right=1.5rem floats the button in a fixed
 	   spot regardless of which MFP content type (image / iframe) is up
 	   and how far the user has the lightbox. */
+	.caReadmeModal .mfp-close.caButton,
 	.mfp-image-holder .mfp-close.caButton,
 	.mfp-iframe-holder .mfp-close.caButton {
 		position: fixed;
@@ -4767,6 +4768,7 @@ input[type="button"] {
 	}
 	/* Orange hover background with a black close glyph. Override the
 	   resting inverse colors for both image and video popups. */
+	.caReadmeModal .mfp-close.caButton:hover,
 	.mfp-image-holder .mfp-close.caButton:hover,
 	.mfp-iframe-holder .mfp-close.caButton:hover {
 		background: var(--brand-orange) !important;
@@ -5271,6 +5273,30 @@ input[type="button"] {
 
 	.ReadmeSection .inline_help {
 		display: block !important;
+	}
+
+	.caReadmeModal .caReadmeView {
+		position: relative;
+		box-sizing: border-box;
+		width: 94vw;
+		max-width: 1600px;
+		height: 90vh;
+		margin: auto;
+		padding: 1.5rem 2rem;
+		display: flex;
+		flex-direction: column;
+		background: var(--mild-background-color);
+		color: var(--text-color);
+		border-radius: 0.5rem;
+	}
+	.caReadmeModal .caReadmeTitle {
+		margin: 0 4rem 1rem 0;
+		flex: 0 0 auto;
+	}
+	.caReadmeModal .ReadmeSection {
+		min-height: 0;
+		overflow: auto;
+		overscroll-behavior: contain;
 	}
 
 	.ReadmeSection {
