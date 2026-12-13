@@ -3639,7 +3639,37 @@ function showCredits() {
 	   click via .popUpBack being hidden). */
 	window.caSidebarBackTarget = "";
 	$("#caCredits").showAlternateView();
-	caLoadSidebarReadmeSections();
+}
+
+/** Open the walkthrough above Info and return to Info when it closes. */
+function showReadme() {
+	$.magnificPopup.open({
+		items: { src: $("#caReadme").children().clone(), type: "inline" },
+		mainClass: "caReadmeModal",
+		closeOnBgClick: true,
+		closeOnContentClick: false,
+		closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
+		callbacks: {
+			open: function() {
+				/* Remove any thumbnail strip retained from an earlier media popup. */
+				caMfpRenderThumbsStrip();
+				caLoadSidebarReadmeSections(this.content);
+				var popup = this;
+				this.wrap.add(this.bgOverlay).on("click.caReadmeModal", function(ev) {
+					/* Do not pass the closing click through to Info or the page. */
+					ev.stopPropagation();
+					if (!$(ev.target).closest(".caReadmeView").length) {
+						ev.preventDefault();
+						popup.close();
+					}
+				});
+			},
+			afterClose: function() {
+				this.wrap.add(this.bgOverlay).off("click.caReadmeModal");
+				showCredits();
+			}
+		}
+	});
 }
 
 /**
@@ -4971,8 +5001,9 @@ function showSidebarApp(apppath,appname) {
  * Falls through to the existing `data-readme-url-fallback` (master branch
  * variant) on first-call failure.
  */
-function caLoadSidebarReadmeSections() {
-	var $sections = $("#sidenavContent .ReadmeSection[data-readme-url]");
+function caLoadSidebarReadmeSections($scope) {
+	var $root = $scope || $("#sidenavContent");
+	var $sections = $root.find(".ReadmeSection[data-readme-url]");
 	if (!$sections.length) return;
 	$sections.each(function() {
 		var $section = $(this);
@@ -5033,7 +5064,8 @@ function caLoadSidebarReadmeSections() {
 			   Then verify the placeholder still points at the same URL we set
 			   out to fetch — drops the response on the floor if the user has
 			   moved on to a different app. */
-			var $current = readmeId ? $("#sidenavContent #" + readmeId) : $section;
+			var $current = readmeId ? $root.find("#" + readmeId) : $section;
+			if ($scope && !$current.closest("html").length) return null;
 			if (!$current.length) return null;
 			var currentUrl = $current.attr("data-readme-url") || "";
 			if (url && currentUrl !== url) return null;

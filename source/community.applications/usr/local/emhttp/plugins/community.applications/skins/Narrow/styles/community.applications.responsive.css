@@ -457,11 +457,8 @@ body:has(.ca_useWholeDisplayWindow) {
 		display: none !important;
 	}
 
-	/* README on the sidebar is bulky on a phone-sized viewport — link in the
-	   popup body still points to the project's README on the web. Dev-mode
-	   buttons (Template / Plugin / Diff / CA) also hide — too much real
-	   estate next to the user-facing Support buttons. */
-	.ReadmeSection,
+	/* Hide charts and dev-mode buttons on phone-sized viewports to leave
+	   room for the user-facing Support buttons. */
 	.popupChartBlock,
 	.ca_devMode {
 		display: none;
