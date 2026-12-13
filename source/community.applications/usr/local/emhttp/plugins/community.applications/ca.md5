@@ -1,4 +1,4 @@
-479e4a7035488f0bcae9699263cdd3b2  ./Apps.page
+ec812e1ad9c36d8748e06e84306cc99e  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -41,9 +41,9 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 5e06b413e713a3e7c9519ecc748834bc  ./skins/Narrow/skin.html
 15307600bc70aff6fa550f6bb552421c  ./skins/Narrow/skin.php
-805021231fc42b690e1488f4a583d3a7  ./skins/Narrow/skin_helpers.php
+78a00c0d2f8d146cc1b385e654c8c8f3  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
-f9ca631d464542407683ce9b9af8fec4  ./skins/Narrow/styles/community.applications.css
+e044147080f9611996ebcd24ba965329  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
 eb0f13b3d3eb04bf715083d1d8599769  ./skins/Narrow/styles/community.applications.overrides.css
 087ecb855beb9bcd2f4b020880408c18  ./skins/Narrow/styles/community.applications.responsive.css
