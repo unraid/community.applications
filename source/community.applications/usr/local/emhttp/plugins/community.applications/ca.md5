@@ -1,4 +1,4 @@
-16b2f9a53821081d9c06abc06d1f4fa9  ./Apps.page
+acedd253f0aa60fe8433128a0b4378b8  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -12,7 +12,7 @@ c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 b96ff22cff952ec8476e5ccf40c385bc  ./include/get_content_helpers.php
 e57e66c60c455a0f574531ab60cf503d  ./include/helpers.php
-4cf663d0b6b76c9f27ef00e329e7c977  ./include/paths.php
+2f9ab20afdfc00c64ef6e2dec0c855ad  ./include/paths.php
 ee4482bfb3c0a7f6411af18fa8db4922  ./include/pinned_apps_helpers.php
 86cf3ce6108431b15ee9a6acc4156272  ./include/plugin_identity.php
 fdc5cd0784fc206c2457e323f9debddf  ./include/populate_autocomplete_helpers.php
@@ -39,7 +39,7 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 59fce500cf8b4ee355c993a1cfbf5640  ./scripts/showInstallLog
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
-8c926736cdc0507c1e834afc680387de  ./skins/Narrow/skin.html
+a23f24d76e773b53f463d78c79f8a917  ./skins/Narrow/skin.html
 738d1c1b505bab362cc37ccd46b11708  ./skins/Narrow/skin.php
 84b8cb29d26094f0aadb959918f0b0ce  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
