@@ -1243,7 +1243,7 @@ function appOfDay($file, $max = 6) {
 				if ( ! isset($template['trends']) ) continue;
 				if ( count($template['trends']) < 6 ) continue;
 				if ( startsWith($template['Repository'],"ich777/steamcmd") ) continue; // because a ton of apps all use the same repo
-				if ( $template['trending'] && ! ($template['PluginURL']??false) && ($template['downloads'] > 100000) ) {   // plugins have their own "Most Popular Plugins" home section
+				if ( ($template['trending'] ?? false) && ! ($template['PluginURL']??false) && ($template['downloads'] > 100000) ) {   // plugins have their own "Most Popular Plugins" home section
 					if ( checkRandomApp($template) ) {
 						if ( in_array($template['Repository'],$repos) )
 							continue;
@@ -1299,7 +1299,7 @@ function appOfDay($file, $max = 6) {
 			$sortOrder['sortDir'] = "Down";
 			usort($file,"mySort");
 			foreach($file as $template) {
-				if ($template['RecommendedDate']) {
+				if ($template['RecommendedDate'] ?? false) {
 					if ( ! checkRandomApp($template) ) continue;
 
 					$appOfDay[] = $template['ID'];
