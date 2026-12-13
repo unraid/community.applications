@@ -1020,6 +1020,11 @@ window.caEnableLegacyExternalLinkGuard = <?=version_compare($GLOBALS['caSettings
 window.caAutoplayVideos = <?=($GLOBALS['caSettings']['autoplayVideos'] ?? "yes") === "yes" ? "true" : "false"?>;
 
 $(function(){
+	postNoSpin({action: 'getCaUpdateTasks'}, function(result) {
+		(result.ids || []).forEach(function(id) {
+			$.post('/plugins/dynamix/include/TaskCommand.php', {action: 'dismiss', id: id});
+		});
+	});
 
 	// always set unlimited width
 	$("html").addClass("Theme--width-unlimited").removeClass("Theme--width-boxed");

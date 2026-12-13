@@ -140,6 +140,21 @@ if ( ! empty($_POST['caFeedCheck']) ) {
 }
 
 switch ($_POST['action']) {
+	case 'getCaUpdateTasks':
+		$ids = [];
+		if (is_file('/usr/local/emhttp/plugins/dynamix/include/TaskCommand.php')) {
+			foreach (glob('/var/local/emhttp/tasks/*.json') ?: [] as $file) {
+				$task = json_decode(@file_get_contents($file), true);
+				if (!is_array($task) || ($task['cmd'] ?? '') !== 'plugin update community.applications.plg') continue;
+				$id = $task['id'] ?? null;
+				// Match the task endpoint's ID rules and the file we actually inspected.
+				if (is_string($id) && preg_match('/^[a-f0-9]+$/', $id) && basename($file, '.json') === $id) {
+					$ids[] = $id;
+				}
+			}
+		}
+		postReturn(['status' => 'ok', 'ids' => $ids]);
+		break;
 	case 'getInstallLogStatus':
 		postReturn(['exists' => is_file(CA_PATHS['installLog'])]);
 		break;
