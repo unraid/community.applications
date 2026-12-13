@@ -4912,9 +4912,8 @@ function showSidebarApp(apppath,appname) {
 						   reopen would silently fall through to the first app
 						   in displayed.json. */
 						closeSidebar(true);
-						/* Stop arrows, keys, scrolling and swipes at both ends.
-						   This also avoids reloading single-item video galleries. */
-						this.st.gallery.loop = false;
+						/* Wrap navigation without reloading single-item video galleries. */
+						this.st.gallery.loop = this.items.length > 1;
 					},
 					afterClose: function() {
 						showSidebarApp(data.sidebarapppath,data.sidebarappname);
@@ -5356,8 +5355,8 @@ function showRepoPopup(repository) {
 					   only thing holding identity together (the in-memory copy
 					   used by saveState() would already be gone). */
 					closeSidebar(true);
-					/* Match app galleries: navigation stops at both ends. */
-					this.st.gallery.loop = false;
+					/* Match app galleries: wrap only when there are multiple items. */
+					this.st.gallery.loop = this.items.length > 1;
 				},
 				afterClose: function() {
 					$('body').removeClass("mfp-zoom-out-cur");

@@ -84,6 +84,30 @@ for (const [index, left, right] of [[0, true, false], [1, false, false], [2, fal
 nav.prev(); assert.equal(gallery.index, 0);
 gallery.index = 2; nav.next(); assert.equal(gallery.index, 2);
 
+// Run each real initializer's beforeOpen callback with the bundled navigation.
+for (const name of ['showSidebarApp', 'showRepoPopup']) {
+  const beforeOpen = source(name).match(/beforeOpen: (function\(\) \{[^]*?)\n\s*},\n\s*afterClose:/);
+  assert.ok(beforeOpen, `${name} must configure gallery navigation`);
+  const configure = vm.runInNewContext('(' + beforeOpen[1] + '\n})', {closeSidebar() {}});
+  for (const count of [1, 2, 3]) {
+    gallery.items = Array.from({length: count}, () => ({}));
+    gallery.arrowPrev = arrow(); gallery.arrowNext = arrow();
+    configure.call(gallery);
+    gallery.index = count - 1;
+    nav.updateGalleryButtons();
+    nav.next();
+    assert.equal(gallery.index, 0, `${name}: next wraps to first`);
+    nav.prev();
+    assert.equal(gallery.index, count - 1, `${name}: previous wraps to last`);
+    if (count > 1) {
+      assert.notEqual(gallery.arrowPrev.disabled, true);
+      assert.notEqual(gallery.arrowNext.disabled, true);
+    } else {
+      assert.equal(gallery.st.gallery.loop, false, 'Single-item videos must not reload');
+    }
+  }
+}
+
 // The expand action must pause/read before opening the original URL.
 let button;
 let calls = [];
@@ -105,4 +129,4 @@ assert.equal(opened.searchParams.get('v'), 'example'); assert.equal(opened.searc
 assert.equal(calls[2].target, '_blank'); assert.equal(calls[2].features, 'noopener,noreferrer');
 media.currItem = {type: 'image', src: 'https://example.invalid/image.png'}; calls = []; expand();
 assert.equal(calls.length, 1); assert.equal(calls[0].url, media.currItem.src);
-console.log('PASS: swipe gestures, lifecycle cleanup, visible disabled boundaries, pause/timestamp/new-tab actions');
+console.log('PASS: swipe gestures, lifecycle cleanup, gallery wrapping and single-item boundaries, pause/timestamp/new-tab actions');
