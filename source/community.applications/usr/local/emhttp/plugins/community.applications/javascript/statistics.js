@@ -23,9 +23,11 @@ SPDX-License-Identifier: GPL-2.0-or-later
  * @param {string} title Window/sidebar title (unused in some paths)
  */
 function showModeration(script, title) {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	$("#sidenavContent").html("<div class='moderationContainer'></div>");
 	$(".moderationContainer").html($("#sidebarLoading").html());
 	post({ action: "showModeration", script: script }, function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		if (result && result.data) {
 			$("#sidenavContent").html("<div class='moderationContainer'>" + renderModerationContent(script, result.data) + "</div>");
 			/* For the Repository view: once the table is rendered with rows
@@ -504,10 +506,12 @@ function caScrollModerationSection(selector) {
  * Fetch and display CA usage statistics / charts in the sidebar (and handle repo-ignore reload).
  */
 function showStatistics() {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* If the user's repo-ignore toggles actually changed the on-disk list
 	   during this session, restart via Home so the rebuilt feed is used. */
 	caRestartIfRepoIgnoreDirty();
 	post({ action: "statistics" }, function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		const stats = (result && result.statistics) || {};
 		const unknownLabel = tr("unknown");
 		const primaryServerLabel = tr("Primary Server");

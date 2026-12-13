@@ -2476,9 +2476,6 @@ THIS IS A REQUIRED UPDATE
 <INLINE>
 # Remove old 'source' files
 rm -f $(ls /boot/config/plugins/&name;/&name;*.txz 2>/dev/null &#124; grep -v '&version;')
-if [[ -d /boot/config/plugins/repo.update ]]; then rm -rf /boot/config/plugins/repo.update; fi
-if [[ -d /usr/local/emhttp/plugins/repo.update ]]; then rm -rf /usr/local/emhttp/plugins/repo.update; fi
-if [[ -n $(ls /boot/config/plugins/repo.update*.plg 2>/dev/null) ]]; then rm /boot/config/plugins/repo.update*.plg; fi
 
 if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/community.applications/tempFiles/templates.json; fi
 /usr/local/sbin/update_cron
@@ -2525,6 +2522,12 @@ The 'remove' script.
 -->
 <FILE Run="/bin/bash" Method="remove">
 <INLINE>
+# Remove only hook links still owned by Community Applications.
+for hook in pre post; do
+  link="/usr/local/emhttp/plugins/dynamix.plugin.manager/${hook}-hooks/CA_${hook}Hook"
+  target="/usr/local/emhttp/plugins/&name;/pluginPreAndPostScripts/CA_${hook}Hook"
+  if [[ -L "$link" &#38;&#38; "$(readlink "$link")" == "$target" ]]; then rm -- "$link"; fi
+done
 removepkg &name;-&version;-x86_64-1
 rm -rf &plugdir;
 rm -rf /boot/config/plugins/&name;

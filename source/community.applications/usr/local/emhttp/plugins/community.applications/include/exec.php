@@ -540,7 +540,7 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 		$tag = explode(":",$o['Repository']);
 		if (! isset($tag[1]))
 			$tag[1] = "latest";
-		$basePath = CA_PATHS['templates-community']."/".alphaNumeric($o['RepoName'])."/".alphaNumeric($o['Author'])."-".alphaNumeric($o['Name'])."-{$tag[1]}";
+		$basePath = CA_PATHS['templates-community']."/".alphaNumeric($o['RepoName'])."/".alphaNumeric($o['Author'])."-".alphaNumeric($o['Name'])."-".preg_replace('/[^A-Za-z0-9_.-]/', '_', $tag[1]);
 		$o['Path'] = $basePath.".xml";
 		/* XML files are created later, so reserve paths in memory rather than
 		   checking disk. Start fresh on each pass so full-feed hydration assigns
@@ -611,7 +611,7 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 				$subBranch['ID'] = $i;
 				$subBranch['Overview'] = $o['OriginalOverview'] ?? $o['Overview'];
 				$subBranch['Description'] = $o['OriginalDescription'] ?? ($o['Description']??null);
-				$replaceKeys = array_diff(array_keys($branch),["Tag","TagDescription"]);
+				$replaceKeys = array_diff(array_keys($branch),["Tag","TagDescription","Path","ID","Displayable","RepoName"]);
 				foreach ($replaceKeys as $key) {
 					$subBranch[$key] = $branch[$key];
 				}
@@ -670,11 +670,16 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
  * templates caches so install-time port-conflict detection and createXML
  * have Config available.
  *
- * Returns one of "already_fresh" | "ok" | "failed" without touching the
+ * Returns one of "already_fresh" | "ok" | "failed" | "refresh_required" without touching the
  * HTTP response, so it's safe to call from createXML's synchronous
  * safety-net path as well as from the `hydrateFullFeed` action handler.
  */
 function hydrateFullFeedWork(): string {
+	$result = caWithFeedLock('hydrateFullFeedLocked');
+	return $result === false ? 'failed' : $result;
+}
+
+function hydrateFullFeedLocked(): string {
 	clearstatcache();
 	$devMode = ($GLOBALS['caSettings']['dev'] ?? null) === "yes";
 	/* tempFiles gets wiped on every DownloadApplicationFeed() entry, so the
@@ -693,6 +698,17 @@ function hydrateFullFeedWork(): string {
 	$label = (($GLOBALS['caSettings']['useCloudflareCDN'] ?? "no") === "yes")
 		? "Cloudflare CDN (full)"
 		: "Primary Server (full)";
+	if (!is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist'])
+		|| !isset($ApplicationFeed['last_updated_timestamp'])) {
+		@unlink($downloadURL);
+		return 'failed';
+	}
+	$generation = readJsonFile(CA_PATHS['lastUpdated-old']);
+	if (!isset($generation['last_updated_timestamp'], $ApplicationFeed['last_updated_timestamp'])
+		|| (string)$generation['last_updated_timestamp'] !== (string)$ApplicationFeed['last_updated_timestamp']) {
+		@unlink($downloadURL);
+		return 'refresh_required';
+	}
 	/* Dev mode: stash the raw applicationFeed.json snapshot before
 	   deleting the per-request tempfile so the Diff/Plugin/Template
 	   modals don't have to re-download it. The slim-feed download in
@@ -704,9 +720,6 @@ function hydrateFullFeedWork(): string {
 	}
 	@unlink($downloadURL);
 
-	if ( ! is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist']) ) {
-		return 'failed';
-	}
 
 	if ( ! processApplicationFeed($ApplicationFeed, $label) ) {
 		return 'failed';
@@ -730,7 +743,8 @@ function hydrateFullFeedWork(): string {
  * "already_fresh" when the full cache is already on disk.
  */
 function hydrateFullFeed() {
-	postReturn(['status' => hydrateFullFeedWork()]);
+	$status = hydrateFullFeedWork();
+	postReturn(['status' => $status, 'feedMismatch' => $status === 'refresh_required']);
 }
 
 /**
@@ -1687,73 +1701,27 @@ function force_update_skip() {
  * @return void
  */
 function force_update() {
-
 	require_once __DIR__ . '/force_update_helpers.php';
-	/* If another update is already running, don't fetch metadata; just wait for
-	   it to finish. Guard against an ORPHANED marker: force_update touch()es
-	   gettingTemplates below and unlinks it when done, but if the owning process
-	   dies mid-run (fatal/kill/OOM) the marker is never cleared and this wait
-	   would hang forever — taking every later force_update down with it. A live
-	   updater always clears the marker within one full critical section, so a
-	   marker older than $staleAfter is stale: ignore it and take over instead.
-	   The budget must exceed the WHOLE held section, not just the downloads:
-	   last-updated probe (60s) + slim download (600s) + spotlight SVG fetch
-	   (30s) + moderation/writeback (CPU, unbounded but seconds on real feeds).
-	   1800s leaves generous headroom so a healthy-but-slow run is never falsely
-	   stolen; the fatal shutdown hook (top of file) is the fast path for the
-	   common crash, leaving this purely a SIGKILL/OOM backstop where a slower
-	   recovery is fine. */
-	$staleAfter = 1800;
-	clearstatcache();
-	if ( is_file(CA_PATHS['gettingTemplates']) && (time() - (@filemtime(CA_PATHS['gettingTemplates']) ?: 0)) < $staleAfter ) {
-		while ( is_file(CA_PATHS['gettingTemplates']) ) {
-			sleep(1);
-			clearstatcache();
-			/* Owner died mid-wait? Stop once the marker ages past the cutoff. */
-			if ( (time() - (@filemtime(CA_PATHS['gettingTemplates']) ?: 0)) >= $staleAfter ) {
-				break;
-			}
+	$result = caWithFeedLock(function () {
+		// Reload after waiting: request-local globals may predate the last writer.
+		unset($GLOBALS['templates']);
+		@touch(CA_PATHS['gettingTemplates']);
+		$GLOBALS['caOwnsTemplateLock'] = true;
+		try {
+			force_update_locked();
+			return true;
+		} finally {
+			@unlink(CA_PATHS['gettingTemplates']);
+			$GLOBALS['caOwnsTemplateLock'] = false;
 		}
-		if ( ! is_file(CA_PATHS['gettingTemplates']) ) {
-			/* Marker cleared — but the owner removes it on BOTH success and
-			   failure (on failure it also wipes tempFiles + haveTemplates), so a
-			   missing marker doesn't imply a fresh feed. Discriminate on the
-			   templates cache itself: present => the owner succeeded; absent =>
-			   the download failed and dropped the cache, so surface the same
-			   failure response instead of a false "ok" with no feed. Check the
-			   file directly, not templatesAvailable()/$GLOBALS['templates'] —
-			   the latter was loaded at request start (before the owner finished)
-			   and getGlobals() won't reload an already-set global. */
-			clearstatcache();
-			if ( ! file_exists(CA_PATHS['community-templates-info']) ) {
-				@unlink(CA_PATHS['haveTemplates']);
-				postReturn(ForceUpdateHelpers::buildDownloadFailureResponse());
-				return;
-			}
-			/* Feed is fresh: re-register and report ok without downloading again
-			   — otherwise a subsequent caFeedCheck on this tab would falsely
-			   surface the stale-feed banner. */
-			ensureTabRegistered();
-			postReturn(['status' => "ok"]);
-			return;
-		}
-		/* Else we broke out on a stale marker — fall through and take over. */
+	});
+	if ($result === false) {
+		// Another writer still owns the cache. Never run failure cleanup here.
+		postReturn(['status' => 'busy', 'data' => "<div class='ca_center'>".tr("Applications are still refreshing. Please try again shortly.")."</div>"]);
 	}
+}
 
-	/* Become the updater. Clear any orphaned/stale marker first so the touch
-	   always stamps a fresh mtime for this run. caOwnsTemplateLock arms the
-	   fatal-error shutdown hook (top of this file) to release the marker if this
-	   request dies before reaching the normal unlinks below. */
-	@unlink(CA_PATHS['gettingTemplates']);
-	touch(CA_PATHS['gettingTemplates']);
-	$GLOBALS['caOwnsTemplateLock'] = true;
-
-	/* Load the slim cache, not the full one — moderateTemplates and
-	   buildUpdateScript only touch fields present in the slim copy, and
-	   writeGlobals at the end writes $GLOBALS['templates'] as-is to the
-	   small cache. Loading the full cache here would make the no-download
-	   path write the full templates (Config and all) back to the small
-	   cache, defeating the whole point of having two caches. */
+function force_update_locked() {
 	getGlobals();
 
 	$lastUpdatedOld = readJsonFile(CA_PATHS['lastUpdated-old']);
@@ -1769,7 +1737,8 @@ function force_update() {
 	   download regardless, so a failed probe still recovers from a cold start. */
 	$probeSucceeded = is_finite((float)($latestUpdate['last_updated_timestamp'] ?? INF));
 
-	if ($probeSucceeded && ForceUpdateHelpers::shouldRefreshTemplates($latestUpdate, $lastUpdatedOld)) {
+	if (getPost("forceFeedRefresh", "false") === "true"
+		|| ($probeSucceeded && ForceUpdateHelpers::shouldRefreshTemplates($latestUpdate, $lastUpdatedOld))) {
 		ForceUpdateHelpers::resetTemplatesCache();
 	}
 
@@ -1777,17 +1746,12 @@ function force_update() {
 	$freshlyDownloaded = false;
 	if (!ForceUpdateHelpers::templatesAvailable()) {
 		if (!DownloadApplicationFeed()) {
-			@unlink(CA_PATHS['gettingTemplates']);
-			$GLOBALS['caOwnsTemplateLock'] = false;
 			@unlink(CA_PATHS['haveTemplates']);
 			postReturn(ForceUpdateHelpers::buildDownloadFailureResponse());
 			return;
 		}
 		$freshlyDownloaded = true;
 	}
-
-	@unlink(CA_PATHS['gettingTemplates']);
-	$GLOBALS['caOwnsTemplateLock'] = false;
 	$script = ForceUpdateHelpers::buildUpdateScript();
 
 	/* Only moderate + write back when we actually downloaded a fresh feed.
@@ -2870,7 +2834,15 @@ function createXML() {
 	   Config + Network. The tempFiles directory is wiped on every feed
 	   refresh, so file existence is a sufficient freshness signal. */
 	if ( ! is_file(CA_PATHS['community-templates-info-full']) ) {
-		hydrateFullFeedWork();
+		$hydrationStatus = hydrateFullFeedWork();
+		if ($hydrationStatus === 'refresh_required') {
+			postReturn(['feedMismatch' => true]);
+			return;
+		}
+		if ($hydrationStatus === 'failed') {
+			postReturn(['error' => tr('Application details are unavailable. Refresh the application feed and try again.')]);
+			return;
+		}
 	}
 
 	getFullGlobals();
@@ -2894,6 +2866,10 @@ function createXML() {
 			return;
 		}
 		$template = $templates[$index];
+		if (!caIsTemplateWritePath($xmlFile)) {
+			postReturn(["error" => tr("Invalid template destination")]);
+			return;
+		}
 
 		download_url(CA_PATHS['RepositoryAssets'].str_replace("/","___",explode(":",$template['Repository'])[0]));
 
@@ -3101,7 +3077,10 @@ function createXML() {
 			return;
 		}
 		@mkdir(dirname($xmlFile),0777,true);
-		ca_file_put_contents($xmlFile,$xml);
+		if (!caIsTemplateWritePath($xmlFile) || ca_file_put_contents($xmlFile,$xml) === false) {
+			postReturn(["error" => tr("Could not save the template XML")]);
+			return;
+		}
 	} elseif ( $type === "user" ) {
 		// Reinstall: a previously-installed (now removed) template pushed straight
 		// back to dockerMan. The container no longer exists, so its own ports can't

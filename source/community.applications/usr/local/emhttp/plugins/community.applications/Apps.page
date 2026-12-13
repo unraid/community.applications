@@ -1301,7 +1301,7 @@ $(function(){
 	   post() done callback then calls this function. No nchan, no buffered-
 	   message race; the banner only fires when the user actually does
 	   something on a stale tab. */
-	function caHandleForeignFeedUpdate() {
+	function caHandleForeignFeedUpdate(message) {
 		/* If a plugin / docker install (or any Unraid openPlugin / ca_openDocker
 		   dialog) is currently on screen, hold the "another session updated
 		   the feed" notice until it's done — otherwise the viewport blocker
@@ -1310,7 +1310,7 @@ $(function(){
 		window.caFeedReloadNoticePending = true;
 		var fireReloadNotice = function() {
 			caBlockViewportForReload();
-			caShowFatalReloadBanner(tr("Another browser instance updated the application feed. Click anywhere to reload the page."));
+			caShowFatalReloadBanner(message || tr("Another browser instance updated the application feed. Click anywhere to reload the page."));
 		};
 		var caInstallDialogOpen = function() {
 			return $("#sb-nav").is(":visible");
@@ -1388,7 +1388,9 @@ $(function(){
 			(document.referrer.indexOf("/Apps/") > 1)
 			|| (caSessGet("ca_apps_referrer") === "true")
 		);
+		var caForceFeedReload = window.caForceFeedReload = caSessGet("ca_forceFeedReload") === "true";
 		var caCanRestore = (
+			!caForceFeedReload &&
 			/* An explicit templateURL deep link is a direct request for one
 			   template and must win over saved-state restore, otherwise this tab
 			   would reopen the prior view instead of the requested app. */
@@ -1579,6 +1581,7 @@ function caRefreshInstallLogStatus() {
  * @param {boolean} [skipAppfeed=true] When true, use `force_update_skip` to avoid blocking on full appfeed work
  */
 function updateContent(button,skipAppfeed=true) {
+	if (window.caForceFeedReload) skipAppfeed = false;
 	clearSearchBox();
 	clearCategory();
 	$(".caMenuItem").removeClass("selectedMenu");
@@ -1602,7 +1605,11 @@ function updateContent(button,skipAppfeed=true) {
 	   snapshot can't leak through. (A feed update path already wipes the
 	   whole tempFiles dir, so we don't double-fire there.) */
 	if (skipAppfeed && typeof caDropInfoCache === "function") caDropInfoCache();
-	post({action:postAction}, function(result) {
+	post({action:postAction, forceFeedRefresh:window.caForceFeedReload === true}, function(result) {
+		if (result.status === "ok") {
+			window.caForceFeedReload = false;
+			caSessRemove("ca_forceFeedReload");
+		}
 		caRefreshInstallLogStatus();
 		if ( result.data ) {
 			updateDisplay(result.data);
@@ -1637,7 +1644,10 @@ function updateContent(button,skipAppfeed=true) {
 		   from the server — no full sidebar reload, no spinner flicker,
 		   just the buttons appearing in place. */
 		postNoSpin({action:'hydrateFullFeed'}, function(hydrateResult) {
-			if (hydrateResult && hydrateResult.status === 'failed') return;
+			if (hydrateResult && hydrateResult.status === 'failed') {
+				$('.caFeedPending').text(tr('Application details could not be downloaded. Please reload the page and try again.'));
+				return;
+			}
 			if (!data.sidebarapppath) return;
 			if (!$('.popupActionsAreaInner .caFeedPending').length) return;
 			/* Snapshot the app identity we're about to fetch, so the
@@ -2237,6 +2247,7 @@ function clearSearchBox() {
    name `cookie` is kept as an alias because external callers (helpers.js, the
    install/update paths) still use it positionally. */
 function closeSidebar(keepIdentity=false,visible=false) {
+	window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* Sidebar is closing - leave the Credits view-stack so a later app-back
 	   doesn't get routed to Credits. */
 	window.caSidebarBackTarget = "";
@@ -3701,7 +3712,9 @@ function showMenu() {
  * Fetch rendered changelog HTML (`caChangeLog`) and show it in the alternate view.
  */
 function caChangeLog() {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	post({action:'caChangeLog'},function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		$(".caChanges").html(result.changelog);
 		$("#caChangeLog").showAlternateView();
 		/* Opened from Credits? showAlternateView hides .popUpBack by default;
@@ -4836,6 +4849,7 @@ function caStopLiveStats() {
  * @param {string} [content=''] Optional HTML for `#sidenavContent`
  */
 function showAlternateView(content="") {
+	window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* In-place swap of #sidenavContent — if a live-stats subscription is
 	   running for a previously-open container sidebar its callbacks would
 	   keep firing against detached gauge/chart DOM after this replaces
@@ -4861,6 +4875,7 @@ function showAlternateView(content="") {
  * @param {string} appname Human-readable application name
  */
 function showSidebarApp(apppath,appname) {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* Opening an app popup leaves the Credits view-stack, so its top-left back
 	   arrow goes back to the app (default), not Credits. */
 	window.caSidebarBackTarget = "";
@@ -4881,6 +4896,7 @@ function showSidebarApp(apppath,appname) {
 	$("#sidenavContent").html($("#sidebarLoading").html());
 	$(".sidebar").show();
 		post({action:'getPopupDescription',appName:appname,appPath:apppath},function(result) {
+			if (requestId !== window.caSidebarRequestId) return;
 			myCloseSpinner();
 			$("#sidenavContent").html(result.description);
 			caRelocatePopupActions();
@@ -5279,6 +5295,7 @@ function slideInSidebar() {
  */
 function showRepoPopup(repository) {
 	if ( !repository ) return;
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* In-place swap of #sidenavContent further down — if the previous
 	   sidebar had a live-stats panel running, its NchanSubscriber +
 	   SmoothieChart RAF loops would keep firing against detached gauge
@@ -5303,6 +5320,7 @@ function showRepoPopup(repository) {
 	$(".nav-user.show").hide();
 
 	post({action:'getRepoDescription',repository:repository},function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		$("#sidenavContent").html(result.description);
 		caRelocatePopupActions();
 		/* Go through slideInSidebar() rather than toggling the classes inline so

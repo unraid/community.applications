@@ -1063,9 +1063,12 @@ function post(options,callback) {
 		   and stop processing this response (no script eval, no caller
 		   callback — they'd be operating on the empty {feedUpdated:true}
 		   payload anyway). */
-		if (result && result.feedUpdated) {
+		if (result && (result.feedUpdated || result.feedMismatch)) {
+			if (result.feedMismatch) caSessSet("ca_forceFeedReload", "true");
 			if (typeof caHandleForeignFeedUpdate === "function") {
-				caHandleForeignFeedUpdate();
+				caHandleForeignFeedUpdate(result.feedMismatch
+					? tr("The application feed does not match. Community Applications must reload. Click anywhere to reload the page.")
+					: undefined);
 			}
 			if ( ! options.noSpinner ) {
 				postCount--;

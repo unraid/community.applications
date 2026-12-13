@@ -1,23 +1,10 @@
 <?php
 
 class PopulateAutoCompleteHelpers {
-	/**
-	 * Block until $GLOBALS['templates'] is populated, then return it.
-	 *
-	 * Side effect: sleeps in a 1-second loop while waiting for another request
-	 * to finish populating the global templates array.
-	 *
-	 * @return array<int,array<string,mixed>> The populated templates array.
-	 */
+	/** Return the current snapshot without waiting on another request's globals. */
 	public static function waitForTemplates() {
-		while (true) {
-			$templates = $GLOBALS['templates'] ?? [];
-			if (!empty($templates)) {
-				return $templates;
-			}
-
-			sleep(1);
-		}
+		$templates = $GLOBALS['templates'] ?? [];
+		return is_array($templates) ? $templates : [];
 	}
 
 	/**

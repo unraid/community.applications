@@ -28,4 +28,8 @@ $out=runFeed([$dup,$suffix,$dup,$dup]);$assigned=array_column($out,'Path');
 check(count(array_unique($assigned))===4 && basename($assigned[2])==='weechat-weechat-latest-2.xml' && basename($assigned[3])==='weechat-weechat-latest-3.xml','Repeated collisions skip already-used suffixes');
 mkdir(dirname($assigned[0]),0777,true);touch($assigned[0]);
 check(array_column(runFeed([$dup,$suffix,$dup,$dup]),'Path')===$assigned,'Paths remain stable on reprocessing with existing XML');
+$branched=$fixture[0]; $branched['Overview']='Example';
+$branched['Branch']=[['Tag'=>'preview','Path'=>'feed-supplied.xml','ID'=>900,'Displayable'=>true,'RepoName'=>'override']];
+$branches=runFeed([$branched]);
+check($branches[1]['Path']===$dir.'/1.xml' && $branches[1]['ID']===1 && $branches[1]['Displayable']===false && $branches[1]['RepoName']==='Example', 'Branch metadata cannot replace generated fields');
 unlink($assigned[0]);rmdir(dirname($assigned[0]));rmdir($dir);
