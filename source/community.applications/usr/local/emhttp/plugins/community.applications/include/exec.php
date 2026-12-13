@@ -170,6 +170,10 @@ switch ($_POST['action']) {
 	case 'force_update_skip':
 		force_update_skip();
 		break;
+	case 'home_section':
+		caRequireSkin();
+		display_home_section();
+		break;
 	case 'display_content':
 		caRequireSkin();
 		display_content();
@@ -1158,11 +1162,10 @@ function downloadDebugging() {
  * @param  array<int,array<string,mixed>>  $file  Application templates.
  * @return array<int,int|string> List of template IDs chosen for the row.
  */
-function appOfDay($file) {
+function appOfDay($file, $max = 6) {
 	global $sortOrder,$dynamixSettings;
 
-	/* Home sections always select six apps, regardless of viewport width. */
-	$max = 6;
+	/* A null limit collects the complete ordered cohort for Home paging. */
 	$appOfDay = [];
 
 	switch ($GLOBALS['caSettings']['startup']) {
@@ -1172,19 +1175,16 @@ function appOfDay($file) {
 			$oldAppDay = intval($oldAppDay / 86400);
 			$currentDay = intval(time() / 86400);
 			if ( $oldAppDay == $currentDay ) {
-				$appOfDay = readJsonFile(CA_PATHS['appOfTheDay']);
-				$flag = false;
-				foreach ($appOfDay as $testApp) {
-					if ( ! checkRandomApp($file[$testApp]) ) {
-						$flag = true;
-						break;
+				$cachedApps = readJsonFile(CA_PATHS['appOfTheDay']);
+				/* Keep the daily order of survivors when a hidden or removed app drops out. */
+				foreach ($cachedApps as $testApp) {
+					if ( isset($file[$testApp]) && checkRandomApp($file[$testApp]) ) {
+						$appOfDay[] = $testApp;
 					}
 				}
-				if ( $flag )
-					$appOfDay = null;
 			}
-			if ( $appOfDay && count($appOfDay) < $max ) {
-				/* Top up a smaller cohort cached before the fixed six-app limit. */
+			if ( $appOfDay && ($max === null || count($appOfDay) < $max) ) {
+				/* Preserve today's ordering and append newly eligible IDs. */
 				$have = array_flip($appOfDay);
 				shuffle($file);
 				foreach ($file as $template) {
@@ -1333,7 +1333,40 @@ function appOfDay($file) {
 				if ( count($appOfDay) == $max ) break;
 			}
 	}
-	return $appOfDay ?: [];
+	return $max === null ? ($appOfDay ?: []) : array_slice($appOfDay ?: [], 0, $max);
+}
+
+/** Render a bounded slice of a saved Home cohort without searching or sorting again. */
+function display_home_section() {
+	$cache = readJsonFile(CA_PATHS['home-sections']);
+	$section = getPost('section', '');
+	$generation = getPost('generation', '');
+	if (!is_string($section) || !is_string($generation) || !$cache ||
+		$generation !== ($cache['generation'] ?? '') || !isset($cache['sections'][$section])) {
+		postReturn(['stale' => true]);
+		return;
+	}
+	$ids = $cache['sections'][$section];
+	$offset = max(0, (int)getPost('offset', 0));
+	$limit = max(1, min(12, (int)getPost('limit', 6)));
+	$batch = array_slice($ids, $offset, $limit);
+	$display = [];
+	foreach ($batch as $id) {
+		if (!isset($GLOBALS['templates'][$id])) {
+			postReturn(['stale' => true]);
+			return;
+		}
+		$spot = $GLOBALS['templates'][$id];
+		$spot['NewApp'] = $section !== 'random';
+		$spot['homeScreen'] = true;
+		$display[] = $spot;
+	}
+	$GLOBALS['caSettings']['maxPerPage'] = $limit;
+	postReturn([
+		'display' => my_display_apps($display, 1, false, false, false, false),
+		'offset' => $offset + count($batch),
+		'total' => count($ids)
+	]);
 }
 
 /**
@@ -1480,6 +1513,15 @@ function get_content() {
 	@unlink(CA_PATHS['dockerSearchActive']);
 
 	$categoryContext = GetContentHelpers::resolveCategoryContext($categoryRaw);
+
+	if ($categoryContext['action'] === 'homeRandom' && !$filter) {
+		$display = GetContentHelpers::randomHomeTemplates($GLOBALS['templates']);
+		@unlink(CA_PATHS['startupDisplayed']);
+		changeMax(getPost('maxPerPage', $GLOBALS['caSettings']['maxPerPage']));
+		GetContentHelpers::cacheDisplayApplications(false, false, ['community' => $display]);
+		postReturn(['display_data' => display_apps(1, false, false, true)]);
+		return;
+	}
 
 	if ( $categoryContext['action'] === 'repos' ) {
 			 displayRepositories(); // writes repositoriesDisplayed cache

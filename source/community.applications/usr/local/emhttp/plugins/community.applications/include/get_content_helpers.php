@@ -43,6 +43,10 @@ class GetContentHelpers {
 				$context['displayIncompatible'] = true;
 				$context['noInstallComment'] = tr("While highly not recommended to do, incompatible applications can be installed by enabling Display Incompatible Applications within CA's General Settings")."<br><br>";
 				break;
+			case "homeRandom":
+				$context['categoryString'] = false;
+				$context['action'] = 'homeRandom';
+				return $context;
 			case "repos":
 				$context['action'] = 'repos';
 				return $context;
@@ -64,6 +68,31 @@ class GetContentHelpers {
 		}
 
 		return $context;
+	}
+
+	/** Return Random's full listing in the exact order saved for this tab's Home row. */
+	public static function randomHomeTemplates(array $templates) {
+		$cache = readJsonFile(CA_PATHS['home-sections']);
+		$ids = $cache['sections']['random'] ?? null;
+		if ($ids === null) {
+			/* The submenu can be opened before this tab has rendered Home. */
+			$startup = $GLOBALS['caSettings']['startup'];
+			$GLOBALS['caSettings']['startup'] = 'random';
+			$ids = appOfDay($templates, null);
+			$GLOBALS['caSettings']['startup'] = $startup;
+		}
+		$display = [];
+		foreach ($ids as $id) {
+			if (!isset($templates[$id]) || !checkRandomApp($templates[$id])) continue;
+			$template = $templates[$id];
+			$template['NewApp'] = false;
+			$template['NoInstall'] = '';
+			if (($template['Plugin'] ?? false) && file_exists('/var/log/plugins/'.basename($template['PluginURL']))) {
+				$template['InstallPath'] = $template['PluginURL'];
+			}
+			$display[] = $template;
+		}
+		return $display;
 	}
 
 	/**
@@ -107,6 +136,7 @@ class GetContentHelpers {
 			);
 		}
 
+		$homeCache = ['generation' => bin2hex(random_bytes(16)), 'sections' => []];
 		$o = ['display' => ""];
 		foreach ($startupTypes as $type) {
 			$displayApplications = ['community' => []];
@@ -115,13 +145,14 @@ class GetContentHelpers {
 			$homeCount = 0;
 
 			$GLOBALS['caSettings']['startup'] = $type['type'];
-			$appsOfDay = appOfDay($file);
+			$appsOfDay = appOfDay($file, null);
+			$homeCache['sections'][$type['type']] = $appsOfDay;
 
 			if ( ! $appsOfDay || empty($appsOfDay) )
 				continue;
 
 			$hasMore = (bool)($type['cat'] ?? false);
-			/* Every home section contains up to six apps, independent of width. */
+			/* Render the first batch; retain the complete ID list for scrolling. */
 			$appsToShow = 6;
 
 			for ($i=0;$i<$GLOBALS['caSettings']['maxPerPage'];$i++) {
@@ -148,7 +179,7 @@ class GetContentHelpers {
 					$showMore = "<div role='button' tabindex='0' class='ca_homeMoreCard homeMore' data-des='{$des}' data-category='{$cat}' data-sortby='{$sby}' data-sortdir='{$sdir}' aria-label='{$label}'><span class='ca_homeMoreArrow' aria-hidden='true'></span><span class='ca_homeMoreTitle'><span>".tr("Show")."</span><span>".tr("More")."</span></span></div>";
 				}
 
-				$o['display'] .= "<div class='ca_homeTemplates home{$type['type']} $homeClass'><div class='ca_homeApps' tabindex='0'>".my_display_apps($display,"1",false,false,false,false)."</div>".$showMore."</div>";
+				$o['display'] .= "<div class='ca_homeTemplates home{$type['type']} $homeClass'><div class='ca_homeApps' tabindex='0' data-home-section='{$type['type']}' data-home-generation='{$homeCache['generation']}' data-home-offset='{$homeCount}' data-home-total='".count($appsOfDay)."'>".my_display_apps($display,"1",false,false,false,false)."</div>".$showMore."</div>";
 				$o['script'] = "$('#templateSortButtons,#sortButtons').hide();";
 
 			} else {
@@ -181,6 +212,7 @@ class GetContentHelpers {
 				return true;
 			}
 		}
+		writeJsonFile(CA_PATHS['home-sections'], $homeCache);
 		@unlink(CA_PATHS['community-templates-allSearchResults']);
 		@unlink(CA_PATHS['community-templates-catSearchResults']);
 		writeJsonFile(CA_PATHS['community-templates-displayed'],$displayApplications);
