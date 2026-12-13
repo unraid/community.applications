@@ -5299,6 +5299,10 @@ input[type="button"] {
 		overscroll-behavior: contain;
 	}
 
+	.ReadmeSection.popupDescription {
+		line-height: unset !important;
+	}
+
 	.ReadmeSection {
 		overflow-wrap: anywhere;
 		word-break: break-word;
@@ -5334,7 +5338,21 @@ input[type="button"] {
 		white-space: normal;
 	}
 
-	.ReadmeSection.readmore-js-expanded {
+	.popup_readmore > .caReadmoreContent {
+		mask-image: none !important;
+		-webkit-mask-image: none !important;
+	}
+
+	.popup_readmore > .ca_readmore {
+		margin-bottom: 0;
+	}
+
+	.popup_readmore > .ca_readless_top {
+		padding-top: 0;
+		margin-bottom: 1rem;
+	}
+
+	.ReadmeSection > .caReadmoreContent.readmore-js-expanded {
 		height: unset !important;
 	}
 
