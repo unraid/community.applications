@@ -30,7 +30,11 @@ expectPluginIdentity("wrong preview branch rejected", false, str_replace("/pr-pr
 expectPluginIdentity("wrong manifest rejected", false, str_replace("community.applications.plg", "other.plg", $preview), $canonicalCa);
 
 $next = "https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg";
-expectPluginIdentity("official CA next", true, $next, $canonicalCa);
+expectPluginIdentity("official CA next matches itself", true, $next, $next);
+expectPluginIdentity("installed next is not stable CA", false, $next, $canonicalCa);
+expectPluginIdentity("installed stable CA is not next", false, $canonicalCa, $next);
+expectPluginIdentity("preview does not also match next", false, $preview, $next);
+expectPluginIdentity("same filename at a different URL", false, "https://example.com/other.plg", $canonicalOther);
 expectPluginIdentity("next is not another plugin", false, $next, $canonicalOther);
 expectPluginIdentity("fork next rejected", false, str_replace("/unraid/", "/someone/", $next), $canonicalCa);
 expectPluginIdentity("wrong next manifest rejected", false, str_replace("community.applications.plg", "other.plg", $next), $canonicalCa);

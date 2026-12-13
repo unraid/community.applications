@@ -7,8 +7,8 @@
 /**
  * Determine whether an installed plugin URL represents an app-feed template.
  *
- * Exact URL equality remains the default identity rule. Community Applications
- * Official next builds and PR previews are bounded exceptions: their per-PR URL must remain installed
+ * Exact URL equality distinguishes releases that share a plugin filename.
+ * Community Applications PR previews are a bounded exception: their per-PR URL must remain installed
  * so WebGUI update checks follow the preview, while the Apps page must still
  * recognize the canonical CA template as installed.
  */
@@ -23,10 +23,6 @@ function caPluginUrlMatchesTemplate(string $installedUrl, string $templateUrl): 
 	$canonicalCaUrl = "https://raw.githubusercontent.com/unraid/community.applications/master/plugins/community.applications.plg";
 	if ($templateUrl !== $canonicalCaUrl) {
 		return false;
-	}
-
-	if ($installedUrl === "https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg") {
-		return true;
 	}
 
 	return preg_match(
