@@ -493,6 +493,27 @@ body,
 	scrollbar-width: auto;
 	scrollbar-color: auto;
 }
+/* Loading labels occupy no layout space, so empty spacers stay zero-width. */
+.ca_homeSpacer {
+	position: relative;
+	min-width: 0;
+	overflow: hidden;
+}
+.ca_homeApps[aria-busy="true"] > .ca_homeSpacer::after {
+	content: attr(data-loading-label);
+	position: absolute;
+	top: 50%;
+	left: var(--ca-loading-x, 50%);
+	width: var(--ca-loading-width, 0px);
+	transform: translate(-50%, -50%);
+	text-align: center;
+	overflow: hidden;
+	white-space: nowrap;
+	font-size: 3rem;
+	color: var(--text-color);
+	opacity: 0.7;
+	pointer-events: none;
+}
 .ca_homeApps::-webkit-scrollbar {
 	height: 4px;
 }

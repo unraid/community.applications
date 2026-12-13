@@ -2450,3 +2450,113 @@ function hideLanguagePending(language) {
 		}
 	});
 }
+
+/** Keep at most twelve Home cards per row; spacers preserve the full scroll range. */
+function caInitHomeScroll() {
+	if (caInitHomeScroll.cleanup) caInitHomeScroll.cleanup();
+	var $rows = $("#templates_content .ca_homeApps[data-home-section]");
+	var active = true;
+	var observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(function() {
+		$rows.each(function() { update(this); });
+	}) : null;
+	function positionLoading(row, state) {
+		var viewport = row.getBoundingClientRect();
+		var left = viewport.left + row.clientLeft;
+		var right = left + row.clientWidth;
+		[state.before, state.after].forEach(function(spacer) {
+			var rect = spacer.getBoundingClientRect();
+			var visibleLeft = Math.max(left, rect.left);
+			var visibleRight = Math.min(right, rect.right);
+			var visibleWidth = Math.max(0, visibleRight - visibleLeft);
+			/* Anchor in the visible blank area, even during an in-flight jump. */
+			spacer.style.setProperty("--ca-loading-x", (visibleLeft + visibleWidth / 2 - rect.left) + "px");
+			spacer.style.setProperty("--ca-loading-width", visibleWidth + "px");
+		});
+	}
+	function measure(row, state) {
+		var $card = $(row).children(".ca_holder").first();
+		var width = $card.outerWidth(true);
+		if (!(width > 0)) return false;
+		state.width = width;
+		/* Leave room for at most six complete cards, including their margins. */
+		row.style.maxWidth = (width * 6) + "px";
+		state.before.style.flex = "0 0 " + (state.start * width) + "px";
+		state.after.style.flex = "0 0 " + (Math.max(0, state.total - state.start - state.count) * width) + "px";
+		return true;
+	}
+	function range(row, state) {
+		var first = Math.floor(Math.abs(row.scrollLeft) / state.width);
+		var end = Math.min(state.total, Math.ceil((Math.abs(row.scrollLeft) + row.clientWidth) / state.width));
+		return {first: first, end: end, start: Math.max(0, Math.min(state.total - 12, first - 3))};
+	}
+	function update(row) {
+		var $row = $(row), state = $row.data("homeWindow");
+		if (!active || !state || state.stale || !document.documentElement.contains(row) || !row.clientWidth) return;
+		if (!measure(row, state)) return;
+		positionLoading(row, state);
+		if (state.loading) return;
+		var view = range(row, state);
+		if (view.first >= state.start + (state.start > 0 ? 1 : 0) &&
+			view.end <= state.start + state.count - (state.start + state.count < state.total ? 1 : 0)) return;
+		var start = view.start;
+		state.loading = true;
+		$row.attr("aria-busy", "true");
+		var succeeded = false;
+		postNoSpin({action: "home_section", section: $row.attr("data-home-section"),
+			generation: $row.attr("data-home-generation"), offset: start, limit: 12}, function(result) {
+			if (!active || !document.documentElement.contains(row)) return;
+			if (result.stale) {
+				state.stale = true;
+				caHandleForeignFeedUpdate();
+				return;
+			}
+			if (!result.display || result.offset <= start) return;
+			succeeded = true;
+			/* A scrollbar jump during the request must not paint the old window. */
+			var latest = range(row, state);
+			if (latest.first < start || latest.end > result.offset) return;
+			var scroll = row.scrollLeft;
+			/* Remove first: neither the DOM nor an HTML cache grows past twelve. */
+			$row.children(".ca_holder").remove();
+			$(state.after).before(result.display);
+			state.start = start;
+			state.count = result.offset - start;
+			state.total = result.total;
+			measure(row, state);
+			row.scrollLeft = scroll;
+			$row.find(".betaPopupText,.upgradePopupText,.LTOfficialPopupText").fitText(true);
+		}).always(function() {
+			state.loading = false;
+			$row.removeAttr("aria-busy");
+			if (succeeded && active) setTimeout(function() { update(row); }, 0);
+		});
+	}
+	$rows.each(function() {
+		var row = this, $row = $(row);
+		if (!$row.data("homeWindow")) {
+			var before = document.createElement("div"), after = document.createElement("div");
+			before.className = "ca_homeSpacer ca_homeSpacerBefore";
+			after.className = "ca_homeSpacer ca_homeSpacerAfter";
+			before.setAttribute("data-loading-label", tr("Loading") + "....");
+			after.setAttribute("data-loading-label", tr("Loading") + "....");
+			before.setAttribute("aria-hidden", "true");
+			after.setAttribute("aria-hidden", "true");
+			row.insertBefore(before, row.firstChild);
+			row.appendChild(after);
+			$row.data("homeWindow", {start: 0, count: $row.children(".ca_holder").length,
+				total: Number($row.attr("data-home-total")), before: before, after: after});
+		}
+		$row.off("scroll.caHome").on("scroll.caHome", function() { update(row); });
+		if (observer) observer.observe(row);
+		update(row);
+	});
+	$(window).off("resize.caHome").on("resize.caHome", function() {
+		$rows.each(function() { update(this); });
+	});
+	caInitHomeScroll.cleanup = function() {
+		active = false;
+		if (observer) observer.disconnect();
+		$rows.off("scroll.caHome");
+		$(window).off("resize.caHome");
+	};
+}

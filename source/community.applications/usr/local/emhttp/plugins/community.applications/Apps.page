@@ -3383,6 +3383,7 @@ function updateDisplay(content, append) {
 			caCardCache.offset = 0;
 		}
 	}
+	caInitHomeScroll();
 	data.loadingMore = false;
 	caVirtUpdateTopSpacer();
 	caVirtUpdateBottomSpacer();
