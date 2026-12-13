@@ -1917,9 +1917,11 @@ function caExtractChangesFromXml(xmlText) {
  */
 function caSanitizeReadme(rawMarkdown) {
 	if (typeof rawMarkdown !== "string" || rawMarkdown === "") return "";
-	if (typeof window.marked !== "function" || !window.DOMPurify || typeof window.DOMPurify.sanitize !== "function" || window.DOMPurify.isSupported !== true) {
-		console.error("Community Applications: required Markdown renderer or DOMPurify sanitizer is unavailable or unsupported.");
-		return "";
+	if (typeof window.marked !== "function" || typeof window.DOMPurify === "undefined" || typeof window.DOMPurify.sanitize !== "function") {
+		/* One of marked / DOMPurify failed to load — refuse to render anything
+		   live and fall back to pre-formatted plain text. Better to show the
+		   raw README than to ship un-sanitized HTML. */
+		return "<pre>" + caEscapeAttr(rawMarkdown) + "</pre>";
 	}
 
 	/* Strip-tags via the project's existing helper — wipes raw HTML before
@@ -1947,8 +1949,7 @@ function caSanitizeReadme(rawMarkdown) {
 	try {
 		rendered = window.marked(stripped, { gfm: true, breaks: false });
 	} catch (e) {
-		console.error("Community Applications: Markdown rendering failed.", e);
-		return "";
+		return "<pre>" + caEscapeAttr(rawMarkdown) + "</pre>";
 	}
 
 	/* DOMPurify pass with its baseline html profile. ALLOWED_URI_REGEXP locks
