@@ -670,7 +670,7 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
  * templates caches so install-time port-conflict detection and createXML
  * have Config available.
  *
- * Returns one of "already_fresh" | "ok" | "failed" without touching the
+ * Returns one of "already_fresh" | "ok" | "failed" | "refresh_required" without touching the
  * HTTP response, so it's safe to call from createXML's synchronous
  * safety-net path as well as from the `hydrateFullFeed` action handler.
  */
@@ -702,7 +702,7 @@ function hydrateFullFeedLocked(): string {
 	if (!isset($generation['last_updated_timestamp'], $ApplicationFeed['last_updated_timestamp'])
 		|| (string)$generation['last_updated_timestamp'] !== (string)$ApplicationFeed['last_updated_timestamp']) {
 		@unlink($downloadURL);
-		return 'failed';
+		return 'refresh_required';
 	}
 	/* Dev mode: stash the raw applicationFeed.json snapshot before
 	   deleting the per-request tempfile so the Diff/Plugin/Template
@@ -741,7 +741,8 @@ function hydrateFullFeedLocked(): string {
  * "already_fresh" when the full cache is already on disk.
  */
 function hydrateFullFeed() {
-	postReturn(['status' => hydrateFullFeedWork()]);
+	$status = hydrateFullFeedWork();
+	postReturn(['status' => $status, 'feedMismatch' => $status === 'refresh_required']);
 }
 
 /**
@@ -2830,7 +2831,15 @@ function createXML() {
 	   Config + Network. The tempFiles directory is wiped on every feed
 	   refresh, so file existence is a sufficient freshness signal. */
 	if ( ! is_file(CA_PATHS['community-templates-info-full']) ) {
-		hydrateFullFeedWork();
+		$hydrationStatus = hydrateFullFeedWork();
+		if ($hydrationStatus === 'refresh_required') {
+			postReturn(['feedMismatch' => true]);
+			return;
+		}
+		if ($hydrationStatus === 'failed') {
+			postReturn(['error' => tr('Application details are unavailable. Refresh the application feed and try again.')]);
+			return;
+		}
 	}
 
 	getFullGlobals();

@@ -1301,7 +1301,7 @@ $(function(){
 	   post() done callback then calls this function. No nchan, no buffered-
 	   message race; the banner only fires when the user actually does
 	   something on a stale tab. */
-	function caHandleForeignFeedUpdate() {
+	function caHandleForeignFeedUpdate(message) {
 		/* If a plugin / docker install (or any Unraid openPlugin / ca_openDocker
 		   dialog) is currently on screen, hold the "another session updated
 		   the feed" notice until it's done — otherwise the viewport blocker
@@ -1310,7 +1310,7 @@ $(function(){
 		window.caFeedReloadNoticePending = true;
 		var fireReloadNotice = function() {
 			caBlockViewportForReload();
-			caShowFatalReloadBanner(tr("Another browser instance updated the application feed. Click anywhere to reload the page."));
+			caShowFatalReloadBanner(message || tr("Another browser instance updated the application feed. Click anywhere to reload the page."));
 		};
 		var caInstallDialogOpen = function() {
 			return $("#sb-nav").is(":visible");
@@ -1388,7 +1388,10 @@ $(function(){
 			(document.referrer.indexOf("/Apps/") > 1)
 			|| (caSessGet("ca_apps_referrer") === "true")
 		);
+		var caForceFeedReload = caSessGet("ca_forceFeedReload") === "true";
+		caSessRemove("ca_forceFeedReload");
 		var caCanRestore = (
+			!caForceFeedReload &&
 			/* An explicit templateURL deep link is a direct request for one
 			   template and must win over saved-state restore, otherwise this tab
 			   would reopen the prior view instead of the requested app. */
@@ -1637,7 +1640,10 @@ function updateContent(button,skipAppfeed=true) {
 		   from the server — no full sidebar reload, no spinner flicker,
 		   just the buttons appearing in place. */
 		postNoSpin({action:'hydrateFullFeed'}, function(hydrateResult) {
-			if (hydrateResult && hydrateResult.status === 'failed') return;
+			if (hydrateResult && hydrateResult.status === 'failed') {
+				$('.caFeedPending').text(tr('Application details could not be downloaded. Please reload the page and try again.'));
+				return;
+			}
 			if (!data.sidebarapppath) return;
 			if (!$('.popupActionsAreaInner .caFeedPending').length) return;
 			/* Snapshot the app identity we're about to fetch, so the
@@ -3702,7 +3708,9 @@ function showMenu() {
  * Fetch rendered changelog HTML (`caChangeLog`) and show it in the alternate view.
  */
 function caChangeLog() {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	post({action:'caChangeLog'},function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		$(".caChanges").html(result.changelog);
 		$("#caChangeLog").showAlternateView();
 		/* Opened from Credits? showAlternateView hides .popUpBack by default;

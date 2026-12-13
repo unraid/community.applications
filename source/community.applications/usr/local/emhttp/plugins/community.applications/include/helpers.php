@@ -3045,25 +3045,24 @@ function caIsTemplateWritePath(string $path): bool {
 	return $realParent !== false && ($realParent === $realRoot || strpos($realParent, $realRoot.'/') === 0);
 }
 
-/** Resolve a public destination once; the returned IP is pinned for this hop. */
-function caPublicConnectTarget(string $url) {
-	if (!caIsPublicHttpUrl($url)) return false;
+/** Resolve validated public destinations for individually pinned connection attempts. */
+function caPublicConnectTargets(string $url): array {
+	if (!caIsPublicHttpUrl($url)) return [];
 	$parts = parse_url($url);
-	if (!$parts || isset($parts['user']) || isset($parts['pass'])) return false;
+	if (!$parts || isset($parts['user']) || isset($parts['pass'])) return [];
 	$host = trim($parts['host'], '[]');
 	if (filter_var($host, FILTER_VALIDATE_IP)) {
 		$addresses = [$host];
 	} else {
 		// Avoid alternate numeric host syntax and libcurl/DNS parser differences.
-		if (!preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i', $host) || strpos($host, '.') === false) return false;
+		if (!preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i', $host) || strpos($host, '.') === false) return [];
 		$addresses = @gethostbynamel($host) ?: [];
-		if (!$addresses) {
-			foreach ((@dns_get_record($host, DNS_AAAA) ?: []) as $record) {
-				if (isset($record['ipv6'])) $addresses[] = $record['ipv6'];
-			}
+		foreach ((@dns_get_record($host, DNS_AAAA) ?: []) as $record) {
+			if (isset($record['ipv6'])) $addresses[] = $record['ipv6'];
 		}
 	}
-	foreach ($addresses as $address) {
+	$targets = [];
+	foreach (array_unique($addresses) as $address) {
 		if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) || caIsPrivateOrLoopbackHost($address)) continue;
 		if (strpos($address, ':') === false) {
 			$octets = array_map('intval', explode('.', $address));
@@ -3077,31 +3076,36 @@ function caPublicConnectTarget(string $url) {
 			$address = '['.$address.']';
 		}
 		$port = $parts['port'] ?? (strtolower($parts['scheme']) === 'https' ? 443 : 80);
-		return $parts['host'].':'.$port.':'.$address.':'.$port;
+		$targets[] = $parts['host'].':'.$port.':'.$address.':'.$port;
 	}
-	return false;
+	return $targets;
 }
 
 /** Follow redirects explicitly so each destination is checked BEFORE connecting. */
 function caCurlExecPublic(&$ch, array $options, string $url) {
 	$deadline = microtime(true) + max(1, (int)($options[CURLOPT_TIMEOUT] ?? 60));
 	for ($hop = 0; $hop <= 5; $hop++) {
-		$target = caPublicConnectTarget($url);
-		$remaining = (int)ceil($deadline - microtime(true));
-		if ($target === false || $remaining <= 0) return false;
-		$options[CURLOPT_URL] = $url;
-		$options[CURLOPT_FOLLOWLOCATION] = false;
-		$options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
-		$options[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
-		// CONNECT_TO preserves Host/SNI and also pins the target of proxy tunnels.
-		$options[CURLOPT_CONNECT_TO] = [$target];
-		$options[CURLOPT_TIMEOUT] = $remaining;
-		$options[CURLOPT_CONNECTTIMEOUT] = min(30, $remaining);
-		$options[CURLOPT_HTTPPROXYTUNNEL] = true;
-		if ($ch && PHP_MAJOR_VERSION < 8) call_user_func('curl_close', $ch);
-		$ch = curl_init();
-		if (!curl_setopt_array($ch, $options)) return false;
-		$body = curl_exec($ch);
+		$targets = caPublicConnectTargets($url);
+		if (!$targets) return false;
+		foreach ($targets as $index => $target) {
+			$remaining = (int)ceil($deadline - microtime(true));
+			if ($remaining <= 0) return false;
+			$options[CURLOPT_URL] = $url;
+			$options[CURLOPT_FOLLOWLOCATION] = false;
+			$options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+			$options[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+			// Each candidate is validated and pinned, preserving Host and SNI.
+			$options[CURLOPT_CONNECT_TO] = [$target];
+			$options[CURLOPT_TIMEOUT] = $remaining;
+			$options[CURLOPT_CONNECTTIMEOUT] = max(1, min(30, (int)floor($remaining / (count($targets) - $index))));
+			$options[CURLOPT_HTTPPROXYTUNNEL] = true;
+			if ($ch && PHP_MAJOR_VERSION < 8) call_user_func('curl_close', $ch);
+			$ch = curl_init();
+			if (!curl_setopt_array($ch, $options)) return false;
+			$body = curl_exec($ch);
+			if ($body !== false) break;
+			if (!in_array(curl_errno($ch), [CURLE_COULDNT_CONNECT, CURLE_OPERATION_TIMEDOUT, CURLE_SSL_CONNECT_ERROR], true)) return false;
+		}
 		if ($body === false) return false;
 		$status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 		if (!in_array($status, [301, 302, 303, 307, 308], true)) return $body;

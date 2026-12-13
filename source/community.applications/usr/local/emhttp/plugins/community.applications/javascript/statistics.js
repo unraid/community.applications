@@ -506,10 +506,12 @@ function caScrollModerationSection(selector) {
  * Fetch and display CA usage statistics / charts in the sidebar (and handle repo-ignore reload).
  */
 function showStatistics() {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* If the user's repo-ignore toggles actually changed the on-disk list
 	   during this session, restart via Home so the rebuilt feed is used. */
 	caRestartIfRepoIgnoreDirty();
 	post({ action: "statistics" }, function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		const stats = (result && result.statistics) || {};
 		const unknownLabel = tr("unknown");
 		const primaryServerLabel = tr("Primary Server");

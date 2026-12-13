@@ -28,8 +28,11 @@ for (const fn of ['closeSidebar','showAlternateView']) {
 console.log('PASS: only the current sidebar request can render');
 
 Object.assign(env, {context:{destroy(){}},caSessRemove(){},caSessGet(){return 'example';},tr:s=>s});
-vm.runInContext(extract('showRepoPopup')+'\n'+extract('showModeration'),env);
+env.caRestartIfRepoIgnoreDirty = () => {};
+vm.runInContext(['showRepoPopup','showModeration','caChangeLog','showStatistics'].map(extract).join('\n'),env);
 const open = {
+ changelog: () => env.caChangeLog(),
+ statistics: () => env.showStatistics(),
  app: () => env.showSidebarApp('app','App'),
  repo: () => env.showRepoPopup('Repository'),
  moderation: () => env.showModeration('Repository','Repository')
@@ -46,3 +49,5 @@ for (const first of Object.keys(open)) for (const close of ['closeSidebar','show
  assert.deepEqual(rendered,[],first+' response invalidated by '+close);
 }
 console.log('PASS: app, repository and moderation responses share one generation');
+
+console.log('PASS: delayed changelog and statistics cannot invalidate newer sidebar requests');

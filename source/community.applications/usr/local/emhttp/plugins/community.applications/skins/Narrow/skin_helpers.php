@@ -511,7 +511,8 @@ function caPrepareLanguagePack(array &$template, array &$language) {
 			return null;
 		}
 
-		$countryCode = $template['LanguageDefault'] ? "en_US" : $template['LanguagePack'];
+		$countryCode = ($template['LanguageDefault'] ?? false) ? "en_US" : ($template['LanguagePack'] ?? null);
+		if (!is_string($countryCode) || $countryCode === '') return null;
 		if ($countryCode !== "en_US") {
 			if (!is_file(CA_PATHS['tempFiles']."/CA_language-$countryCode")) {
 				download_url(CA_PATHS['CA_languageBase']."$countryCode",CA_PATHS['tempFiles']."/CA_language-$countryCode");
@@ -732,7 +733,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
  * @return array<int,array<string,mixed>> Updated actions list.
  */
 function caBuildLanguageActions(array &$template, ?string $countryCode, array $actionsContext) {
-		if (!$template['Language']) {
+		if (!$template['Language'] || $countryCode === null || $countryCode === '') {
 			return $actionsContext;
 		}
 
@@ -1111,7 +1112,8 @@ function caProcessPluginTemplate(array $template): array {
  * @return array{0: array<string,mixed>, 1: array<int,array<string,mixed>>}
  */
 function caProcessLanguageTemplate(array $template, array $actionsContext): array {
-	$countryCode = $template['LanguageDefault'] ? "en_US" : $template['LanguagePack'];
+	$countryCode = ($template['LanguageDefault'] ?? false) ? "en_US" : ($template['LanguagePack'] ?? null);
+	if (!is_string($countryCode) || $countryCode === '') return [$template, $actionsContext];
 	$dynamixSettings = @parse_ini_file(CA_PATHS['dynamixSettings'], true);
 	/* `?:` not `??` — an empty locale ("") means English is active, same as
 	   "en_US". With `??` the empty string slipped through and never equalled
