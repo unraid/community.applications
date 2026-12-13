@@ -2792,7 +2792,8 @@ function verifyMultiInstall() {
 	foreach (array_unique($apps['plugin']) as $url) {
 		$path = parse_url($url, PHP_URL_PATH);
 		$name = is_string($path) ? basename($path) : '';
-		if ($name === '' || !in_array($name, $installedPlugins, true)) {
+		if ($name === '' || !in_array($name, $installedPlugins, true)
+			|| !caPluginUrlMatchesTemplate((string) ca_plugin('pluginURL', '/var/log/plugins/'.$name), $url)) {
 			$missing[] = $name !== '' ? $name : $url;
 		}
 	}
