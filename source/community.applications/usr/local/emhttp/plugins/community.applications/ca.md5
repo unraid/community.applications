@@ -20,7 +20,7 @@ d3a67ac4ee1d34b4d7a8566461d3c2be  ./include/previous_apps_helpers.php
 d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
 71f9d3cac1299961d3e836e42303df7a  ./javascript/clickHandlers.js
 0919040edc290fd5698eb5709138c9f7  ./javascript/diff.js
-e64d9eac65fb32a46a6049c03fc1376f  ./javascript/helpers.js
+abccc2e97491463687210ee6668aa564  ./javascript/helpers.js
 bab0b502cb9e22ec8cc6a9888a7e0a7a  ./javascript/libraries.js
 5e8d03c099cd7db88c5c03d94397c7aa  ./javascript/statistics.js
 5d4bd67852f602f59d6e7da06eb97e01  ./phpstan.neon
