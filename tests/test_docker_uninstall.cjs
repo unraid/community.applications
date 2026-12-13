@@ -23,6 +23,7 @@ function run(category, confirm = true, name = 'test') {
       return {length: category === null ? 0 : 1, data: () => category};
     },
     overrideSweetAlertConfirm() { confirmOverridden = true; },
+    post() { assert.fail('Uninstall must launch a Docker task instead of the legacy POST'); },
     ca_openDocker(command, title, plugin, callback) {
       assert.ok(confirmOverridden, "Restore the task dialog confirm behavior before opening");
       assert.equal(command, 'uninstallDocker.php '+name+' nchan');
