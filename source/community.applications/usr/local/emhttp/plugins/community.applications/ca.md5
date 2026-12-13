@@ -1,4 +1,4 @@
-ec812e1ad9c36d8748e06e84306cc99e  ./Apps.page
+26ecfb3233589ac7c28aa6961e1c94fc  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -37,11 +37,12 @@ bea8f5c5f630570c9e41ff8b15e7c164  ./scripts/installUpdate.php
 18917e719fb456b078ce7a3041ae7be6  ./scripts/languageInstall.sh
 faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 59fce500cf8b4ee355c993a1cfbf5640  ./scripts/showInstallLog
+ed53dd83075cce3db91a387b0e8315ca  ./scripts/uninstallDocker.php
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 5e06b413e713a3e7c9519ecc748834bc  ./skins/Narrow/skin.html
 15307600bc70aff6fa550f6bb552421c  ./skins/Narrow/skin.php
-78a00c0d2f8d146cc1b385e654c8c8f3  ./skins/Narrow/skin_helpers.php
+024ffa4c3a8145abebdb857164584929  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
 e044147080f9611996ebcd24ba965329  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
