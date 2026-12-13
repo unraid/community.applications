@@ -23,9 +23,11 @@ SPDX-License-Identifier: GPL-2.0-or-later
  * @param {string} title Window/sidebar title (unused in some paths)
  */
 function showModeration(script, title) {
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	$("#sidenavContent").html("<div class='moderationContainer'></div>");
 	$(".moderationContainer").html($("#sidebarLoading").html());
 	post({ action: "showModeration", script: script }, function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		if (result && result.data) {
 			$("#sidenavContent").html("<div class='moderationContainer'>" + renderModerationContent(script, result.data) + "</div>");
 			/* For the Repository view: once the table is rendered with rows

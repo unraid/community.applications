@@ -1712,7 +1712,10 @@ function force_update() {
 			$GLOBALS['caOwnsTemplateLock'] = false;
 		}
 	});
-	if ($result === false) postReturn(ForceUpdateHelpers::buildDownloadFailureResponse());
+	if ($result === false) {
+		// Another writer still owns the cache. Never run failure cleanup here.
+		postReturn(['status' => 'busy', 'data' => "<div class='ca_center'>".tr("Applications are still refreshing. Please try again shortly.")."</div>"]);
+	}
 }
 
 function force_update_locked() {

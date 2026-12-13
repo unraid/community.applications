@@ -5283,6 +5283,7 @@ function slideInSidebar() {
  */
 function showRepoPopup(repository) {
 	if ( !repository ) return;
+	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* In-place swap of #sidenavContent further down — if the previous
 	   sidebar had a live-stats panel running, its NchanSubscriber +
 	   SmoothieChart RAF loops would keep firing against detached gauge
@@ -5307,6 +5308,7 @@ function showRepoPopup(repository) {
 	$(".nav-user.show").hide();
 
 	post({action:'getRepoDescription',repository:repository},function(result) {
+		if (requestId !== window.caSidebarRequestId) return;
 		$("#sidenavContent").html(result.description);
 		caRelocatePopupActions();
 		/* Go through slideInSidebar() rather than toggling the classes inline so
