@@ -26,10 +26,21 @@ $url = 'https://raw.githubusercontent.com/team/project/dev/docs/README.md?x=1&y=
 $html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
 eq('query retained and fragment omitted from fetch', 'https://raw.githubusercontent.com/team/project/dev/docs/README.md?x=1&y=2&v='.$version, readmeAttribute($html, 'data-readme-url'));
 eq('web link retains original URL', $url, readmeAttribute($html, 'href'));
-foreach (['https://github.com/team/project', 'https://github.com/team/project#readme', 'https://github.com/team/project/blob/main/README.md'] as $url) {
+foreach (['https://github.com/team/project', 'https://github.com/team/project#readme'] as $url) {
 	$html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
 	eq('GitHub main retained', 'https://raw.githubusercontent.com/team/project/main/README.md?v='.$version, readmeAttribute($html, 'data-readme-url'));
 	eq('GitHub master fallback retained', 'https://raw.githubusercontent.com/team/project/master/README.md?v='.$version, readmeAttribute($html, 'data-readme-url-fallback'));
+}
+foreach ([
+ 'https://github.com/unraid/community.applications/blob/next/README.md' => 'https://raw.githubusercontent.com/unraid/community.applications/next/README.md',
+ 'https://github.com/team/project/blob/main/README.md' => 'https://raw.githubusercontent.com/team/project/main/README.md',
+ 'https://www.github.com/team/project/blob/develop/docs/README.md' => 'https://raw.githubusercontent.com/team/project/develop/docs/README.md',
+ 'https://github.com/team/project/blob/feature/docs/README.md?plain=1#intro' => 'https://raw.githubusercontent.com/team/project/feature/docs/README.md?plain=1',
+] as $url => $raw) {
+ $html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
+ eq('GitHub file preserves branch and path', $raw.(str_contains($raw, '?') ? '&' : '?').'v='.$version, readmeAttribute($html, 'data-readme-url'));
+ eq('explicit GitHub file has no unrelated branch fallback', '', readmeAttribute($html, 'data-readme-url-fallback'));
+ eq('GitHub web link remains original', $url, readmeAttribute($html, 'href'));
 }
 foreach (['', 'https://example.com/team/project/main/README.md', 'https://raw.githubusercontent.com.evil.example/team/project/main/README.md', 'http://raw.githubusercontent.com/team/project/main/README.md', 'https://raw.githubusercontent.com/team/project/README.md', 'https://raw.githubusercontent.com/team/project/main/file.txt'] as $url) {
 	eq('unsupported link stays external', '', caBuildReadmeSectionDiv(['ReadMe' => $url]));

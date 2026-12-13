@@ -4982,14 +4982,12 @@ function showSidebarApp(apppath,appname) {
 				$("#sidenavContent").on("click", ".ca_readless_top", function(e) {
 					e.preventDefault();
 					e.stopPropagation();
-					// This control sits right before the readmore section it controls.
-					var $section = $(this).nextAll(".popup_readmore").first();
+					// Both controls belong to the same section box.
+					var $section = $(this).closest(".popup_readmore");
 					if (!$section.length) return;
 					// Prefer proxy-clicking the library's own toggle control (more reliable than calling methods).
-					var $toggle = $section.nextAll(".readmore-js-toggle").first();
-					if (!$toggle.length) $toggle = $section.nextAll(".ca_readmore").first();
+					var $toggle = $section.children(".readmore-js-toggle").first();
 					if ($toggle.length) $toggle.trigger("click");
-					else $section.readmore("toggle");
 				});
 			}
 
@@ -5074,14 +5072,15 @@ function caLoadSidebarReadmeSections($scope) {
 				.fail(function() { reject(new Error("transport failure")); });
 			});
 		}
-		function paint($current, html, isError) {
-			if (isError) {
-				$current.find(".ca_readme_body").text(html);
-			} else {
-				$current.find(".ca_readme_body").html(html);
-			}
+		function paint($current, html) {
 			$current.data("readmeLoaded", true);
 			$current.data("readmeLoading", false);
+			// An unavailable or unrenderable README adds nothing to the sidebar.
+			if (!html || !html.trim()) {
+				$current.hide();
+				return;
+			}
+			$current.find(".ca_readme_body").html(html);
 			if ($current.attr("data-readme-expanded") !== "1") caInitSidebarReadmore($current);
 		}
 		function locateCurrent() {
@@ -5102,12 +5101,12 @@ function caLoadSidebarReadmeSections($scope) {
 			.then(function(text) {
 				var $current = locateCurrent();
 				if (!$current) return;
-				paint($current, caSanitizeReadme(text), false);
+				paint($current, caSanitizeReadme(text));
 			})
 			.catch(function() {
 				var $current = locateCurrent();
 				if (!$current) return;
-				paint($current, tr("README can't be loaded"), true);
+				paint($current, "");
 			});
 	});
 }
@@ -5248,28 +5247,32 @@ function caRenderSidebarRequires() {
 }
 
 /**
- * Initialize jQuery readmore.js on `.popup_readmore` nodes (optional scoped root); inserts inline “show less” control for readme sections.
+ * Initialize jQuery readmore.js on `.popup_readmore` nodes (optional scoped root); keeps expansion controls inside each section box.
  *
  * @param {jQuery|HTMLElement|undefined} [$scope] When set, only initializes within this subtree
  */
 function caInitSidebarReadmore($scope) {
 	var $targets = $scope ? $scope : $('.popup_readmore');
 	$targets.each(function() {
-		var $el = $(this);
-		// Avoid double-initializing readmore on the same element.
-		if ($el.hasClass("readmore-js")) return;
-		$el.readmore({
-		maxHeight:250,
-		moreLink:"<i class='ca_readmore fa fa-chevron-down'> <?=tr("SHOW MORE");?></i>",
-		lessLink:"<i class='ca_readmore fa fa-chevron-up'> <?=tr("SHOW LESS");?></i>",
-		afterToggle:function(trigger, element, expanded) {
-			var $el = $(element);
-			if (!$el.hasClass("ReadmeSection")) return;
-			$el.prev(".ca_readless_top").remove();
-			if (!expanded) return;
-			var topLess = "<i class='ca_readmore ca_readless_top fa fa-chevron-up'> <?=tr("SHOW LESS");?></i>";
-			$el.before(topLess);
+		var $box = $(this);
+		var $content = $box.children('.caReadmoreContent');
+		if (!$content.length) {
+			$box.wrapInner("<div class='caReadmoreContent'></div>");
+			$content = $box.children('.caReadmoreContent');
 		}
+		$box.children('.ca_readless_top').remove();
+		// Collapse only the content; the library's sibling toggle stays inside the box.
+		$content.readmore({
+			maxHeight:250,
+			moreLink:"<i class='ca_readmore fa fa-chevron-down'> <?=tr("SHOW MORE");?></i>",
+			lessLink:"<i class='ca_readmore fa fa-chevron-up'> <?=tr("SHOW LESS");?></i>",
+			afterToggle:function(trigger, element, expanded) {
+				var $content = $(element);
+				var $box = $content.parent('.popup_readmore');
+				$box.children('.ca_readless_top').remove();
+				if (!$box.hasClass('ReadmeSection') || !expanded) return;
+				$content.before("<i class='ca_readmore ca_readless_top fa fa-chevron-up'> <?=tr("SHOW LESS");?></i>");
+			}
 		});
 	});
 }
@@ -5345,14 +5348,12 @@ function showRepoPopup(repository) {
 			$("#sidenavContent").on("click", ".ca_readless_top", function(e) {
 				e.preventDefault();
 				e.stopPropagation();
-				// This control sits right before the readmore section it controls.
-				var $section = $(this).nextAll(".popup_readmore").first();
+				// Both controls belong to the same section box.
+				var $section = $(this).closest(".popup_readmore");
 				if (!$section.length) return;
 				// Prefer proxy-clicking the library's own toggle control (more reliable than calling methods).
-				var $toggle = $section.nextAll(".readmore-js-toggle").first();
-				if (!$toggle.length) $toggle = $section.nextAll(".ca_readmore").first();
+				var $toggle = $section.children(".readmore-js-toggle").first();
 				if ($toggle.length) $toggle.trigger("click");
-				else $section.readmore("toggle");
 			});
 		}
 

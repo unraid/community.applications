@@ -1604,8 +1604,8 @@ function caResolveAuthor(array $template, string $repoName): string {
  * Build an inline ReadMe section placeholder for GitHub README links.
  *
  * Parses the URL and only emits a section for github.com URLs that point at a repo root,
- * a README fragment, or a README.md file. Direct HTTPS raw.githubusercontent.com
- * README.md links retain their exact branch and path. Content is fetched lazily client-side.
+ * a README fragment, or a README.md file. GitHub blob links and direct HTTPS
+ * raw.githubusercontent.com README.md links retain their exact branch and path. Content is fetched lazily client-side.
  *
  * @param  array<string,mixed> $template Template entry (uses `ReadMe` field).
  * @return string HTML markup, or empty string if URL is missing/invalid.
@@ -1659,9 +1659,13 @@ function caBuildReadmeSectionDiv(array $template): string {
 	}
 	$rawMainUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/main/README.md{$readmeCacheBust}";
 	$rawMasterUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/master/README.md{$readmeCacheBust}";
-	if ($isRawReadme) {
-		// Direct links identify the intended file; do not substitute another branch.
-		$rawMainUrl = explode("#", $readmeUrl, 2)[0];
+	$isGithubFile = $isGithubReadme && ($pathParts[2] ?? "") === "blob"
+		&& count($pathParts) >= 5 && $hasReadmeFile;
+	if ($isRawReadme || $isGithubFile) {
+		// Explicit file links identify the intended branch; do not substitute another.
+		$rawMainUrl = $isRawReadme ? explode("#", $readmeUrl, 2)[0]
+			: "https://raw.githubusercontent.com/{$org}/{$repo}/".implode("/", array_slice($pathParts, 3))
+				.(isset($urlParts["query"]) ? "?".$urlParts["query"] : "");
 		$rawMainUrl .= isset($urlParts['query']) ? str_replace("?", "&", $readmeCacheBust) : $readmeCacheBust;
 		$rawMasterUrl = "";
 	}
