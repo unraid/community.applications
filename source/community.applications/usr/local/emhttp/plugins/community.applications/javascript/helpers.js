@@ -2407,7 +2407,9 @@ function caVirtScrollRow(el, $cards, total) {
  */
 function myCloseAlert(force=false) {
 
-	swal.close();
+	/* Display refreshes also call this with no dialog open. SweetAlert
+	   restores its previous focus target on close, interrupting live search. */
+	if ($(".sweet-alert:visible").length) swal.close();
 	$("div.spinner, .sweet-alert").hide();
 	enableSearch();
 }
