@@ -3639,6 +3639,7 @@ function showCredits() {
 	   click via .popUpBack being hidden). */
 	window.caSidebarBackTarget = "";
 	$("#caCredits").showAlternateView();
+	caLoadSidebarReadmeSections();
 }
 
 /**
@@ -5025,7 +5026,7 @@ function caLoadSidebarReadmeSections() {
 			}
 			$current.data("readmeLoaded", true);
 			$current.data("readmeLoading", false);
-			caInitSidebarReadmore($current);
+			if ($current.attr("data-readme-expanded") !== "1") caInitSidebarReadmore($current);
 		}
 		function locateCurrent() {
 			/* Re-locate by id in case the sidebar was re-rendered mid-flight.
