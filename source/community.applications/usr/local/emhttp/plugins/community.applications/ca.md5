@@ -1,4 +1,4 @@
-45a4de9f756d6660f1d2ced797bba16b  ./Apps.page
+0a830ce83af6960f6b949f3d77711768  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -8,7 +8,7 @@ ded36f72268bd8df6705a691b0e2e845  ./include/_ide_stubs.php
 bfd072eb79339ba28a97b76e33efc355  ./include/diff.php
 363160ade58e4cf004c775421a6950bb  ./include/downloadlog.php
 c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
-57fabf3406c3846acc6b6a4fbe3b880b  ./include/exec.php
+d2ab878e679dadd52c091ede1dc35a45  ./include/exec.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 b96ff22cff952ec8476e5ccf40c385bc  ./include/get_content_helpers.php
 4e7610a8e3d44fe3d3235451c5e4190f  ./include/helpers.php
@@ -37,7 +37,7 @@ bea8f5c5f630570c9e41ff8b15e7c164  ./scripts/installUpdate.php
 18917e719fb456b078ce7a3041ae7be6  ./scripts/languageInstall.sh
 faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 59fce500cf8b4ee355c993a1cfbf5640  ./scripts/showInstallLog
-ed53dd83075cce3db91a387b0e8315ca  ./scripts/uninstallDocker.php
+2627049bf69fb0adb1f584ef8ba91f08  ./scripts/uninstallDocker.php
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 5e06b413e713a3e7c9519ecc748834bc  ./skins/Narrow/skin.html

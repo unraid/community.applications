@@ -39,11 +39,13 @@ register_shutdown_function(function () use ($nchan) {
 	if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
 		uninstallDockerWrite('Error: '.$error['message']);
 	}
-	if ($nchan) publish('docker', '_DONE_', 1, false);
+	if ($nchan) {
+		publish('docker', '_DONE_', 1, false);
+	}
 });
 
 $names = array_values(array_unique(explode('*', implode('*', $args))));
-if (!$args || array_filter($names, function ($name) {
+if (!$args || array_filter($names, function ($name) {;
 	return !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/D', $name);
 })) {
 	uninstallDockerWrite('Usage: uninstallDocker.php name [name ...] [nchan]');
