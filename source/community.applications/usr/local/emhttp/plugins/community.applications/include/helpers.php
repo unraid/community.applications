@@ -663,7 +663,7 @@ function download_url($url, $path = "", $timeout = 0, $userAgent = "") {
 			$out = caCurlExecPublic($ch, $curl_options, $url);
 		}
 
-		if ( curl_error($ch) && startsWith($url,CA_PATHS['pluginProxy']) ) {
+		if ( $out === false && startsWith($url,CA_PATHS['pluginProxy']) ) {
 			debug("Proxy error.  (cURL error: ".curl_error($ch).") Switching to direct download - $url");
 			$url = str_replace(CA_PATHS['pluginProxy'],"",$url);
 			$curl_options[CURLOPT_URL] = $url;

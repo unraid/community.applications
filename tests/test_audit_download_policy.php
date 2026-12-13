@@ -15,10 +15,14 @@ function curl_setopt_array($ch,$options) {return true;}
 function curl_exec($ch) {$GLOBALS['transport'][]='unchecked';return 'readme';}
 function curl_errno($ch) {return 0;}
 function curl_error($ch) {return '';}
+function sleep($seconds) {return 0;}
+function unlink($path) {return true;}
 function caDownloadLandedOnPublicUrl($ch) {return true;}
 function caCurlExecPublic(&$ch,$options,$url) {
  $GLOBALS['transport'][]='checked';
  $GLOBALS['checkedUrl']=$url;
+ $GLOBALS['checkedUrls'][]=$url;
+ if (isset($GLOBALS['responses'])) return array_shift($GLOBALS['responses']);
  return 'readme';
 }
 $GLOBALS['transport']=[];
@@ -27,3 +31,16 @@ if ($body!=='readme' || $GLOBALS['transport']!==['checked'] || ($GLOBALS['checke
  fwrite(STDERR, 'FAIL: download_url must use the checked transport before any connection; observed '.json_encode($GLOBALS['transport'])."\n");exit(1);
 }
 echo "PASS: download_url uses destination-checked transport\n";
+
+$original = 'https://docs.example.test/readme';
+$proxied = CA_PATHS['pluginProxy'].$original;
+foreach ([[false, 'readme'], [false, false]] as $responses) {
+ $expected = $responses[1];
+ $GLOBALS['responses']=$responses;
+ $GLOBALS['checkedUrls']=[];
+ $body=download_url($proxied, '', 10);
+ if ($body !== $expected || $GLOBALS['checkedUrls'] !== [$proxied, $original]) {
+  fwrite(STDERR, "FAIL: proxy failure without a cURL error must retry the original through checked transport\n");exit(1);
+ }
+}
+echo "PASS: proxy preflight failures retry checked direct transport and preserve failure results\n";
