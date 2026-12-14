@@ -1065,12 +1065,11 @@ $(function(){
 		li.setAttribute("aria-selected", "false");
 		li.id = "awesomplete_list_" + this.count + "_item_" + index;
 
-		var query = input.trim();
-		if (!query) {
+		var matcher = caSuggestionMatcher(input);
+		if (!matcher) {
 			li.textContent = label;
 			return li;
 		}
-		var matcher = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
 		var offset = 0;
 		var match;
 		while ((match = matcher.exec(label)) !== null) {
@@ -1084,8 +1083,24 @@ $(function(){
 		return li;
 	}
 
+	function caSuggestionMatcher(input) {
+		var query = input.replace(/\s/g, "");
+		if (!query) return null;
+		// Allow whitespace between characters while preserving the displayed label.
+		var pattern = query.split("").map(function(character) {
+			return character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		}).join("\\s*");
+		return new RegExp(pattern, "gi");
+	}
+
+	function caSuggestionFilter(text, input) {
+		var matcher = caSuggestionMatcher(input);
+		return matcher ? matcher.test(String(text)) : false;
+	}
+
 	searchBoxInput = $("#searchBox").get(0);
 	searchBoxAwesomplete = new Awesomplete(searchBoxInput, {
+		filter: caSuggestionFilter,
 		item: function(text, input, index) {
 			return caSuggestionItem.call(this, text, input, index);
 		}
@@ -1099,6 +1114,7 @@ $(function(){
 	var inlineSearchInput = $("#caInlineSearchBox").get(0);
 	if (inlineSearchInput && typeof Awesomplete === "function") {
 		inlineSearchAwesomplete = new Awesomplete(inlineSearchInput, {
+			filter: caSuggestionFilter,
 			item: function(text, input, index) {
 				return caSuggestionItem.call(this, text, input, index, "caInlineSuggestion");
 			},
