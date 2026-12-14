@@ -2648,7 +2648,9 @@ function uninstallDocker(containerName,humanName) {
 			}
 			myCloseAlert();
 			overrideSweetAlertConfirm();
-			ca_openDocker('uninstallDocker.php '+containerName+' nchan',"<?tr('Uninstall Application');?>",'','postUninstallDocker');
+			setTimeout(function() {
+				ca_openDocker('uninstallDocker.php '+containerName+' nchan',"<?tr('Uninstall Application');?>",'','postUninstallDocker');
+			}, 1000);
 		} else {
 			enableSearch();
 		}
@@ -2940,7 +2942,7 @@ function multiUpdatePlugins() {
 }
 
 /**
- * Bulk-install checked plugins and/or Docker templates (cookies coordinate plugin install after Docker when both selected).
+ * Bulk-install checked Docker templates, then plugins, then verify the installed state.
  */
 function installMulti() {
 	var docker = new Array();
@@ -3003,6 +3005,7 @@ function installMulti() {
 				enableSearch();
 				return;
 			}
+			caMultiPluginInstall.expected = {docker: docker.slice(), plugin: selected.plugin.slice()};
 			clearMultiInstall();
 
 			if ( docker.length ) {
@@ -3069,7 +3072,7 @@ caMultiPluginInstall.pluginArray = new Array();
 
 function installMultiPlugins() {
 	if (caMultiPluginInstall.pluginCount === 0) {
-		previousApps();
+		verifyMultiInstall();
 		return;
 	}
 	caMultiPluginInstall.pluginArray.forEach(function(value) {
@@ -3078,11 +3081,39 @@ function installMultiPlugins() {
 	setTimeout(function() {
 		post({action:'saveMultiPluginPending',plugin:caMultiPluginInstall.plugin},function(data) {
 			overrideSweetAlertConfirm();
-			ca_openPlugin('multiplugin install '+caMultiPluginInstall.plugin,tr('Install '+makePlural("Application",caMultiPluginInstall.pluginCount)),'','previousApps');
+			ca_openPlugin('multiplugin install '+caMultiPluginInstall.plugin,tr('Install '+makePlural("Application",caMultiPluginInstall.pluginCount)),'','verifyMultiInstall');
 			enableSearch();
 		},500);
 	});
 }
+/** Check the whole attempted batch once both installer queues have finished. */
+function verifyMultiInstall() {
+	var expected = caMultiPluginInstall.expected;
+	if (!expected) return;
+	caMultiPluginInstall.expected = null;
+	function report(result) {
+		enableSearch();
+		if (result && Array.isArray(result.missing) && result.missing.length === 0) {
+			previousApps();
+			return;
+		}
+		var missing = result && Array.isArray(result.missing) ? result.missing : null;
+		swal({
+			title: missing ? "<?tr("Some applications did not install");?>" : "<?tr("Unable to verify installed applications");?>",
+			text: (missing ? missing.join("\n") + "\n\n" : "") + "<?tr("Please look at the Install Logs for more information.");?>",
+			type: "warning",
+			html: false,
+			showConfirmButton: true,
+			allowOutsideClick: false
+		}, function() {
+			previousApps();
+		});
+	}
+	post({action:'verifyMultiInstall',apps:JSON.stringify(expected),noSpinner:true},report).fail(function() {
+		report(null);
+	});
+}
+
 /**
  * Hard reload after multi-Docker install completes (Unraid leaves the page in an indeterminate state).
  */

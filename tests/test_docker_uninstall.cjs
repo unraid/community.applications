@@ -12,9 +12,11 @@ const source = page.slice(start, end).replace(/<\?[\s\S]*?\?>/g, 'translation');
 function run(category, confirm = true, name = 'test') {
   const events = [];
   let complete;
+  let delayed;
   let confirmOverridden = false;
   const context = {
     closeSidebar() {}, disableSearch() {}, enableSearch() {},
+    setTimeout(callback, delay) { assert.equal(delay, 1000); delayed = callback; },
     swal(options, callback) { if (callback) callback(confirm); else events.push(['error']); },
     sprintf(text) { return text; }, myAlert() {}, myCloseAlert() {},
     caHtmlText(value) { return String(value ?? ""); },
@@ -44,7 +46,12 @@ function run(category, confirm = true, name = 'test') {
     return events;
   }
   assert.deepEqual(events, [], 'Do not refresh before uninstall finishes');
-  if (confirm) complete({status: 'Uninstalled'});
+  if (confirm) {
+    assert.equal(complete, undefined, 'Wait before opening the uninstall task');
+    assert.equal(typeof delayed, 'function');
+    delayed();
+    complete({status: 'Uninstalled'});
+  }
   else assert.equal(complete, undefined, 'Cancel must not uninstall');
   return events;
 }

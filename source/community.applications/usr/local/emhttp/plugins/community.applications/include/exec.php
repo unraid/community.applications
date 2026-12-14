@@ -131,7 +131,7 @@ $GLOBALS['action'] = $_POST['action'] ?? "Unknown";
    race. The tab that initiated the download re-registers itself inside
    DownloadApplicationFeed before returning, so the driving tab stays
    in sync. */
-if ( ! empty($_POST['caFeedCheck']) ) {
+if ( ! empty($_POST['caFeedCheck']) && $_POST['action'] !== 'verifyMultiInstall' ) {
 	$_caTabIdForCheck = (string)($_POST['tabId'] ?? '');
 	if ($_caTabIdForCheck === '' || ! file_exists(CA_PATHS['registeredTabs'] . '/' . basename($_caTabIdForCheck))) {
 		postReturn(['feedUpdated' => true]);
@@ -140,6 +140,9 @@ if ( ! empty($_POST['caFeedCheck']) ) {
 }
 
 switch ($_POST['action']) {
+	case 'verifyMultiInstall':
+		verifyMultiInstall();
+		break;
 	case 'getCaUpdateTasks':
 		$ids = [];
 		if (is_file('/usr/local/emhttp/plugins/dynamix/include/TaskCommand.php')) {
@@ -2761,6 +2764,40 @@ function caExtractXmlEntities(string $xml): array {
 		if (!$changed) break;
 	}
 	return $entities;
+}
+
+/** Compare the attempted batch with fresh Docker and installed-plugin state. */
+function verifyMultiInstall() {
+	global $DockerClient;
+	$raw = $_POST['apps'] ?? null;
+	$apps = is_string($raw) ? json_decode($raw, true) : null;
+	if (!is_array($apps) || !is_array($apps['docker'] ?? null) || !is_array($apps['plugin'] ?? null)) {
+		postReturn(['error' => 'Invalid application list']);
+		return;
+	}
+	foreach (array_merge($apps['docker'], $apps['plugin']) as $name) {
+		if (!is_string($name) || $name === '') {
+			postReturn(['error' => 'Invalid application name']);
+			return;
+		}
+	}
+	// Do not use CA's cached container list or saved templates as install evidence.
+	$containers = $apps['docker'] ? $DockerClient->getDockerContainers() : [];
+	$installedDocker = array_column($containers, 'Name');
+	$installedPlugins = array_map('basename', glob('/var/log/plugins/*.plg') ?: []);
+	$missing = [];
+	foreach (array_unique($apps['docker']) as $name) {
+		if (!in_array($name, $installedDocker, true)) $missing[] = $name;
+	}
+	foreach (array_unique($apps['plugin']) as $url) {
+		$path = parse_url($url, PHP_URL_PATH);
+		$name = is_string($path) ? basename($path) : '';
+		if ($name === '' || !in_array($name, $installedPlugins, true)
+			|| !caPluginUrlMatchesTemplate((string) ca_plugin('pluginURL', '/var/log/plugins/'.$name), $url)) {
+			$missing[] = $name !== '' ? $name : $url;
+		}
+	}
+	postReturn(['missing' => $missing]);
 }
 
 /**
