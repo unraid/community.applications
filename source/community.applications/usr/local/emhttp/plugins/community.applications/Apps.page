@@ -220,6 +220,7 @@ var portsInUse = [];
 var startupSearch = "<?=$startupSearch?>";
 var iconHoverTimer;
 var ca_done_override = false;
+var ca_betaChecked = false;
 
 // handle 3rd party links on older versions of OS
 <?
@@ -1130,6 +1131,8 @@ function updateContent(button) {
   $.cookie("ca_selectedMenu",startupScreen,{expires:365,path:"/;SameSite=Lax",secure:true});
   disableSearch();
 
+  ca_betaChecked = false;
+  $('#tryCABeta').hide();
   post({action:'force_update'}, function(result) {
     if ( result.data ) {
       updateDisplay(result.data);
@@ -1359,6 +1362,33 @@ function getContent(init,category,description,newApp,startupDisplay) {
       }
     });
   }
+}
+
+function checkCABeta() {
+  if ( ca_betaChecked ) return;
+  ca_betaChecked = true;
+  postNoSpin({action:'checkCABeta'},function(result) {
+    $('#tryCABeta').toggle(result.available === true);
+  });
+}
+
+function tryCABeta() {
+  swal({
+    title: "<?tr('Try The Beta');?>",
+    text: "<?tr('Would you like to try the Beta version of Community Applications?');?>",
+    type: 'warning',
+    showCancelButton: true,
+    confirmButtonText: "<?tr('Try The Beta');?>",
+    cancelButtonText: "<?tr('Cancel');?>"
+  },function(isConfirm) {
+    if ( ! isConfirm ) return;
+    ca_done_override = true;
+    ca_openPlugin('plugin install https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg',"<?tr('Install Community Applications Beta');?>",'','reloadAfterCABeta');
+  });
+}
+
+function reloadAfterCABeta() {
+  window.location.reload();
 }
 
 function downloadStatistics() {
@@ -2338,6 +2368,7 @@ function updateDisplay(content) {
     $(".multi_installAll").attr("disabled",true);
   }
   myCloseAlert(true);
+  checkCABeta();
 }
 window.onbeforeunload = function() {
   if ( data.ignoreUnload ) {
