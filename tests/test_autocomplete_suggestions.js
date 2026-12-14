@@ -31,11 +31,19 @@ const inline = source.match(/\t\tinlineSearchAwesomplete = new Awesomplete\(inli
 assert.ok(modal && inline, 'both suggestion renderers exist');
 
 for (const [surface, options] of [['modal', modal[1]], ['inline', inline[1]]]) {
-	const item = new Function('document', 'Awesomplete', helperCode + '\nreturn ({' + options + '}).item;')(document, Awesomplete);
+	const config = new Function('document', 'Awesomplete', helperCode + '\nreturn ({' + options + '});')(document, Awesomplete);
+	const item = config.item;
 	for (const [label, query, marks] of [
 		['<img src=x onerror=alert(1)>', 'img', ['img']],
 		['A [quoted] & <tag>', '[', ['[']],
 		['Aa aa', 'aA', ['Aa', 'aa']],
+		['User Scripts', 'userscripts', ['User Scripts']],
+		['UserScripts', ' user  scripts ', ['UserScripts']],
+		['User   Scripts', 'user scripts', ['User   Scripts']],
+		['User Scripts', 'user\tscripts', ['User Scripts']],
+		['User Scripts', '  ', []],
+		['A [quoted] & <tag>', '[ quoted ]', ['[quoted]']],
+		['a.b aXb', 'a . b', ['a.b']],
 		['<img src=x>', '', []],
 	]) {
 		const li = item.call({ count: 3 }, { toString: () => label, replace: () => label }, query, 0);
@@ -44,6 +52,16 @@ for (const [surface, options] of [['modal', modal[1]], ['inline', inline[1]]]) {
 		assert.deepEqual(li.children.filter(child => child.tagName).map(child => child.tagName), marks.map(() => 'mark'));
 		assert.deepEqual(li.children.filter(child => child.tagName).map(child => child.textContent), marks);
 	}
+	assert.equal(typeof config.filter, 'function', `${surface} uses custom matching`);
+	for (const label of ['User Scripts', 'UserScripts', 'User   Scripts']) {
+		for (const query of ['userscripts', 'User Scripts', ' user  scripts ', 'user\tscripts']) {
+			assert.equal(config.filter({ toString: () => label }, query), true, `${surface}: ${label} matches ${query}`);
+		}
+	}
+	for (const query of ['Other Scripts', ' ', '', 'User.Scripts']) {
+		assert.equal(config.filter('User Scripts', query), false, `${surface} rejects ${query}`);
+	}
+	assert.equal(config.filter('aXb', 'a . b'), false, `${surface} treats punctuation literally`);
 }
 
 console.log('PASS: autocomplete suggestions render text and highlighted DOM nodes');
