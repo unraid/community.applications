@@ -85,9 +85,6 @@ if ( ! $sortOrder ) {
 ############################################
 
 switch ($_POST['action']) {
-  case 'checkCABeta':
-    checkCABeta();
-    break;
   case 'get_content':
     get_content();
     break;
@@ -1927,20 +1924,6 @@ function statistics() {
   </div>";
 
   postReturn(['statistics'=>$o]);
-}
-
-function checkCABeta() {
-  global $caPaths;
-
-  $templates = readJsonFile($caPaths['community-templates-info']);
-  $betaURL = 'https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg';
-  foreach ( ($templates ?: []) as $template ) {
-    if ( ($template['PluginURL'] ?? '') === $betaURL ) {
-      postReturn(['available'=>true]);
-      return;
-    }
-  }
-  postReturn(['available'=>false]);
 }
 
 ####################################################
