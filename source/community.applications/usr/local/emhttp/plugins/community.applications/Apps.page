@@ -2401,7 +2401,7 @@ function installMulti() {
           hidePluginPending(value[1]);
         });
         post({action:'saveMultiPluginPending',plugin:plugin},function(data) {
-          ca_openPlugin('multiplugin install '+plugin,tr('Install '+makePlural("Application",pluginCount)),'','refreshDisplay');
+          ca_openPlugin('multiplugin install '+plugin,tr('Install '+makePlural("Application",pluginCount)),'','reloadPage');
         });
 
         enableSearch();
