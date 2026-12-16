@@ -1537,14 +1537,6 @@ if ( typeof openError === "function" ) {
 	};
 }
 
-// Closing a task window by hand ends the override, or the next task would close itself.
-// Capture phase, because SweetAlert drops the nchan class while it handles the click.
-document.addEventListener("click", function(e) {
-	if ( $(e.target).closest(".sweet-alert.nchan button.confirm").length ) {
-		restoreSweetAlertConfirm();
-	}
-}, true);
-
 // 7.4 calls this after every task list update. A queued task canceled from another tab
 // just disappears, which would leave its window open with no button.
 window.onTaskListChanged = function() {
