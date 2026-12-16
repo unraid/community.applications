@@ -15,6 +15,9 @@ jobs:
   lint:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,6 +25,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
+      - name: Restrict plugin installers to the generated package PR
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              ...context.repo, pull_number: context.issue.number, per_page: 100,
+            });
+            require('./scripts/check-next-pr-files.cjs')(context.payload.pull_request, files);
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -119,25 +130,25 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      publish: ${{ steps.merged.outputs.publish }}
+      action: ${{ steps.merged.outputs.action }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: next
           persist-credentials: false
-      - name: Check for a merged PR
+      - name: Classify the next merge
         id: merged
         uses: actions/github-script@v9
         with:
           script: |
             const shouldMaintain = require('./scripts/should-maintain-next.cjs');
-            const publish = await shouldMaintain({github, context});
-            core.setOutput('publish', String(publish));
-            if (!publish) core.info('Direct push: skipping checksum, archive, and promotion updates.');
+            const action = await shouldMaintain({github, context});
+            core.setOutput('action', action);
+            if (action === 'none') core.info('Direct or unrelated push: skipping package and promotion updates.');
 
   maintain:
     needs: eligible
-    if: needs.eligible.outputs.publish == 'true'
+    if: needs.eligible.outputs.action != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -146,6 +157,8 @@ jobs:
     concurrency:
       group: next-to-beta-promotion
       cancel-in-progress: false
+      # Keep every waiting run; a replaced pending run would lose its package or promotion work.
+      queue: max
     steps:
       # Execute only code already on this repository's next branch, never a PR head.
       - uses: actions/checkout@v7
@@ -153,13 +166,54 @@ jobs:
           ref: next
           fetch-depth: 0
           persist-credentials: true
-      - name: Refresh plugin checksums on next
-        run: bash scripts/refresh-ca-md5.sh
-      - name: Archive merged source and update next installer
+      - name: Record the checked-out next head
+        id: current
+        shell: bash
+        run: |
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Reconcile newer next merges
+        id: reconcile
+        uses: actions/github-script@v9
         env:
-          CA_NEXT_MERGE_SHA: ${{ github.sha }}
+          CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}
+          CA_EVENT_ACTION: ${{ needs.eligible.outputs.action }}
+        with:
+          script: |
+            const shouldMaintain = require('./scripts/should-maintain-next.cjs');
+            const current = {...context, eventName: 'push', ref: 'refs/heads/next', sha: process.env.CA_NEXT_BASE_SHA};
+            const currentAction = await shouldMaintain({github, context: current});
+            const eventAction = process.env.CA_EVENT_ACTION;
+            const reconcile = require('./scripts/reconcile-next-action.cjs');
+            const {packageSha, promote} = reconcile(eventAction, context.sha, currentAction, current.sha);
+            core.setOutput('package_sha', packageSha);
+            core.setOutput('promote', String(promote));
+            core.info(`Event: ${eventAction}; checked-out next head: ${currentAction}; package source: ${packageSha || 'none'}.`);
+      - name: Return the promotion PR to draft while packaging
+        if: steps.reconcile.outputs.package_sha != ''
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const {draftPromotion} = require('./scripts/maintain-next-promotion.cjs');
+            await draftPromotion({github, context, core});
+      - name: Commit refreshed plugin checksums locally
+        if: steps.reconcile.outputs.package_sha != ''
+        run: bash scripts/refresh-ca-md5.sh
+      - name: Commit archive and installer locally
+        if: steps.reconcile.outputs.package_sha != ''
+        env:
+          CA_NEXT_MERGE_SHA: ${{ steps.reconcile.outputs.package_sha }}
         run: bash scripts/refresh-next-archive.sh
-      - uses: actions/github-script@v9
+      - name: Open or update the checked package PR
+        if: steps.reconcile.outputs.package_sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CA_NEXT_MERGE_SHA: ${{ steps.reconcile.outputs.package_sha }}
+          CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}
+        run: bash scripts/open-next-package-pr.sh
+      - name: Refresh the next to beta promotion PR
+        # A completed package merge is promoted even if packaging a newer source merge fails.
+        if: ${{ !cancelled() && steps.reconcile.outputs.promote == 'true' }}
+        uses: actions/github-script@v9
         with:
           script: |
             const maintain = require('./scripts/maintain-next-promotion.cjs');

@@ -2,14 +2,17 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const reconcile = require('../scripts/reconcile-next-action.cjs');
 
 test('trigger works from next without a default-branch workflow', () => {
   const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/next-promotion-pr.yml'), 'utf8');
   assert.match(yaml, /^  push:\n    branches: \[next\]/m);
   assert.doesNotMatch(yaml, /^  pull_request_target:/m);
-  assert.match(yaml, /  maintain:\n    needs: eligible\n    if: needs\.eligible\.outputs\.publish == 'true'/);
+  assert.match(yaml, /  maintain:\n    needs: eligible\n    if: needs\.eligible\.outputs\.action != 'none'/);
   const eligible = yaml.split('  eligible:')[1].split('  maintain:')[0];
   assert.doesNotMatch(eligible, /concurrency:/);
+  assert.match(yaml, /      cancel-in-progress: false\n(?:      #.*\n)*      queue: max\n/);
+  assert.match(yaml, /!cancelled\(\) && steps\.reconcile\.outputs\.promote == 'true'/);
 });
 
 const context = {eventName: 'push', ref: 'refs/heads/next', sha: 'merge-sha', payload: {}, repo: {owner: 'unraid', repo: 'community.applications'}};
@@ -22,25 +25,45 @@ async function check(prs, ctx = context) {
   }};
   return require('../scripts/should-maintain-next.cjs')({github, context: ctx});
 }
-test('merged PR allows publication, including a fork head', async () => {
-  assert.equal(await check([{...merged, head: {repo: {full_name: 'contributor/fork'}}}]), true);
+test('merged source PR opens a package PR, including a fork head', async () => {
+  assert.equal(await check([{...merged, head: {repo: {full_name: 'contributor/fork'}}}]), 'package');
+});
+test('merged generated package PR refreshes promotion without another package', async () => {
+  const head = {ref: 'automation/next-package', repo: {full_name: 'unraid/community.applications'}};
+  const user = {login: 'github-actions[bot]'};
+  assert.equal(await check([{...merged, head, user}]), 'promotion');
+  assert.equal(await check([{...merged, head, user: {login: 'collaborator'}}]), 'package');
+  assert.equal(await check([{...merged, user, head: {...head, repo: {full_name: 'contributor/fork'}}}]), 'package');
 });
 test('direct commit and previously merged commit associations skip publication', async () => {
-  assert.equal(await check([]), false);
-  assert.equal(await check([{...merged, merge_commit_sha: 'older-sha'}]), false);
+  assert.equal(await check([]), 'none');
+  assert.equal(await check([{...merged, merge_commit_sha: 'older-sha'}]), 'none');
 });
 test('open promotion and merges to other branches or repositories skip publication', async () => {
-  assert.equal(await check([{...merged, merged_at: null}]), false);
-  assert.equal(await check([{...merged, base: {...merged.base, ref: 'beta'}}]), false);
-  assert.equal(await check([{...merged, base: {...merged.base, repo: {full_name: 'other/repo'}}}]), false);
+  assert.equal(await check([{...merged, merged_at: null}]), 'none');
+  assert.equal(await check([{...merged, base: {...merged.base, ref: 'beta'}}]), 'none');
+  assert.equal(await check([{...merged, base: {...merged.base, repo: {full_name: 'other/repo'}}}]), 'none');
 });
-test('manual dispatch is allowed; unrelated events and deleted branches are not', async () => {
-  assert.equal(await check([], {...context, eventName: 'workflow_dispatch'}), true);
-  assert.equal(await check([merged], {...context, eventName: 'pull_request'}), false);
-  assert.equal(await check([merged], {...context, ref: 'refs/heads/beta'}), false);
-  assert.equal(await check([merged], {...context, payload: {deleted: true}}), false);
+test('manual dispatch follows the current merge type; unrelated events skip', async () => {
+  assert.equal(await check([merged], {...context, eventName: 'workflow_dispatch'}), 'package');
+  assert.equal(await check([{...merged, user: {login: 'github-actions[bot]'}, head: {ref: 'automation/next-package', repo: {full_name: 'unraid/community.applications'}}}],
+    {...context, eventName: 'workflow_dispatch'}), 'promotion');
+  assert.equal(await check([], {...context, eventName: 'workflow_dispatch'}), 'none');
+  assert.equal(await check([merged], {...context, eventName: 'pull_request'}), 'none');
+  assert.equal(await check([merged], {...context, ref: 'refs/heads/beta'}), 'none');
+  assert.equal(await check([merged], {...context, payload: {deleted: true}}), 'none');
 });
 test('API failure fails closed rather than publishing', async () => {
   const github = {rest: {repos: {}}, paginate: async () => { throw new Error('API unavailable'); }};
   await assert.rejects(require('../scripts/should-maintain-next.cjs')({github, context}), /API unavailable/);
+});
+test('queued source and package merges reconcile without losing either action', () => {
+  assert.deepEqual(reconcile('package', 'source-a', 'promotion', 'package-b'),
+    {packageSha: 'source-a', promote: true});
+  assert.deepEqual(reconcile('promotion', 'package-a', 'package', 'source-b'),
+    {packageSha: 'source-b', promote: true});
+  assert.deepEqual(reconcile('package', 'source-a', 'package', 'source-b'),
+    {packageSha: 'source-b', promote: false});
+  assert.deepEqual(reconcile('promotion', 'package-a', 'promotion', 'package-b'),
+    {packageSha: '', promote: true});
 });
