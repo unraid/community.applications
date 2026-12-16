@@ -1,4 +1,4 @@
-bb6a3888cadbb21491152b6c869848bd  ./Apps.page
+15e42abd72d562f544eec9ef3e6b688f  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -18,7 +18,7 @@ dccaa8f266e6c285fdb1303bada76dbf  ./include/plugin_identity.php
 32e9ada89da64da532ecf63b2255f62c  ./include/populate_autocomplete_helpers.php
 d3a67ac4ee1d34b4d7a8566461d3c2be  ./include/previous_apps_helpers.php
 d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
-169f8db992a3c994834f9adab4968e10  ./javascript/clickHandlers.js
+085674e7de3e980e97ce22605e2d734f  ./javascript/clickHandlers.js
 0919040edc290fd5698eb5709138c9f7  ./javascript/diff.js
 010413ccf114d34af69982424d380bb9  ./javascript/helpers.js
 bab0b502cb9e22ec8cc6a9888a7e0a7a  ./javascript/libraries.js
@@ -44,8 +44,8 @@ bd644c844dfd33bb9c1ed05ec4b959e8  ./skins/Narrow/skin.html
 fd8d8fc9cd42d3adaf2b0d504766a1de  ./skins/Narrow/skin.php
 9431af98f9cf8fed38666a6881f68379  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
-2557f0ca2a207e51a8d6a2e8fc738084  ./skins/Narrow/styles/community.applications.css
+cbfb200d17b7993a34a8402e61db3069  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
-670c32158d7df1942bfbf504502ebb1b  ./skins/Narrow/styles/community.applications.overrides.css
+5f12403b02760d991ba0cc46ce5f3bc7  ./skins/Narrow/styles/community.applications.overrides.css
 982bfc5103307ac89621563ab4673eb4  ./skins/Narrow/styles/community.applications.responsive.css
 8db94580949aedb6da0c298f984b6c9c  ./webImages/monthly_spotlight_sprite.svg
