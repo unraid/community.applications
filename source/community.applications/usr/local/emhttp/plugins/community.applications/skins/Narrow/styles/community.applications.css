@@ -2527,7 +2527,8 @@ img.mfp-img {
   transform: translate(-50%, -50%) scale(1.0);
 }
 
-.ca_done_override .op-tray {
+/* The Apps page never shows the webGUI task tray. */
+.op-tray {
   display: none !important;
 }
 

@@ -9,13 +9,14 @@ const end = page.indexOf('function ca_openPlugin(', start);
 function setup() {
   const events = [];
   const timers = [];
-  const ui = {dialog: {}, visible: true};
+  const ui = {dialog: {}, visible: true, cleared: 0};
   const context = {
     ca_done_override: false,
     document: {getElementById(id) { assert.equal(id, 'swaltext'); return ui.dialog; }},
     openDone(data) { events.push(['original', data]); return data === '_DONE_'; },
     $(selector) {
       if (selector === '.sweet-alert') return {is: () => ui.visible};
+      if (selector === 'body') return {removeClass(name) { assert.equal(name, 'ca_done_override'); ui.cleared++; }};
       assert.equal(selector, 'button.confirm');
       return {
         hide() { events.push(['hide']); },
@@ -29,7 +30,7 @@ function setup() {
   return {context, events, timers, ui};
 }
 {
-  const {context, events, timers} = setup();
+  const {context, events, timers, ui} = setup();
   assert.equal(context.openDone('_DONE_'), true);
   assert.deepEqual(events.splice(0), [['original', '_DONE_']]);
   assert.equal(timers.length, 0);
@@ -45,6 +46,7 @@ function setup() {
   assert.equal(timers[0].delay, 3000);
   timers.shift().callback();
   assert.deepEqual(events.splice(0), [['click']]);
+  assert.equal(ui.cleared, 1, 'The body class must go once the dialog has closed');
   assert.equal(context.donePending, null);
   assert.equal(context.openDone('_DONE_'), true);
   assert.deepEqual(events, [['original', '_DONE_']]);
@@ -57,6 +59,7 @@ for (const replaceDialog of [true, false]) {
   if (replaceDialog) ui.dialog = {}; else ui.visible = false;
   timers.shift().callback();
   assert.deepEqual(events, [], 'Old timer must not confirm a replacement or closed dialog');
+  assert.equal(ui.cleared, 1);
 }
 {
   const {context, events, timers, ui} = setup();

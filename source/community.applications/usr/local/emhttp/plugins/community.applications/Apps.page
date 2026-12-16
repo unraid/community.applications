@@ -1095,7 +1095,7 @@ function showSortIcons() {
   $("#sortIconArea").show();
 }
 
-// The body class hides the task tray while a task is going to close itself.
+// The body class hides the Dismiss button while a task is going to close itself.
 function caSetDoneOverride(enabled) {
   ca_done_override = enabled;
   if ( enabled ) {
@@ -1104,7 +1104,7 @@ function caSetDoneOverride(enabled) {
   $("body").toggleClass("ca_done_override",enabled);
 }
 
-// A failed task or a task that never started must give back the tray.
+// A failed task or a task that never started must clear the override.
 // Unraid 6.12 has no openError.
 if ( typeof openError === "function" ) {
   const originalOpenError = openError;
