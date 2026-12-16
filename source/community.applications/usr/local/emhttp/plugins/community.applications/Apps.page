@@ -159,6 +159,9 @@ if ( ! $responsiveOS ) {
 	$classList[] = "Theme--responsive";
 }
 
+// Add the Unraid version without the minor, so 6.12.15 is Unraid--612 and 7.0.1 is Unraid--70.
+$classList[] = "Unraid--".implode("",array_slice(explode(".",$GLOBALS['caSettings']['unRaidVersion']),0,2));
+
 $htmlClasses = implode(" ",$classList);
 
 /* Settings-difference class list. For every key defined in default.cfg,
@@ -1037,6 +1040,7 @@ $(function(){
 			text: '<?tr('This usually means your Boot Device is corrupted or has dropped offline.  The rest of the Unraid GUI will also be affected.  Post a new thread in the Unraid forums if this error continues');?>',
 			html: true,
 			type: 'error',
+			allowEscapeKey: false,
 			showCancelButton: false,
 			showConfirmButton: true,
 			confirmButtonText: "<?tr('OK');?>"
@@ -1524,6 +1528,64 @@ $(function(){
 	<?endif;?>
 });
 
+// A failed task or a task that never started must give back the Dismiss button.
+// Unraid 6.12 has no openError.
+if ( typeof openError === "function" ) {
+	const originalOpenError = openError;
+	openError = function(data) {
+		if ( data == "_ERROR_" ) {
+			restoreSweetAlertConfirm();
+		}
+		return originalOpenError(data);
+	};
+}
+
+// 7.4 calls this after every task list update. A queued task canceled from another tab
+// just disappears, which would leave its window open with no button.
+window.onTaskListChanged = function() {
+	var id = foregroundTaskId;
+	if ( ! id || taskById(id) ) {
+		return;
+	}
+	// The broadcast can be older than a task that was just created, so ask the server.
+	$.getJSON(TASK_ENDPOINT,{action:"list"},function(tasks) {
+		var exists = ! Array.isArray(tasks) || tasks.some(function(task) { return task.id == id; });
+		var waiting = $("#swaltext").length && $("#pluginProgressTitle").hasClass("nchan-running");
+		if ( exists || ! waiting || foregroundTaskId != id ) {
+			return;
+		}
+		restoreSweetAlertConfirm();
+		minimizeForegroundTask();
+		enableSearch();
+	});
+};
+
+$(document).ajaxComplete(function(event, xhr, settings) {
+	var data = String(settings.data);
+
+	// Before 7.4 a start request answers 0 or nothing when nothing was started.
+	if ( settings.url.indexOf("StartCommand.php") !== -1 ) {
+		if ( /(^|&)start=(0|1)(&|$)/.test(data) && (xhr.status != 200 || $.trim(xhr.responseText) == 0) ) {
+			restoreSweetAlertConfirm();
+		}
+		return;
+	}
+
+	if ( settings.url.indexOf("TaskCommand.php") === -1 ) {
+		return;
+	}
+	var createFailed = data.indexOf("action=create") !== -1 && ! (xhr.responseJSON && xhr.responseJSON.id);
+	// A failed log only matters if the task is already over, otherwise it still closes itself.
+	var logFailed = false;
+	if ( settings.url.indexOf("action=log") !== -1 && xhr.status != 200 ) {
+		var task = taskById(foregroundTaskId);
+		logFailed = !! task && (task.status == "done" || task.status == "error");
+	}
+	if ( createFailed || logFailed ) {
+		restoreSweetAlertConfirm();
+	}
+});
+
 // Save each completed dialog first, then handle optional automatic dismissal.
 const originalOpenDone = openDone;
 var donePending = null;
@@ -1541,10 +1603,15 @@ openDone = function(data) {
 
 	var ret = originalOpenDone(data);
 	if ( $("body").hasClass("ca_done_override") ) {
+		var dialog = document.getElementById("swaltext");
+		$("button.confirm").hide();
 		setTimeout(function() {
 			donePending = null;
 			restoreSweetAlertConfirm();
-			swal.confirm();
+			// Another dialog may have replaced the finished task by now.
+			if ( dialog && document.getElementById("swaltext") === dialog ) {
+				swal.confirm();
+			}
 		}, 3000);
 		return ret;
 	} else {
@@ -1564,6 +1631,8 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
 	if ( cmd.startsWith("plugin install") ) {
 		cmd = "downloadPlugin "+cmd;
 	}
+	// A new task must never be skipped because of an earlier one.
+	donePending = null;
 	setTimeout(function(){
 		openPlugin(cmd,title,plg,func,start,button);
 	},250);
@@ -1578,6 +1647,7 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
  * @param {string} func Global callback name when the operation finishes
  */
 function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
+	donePending = null;
 	setTimeout(function(){
 		openDocker(cmd,title,plg,func,start,button);
 	},250);

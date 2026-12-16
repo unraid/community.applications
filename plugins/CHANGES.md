@@ -23,6 +23,11 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: Dismiss and Done buttons on task and changelog windows now use the standard webGUI button style
+
+- Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray no longer shows on the Apps page
+- Fixed: Position of the Apps page menu on Unraid 6.12 with the black and white themes
+
 - Fixed: Relative links and images in an app's README now point to its GitHub repository, in both the app panel and the README popup
 
 - Fixed: Search suggestions match with or without spaces between words and highlight the matching app name.

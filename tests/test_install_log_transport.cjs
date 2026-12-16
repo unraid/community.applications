@@ -9,20 +9,21 @@ const page = fs.readFileSync(path.join(root, 'Apps.page'), 'utf8');
 const postCode = helpers.slice(helpers.indexOf('function postNoSpin('), helpers.indexOf('function overrideSweetAlertConfirm('));
 const start = page.indexOf('const originalOpenDone = openDone;');
 const doneCode = page.slice(start, page.indexOf('\n/**', start));
-for (const outcome of ['success', 'failure', 'feed-reset', 'pending']) {
+for (const outcome of ['success', 'failure', 'feed-reset', 'pending', 'replaced']) {
   const successCallbacks = [], failureCallbacks = [], events = [], timers = [];
-  let requests = 0, payload;
+  let requests = 0, payload, hidden = false;
   const dialog = {innerHTML: '<b>completed output</b>', innerText: 'completed output'};
+  let openDialog = dialog;
   const xhr = {
     done(fn) { successCallbacks.push(fn); return this; },
     fail(fn) { failureCallbacks.push(fn); return this; },
   };
-  const $ = selector => ({html() {return selector === '#swaltext' ? dialog.innerHTML : '';}, hasClass() {return true;}});
+  const $ = selector => ({html() {return selector === '#swaltext' ? dialog.innerHTML : '';}, hasClass() {return true;}, hide() {hidden = selector === 'button.confirm';}});
   $.post = (url, options) => { requests++; payload = options; return xhr; };
   const context = {
     $, window: {caFeedTrackingArmed: true}, data: {tabId: 'test-tab-123', quittingUpdate: false},
     execURL: '/exec.php', postCount: 0, ca_done_override: true, swal: {confirm() {events.push('click');}},
-    restoreSweetAlertConfirm() {}, document: {getElementById() {return dialog;}}, console: {error() {}},
+    restoreSweetAlertConfirm() {}, document: {getElementById() {return openDialog;}}, console: {error() {}},
     caDebug() {}, tr: text => text, caBlockViewportForReload() {},
     caShowFatalErrorBanner() {events.push('error-banner');},
     caAppendFatalActionDetail() {}, caAppendPhpLogTail() {},
@@ -45,7 +46,9 @@ for (const outcome of ['success', 'failure', 'feed-reset', 'pending']) {
   assert.equal(timers.length, 1);
   context.openDone('_DONE_');
   assert.equal(requests, 1, 'Repeated DONE must not send a second request');
+  assert.equal(hidden, true, 'Done must stay hidden until the dialog closes itself');
+  if (outcome === 'replaced') openDialog = {};
   timers[0]();
-  assert.equal(events.includes('click'), true);
+  assert.equal(events.includes('click'), outcome !== 'replaced', 'Only the finished task dialog may be confirmed');
 }
 console.log('PASS: success, failure, feed reset, and pending saves do not block Done or its three-second autoclick');

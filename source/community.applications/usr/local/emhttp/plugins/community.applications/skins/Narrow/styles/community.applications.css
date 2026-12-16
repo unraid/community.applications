@@ -259,7 +259,12 @@ body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 .sweet-alert.showSweetAlert.visible:not(.nchan) {
 	display: block !important;
 }
-.ca_done_override button.confirm {
+/* The Apps page never shows the webGUI task tray. */
+.op-tray {
+	display: none !important;
+}
+/* A task that closes itself has no button, on any Unraid version. */
+.ca_done_override .sweet-alert.nchan button.confirm {
 	display: none !important;
   }
   #sb-nav-close {
