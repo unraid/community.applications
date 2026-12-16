@@ -3,6 +3,7 @@
    video tile rendering. Pure URL→URL transform. */
 
 require_once __DIR__ . "/lib.php";
+$docroot = getenv("CA_TEST_DOCROOT") ?: null;
 /* Prefer the repo-relative path so this test runs in CI / dev sandboxes; fall
    back to the appliance install path when running on a live Unraid box. */
 $helpersPath = dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/include/helpers.php";

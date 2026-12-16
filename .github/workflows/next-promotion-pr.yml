@@ -3,7 +3,7 @@ name: Maintain next to beta promotion PR
 on:
   pull_request:
     branches: [next]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [next]
   workflow_dispatch:
@@ -12,17 +12,65 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  lint:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: node --test tests/test_next_promotion.cjs tests/test_next_trigger.cjs
-      - run: node --test tests/test_readme_sanitizer.cjs tests/test_readme_security.cjs tests/test_readme_popup.cjs tests/test_readme_external_link.cjs tests/test_sidebar_requirements.cjs
-      - run: php tests/test_readme_section.php
-      - run: php tests/test_readme_cache_key.php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Check PHP syntax
+        run: git ls-files -z -- '*.php' '*.page' | xargs -0 -n1 php -d short_open_tag=1 -l
+      - name: Check JavaScript syntax
+        run: git ls-files -z -- '*.js' '*.cjs' | xargs -0 -n1 node --check
+      - name: Check Python syntax
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from subprocess import check_output
+
+          files = check_output(['git', 'ls-files', '*.py'], text=True).splitlines()
+          for file in files:
+              compile(Path(file).read_bytes(), file, 'exec')
+          print(f'Checked {len(files)} Python files')
+          PYTHON
+      - name: Check Bash syntax
+        run: git ls-files -z -- '*.sh' | xargs -0 -n1 bash -n
+  test:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, mbstring
+      # Use the appliance's Markdown parser, pinned to a reviewed webgui revision.
+      - uses: actions/checkout@v7
+        with:
+          repository: unraid/webgui
+          ref: f3e21287e05ab4a98e54d8e1c4c2b62dce1ac669
+          path: webgui
+          persist-credentials: false
+          sparse-checkout: |
+            emhttp/plugins/dynamix/include/MarkdownInterface.php
+            emhttp/plugins/dynamix/include/Markdown.php
+            emhttp/plugins/dynamix/include/MarkdownExtra.php
+          sparse-checkout-cone-mode: false
+      - name: Install test-only Dynamix wrapper
+        run: cp tests/fixtures/dynamix/Wrappers.php webgui/emhttp/plugins/dynamix/include/Wrappers.php
       - name: Select GNU checksum validator
         run: |
           # Ubuntu's default may be uutils, whose escaped-filename parser differs.
@@ -33,9 +81,34 @@ jobs:
           fi
           "$validator" --version | grep -F 'GNU coreutils'
           echo "CA_MD5SUM=$validator" >> "$GITHUB_ENV"
-      - run: python3 -m unittest discover -s tests -p test_ca_md5.py
-      - run: python3 -m unittest discover -s tests -p test_next_archive.py
-      - run: python3 -m unittest discover -s tests -p test_next_plugin.py
+      - name: Run all PHP tests
+        shell: bash
+        env:
+          CA_TEST_DOCROOT: ${{ github.workspace }}/webgui/emhttp
+        run: |
+          set -euo pipefail
+          for test in tests/test_*.php; do
+            echo "::group::$test"
+            if [[ "$test" == tests/test_description_entities.php ]]; then
+              php -d short_open_tag=1 "$test" \
+                "$GITHUB_WORKSPACE/webgui/emhttp/plugins/dynamix/include" \
+                "$GITHUB_WORKSPACE/webgui/emhttp"
+            else
+              php -d short_open_tag=1 "$test"
+            fi
+            echo '::endgroup::'
+          done
+      - name: Run all JavaScript tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in tests/test_*.cjs tests/test_*.js; do
+            echo "::group::$test"
+            node "$test"
+            echo '::endgroup::'
+          done
+      - name: Run all Python tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
 
   eligible:
     if: >-
