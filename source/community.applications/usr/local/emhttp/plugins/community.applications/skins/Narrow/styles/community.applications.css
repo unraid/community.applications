@@ -259,7 +259,8 @@ body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 .sweet-alert.showSweetAlert.visible:not(.nchan) {
 	display: block !important;
 }
-.ca_done_override .op-tray {
+/* The Apps page never shows the webGUI task tray. */
+.op-tray {
 	display: none !important;
 }
 /* Only where the task tray exists (7.4 and later). Before that this button is

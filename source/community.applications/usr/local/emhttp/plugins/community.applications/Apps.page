@@ -1525,7 +1525,7 @@ $(function(){
 	<?endif;?>
 });
 
-// A failed task or a task that never started must give back the Dismiss button and tray.
+// A failed task or a task that never started must give back the Dismiss button.
 // Unraid 6.12 has no openError.
 if ( typeof openError === "function" ) {
 	const originalOpenError = openError;
