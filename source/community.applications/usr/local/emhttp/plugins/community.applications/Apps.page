@@ -1539,9 +1539,9 @@ if ( typeof openError === "function" ) {
 $(document).ajaxComplete(function(event, xhr, settings) {
 	var data = String(settings.data);
 
-	// Before 7.4 a start request answers 0 when nothing was started.
+	// Before 7.4 a start request answers 0 or nothing when nothing was started.
 	if ( settings.url.indexOf("StartCommand.php") !== -1 ) {
-		if ( /(^|&)start=(0|1)(&|$)/.test(data) && (xhr.status != 200 || $.trim(xhr.responseText) === "0") ) {
+		if ( /(^|&)start=(0|1)(&|$)/.test(data) && (xhr.status != 200 || $.trim(xhr.responseText) == 0) ) {
 			restoreSweetAlertConfirm();
 		}
 		return;
@@ -1578,16 +1578,16 @@ openDone = function(data) {
 	});
 
 	var ret = originalOpenDone(data);
-	var autoClose = $("body").hasClass("ca_done_override");
-	// Reset for every task, or a later auto closing one would be skipped.
-	setTimeout(function() {
-		donePending = null;
-		if ( autoClose ) {
+	if ( $("body").hasClass("ca_done_override") ) {
+		setTimeout(function() {
+			donePending = null;
 			restoreSweetAlertConfirm();
 			swal.confirm();
-		}
-	}, 3000);
-	return ret;
+		}, 3000);
+		return ret;
+	} else {
+		return ret;
+	}
 };
 
 /**
@@ -1602,6 +1602,8 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
 	if ( cmd.startsWith("plugin install") ) {
 		cmd = "downloadPlugin "+cmd;
 	}
+	// A new task must never be skipped because of an earlier one.
+	donePending = null;
 	setTimeout(function(){
 		openPlugin(cmd,title,plg,func,start,button);
 	},250);
@@ -1616,6 +1618,7 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
  * @param {string} func Global callback name when the operation finishes
  */
 function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
+	donePending = null;
 	setTimeout(function(){
 		openDocker(cmd,title,plg,func,start,button);
 	},250);
