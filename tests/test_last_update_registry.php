@@ -45,4 +45,13 @@ $GLOBALS['templates'][0]['Repository'] = 'example/image:alpine';
 eq('Docker Hub specific tag date', 'Oct 18, 2024', getLastUpdate('app'));
 eq('Docker Hub specific tag URL', 'https://registry.hub.docker.com/v2/repositories/example/image/tags/alpine', $GLOBALS['hubRequest']);
 
+foreach (['latest', '24.04'] as $tag) {
+  $GLOBALS['templates'][0]['Repository'] = 'ubuntu:'.$tag;
+  $GLOBALS['registryRequest'] = null;
+  $GLOBALS['hubRequest'] = null;
+  eq('official Docker Hub '.$tag.' date', 'Oct 18, 2024', getLastUpdate('app'));
+  eq('official Docker Hub '.$tag.' tag URL', 'https://registry.hub.docker.com/v2/repositories/library/ubuntu/tags/'.$tag, $GLOBALS['hubRequest']);
+  eq('official Docker Hub '.$tag.' avoids OCI lookup', null, $GLOBALS['registryRequest']);
+}
+
 suite_done();

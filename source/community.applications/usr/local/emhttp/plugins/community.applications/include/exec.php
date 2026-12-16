@@ -3684,7 +3684,7 @@ function getLastUpdate($ID) {
   $repository = $app['Repository'] ?? '';
   $first = explode('/', $repository, 2)[0];
   $dockerHubHosts = ['docker.io', 'index.docker.io', 'registry-1.docker.io', 'registry.hub.docker.com', 'hub.docker.com'];
-  if ( (strpos($first, '.') !== false || strpos($first, ':') !== false) && ! in_array($first, $dockerHubHosts, true) ) {
+  if ( strpos($repository, '/') !== false && (strpos($first, '.') !== false || strpos($first, ':') !== false) && ! in_array($first, $dockerHubHosts, true) ) {
     $built = caRegistryImageBuiltAt($repository);
     if ( ! $built ) return null; // Keep the feed date when lookup or metadata is unavailable.
     if ( $built['status'] === 'invalid' )

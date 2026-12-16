@@ -3215,8 +3215,10 @@ function caRegistryFetch($url, $headers, &$tokens) {
   $challenged = [];
   for ( $step = 0; $step < 8; $step++ ) {
     $scope = caRegistryScope($url);
-    $host = parse_url($url, PHP_URL_HOST);
-    $key = $host.'|'.$scope;
+    $parts = parse_url($url);
+    if ( ! is_array($parts) ) return null;
+    $origin = strtolower(($parts['scheme'] ?? '').'://'.($parts['host'] ?? '')).':'.($parts['port'] ?? 443);
+    $key = $origin.'|'.$scope;
     $requestHeaders = $headers;
     if ( $scope && isset($tokens[$key]) ) $requestHeaders[] = 'Authorization: Bearer '.$tokens[$key];
     $response = caRegistryHttp($url, $requestHeaders);

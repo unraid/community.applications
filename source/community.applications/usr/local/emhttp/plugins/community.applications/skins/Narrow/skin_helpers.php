@@ -2255,7 +2255,7 @@ function caFetchGithubLicenceMetadata(string $url) {
   if (!function_exists('curl_init')) return false;
   $body = '';
   $handle = curl_init($url);
-  curl_setopt_array($handle, [
+  $options = [
     CURLOPT_RETURNTRANSFER => false,
     CURLOPT_FOLLOWLOCATION => false,
     CURLOPT_CONNECTTIMEOUT => 3,
@@ -2267,7 +2267,9 @@ function caFetchGithubLicenceMetadata(string $url) {
       $body .= $chunk;
       return strlen($chunk);
     },
-  ]);
+  ];
+  if (function_exists('caApplyProxyCfg')) caApplyProxyCfg($options);
+  curl_setopt_array($handle, $options);
   $ok = curl_exec($handle);
   $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
   curl_close($handle);
@@ -2279,8 +2281,10 @@ function caGithubLicenceLabel(string $response): string {
   $data = json_decode($response, true);
   if (!is_array($data) || ($data['type'] ?? '') !== 'file' || strpos((string)($data['path'] ?? ''), '/') !== false) return '';
   $content = ($data['encoding'] ?? '') === 'base64' ? base64_decode((string)($data['content'] ?? ''), true) : false;
-  if (is_string($content) && preg_match('/SPDX-License-Identifier:\s*([A-Za-z0-9.+-]{1,64})/i', $content, $match)) {
-    return $match[1];
+  if (is_string($content) && preg_match('/^[ \t]*SPDX-License-Identifier:[ \t]*([^\r\n]*)/mi', $content, $match)) {
+    $declaration = trim($match[1]);
+    // Compound expressions must not be displayed as a partial identifier.
+    return preg_match('/^[A-Za-z0-9.+-]{1,64}$/D', $declaration) ? $declaration : '';
   }
   $id = (string)($data['license']['spdx_id'] ?? '');
   return $id !== 'NOASSERTION' && preg_match('/^[A-Za-z0-9.+-]{1,64}$/', $id) ? $id : '';
@@ -2297,7 +2301,8 @@ function caResolveLicence(string $declared, string $project, string $pluginUrl, 
   if ($ref !== '') $url .= '?ref='.rawurlencode($ref);
   $cacheFile = rtrim($cacheDir, '/').'/github-licence-'.hash('sha256', $url).'.json';
   if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0777, true) && !is_dir($cacheDir)) return '';
-  $lock = @fopen($cacheFile.'.lock', 'c');
+  $lockPath = $cacheFile.'.lock';
+  $lock = @fopen($lockPath, 'c');
   if ($lock === false) return '';
   try {
     if (!flock($lock, LOCK_EX)) return '';
@@ -2307,7 +2312,23 @@ function caResolveLicence(string $declared, string $project, string $pluginUrl, 
     }
     $response = $fetch ? $fetch($url) : caFetchGithubLicenceMetadata($url);
     $label = is_string($response) ? caGithubLicenceLabel($response) : '';
-    @file_put_contents($cacheFile, json_encode(['time' => time(), 'label' => $label]), LOCK_EX);
+    // A feed reset can remove the lock while this request is in flight. Write
+    // through a temporary file only while that same lock still names this path.
+    $temp = @tempnam($cacheDir, 'github-licence-');
+    if ($temp !== false) {
+      try {
+        if (@file_put_contents($temp, json_encode(['time' => time(), 'label' => $label])) !== false) {
+          clearstatcache(true, $lockPath);
+          $current = @stat($lockPath);
+          $held = @fstat($lock);
+          if ($current && $held && $current['dev'] === $held['dev'] && $current['ino'] === $held['ino']) {
+            @rename($temp, $cacheFile);
+          }
+        }
+      } finally {
+        @unlink($temp);
+      }
+    }
     return $label;
   } finally {
     flock($lock, LOCK_UN);

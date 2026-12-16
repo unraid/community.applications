@@ -27,6 +27,14 @@ function caRegistryHttp($url, $headers) {
   $reply = static function($status, $body = '', $redirect = '', $auth = null) {
     return compact('status', 'body', 'redirect', 'auth');
   };
+  if (strpos($url, 'https://registry.example.test') === 0) {
+    $GLOBALS['portRequests'][] = [$url, $headers];
+    if (strpos($url, '/token?') !== false) return $reply(200, '{"token":"port-token"}');
+    if (strpos($url, 'https://registry.example.test:8443/') === 0) return $reply(200, '{}');
+    if (!in_array('Authorization: Bearer port-token', $headers, true))
+      return $reply(401, '', '', 'Bearer realm="https://registry.example.test/token",service="registry.example.test"');
+    return $reply(302, '', 'https://registry.example.test:8443/v2/example/image/manifests/latest');
+  }
   if (strpos($url, 'https://lscr.io/v2/') === 0)
     return $reply(302, '', str_replace('https://lscr.io/', 'https://ghcr.io/', $url));
   if (strpos($url, 'https://ghcr.io/token?') === 0)
@@ -61,5 +69,14 @@ $GLOBALS['tamper'] = true;
 eq('config digest mismatch', null, caRegistryImageBuiltAt('lscr.io/linuxserver/adguardhome-sync:alpine'));
 eq('invalid calendar date', ['status' => 'invalid'], caRegistryCreatedTime('2026-02-31T22:27:45Z'));
 eq('epoch number is not an ISO timestamp', ['status' => 'invalid'], caRegistryCreatedTime(1729287055));
+
+
+$GLOBALS['portRequests'] = [];
+$tokens = [];
+caRegistryFetch('https://registry.example.test/v2/example/image/manifests/latest', [], $tokens);
+$portRequest = end($GLOBALS['portRequests']);
+ok('redirect to a different port does not receive the original token',
+  strpos($portRequest[0], 'https://registry.example.test:8443/') === 0
+  && !in_array('Authorization: Bearer port-token', $portRequest[1], true));
 
 suite_done();

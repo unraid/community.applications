@@ -42,6 +42,31 @@ try {
   checkLicence($projectCalls === 1, 'project lookup');
   checkLicence(caGithubLicenceLabel(json_encode(['type' => 'file', 'path' => 'docs/LICENSE', 'license' => ['spdx_id' => 'MIT']])) === '', 'root only');
   checkLicence(caGithubLicenceLabel(json_encode(['type' => 'file', 'path' => 'LICENSE', 'license' => ['spdx_id' => 'NOASSERTION']])) === '', 'unknown licence');
+  $raceDir = sys_get_temp_dir().'/ca-licence-race-'.bin2hex(random_bytes(6));
+  mkdir($raceDir);
+  try {
+    $raceFetch = function ($url) use ($raceDir) {
+      foreach (glob($raceDir.'/*') ?: [] as $file) unlink($file);
+      rmdir($raceDir);
+      mkdir($raceDir);
+      $valid = static function ($url) {
+        return json_encode(['type' => 'file', 'path' => 'LICENSE', 'license' => ['spdx_id' => 'MIT']]);
+      };
+      checkLicence(caResolveLicence('', 'https://github.com/example/race', '', $raceDir, $valid) === 'MIT', 'post-reset lookup');
+      return false;
+    };
+    checkLicence(caResolveLicence('', 'https://github.com/example/race', '', $raceDir, $raceFetch) === '', 'pre-reset failed lookup');
+    $unexpected = static function ($url) { throw new RuntimeException('cache was overwritten after reset'); };
+    checkLicence(caResolveLicence('', 'https://github.com/example/race', '', $raceDir, $unexpected) === 'MIT', 'post-reset cache survives stale lookup');
+  } finally {
+    foreach (glob($raceDir.'/*') ?: [] as $file) unlink($file);
+    rmdir($raceDir);
+  }
+  foreach (['GPL-2.0-or-later WITH Bison-exception-2.2', 'MIT AND Apache-2.0', 'MIT OR Apache-2.0'] as $expression) {
+    $compound = json_encode(['type' => 'file', 'path' => 'LICENSE', 'encoding' => 'base64',
+      'content' => base64_encode("SPDX-License-Identifier: $expression\n"), 'license' => ['spdx_id' => 'MIT']]);
+    checkLicence(caGithubLicenceLabel($compound) === '', 'reject partial SPDX expression: '.$expression);
+  }
 } finally {
   foreach (glob($dir.'/*') ?: [] as $file) unlink($file);
   rmdir($dir);
