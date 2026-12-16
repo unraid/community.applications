@@ -15,6 +15,7 @@ function openReadme(sourceAttrs, viaSidebar = false) {
 	const calls = { links: [], loaded: [], closed: 0, credits: 0 };
 	let popupOptions;
 	let clickHandler;
+	let startHandler;
 	let sidebarClick;
 	const sidebarLink = {};
 	const sectionAttrs = { 'data-readme-url': 'https://raw.githubusercontent.com/unraid/community.applications/next/README.md' };
@@ -57,8 +58,18 @@ function openReadme(sourceAttrs, viaSidebar = false) {
 	}
 	$.magnificPopup = { open(options) {
 		popupOptions = options;
-		const wrap = { add() { return this; }, on(name, handler) { clickHandler = handler; return this; }, off() { return this; } };
-		const popup = { content, wrap, bgOverlay: {}, close() { calls.closed++; } };
+		function surface() { return {
+			0: {
+				addEventListener(name, handler) {
+					if (name === 'click') clickHandler = handler;
+					if (name === 'mousedown') startHandler = handler;
+				},
+				removeEventListener(name, handler) {
+					if (name === 'click' && clickHandler === handler) calls.clickCleanup = true;
+				},
+			},
+		}; }
+		const popup = { content, wrap: surface(), bgOverlay: surface(), close() { calls.closed++; } };
 		options.callbacks.open.call(popup);
 		calls.afterClose = () => options.callbacks.afterClose.call(popup);
 	} };
@@ -84,7 +95,7 @@ function openReadme(sourceAttrs, viaSidebar = false) {
 	} else {
 		context.showReadme(source);
 	}
-	return { calls, popupOptions, clickHandler, sectionAttrs };
+	return { calls, popupOptions, clickHandler, startHandler, sectionAttrs };
 }
 
 test('sidebar View ReadMe click opens through the shared loader and offers its original URL', () => {
@@ -106,20 +117,26 @@ test('sidebar View ReadMe click opens through the shared loader and offers its o
 	assert.equal(result.sectionAttrs['data-readme-url'], 'https://raw.githubusercontent.com/example/app/main/README.md');
 	result.calls.afterClose();
 	assert.equal(result.calls.credits, 0);
+	assert.equal(result.calls.clickCleanup, true);
 });
 
-test('README links bubble to the external-link guard while backdrop clicks close', () => {
-	const { calls, clickHandler } = openReadme();
+test('README links bubble, outside presses close, and selection drags stay open', () => {
+	const { calls, clickHandler, startHandler, popupOptions } = openReadme();
 	const event = inside => ({
 		target: { inside },
-		stopPropagation() { calls.stopped = (calls.stopped || 0) + 1; },
+		stopImmediatePropagation() { calls.stopped = (calls.stopped || 0) + 1; },
 		preventDefault() { calls.prevented = (calls.prevented || 0) + 1; },
 	});
+	assert.equal(popupOptions.closeOnBgClick, false);
 	clickHandler(event(true));
 	assert.equal(calls.stopped || 0, 0);
 	assert.equal(calls.closed, 0);
+	startHandler(event(true));
 	clickHandler(event(false));
 	assert.equal(calls.stopped, 1);
 	assert.equal(calls.prevented, 1);
+	assert.equal(calls.closed, 0);
+	startHandler(event(false));
+	clickHandler(event(false));
 	assert.equal(calls.closed, 1);
 });

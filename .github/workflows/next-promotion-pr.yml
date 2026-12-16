@@ -20,8 +20,9 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test tests/test_next_promotion.cjs tests/test_next_trigger.cjs
-      - run: node --test tests/test_readme_sanitizer.cjs tests/test_readme_security.cjs tests/test_readme_popup.cjs tests/test_sidebar_requirements.cjs
+      - run: node --test tests/test_readme_sanitizer.cjs tests/test_readme_security.cjs tests/test_readme_popup.cjs tests/test_readme_external_link.cjs tests/test_sidebar_requirements.cjs
       - run: php tests/test_readme_section.php
+      - run: php tests/test_readme_cache_key.php
       - name: Select GNU checksum validator
         run: |
           # Ubuntu's default may be uutils, whose escaped-filename parser differs.

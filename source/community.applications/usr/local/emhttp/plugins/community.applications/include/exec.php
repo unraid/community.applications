@@ -2648,7 +2648,7 @@ function startLiveStatsPublisher() {
  *   kind      "readme" or "changes"
  *
  * Cache file naming (under CA_PATHS['templates-community']):
- *   readme  → {alphaNumeric(repoName . appName)}-README.md
+ *   readme  → {alphaNumeric(repoName . appName)}-{sha256(url)}-README.md
  *   changes → {alphaNumeric(repoName)}-{sanitisedBasename(url)}   (preserves .plg / .xml)
  *
  * Response: { ok: true, content: "<file contents>" }
@@ -2680,11 +2680,9 @@ function caFetchSidebarSource() {
 	}
 
 	if ($kind === "readme") {
-		/* Fold the app name into the cache key so two templates from the
-		   same repo (each pointing at its own README) don't share one cache
-		   file and serve each other's body. alphaNumeric() strips spaces
-		   and punctuation, leaving a filesystem-safe slug. */
-		$cacheName = alphaNumeric($safeRepo . $appName) . "-README.md";
+		/* Keep the readable repo/app slug, but bind the cache entry to the
+		   exact source URL. Distinct names can collapse to the same slug. */
+		$cacheName = alphaNumeric($safeRepo . $appName) . "-" . hash("sha256", $url) . "-README.md";
 	} else {
 		$path = (string)parse_url($url, PHP_URL_PATH);
 		$base = basename($path);

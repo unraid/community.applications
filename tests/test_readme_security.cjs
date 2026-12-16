@@ -134,7 +134,7 @@ const pageSource = fs.readFileSync(path.join(__dirname,
 const loaderMatch = pageSource.match(/function caLoadSidebarReadmeSections\(\$scope\) \{[\s\S]*?\n\}/);
 assert.ok(loaderMatch, 'shared sidebar and popup README loader exists');
 
-async function loadReadme(inPopup) {
+async function loadReadme(inPopup, fetchFails = false) {
 	const raw = '<img src=x onerror="alert(1)">**README**';
 	const calls = { posts: [], sanitizer: [], html: [], hidden: false };
 	const attrs = {
@@ -145,7 +145,10 @@ async function loadReadme(inPopup) {
 		'data-readme-expanded': '1',
 	};
 	const flags = {};
-	const body = { html(value) { calls.html.push(value); } };
+	const body = {
+		html(value) { calls.html.push(value); },
+		empty() { calls.bodyEmptied = true; },
+	};
 	const section = {
 		length: 1,
 		data(name, value) {
@@ -154,7 +157,11 @@ async function loadReadme(inPopup) {
 			return this;
 		},
 		attr(name) { return attrs[name]; },
-		find(selector) { assert.equal(selector, '.ca_readme_body'); return body; },
+		find(selector) {
+			if (selector === '.caViewReadme') return { length: inPopup ? 0 : 1 };
+			assert.equal(selector, '.ca_readme_body');
+			return body;
+		},
 		closest(selector) { assert.equal(selector, 'html'); return { length: 1 }; },
 		hide() { calls.hidden = true; },
 	};
@@ -171,7 +178,7 @@ async function loadReadme(inPopup) {
 	$.post = (url, params) => {
 		calls.posts.push({ url, params });
 		return {
-			done(fn) { fn({ ok: true, content: raw }); return this; },
+			done(fn) { fn(fetchFails ? { ok: false } : { ok: true, content: raw }); return this; },
 			fail() { return this; },
 		};
 	};
@@ -199,3 +206,11 @@ for (const inPopup of [false, true]) {
 		assert.equal(calls.hidden, false);
 	});
 }
+
+test('failed sidebar preview keeps View ReadMe available for source navigation', async () => {
+	const { calls } = await loadReadme(false, true);
+	assert.equal(calls.posts.length, 1);
+	assert.equal(calls.hidden, false);
+	assert.equal(calls.bodyEmptied, true);
+	assert.deepEqual(calls.html, []);
+});
