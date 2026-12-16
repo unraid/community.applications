@@ -259,6 +259,9 @@ body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 .sweet-alert.showSweetAlert.visible:not(.nchan) {
 	display: block !important;
 }
+.ca_done_override .op-tray {
+	display: none !important;
+}
 .ca_done_override button.confirm {
 	display: none !important;
   }

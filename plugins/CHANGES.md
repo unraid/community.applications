@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray stays hidden during installs that close on their own
+
 - Fixed: Relative links and images in an app's README now point to its GitHub repository, in both the app panel and the README popup
 
 - Fixed: Search suggestions match with or without spaces between words and highlight the matching app name.

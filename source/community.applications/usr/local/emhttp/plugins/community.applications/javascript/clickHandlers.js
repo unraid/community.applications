@@ -1675,6 +1675,19 @@ function caInitializeEventHandlers() {
 	$("body").keydown(function(e) {
 		switch (e.which) {
 			case 27: {
+				/* No ESC while the swal done override is active. Stopping here
+				   keeps the key from reaching the SweetAlert window handler. */
+				if ($("body").hasClass("ca_done_override")) {
+					e.preventDefault();
+					e.stopPropagation();
+					return;
+				}
+				/* An open swal is on top, so ESC closes it and nothing else. */
+				if ($(".showSweetAlert").length) {
+					e.preventDefault();
+					e.stopPropagation();
+					return;
+				}
 				/* Diff overlay takes Esc first — it sits on top of the
 				   sidebar's normal "back" / "close" flow and we want it to
 				   dismiss without unwinding any of the sidebar state.
