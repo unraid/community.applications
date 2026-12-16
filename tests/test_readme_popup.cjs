@@ -8,11 +8,15 @@ const source = fs.readFileSync(path.join(__dirname,
 	'../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
 const block = source.match(/function showReadme\([^)]*\) \{[\s\S]*?\n\}/);
 assert.ok(block, 'README popup function exists');
+const clickSource = fs.readFileSync(path.join(__dirname,
+	'../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/clickHandlers.js'), 'utf8');
 
-function openReadme(sourceAttrs) {
+function openReadme(sourceAttrs, viaSidebar = false) {
 	const calls = { links: [], loaded: [], closed: 0, credits: 0 };
 	let popupOptions;
 	let clickHandler;
+	let sidebarClick;
+	const sidebarLink = {};
 	const sectionAttrs = { 'data-readme-url': 'https://raw.githubusercontent.com/unraid/community.applications/next/README.md' };
 	const body = { text(value) { calls.loading = value; return this; } };
 	const section = {
@@ -39,7 +43,16 @@ function openReadme(sourceAttrs) {
 	}
 	function $(arg) {
 		if (arg === '#caReadme') return { children: () => ({ clone: () => content }) };
+		if (arg === 'body') return { on(event, selector, handler) {
+			assert.equal(event, 'click');
+			assert.equal(selector, '.caViewReadme');
+			sidebarClick = handler;
+		} };
 		if (typeof arg === 'string' && arg.startsWith('<')) return element(arg);
+		if (arg === sidebarLink) return { closest(selector) {
+			assert.equal(selector, '.ReadmeSection');
+			return source;
+		} };
 		return { closest: () => ({ length: arg.inside ? 1 : 0 }) };
 	}
 	$.magnificPopup = { open(options) {
@@ -59,11 +72,22 @@ function openReadme(sourceAttrs) {
 	};
 	vm.runInNewContext(block[0], context);
 	const source = sourceAttrs && { length: 1, attr: name => sourceAttrs[name] };
-	context.showReadme(source);
+	if (viaSidebar) {
+		const registration = clickSource.match(/\$\("body"\)\.on\("click", "\.caViewReadme", function\(e\) \{[\s\S]*?\n\t\}\);/);
+		assert.ok(registration, 'sidebar View ReadMe click handler exists');
+		vm.runInNewContext(registration[0], context);
+		assert.equal(typeof sidebarClick, 'function');
+		sidebarClick.call(sidebarLink, {
+			preventDefault() { calls.sidebarPrevented = true; },
+			stopPropagation() { calls.sidebarStopped = true; },
+		});
+	} else {
+		context.showReadme(source);
+	}
 	return { calls, popupOptions, clickHandler, sectionAttrs };
 }
 
-test('app README opens through the shared loader and offers its original URL', () => {
+test('sidebar View ReadMe click opens through the shared loader and offers its original URL', () => {
 	const web = 'https://github.com/example/app/blob/main/README.md';
 	const result = openReadme({
 		'data-readme-url': 'https://raw.githubusercontent.com/example/app/main/README.md',
@@ -71,7 +95,9 @@ test('app README opens through the shared loader and offers its original URL', (
 		'data-readme-web-url': web,
 		'data-readme-repo': 'example',
 		'data-readme-app': 'app',
-	});
+	}, true);
+	assert.equal(result.calls.sidebarPrevented, true);
+	assert.equal(result.calls.sidebarStopped, true);
 	assert.equal(result.calls.loaded.length, 1);
 	assert.equal(result.calls.loaded[0], result.popupOptions.items.src);
 	assert.equal(result.calls.links.length, 1);
