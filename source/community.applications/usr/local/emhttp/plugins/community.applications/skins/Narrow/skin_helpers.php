@@ -1604,8 +1604,8 @@ function caResolveAuthor(array $template, string $repoName): string {
  * Build an inline ReadMe section placeholder for GitHub README links.
  *
  * Parses the URL and only emits a section for github.com URLs that point at a repo root,
- * a README fragment, or a README.md file. GitHub blob links and direct HTTPS
- * raw.githubusercontent.com README.md links retain their exact branch and path. Content is fetched lazily client-side.
+ * a README fragment, or a README / README.md file. GitHub blob links and direct HTTPS
+ * raw.githubusercontent.com README links retain their exact branch and path. Content is fetched lazily client-side.
  *
  * @param  array<string,mixed> $template Template entry (uses `ReadMe` field).
  * @return string HTML markup, or empty string if URL is missing/invalid.
@@ -1626,7 +1626,7 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$path = $urlParts['path'] ?? "";
 	$pathParts = array_values(array_filter(explode("/", trim($path, "/")), static function ($part) { return $part !== ""; }));
 	$hasReadmeFragment = (strcasecmp($fragment, "README") === 0);
-	$hasReadmeFile = preg_match("/\/README\.md$/i", $path);
+	$hasReadmeFile = preg_match("/\/README(?:\.md)?$/i", $path);
 	$isRepoRootPath = (count($pathParts) === 2);
 
 	$isRawReadme = $host === "raw.githubusercontent.com"
@@ -1683,7 +1683,7 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$loadingReadme =
 		"<div class='ca_center caLogoIcon'></div>".
 		"<div class='ca_center ca_italic'>".tr("Loading README...")."</div>";
-	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawMainUrl}' data-readme-url-fallback='{$safeRawMasterUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'><div class='ReadmeSectionLabel ca_bold'><a class='popUpLink' href='{$safeReadmeUrl}' target='_blank' rel='noopener noreferrer'>".tr("View README on Web")."</a></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
+	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawMainUrl}' data-readme-url-fallback='{$safeRawMasterUrl}' data-readme-web-url='{$safeReadmeUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'><div class='ReadmeSectionLabel ca_bold'><a class='popUpLink caViewReadme' href='#'>".tr("View ReadMe")."</a></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
 }
 
 /**

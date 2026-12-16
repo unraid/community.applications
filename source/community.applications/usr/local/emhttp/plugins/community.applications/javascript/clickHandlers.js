@@ -52,6 +52,7 @@ function caInitializeClickHandlers() {
 		 * @param {jQuery.Event} e
 		 */
 		$("body").on("click", "a,.ca_href,.dockerPopup", function(e) {
+			var linkElement = this;
 			var dockerHub = false;
 			var ca_href = false;
 			var href;
@@ -140,8 +141,13 @@ function caInitializeClickHandlers() {
 					domainsAllowed[host] = true;
 					$.cookie("allowedDomains", JSON.stringify(domainsAllowed), { expires: 3650 });
 				}
-				var popupOpen = window.open(href, target);
-				if (!popupOpen || popupOpen.closed || typeof popupOpen == "undefined") {
+				/* The README popup's anchors carry rel=noopener noreferrer.
+				   Keep those protections when this legacy guard takes over the
+				   navigation after confirmation. A null return is normal with
+				   noopener, so it cannot prove the popup was blocked. */
+				var isReadmeLink = $(linkElement).closest(".caReadmeView").length > 0;
+				var popupOpen = window.open(href, target, isReadmeLink ? "noopener,noreferrer" : undefined);
+				if (!isReadmeLink && (!popupOpen || popupOpen.closed || typeof popupOpen == "undefined")) {
 					var popupWarning = addBannerWarning(tr("Popup Blocked."));
 					setTimeout(function() { removeBannerWarning(popupWarning); }, 10000);
 				}
@@ -566,6 +572,11 @@ function caInitializeClickHandlers() {
 	 * body-delegated, so the handlers also reach the Credits buttons after the
 	 * panel is cloned into the live sidebar.
 	 */
+	$("body").on("click", ".caViewReadme", function(e) {
+		e.preventDefault();
+		e.stopPropagation();
+		showReadme($(this).closest(".ReadmeSection"));
+	});
 	$("body").on("click keydown", ".caCreditsInfo, .caReadmeButton, .caCreditsStatistics, .caCreditsChangeLog, .caCreditsDebugging", function(e) {
 		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
 		e.preventDefault();

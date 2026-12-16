@@ -3709,12 +3709,34 @@ function showCredits() {
 	$("#caCredits").showAlternateView();
 }
 
-/** Open the walkthrough above Info and return to Info when it closes. */
-function showReadme() {
+/** Open the Info walkthrough or an app's README in the same popup. */
+function showReadme($source) {
+	var isAppReadme = !!($source && $source.length);
+	var $content = $("#caReadme").children().clone();
+	if (isAppReadme) {
+		/* Build a fresh placeholder from the app's source attributes. The shared
+		   loader re-fetches, validates and sanitizes it exactly as in the sidebar. */
+		var $section = $content.find(".ReadmeSection");
+		["data-readme-url", "data-readme-url-fallback", "data-readme-web-url", "data-readme-repo", "data-readme-app"].forEach(function(name) {
+			$section.attr(name, $source.attr(name) || "");
+		});
+		$section.removeAttr("id").removeAttr("data-readme-id");
+		$section.find(".ca_readme_body").text(tr("Loading") + "...");
+	}
+	/* Match the gallery's top-right expand control. Keep this as a link so
+	   the page's external-link confirmation can handle the click. */
+	var webUrl = $content.find(".ReadmeSection").attr(isAppReadme ? "data-readme-web-url" : "data-readme-url") || "";
+	if (caIsPublicHttpUrlJs(webUrl)) {
+		$content.append($('<a class="caMfpFullSize caButton mfp-prevent-close caReadmeNewTab" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a>')
+			.attr("href", webUrl)
+			.attr("aria-label", tr("Open in new tab"))
+			.attr("title", tr("Open in new tab"))
+			.append($('<i class="fa fa-expand" aria-hidden="true"></i>')));
+	}
 	$.magnificPopup.open({
-		items: { src: $("#caReadme").children().clone(), type: "inline" },
+		items: { src: $content, type: "inline" },
 		mainClass: "caReadmeModal",
-		closeOnBgClick: true,
+		closeOnBgClick: false,
 		closeOnContentClick: false,
 		closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
 		callbacks: {
@@ -3723,18 +3745,39 @@ function showReadme() {
 				caMfpRenderThumbsStrip();
 				caLoadSidebarReadmeSections(this.content);
 				var popup = this;
-				this.wrap.add(this.bgOverlay).on("click.caReadmeModal", function(ev) {
-					/* Do not pass the closing click through to Info or the page. */
-					ev.stopPropagation();
-					if (!$(ev.target).closest(".caReadmeView").length) {
+				var startedInside = false;
+				var surfaces = [this.wrap[0], this.bgOverlay[0]];
+				var onStart = function(ev) {
+					startedInside = !!$(ev.target).closest(".caReadmeView").length;
+				};
+				var onClick = function(ev) {
+					var inside = !!$(ev.target).closest(".caReadmeView").length;
+					if (!inside) {
+						/* Capture before MagnificPopup's own click handlers. A text
+						   selection that began inside must not dismiss the popup. */
 						ev.preventDefault();
-						popup.close();
+						ev.stopImmediatePropagation();
+						if (!startedInside) popup.close();
 					}
+					startedInside = false;
+				};
+				surfaces.forEach(function(surface) {
+					surface.addEventListener("mousedown", onStart, true);
+					surface.addEventListener("touchstart", onStart, true);
+					surface.addEventListener("click", onClick, true);
 				});
+				this.caReadmeCleanup = function() {
+					surfaces.forEach(function(surface) {
+						surface.removeEventListener("mousedown", onStart, true);
+						surface.removeEventListener("touchstart", onStart, true);
+						surface.removeEventListener("click", onClick, true);
+					});
+				};
 			},
 			afterClose: function() {
-				this.wrap.add(this.bgOverlay).off("click.caReadmeModal");
-				showCredits();
+				if (this.caReadmeCleanup) this.caReadmeCleanup();
+				this.caReadmeCleanup = null;
+				if (!isAppReadme) showCredits();
 			}
 		}
 	});
@@ -5124,7 +5167,10 @@ function caLoadSidebarReadmeSections($scope) {
 			$current.data("readmeLoading", false);
 			// An unavailable or unrenderable README adds nothing to the sidebar.
 			if (!html || !html.trim()) {
-				$current.hide();
+				/* Keep the app's View ReadMe entry available: its popup still
+				   offers the original web URL when the preview cannot load. */
+				if (!$current.find(".caViewReadme").length) $current.hide();
+				else $current.find(".ca_readme_body").empty();
 				return;
 			}
 			$current.find(".ca_readme_body").html(html);

@@ -5065,6 +5065,7 @@ input[type="button"] {
 	}
 
 	/* Equal 44px icon buttons with a 12px gap, including mobile views. */
+	.caReadmeModal .mfp-close.caButton,
 	.mfp-image-holder .mfp-close.caButton,
 	.mfp-iframe-holder .mfp-close.caButton,
 	.mfp-wrap .caMfpFullSize.caButton {
@@ -5290,7 +5291,7 @@ input[type="button"] {
 		border-radius: 0.5rem;
 	}
 	.caReadmeModal .caReadmeTitle {
-		margin: 0 4rem 1rem 0;
+		margin: 0 8rem 1rem 0;
 		flex: 0 0 auto;
 	}
 	.caReadmeModal .ReadmeSection {
@@ -5317,8 +5318,25 @@ input[type="button"] {
 	}
 
 	.ReadmeSection pre {
+		box-sizing: border-box;
 		max-width: 100%;
+		margin: 1rem 0;
+		padding: 1rem;
 		overflow-x: auto;
+		background: var(--background-color);
+		border: 1px solid color-mix(in srgb, var(--text-color) 16%, var(--mild-background-color));
+		border-radius: 0.4rem;
+		color: var(--text-color);
+		line-height: 1.45;
+		white-space: pre;
+		word-break: normal;
+		overflow-wrap: normal;
+	}
+
+	.ReadmeSection pre code {
+		background: transparent;
+		color: inherit;
+		white-space: inherit;
 	}
 
 	.ReadmeSection table td {
