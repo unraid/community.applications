@@ -1037,6 +1037,7 @@ $(function(){
 			text: '<?tr('This usually means your Boot Device is corrupted or has dropped offline.  The rest of the Unraid GUI will also be affected.  Post a new thread in the Unraid forums if this error continues');?>',
 			html: true,
 			type: 'error',
+			allowEscapeKey: false,
 			showCancelButton: false,
 			showConfirmButton: true,
 			confirmButtonText: "<?tr('OK');?>"
@@ -1536,6 +1537,14 @@ if ( typeof openError === "function" ) {
 	};
 }
 
+// Closing a task window by hand ends the override, or the next task would close itself.
+// Capture phase, because SweetAlert drops the nchan class while it handles the click.
+document.addEventListener("click", function(e) {
+	if ( $(e.target).closest(".sweet-alert.nchan button.confirm").length ) {
+		restoreSweetAlertConfirm();
+	}
+}, true);
+
 $(document).ajaxComplete(function(event, xhr, settings) {
 	var data = String(settings.data);
 
@@ -1579,6 +1588,7 @@ openDone = function(data) {
 
 	var ret = originalOpenDone(data);
 	if ( $("body").hasClass("ca_done_override") ) {
+		$("button.confirm").hide();
 		setTimeout(function() {
 			donePending = null;
 			restoreSweetAlertConfirm();

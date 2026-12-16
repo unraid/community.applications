@@ -262,7 +262,9 @@ body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 .ca_done_override .op-tray {
 	display: none !important;
 }
-.ca_done_override .sweet-alert.nchan button.confirm {
+/* Only where the task tray exists (7.4 and later). Before that this button is
+   Close, the only way out of a running task. */
+.ca_done_override:has(#opTray) .sweet-alert.nchan button.confirm {
 	display: none !important;
   }
   #sb-nav-close {
