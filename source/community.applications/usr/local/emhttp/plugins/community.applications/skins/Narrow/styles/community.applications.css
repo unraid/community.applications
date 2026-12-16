@@ -2531,6 +2531,10 @@ img.mfp-img {
   display: none !important;
 }
 
+.ca_done_override .sweet-alert.nchan button.confirm {
+  display: none !important;
+}
+
 .sweet-alert .nchan-close {
   display: none !important;
 }

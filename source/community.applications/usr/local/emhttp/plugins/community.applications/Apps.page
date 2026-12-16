@@ -1094,6 +1094,9 @@ function showSortIcons() {
 // The body class hides the task tray while a task is going to close itself.
 function caSetDoneOverride(enabled) {
   ca_done_override = enabled;
+  if ( enabled ) {
+    donePending = null;
+  }
   $("body").toggleClass("ca_done_override",enabled);
 }
 
@@ -1171,6 +1174,8 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
   if ( cmd.startsWith("plugin install") ) {
     cmd = "downloadPlugin "+cmd;
   }
+  // A new task must never be skipped because of an earlier one.
+  donePending = null;
   setTimeout(function(){
     openPlugin(cmd,title,plg,func,start,button);
   },250);
