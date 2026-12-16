@@ -67,3 +67,21 @@ test('queued source and package merges reconcile without losing either action', 
   assert.deepEqual(reconcile('promotion', 'package-a', 'promotion', 'package-b'),
     {packageSha: '', promote: true});
 });
+
+test('reconcile step keeps the repository from the Actions context getter', async () => {
+  const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/next-promotion-pr.yml'), 'utf8');
+  const script = yaml.split('id: reconcile')[1].split('script: |\n')[1].split('\n      - name:')[0];
+  class Context {
+    payload = {};
+    sha = 'source-a';
+    get repo() { return context.repo; }
+  }
+  const asked = [];
+  const github = {rest: {repos: {}}, paginate: async (method, args) => { asked.push(`${args.owner}/${args.repo}`); return []; }};
+  const load = name => require(path.join(__dirname, '..', name));
+  const env = {env: {CA_NEXT_BASE_SHA: 'head', CA_EVENT_ACTION: 'package'}};
+  const AsyncFunction = (async () => {}).constructor;
+  await new AsyncFunction('github', 'context', 'core', 'require', 'process', script)(
+    github, new Context(), {setOutput() {}, info() {}}, load, env);
+  assert.deepEqual(asked, ['unraid/community.applications']);
+});

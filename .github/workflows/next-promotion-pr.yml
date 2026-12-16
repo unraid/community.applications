@@ -180,7 +180,8 @@ jobs:
         with:
           script: |
             const shouldMaintain = require('./scripts/should-maintain-next.cjs');
-            const current = {...context, eventName: 'push', ref: 'refs/heads/next', sha: process.env.CA_NEXT_BASE_SHA};
+            // context.repo is a prototype getter, so an object spread would drop it.
+            const current = {repo: context.repo, payload: context.payload, eventName: 'push', ref: 'refs/heads/next', sha: process.env.CA_NEXT_BASE_SHA};
             const currentAction = await shouldMaintain({github, context: current});
             const eventAction = process.env.CA_EVENT_ACTION;
             const reconcile = require('./scripts/reconcile-next-action.cjs');
