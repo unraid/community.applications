@@ -1,4 +1,4 @@
-e4593e89a9eb6fcdc587a3df002fadbf  ./Apps.page
+bb6a3888cadbb21491152b6c869848bd  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -11,7 +11,7 @@ c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
 81565ae8b121e9ca01e7a9c49a63495a  ./include/exec.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 b96ff22cff952ec8476e5ccf40c385bc  ./include/get_content_helpers.php
-44efd9d006d51507470a24f7d742d3b0  ./include/helpers.php
+08bc0ab27bd28032c4ef10480cef7bb7  ./include/helpers.php
 b059e4c80fd68046ed2505ab67f375c9  ./include/paths.php
 ee4482bfb3c0a7f6411af18fa8db4922  ./include/pinned_apps_helpers.php
 dccaa8f266e6c285fdb1303bada76dbf  ./include/plugin_identity.php
@@ -20,7 +20,7 @@ d3a67ac4ee1d34b4d7a8566461d3c2be  ./include/previous_apps_helpers.php
 d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
 169f8db992a3c994834f9adab4968e10  ./javascript/clickHandlers.js
 0919040edc290fd5698eb5709138c9f7  ./javascript/diff.js
-4e5f348161143a189add3490fd560445  ./javascript/helpers.js
+010413ccf114d34af69982424d380bb9  ./javascript/helpers.js
 bab0b502cb9e22ec8cc6a9888a7e0a7a  ./javascript/libraries.js
 18c617ea5f1f9d69ce72f353e589423c  ./javascript/statistics.js
 5d4bd67852f602f59d6e7da06eb97e01  ./phpstan.neon
