@@ -1,4 +1,4 @@
-e596ccc8098d06d99bf395fd3a1078ab  ./Apps.page
+e4593e89a9eb6fcdc587a3df002fadbf  ./Apps.page
 8dc2ca6d9cd7011d3443ffbb164d7c72  ./LICENSE
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 f76e5d63649dbe98c9f354af2d5f71c9  ./ca_browser_back_helper.page
@@ -8,7 +8,7 @@ ded36f72268bd8df6705a691b0e2e845  ./include/_ide_stubs.php
 bfd072eb79339ba28a97b76e33efc355  ./include/diff.php
 363160ade58e4cf004c775421a6950bb  ./include/downloadlog.php
 c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
-0aa66f4e07dccb0137768144728f66b1  ./include/exec.php
+8f68d3d6eabe55cd4f9a4cfb5339e1fd  ./include/exec.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 b96ff22cff952ec8476e5ccf40c385bc  ./include/get_content_helpers.php
 4e7610a8e3d44fe3d3235451c5e4190f  ./include/helpers.php
@@ -17,6 +17,7 @@ ee4482bfb3c0a7f6411af18fa8db4922  ./include/pinned_apps_helpers.php
 dccaa8f266e6c285fdb1303bada76dbf  ./include/plugin_identity.php
 32e9ada89da64da532ecf63b2255f62c  ./include/populate_autocomplete_helpers.php
 d3a67ac4ee1d34b4d7a8566461d3c2be  ./include/previous_apps_helpers.php
+faa88e75195c3e7065bceb2a6f1d7b9d  ./include/registryImageBuilt.php
 d49d809941496936b40174a3ec7c52b9  ./include/xml_libs.php
 169f8db992a3c994834f9adab4968e10  ./javascript/clickHandlers.js
 0919040edc290fd5698eb5709138c9f7  ./javascript/diff.js
@@ -41,10 +42,10 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 5e06b413e713a3e7c9519ecc748834bc  ./skins/Narrow/skin.html
-15307600bc70aff6fa550f6bb552421c  ./skins/Narrow/skin.php
+6cd7c386b42820f5ef4a6a0b73f0f9f9  ./skins/Narrow/skin.php
 b8ef1a23a4f519440dec5660037d523d  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
-1c3ea27dc8714ec7b9e27211bc39dcfc  ./skins/Narrow/styles/community.applications.css
+2557f0ca2a207e51a8d6a2e8fc738084  ./skins/Narrow/styles/community.applications.css
 724cb22bb04e56e53d19c22b1b7d44bd  ./skins/Narrow/styles/community.applications.legacy-colors.css
 670c32158d7df1942bfbf504502ebb1b  ./skins/Narrow/styles/community.applications.overrides.css
 982bfc5103307ac89621563ab4673eb4  ./skins/Narrow/styles/community.applications.responsive.css

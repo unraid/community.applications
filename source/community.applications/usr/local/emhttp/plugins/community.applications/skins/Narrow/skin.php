@@ -417,12 +417,8 @@ function displayPopup($template) {
 		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("DockerHub Stars:")."</td><td class='popupTableRight'>$stars <span class='dockerHubStar'></span></td></tr>";
 	}
 	if (! $Plugin && ! $Language) {
-		$tagExplode = explode(":", $Repository);
-		$tag = $tagExplode[1] ?? "";
-		if (! $tag || strtolower($tag) === "latest") {
-			$lastUpdateMsg = $LastUpdate ? tr(date("M j, Y", $LastUpdate), 0) : tr("Unknown");
-			$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Last Update:")."</td><td class='popupTableRight'><span id='template{$template['ID']}'>$lastUpdateMsg <span class='ca_note'><span class='ca_fa-asterisk'></span></span></span></td></tr>";
-		}
+		$lastUpdateMsg = $LastUpdate ? tr(date("M j, Y", $LastUpdate), 0) : tr("Unknown");
+		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Last Update:")."</td><td class='popupTableRight'><span id='template{$template['ID']}'>$lastUpdateMsg <span class='ca_note'><span class='ca_fa-asterisk'></span></span></span></td></tr>";
 	}
 	if ($Plugin && isset($installedVersion)) {
 		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Installed Version")."</td><td class='popupTableRight'>$installedVersion</td></tr>";
@@ -444,16 +440,7 @@ function displayPopup($template) {
 	}
 
 	if ($Licence) {
-		/* Same stricter check as the popup icon + media gallery above — a
-		   licence URL pointing at a LAN host would auto-fetch on popup open. */
-		if (caIsPublicHttpUrl($Licence)) {
-			$safeLicence = caHtml((string)$Licence);
-			$Licence = "<img class='licence' src='$safeLicence' referrerpolicy='no-referrer' onerror='this.hidden=true;this.nextElementSibling.hidden=false;'>"
-				."<a hidden href='$safeLicence' target='_blank' rel='noopener noreferrer'>".tr("Click Here")."</a>";
-		} else {
-			$Licence = caHtml((string)$Licence);
-		}
-		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Licence")."</td><td class='popupTableRight'>$Licence</td></tr>";
+		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Licence")."</td><td class='popupTableRight'>".caHtml((string)$Licence)."</td></tr>";
 	}
 
 	$chartBlock = "";

@@ -5090,8 +5090,13 @@ function showSidebarApp(apppath,appname) {
 
 			postNoSpin({action:'getLastUpdate',ID:result.ID},function(lastUpdate) {
 				if (lastUpdate.lastUpdate) {
+					var update = lastUpdate.lastUpdate;
+					if (typeof update === 'object') {
+						$("#template"+result.ID).closest('tr').find('.popupTableLeft').text(update.label);
+						update = update.date;
+					}
 					$("#template"+result.ID).fadeOut("slow","linear",function() {
-						$("#template"+result.ID).html(lastUpdate.lastUpdate);
+						$("#template"+result.ID).text(update);
 						$("#template"+result.ID).fadeIn("slow");
 					});
 				}
