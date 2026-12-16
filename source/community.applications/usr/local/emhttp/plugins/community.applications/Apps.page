@@ -1537,11 +1537,26 @@ if ( typeof openError === "function" ) {
 }
 
 $(document).ajaxComplete(function(event, xhr, settings) {
+	var data = String(settings.data);
+
+	// Before 7.4 a start request answers 0 when nothing was started.
+	if ( settings.url.indexOf("StartCommand.php") !== -1 ) {
+		if ( /(^|&)start=(0|1)(&|$)/.test(data) && (xhr.status != 200 || $.trim(xhr.responseText) === "0") ) {
+			restoreSweetAlertConfirm();
+		}
+		return;
+	}
+
 	if ( settings.url.indexOf("TaskCommand.php") === -1 ) {
 		return;
 	}
-	var createFailed = String(settings.data).indexOf("action=create") !== -1 && ! (xhr.responseJSON && xhr.responseJSON.id);
-	var logFailed = settings.url.indexOf("action=log") !== -1 && xhr.status != 200;
+	var createFailed = data.indexOf("action=create") !== -1 && ! (xhr.responseJSON && xhr.responseJSON.id);
+	// A failed log only matters if the task is already over, otherwise it still closes itself.
+	var logFailed = false;
+	if ( settings.url.indexOf("action=log") !== -1 && xhr.status != 200 ) {
+		var task = taskById(foregroundTaskId);
+		logFailed = !! task && (task.status == "done" || task.status == "error");
+	}
 	if ( createFailed || logFailed ) {
 		restoreSweetAlertConfirm();
 	}
@@ -1563,16 +1578,16 @@ openDone = function(data) {
 	});
 
 	var ret = originalOpenDone(data);
-	if ( $("body").hasClass("ca_done_override") ) {
-		setTimeout(function() {
-			donePending = null;
+	var autoClose = $("body").hasClass("ca_done_override");
+	// Reset for every task, or a later auto closing one would be skipped.
+	setTimeout(function() {
+		donePending = null;
+		if ( autoClose ) {
 			restoreSweetAlertConfirm();
 			swal.confirm();
-		}, 3000);
-		return ret;
-	} else {
-		return ret;
-	}
+		}
+	}, 3000);
+	return ret;
 };
 
 /**
