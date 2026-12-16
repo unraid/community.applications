@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Publish only generated package files to a checked pull request against next.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+: "${CA_NEXT_MERGE_SHA:?Expected the merge commit that triggered package generation}"
+: "${CA_NEXT_BASE_SHA:?Expected the checked-out next head before package generation}"
+: "${GITHUB_REPOSITORY:?Expected owner/repository}"
+branch='automation/next-package'
+
+if [[ ! "$CA_NEXT_MERGE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+   [[ ! "$CA_NEXT_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+   [[ "$(git rev-parse "${CA_NEXT_MERGE_SHA}^{commit}")" != "$CA_NEXT_MERGE_SHA" ]] ||
+   [[ "$(git rev-parse "${CA_NEXT_BASE_SHA}^{commit}")" != "$CA_NEXT_BASE_SHA" ]] ||
+   ! git merge-base --is-ancestor "$CA_NEXT_MERGE_SHA" "$CA_NEXT_BASE_SHA" ||
+   ! git merge-base --is-ancestor "$CA_NEXT_BASE_SHA" HEAD; then
+  echo 'Package branch must descend from the checked-out next head and source merge.' >&2
+  exit 1
+fi
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo 'Commit all generated package changes before publication.' >&2
+  exit 1
+fi
+if [[ "$(git rev-parse HEAD)" == "$CA_NEXT_BASE_SHA" ]]; then
+  echo 'No generated package changes; no PR needed.'
+  exit 0
+fi
+python3 scripts/update-ca-md5.py --check
+python3 - "$CA_NEXT_BASE_SHA" <<'PY'
+import re
+import subprocess
+import sys
+
+base = sys.argv[1]
+rows = subprocess.check_output(['git', 'diff', '--name-status', '-z', base, 'HEAD']).split(b'\0')
+changes = list(zip(rows[0::2], rows[1::2])) if rows[-1] == b'' else []
+if not changes:
+    raise SystemExit('Generated package PR has no changes')
+allowed = re.compile(rb'archive/community\.applications-\d{4}\.\d{2}\.\d{2}[a-z]*-x86_64-1\.txz$')
+manifest = b'source/community.applications/usr/local/emhttp/plugins/community.applications/ca.md5'
+installer = b'plugins/community.applications.plg'
+archives = []
+seen = set()
+for status, name in changes:
+    if name in seen:
+        raise SystemExit('Duplicate generated path')
+    seen.add(name)
+    if name == manifest or name == installer:
+        if status != b'M':
+            raise SystemExit(f'Expected modified generated file: {name.decode()}')
+    elif allowed.fullmatch(name):
+        if status != b'A':
+            raise SystemExit(f'Expected new package archive: {name.decode()}')
+        archives.append(name)
+    else:
+        raise SystemExit(f'Unexpected package PR file: {name.decode()}')
+if installer not in seen or len(archives) != 1:
+    raise SystemExit('Package PR must change the installer and add one TXZ')
+print('Generated PR paths: ' + ', '.join(name.decode() for _, name in changes))
+PY
+
+remote_sha="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
+if [[ -n "$remote_sha" ]]; then
+  git fetch --no-tags origin "refs/heads/$branch"
+  if git diff --quiet HEAD FETCH_HEAD; then
+    echo 'Generated package branch already has the current files.'
+  else
+    git push "--force-with-lease=refs/heads/$branch:$remote_sha" origin "HEAD:refs/heads/$branch"
+  fi
+else
+  git push origin "HEAD:refs/heads/$branch"
+fi
+
+existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --base next --head "$branch" --state open --json number --jq '.[0].number // empty')"
+if [[ -n "$existing" ]]; then
+  echo "Updated package PR #$existing."
+  exit 0
+fi
+body="$(mktemp)"
+trap 'rm -f "$body"' EXIT
+cat > "$body" <<BODY
+## Summary
+Update the next package after merge \`${CA_NEXT_MERGE_SHA:0:7}\`.
+
+## Generated files
+This PR contains only the refreshed \`ca.md5\` (when needed), one TXZ archive, and \`plugins/community.applications.plg\`. The source change is already on \`next\`.
+
+## Verification
+The next PR lint and test checks must pass before this package update can merge. The package generator checked the checksum manifest and allowed file paths.
+
+## Risk
+Review the generated archive and installer together. The PR does not merge automatically.
+BODY
+gh pr create --repo "$GITHUB_REPOSITORY" --base next --head "$branch" \
+  --title 'chore(next): update package and installer' --body-file "$body"
