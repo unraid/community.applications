@@ -221,6 +221,8 @@ var startupSearch = "<?=$startupSearch?>";
 var iconHoverTimer;
 var ca_done_override = false;
 var ca_betaChecked = false;
+var ca_betaFeedReady = false;
+var ca_betaFeedGeneration = 0;
 
 // handle 3rd party links on older versions of OS
 <?
@@ -1033,6 +1035,8 @@ $(function(){
     });
   }	else {
     if ( "<?=$startupDisplayed?>" != "true" && (document.referrer.indexOf("/Apps/") > 1) && ( document.referrer.indexOf("/Apps/ca_settings") < 1 ) && cookiesEnabled() && ("<?=$dockerConvertFlag?>" != "true") || $.cookie("ca_languageSwitch") ) {
+      // This path restores the existing feed without running force_update.
+      ca_betaFeedReady = true;
       initialStartup = false;
       getCategories();
       restoreState();
@@ -1132,8 +1136,13 @@ function updateContent(button) {
   disableSearch();
 
   ca_betaChecked = false;
+  ca_betaFeedReady = false;
+  var betaFeedGeneration = ++ca_betaFeedGeneration;
   $('#tryCABeta').hide();
   post({action:'force_update'}, function(result) {
+    if ( betaFeedGeneration === ca_betaFeedGeneration ) {
+      ca_betaFeedReady = result.status === 'ok';
+    }
     if ( result.data ) {
       updateDisplay(result.data);
     } else {
@@ -1365,9 +1374,11 @@ function getContent(init,category,description,newApp,startupDisplay) {
 }
 
 function checkCABeta() {
-  if ( ca_betaChecked ) return;
+  if ( ! ca_betaFeedReady || ca_betaChecked ) return;
   ca_betaChecked = true;
+  var betaFeedGeneration = ca_betaFeedGeneration;
   postNoSpin({action:'checkCABeta'},function(result) {
+    if ( ! ca_betaFeedReady || betaFeedGeneration !== ca_betaFeedGeneration ) return;
     $('#tryCABeta').toggle(result.available === true);
   });
 }
@@ -1375,7 +1386,7 @@ function checkCABeta() {
 function tryCABeta() {
   swal({
     title: "<?tr('Try The Beta');?>",
-    text: "<?tr('Would you like to try the Beta version of Community Applications?');?>",
+    text: "<?tr('Try a much faster Community Applications with a redesigned interface, new features, and many improvements. Would you like to install the Beta version?');?>",
     type: 'warning',
     showCancelButton: true,
     confirmButtonText: "<?tr('Try The Beta');?>",
@@ -1383,7 +1394,7 @@ function tryCABeta() {
   },function(isConfirm) {
     if ( ! isConfirm ) return;
     ca_done_override = true;
-    ca_openPlugin('plugin install https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg',"<?tr('Install Community Applications Beta');?>",'','reloadAfterCABeta');
+    ca_openPlugin('plugin install https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg force',"<?tr('Install Community Applications Beta');?>",'','reloadAfterCABeta');
   });
 }
 
