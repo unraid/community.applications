@@ -40,6 +40,12 @@
 	background: var(--alt-text-color);
 }
 
+/* The gray theme fills its buttons with the same colour as this panel, so give
+   them an outline. Unraid before 7.1 does not use this variable. */
+.Theme--gray .sweet-alert.ca_sweetalert_open:not(.nchan) {
+	--button-border: 1px solid var(--border-color);
+}
+
 /* Unraid before 7.2 does not define the colour variables used above. */
 .Theme--legacyOS.Theme--black .sweet-alert.ca_sweetalert_open {
 	--text-color: #f2f2f2;

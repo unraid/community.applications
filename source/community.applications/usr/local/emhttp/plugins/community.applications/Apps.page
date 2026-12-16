@@ -380,6 +380,7 @@ $(function(){
       text: '<?tr('Community Applications (and Unraid OS) have a minimum required memory of 4G.  CA cannot run without those mimimums being met');?>',
       html: true,
       type: 'error',
+      allowEscapeKey: false,
       showCancelButton: true,
       showConfirmButton: true,
       cancelButtonText: "<?tr('Run Anyways');?>",
@@ -403,6 +404,7 @@ $(function(){
       text: '<?tr('This usually means your Boot Device is corrupted or has dropped offline.  The rest of the Unraid GUI will also be affected.  Post a new thread in the Unraid forums if this error continues');?>',
       html: true,
       type: 'error',
+      allowEscapeKey: false,
       showCancelButton: false,
       showConfirmButton: true,
       confirmButtonText: "<?tr('OK');?>"
@@ -1113,6 +1115,14 @@ if ( typeof openError === "function" ) {
     return originalOpenError(data);
   };
 }
+
+// Closing a task window by hand ends the override, or the next task would close itself.
+// Capture phase, because SweetAlert drops the nchan class while it handles the click.
+document.addEventListener("click", function(e) {
+  if ( $(e.target).closest(".sweet-alert.nchan button.confirm").length ) {
+    caSetDoneOverride(false);
+  }
+}, true);
 
 $(document).ajaxComplete(function(event, xhr, settings) {
   var request = String(settings.data);
