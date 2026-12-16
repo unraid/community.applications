@@ -23,6 +23,10 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray no longer shows on the Apps page
+
+- Changed: After installing plugins from multi-select, the Apps page reloads once the install window is closed, so the list shows what was installed
+
 - Changed: The monthly spotlight banner now ships with the plugin instead of being downloaded, so it appears instantly with no network request
 - Added: New "Use Cloudflare CDN" setting to load the application feed from an alternative source; changing it refreshes the feed automatically
 - Removed: Automatic fallback to the GitHub-hosted backup application feed

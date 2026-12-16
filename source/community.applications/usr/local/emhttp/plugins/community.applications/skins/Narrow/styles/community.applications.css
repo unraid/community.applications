@@ -2527,6 +2527,16 @@ img.mfp-img {
   transform: translate(-50%, -50%) scale(1.0);
 }
 
+/* The Apps page never shows the webGUI task tray. */
+.op-tray {
+  display: none !important;
+}
+
+/* A task that closes itself has no button, on any Unraid version. */
+.ca_done_override .sweet-alert.nchan button.confirm {
+  display: none !important;
+}
+
 .sweet-alert .nchan-close {
   display: none !important;
 }
