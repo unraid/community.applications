@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Fixed: Relative links and images in an app's README now point to its GitHub repository, in both the app panel and the README popup
+
 - Fixed: Search suggestions match with or without spaces between words and highlight the matching app name.
 
 - Fixed: Random Apps keeps the Home order when opening Show More, and removing hidden apps no longer reshuffles the remaining daily list.

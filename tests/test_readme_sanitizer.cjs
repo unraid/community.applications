@@ -6,7 +6,7 @@ const { test } = require('node:test');
 
 const source = fs.readFileSync(path.join(__dirname,
 	'../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/helpers.js'), 'utf8');
-const block = source.match(/function caSanitizeReadme\(rawMarkdown\) \{[\s\S]*?\n\}/);
+const block = source.match(/function caSanitizeReadme\(rawMarkdown(?:, sourceUrl)?\) \{[\s\S]*?\n\}/);
 assert.ok(block, 'README sanitizer exists');
 
 // Exercise the production control flow with benign text. These doubles do not
