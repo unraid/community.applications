@@ -2637,11 +2637,6 @@ body,
 		font-style: normal;
 	}
 
-	img.licence {
-		max-height: 2rem;
-		max-width: 10rem;
-	}
-
 	img.displayIcon {
 		height: 6.4rem;
 		width: 6.4rem;
