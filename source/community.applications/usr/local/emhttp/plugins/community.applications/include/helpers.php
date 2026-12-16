@@ -360,7 +360,6 @@ function ca_plugin($method, $plugin_file = '',$dontCache = false) {
  * @return void
  */
 function dropAttributeCache() {
-
 	debug("Dropping attribute cache");
 	@unlink(CA_PATHS['pluginAttributesCache']);
 }
