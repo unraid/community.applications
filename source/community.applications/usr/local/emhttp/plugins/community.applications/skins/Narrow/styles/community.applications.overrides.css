@@ -142,7 +142,7 @@
 	background: var(--alt-text-color);
 }
 
-.sweet-alert.ca_sweetalert_open .sa-button-container button {
+.sweet-alert.ca_sweetalert_open:not(.nchan) .sa-button-container button {
 	font-family: inherit;
 	font-size: 1.55rem;
 	font-weight: 400;
@@ -161,12 +161,12 @@
 	transition: background 120ms ease;
 }
 
-.sweet-alert.ca_sweetalert_open .sa-button-container button:hover:not(:disabled) {
+.sweet-alert.ca_sweetalert_open:not(.nchan) .sa-button-container button:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--text-color) 16%, var(--mild-background-color)) !important;
 	color: var(--text-color);
 }
 
-.sweet-alert.ca_sweetalert_open .sa-button-container button:disabled {
+.sweet-alert.ca_sweetalert_open:not(.nchan) .sa-button-container button:disabled {
 	cursor: default;
 	opacity: 0.5;
 }
