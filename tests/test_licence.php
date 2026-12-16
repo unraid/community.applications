@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__.'/../source/community.applications/usr/local/emhttp/plugins/community.applications/include/licence.php';
+require_once __DIR__.'/../source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin_helpers.php';
 
 function checkLicence($condition, $message) {
   if (!$condition) throw new RuntimeException($message);

@@ -18,7 +18,6 @@
  */
 
 require_once __DIR__.'/skin_helpers.php';
-require_once __DIR__.'/../../include/licence.php';
 
 /**
  * Build the "Settings limited the search results." note plus the "ALL RESULTS"
