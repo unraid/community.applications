@@ -1124,6 +1124,26 @@ document.addEventListener("click", function(e) {
   }
 }, true);
 
+// 7.4 calls this after every task list update. A queued task canceled from another tab
+// just disappears, which would leave its window open with no button.
+window.onTaskListChanged = function() {
+  var id = foregroundTaskId;
+  if ( ! id || taskById(id) ) {
+    return;
+  }
+  // The broadcast can be older than a task that was just created, so ask the server.
+  $.getJSON(TASK_ENDPOINT,{action:"list"},function(tasks) {
+    var exists = ! Array.isArray(tasks) || tasks.some(function(task) { return task.id == id; });
+    var waiting = $("#swaltext").length && $("#pluginProgressTitle").hasClass("nchan-running");
+    if ( exists || ! waiting || foregroundTaskId != id ) {
+      return;
+    }
+    caSetDoneOverride(false);
+    minimizeForegroundTask();
+    enableSearch();
+  });
+};
+
 $(document).ajaxComplete(function(event, xhr, settings) {
   var request = String(settings.data);
 
