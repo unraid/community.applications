@@ -1525,19 +1525,24 @@ $(function(){
 });
 
 // A failed task or a task that never started must give back the Dismiss button and tray.
-const originalOpenError = openError;
-openError = function(data) {
-	if ( data == "_ERROR_" ) {
-		restoreSweetAlertConfirm();
-	}
-	return originalOpenError(data);
-};
+// Unraid 6.12 has no openError.
+if ( typeof openError === "function" ) {
+	const originalOpenError = openError;
+	openError = function(data) {
+		if ( data == "_ERROR_" ) {
+			restoreSweetAlertConfirm();
+		}
+		return originalOpenError(data);
+	};
+}
 
 $(document).ajaxComplete(function(event, xhr, settings) {
-	if ( settings.url.indexOf("TaskCommand.php") === -1 || String(settings.data).indexOf("action=create") === -1 ) {
+	if ( settings.url.indexOf("TaskCommand.php") === -1 ) {
 		return;
 	}
-	if ( ! (xhr.responseJSON && xhr.responseJSON.id) ) {
+	var createFailed = String(settings.data).indexOf("action=create") !== -1 && ! (xhr.responseJSON && xhr.responseJSON.id);
+	var logFailed = settings.url.indexOf("action=log") !== -1 && xhr.status != 200;
+	if ( createFailed || logFailed ) {
 		restoreSweetAlertConfirm();
 	}
 });
