@@ -3660,66 +3660,59 @@ function showInApps() {
 }
 
 /**
- * Look up the last-updated date of a container from registry.hub.docker.com.
+ * Look up a container tag's last update or image build date.
  *
- * Skips plugins and language packs; only handles latest-tag containers and
- * normalizes ghcr.io / lscr.io / cr.hotio.dev references to Docker Hub
- * coordinates. Retries up to 5 times with 1s sleeps to ride out short
- * network blips.
+ * Docker Hub uses its tag metadata. Other registries use the selected tag's
+ * OCI config creation timestamp; unavailable metadata leaves the feed date.
  *
- * @param  int|string  $ID  Template ID.
- * @return string|void Formatted date, "Unknown", or void when the template can't be looked up.
+ * @param int|string $ID Template ID.
+ * @return string|array|null Formatted date, label/date pair, or feed fallback.
  */
 function getLastUpdate($ID) {
+  $count = 0;
+  while ( $count < 5 ) {
+    $templates = &$GLOBALS['templates'];
+    if ( $templates ) break;
+    sleep(1); // Keep trying in case of a collision between reading and writing.
+    $count++;
+  }
+  $index = searchArray($templates, "ID", $ID);
+  if ( $index === false ) return "Unknown";
 
-	$count = 0;
-	$registry_json = null;
-	while ( $count < 5 ) {
-		$templates = &$GLOBALS['templates'];
-		if ( $templates ) break;
-		sleep(1); # keep trying in case of a collision between reading and writing
-		$count++;
-	}
-	$index = searchArray($templates,"ID",$ID);
-	if ( $index === false )
-		return "Unknown";
+  $app = $templates[$index];
+  if ( ($app['PluginURL'] ?? null) || ($app['LanguageURL'] ?? null) ) return;
+  $repository = $app['Repository'] ?? '';
+  $first = explode('/', $repository, 2)[0];
+  $dockerHubHosts = ['docker.io', 'index.docker.io', 'registry-1.docker.io', 'registry.hub.docker.com', 'hub.docker.com'];
+  if ( strpos($repository, '/') !== false && (strpos($first, '.') !== false || strpos($first, ':') !== false) && ! in_array($first, $dockerHubHosts, true) ) {
+    $built = caRegistryImageBuiltAt($repository);
+    if ( ! $built ) return null; // Keep the feed date when lookup or metadata is unavailable.
+    if ( $built['status'] === 'invalid' )
+      return ['date' => tr('Unknown Time Format'), 'label' => tr('Image built:')];
+    return ['date' => tr(date('M j, Y', $built['time']), 0), 'label' => tr('Image built:')];
+  }
 
-	$app = $templates[$index];
-	if ( ($app['PluginURL']??null) || ($app['LanguageURL']??null) )
-		return;
+  $regs = preg_replace('#^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io|registry\.hub\.docker\.com|hub\.docker\.com)/#', '', $repository);
+  $reg = explode(':', $regs, 2);
+  $tag = $reg[1] ?? 'latest';
+  if ( ! preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/', $tag) ) return null;
+  if ( strpos($reg[0], '/') === false ) $reg[0] = "library/{$reg[0]}";
+  if ( ! preg_match('#^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$#', $reg[0]) ) return null;
 
-	if ( strpos($app['Repository'],"ghcr.io") !== false || strpos($app['Repository'],"cr.hotio.dev") !== false || strpos($app['Repository'],"lscr.io") !== false) { // try dockerhub for info on ghcr stuff
-		$info = pathinfo($app['Repository']);
-		$regs = basename($info['dirname'])."/".$info['filename'];
-	} else {
-		$regs = $app['Repository'];
-	}
-	$reg = explode(":",$regs);
-	if ( ($reg[1] ?? "latest") !== "latest" )
-		return tr("Unknown");
-
-	if ( !strpos($reg[0],"/") )
-		$reg[0] = "library/{$reg[0]}";
-
-	$count = 0;
-	$registry = false;
-	while ( ! $registry && $count < 5 ) {
-		$registry = download_url("https://registry.hub.docker.com/v2/repositories/{$reg[0]}");
-		if ( ! $registry ) {
-			$count++;
-			sleep(1);
-			continue;
-		}
-		$registry_json = json_decode($registry,true);
-		if ( ! $registry_json['last_updated'] )
-			return;
-
-	}
-	$registry_json['last_updated'] = $registry_json['last_updated'] ??  false;
-	$lastUpdated = $registry_json['last_updated'] ? tr(date("M j, Y",strtotime($registry_json['last_updated'])),0) : "Unknown";
-
-	return $lastUpdated;
+  $hubURL = "https://registry.hub.docker.com/v2/repositories/{$reg[0]}/tags/".rawurlencode($tag);
+  for ( $count = 0; $count < 5; $count++ ) {
+    $reply = download_url($hubURL);
+    if ( ! $reply ) {
+      sleep(1);
+      continue;
+    }
+    $json = json_decode($reply, true);
+    $updated = strtotime($json['last_updated'] ?? '');
+    return $updated ? tr(date('M j, Y', $updated), 0) : null;
+  }
+  return null;
 }
+
 /**
  * Update the persisted "max per page" preference when it differs from current value.
  *
