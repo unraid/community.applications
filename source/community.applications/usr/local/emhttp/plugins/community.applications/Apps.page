@@ -42,15 +42,9 @@ exec("rm $docroot/CA-Logging*.zip");
 
 $diagnosticsFile = htmlspecialchars(str_replace(' ', '_', strtolower($var['NAME'])));
 
-switch ($caSettings['maxPerPage']) {
-  case 12:
-  case 24:
-  case 48:
-  case 96:
-    break;
-  default:
-    $caSettings['maxPerPage'] = 24;
-    break;
+// Only the page sizes offered by the menu are valid, including INI string values.
+if ( ! in_array($caSettings['maxPerPage'] ?? null, [12, 24, 48, 96, "12", "24", "48", "96"], true) ) {
+  $caSettings['maxPerPage'] = 12;
 }
 
 $firstRun = is_file($caPaths['warningAccepted']) ? "false" : "true";
@@ -226,6 +220,9 @@ var portsInUse = [];
 var startupSearch = "<?=$startupSearch?>";
 var iconHoverTimer;
 var ca_done_override = false;
+var ca_betaChecked = false;
+var ca_betaFeedReady = false;
+var ca_betaFeedGeneration = 0;
 
 // handle 3rd party links on older versions of OS
 <?
@@ -381,6 +378,7 @@ $(function(){
       text: '<?tr('Community Applications (and Unraid OS) have a minimum required memory of 4G.  CA cannot run without those mimimums being met');?>',
       html: true,
       type: 'error',
+      allowEscapeKey: false,
       showCancelButton: true,
       showConfirmButton: true,
       cancelButtonText: "<?tr('Run Anyways');?>",
@@ -404,6 +402,7 @@ $(function(){
       text: '<?tr('This usually means your Boot Device is corrupted or has dropped offline.  The rest of the Unraid GUI will also be affected.  Post a new thread in the Unraid forums if this error continues');?>',
       html: true,
       type: 'error',
+      allowEscapeKey: false,
       showCancelButton: false,
       showConfirmButton: true,
       confirmButtonText: "<?tr('OK');?>"
@@ -539,6 +538,13 @@ $(function(){
   $('body').keydown(function(e) {
     switch (e.which) {
       case 27:
+        // ESC does nothing while a swal is open. Stopping here keeps the
+        // key from reaching the SweetAlert window handler.
+        if ( $(".showSweetAlert").length ) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if ( $("#alternateView").is(":visible") ) {
           e.preventDefault();
           e.stopPropagation();
@@ -1038,6 +1044,8 @@ $(function(){
     });
   }	else {
     if ( "<?=$startupDisplayed?>" != "true" && (document.referrer.indexOf("/Apps/") > 1) && ( document.referrer.indexOf("/Apps/ca_settings") < 1 ) && cookiesEnabled() && ("<?=$dockerConvertFlag?>" != "true") || $.cookie("ca_languageSwitch") ) {
+      // This path restores the existing feed without running force_update.
+      ca_betaFeedReady = true;
       initialStartup = false;
       getCategories();
       restoreState();
@@ -1084,13 +1092,114 @@ function hideSortIcons() {
 function showSortIcons() {
   $("#sortIconArea").show();
 }
-function ca_openPlugin(cmd,title,plg,func) {
+
+// The body class hides the Dismiss button while a task is going to close itself.
+function caSetDoneOverride(enabled) {
+  ca_done_override = enabled;
+  if ( enabled ) {
+    donePending = null;
+  }
+  $("body").toggleClass("ca_done_override",enabled);
+}
+
+// A failed task or a task that never started must clear the override.
+// Unraid 6.12 has no openError.
+if ( typeof openError === "function" ) {
+  const originalOpenError = openError;
+  openError = function(data) {
+    if ( data == "_ERROR_" ) {
+      caSetDoneOverride(false);
+    }
+    return originalOpenError(data);
+  };
+}
+
+// 7.4 calls this after every task list update. A queued task canceled from another tab
+// just disappears, which would leave its window open with no button.
+window.onTaskListChanged = function() {
+  var id = foregroundTaskId;
+  if ( ! id || taskById(id) ) {
+    return;
+  }
+  // The broadcast can be older than a task that was just created, so ask the server.
+  $.getJSON(TASK_ENDPOINT,{action:"list"},function(tasks) {
+    var exists = ! Array.isArray(tasks) || tasks.some(function(task) { return task.id == id; });
+    var waiting = $("#swaltext").length && $("#pluginProgressTitle").hasClass("nchan-running");
+    if ( exists || ! waiting || foregroundTaskId != id ) {
+      return;
+    }
+    caSetDoneOverride(false);
+    minimizeForegroundTask();
+    enableSearch();
+  });
+};
+
+$(document).ajaxComplete(function(event, xhr, settings) {
+  var request = String(settings.data);
+
+  // Before 7.4 a start request answers 0 or nothing when nothing was started.
+  if ( settings.url.indexOf("StartCommand.php") !== -1 ) {
+    if ( /(^|&)start=(0|1)(&|$)/.test(request) && (xhr.status != 200 || $.trim(xhr.responseText) == 0) ) {
+      caSetDoneOverride(false);
+    }
+    return;
+  }
+
+  if ( settings.url.indexOf("TaskCommand.php") === -1 ) {
+    return;
+  }
+  var createFailed = request.indexOf("action=create") !== -1 && ! (xhr.responseJSON && xhr.responseJSON.id);
+  // A failed log only matters if the task is already over, otherwise it still closes itself.
+  var logFailed = false;
+  if ( settings.url.indexOf("action=log") !== -1 && xhr.status != 200 ) {
+    var task = taskById(foregroundTaskId);
+    logFailed = !! task && (task.status == "done" || task.status == "error");
+  }
+  if ( createFailed || logFailed ) {
+    caSetDoneOverride(false);
+  }
+});
+
+// Delay CA's automatic dismissal without closing a replacement dialog.
+const originalOpenDone = openDone;
+var donePending = null;
+
+openDone = function(data) {
+  var dialog = document.getElementById("swaltext");
+  if ( data == "_DONE_" && dialog && donePending === dialog ) {
+    return true;
+  }
+  if ( data != "_DONE_" || !ca_done_override || !dialog ) {
+    return originalOpenDone(data);
+  }
+
+  donePending = dialog;
+  ca_done_override = false;
+  var ret = originalOpenDone(data);
+  $("button.confirm").hide();
+  setTimeout(function() {
+    if ( document.getElementById("swaltext") === dialog && $(".sweet-alert").is(":visible") ) {
+      $("button.confirm").trigger("click");
+    }
+    if ( donePending === dialog ) {
+      donePending = null;
+    }
+    // Leave the class alone if another auto closing task has started since.
+    if ( ! ca_done_override ) {
+      $("body").removeClass("ca_done_override");
+    }
+  },3000);
+  return ret;
+};
+
+function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
   if ( cmd.startsWith("plugin install") ) {
     cmd = "downloadPlugin "+cmd;
   }
+  // A new task must never be skipped because of an earlier one.
+  donePending = null;
   setTimeout(function(){
-    openPlugin(cmd,title,plg,func,"");
-    myCloseAlert();
+    openPlugin(cmd,title,plg,func,start,button);
   },250);
 }
 
@@ -1108,7 +1217,14 @@ function updateContent(button) {
   $.cookie("ca_selectedMenu",startupScreen,{expires:365,path:"/;SameSite=Lax",secure:true});
   disableSearch();
 
+  ca_betaChecked = false;
+  ca_betaFeedReady = false;
+  var betaFeedGeneration = ++ca_betaFeedGeneration;
+  $('#tryCABeta').hide();
   post({action:'force_update'}, function(result) {
+    if ( betaFeedGeneration === ca_betaFeedGeneration ) {
+      ca_betaFeedReady = result.status === 'ok';
+    }
     if ( result.data ) {
       updateDisplay(result.data);
     } else {
@@ -1128,7 +1244,10 @@ function updateContent(button) {
       $.removeCookie("ca_plugininstallpending");
       myCloseAlert();
       post({action:'saveMultiPluginPending',plugin:plugins},function(data) {
-        ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+        setTimeout(function() {
+          caSetDoneOverride(true);
+          ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
+        },750);
       });
     }
   });
@@ -1334,6 +1453,35 @@ function getContent(init,category,description,newApp,startupDisplay) {
       }
     });
   }
+}
+
+function checkCABeta() {
+  if ( ! ca_betaFeedReady || ca_betaChecked ) return;
+  ca_betaChecked = true;
+  var betaFeedGeneration = ca_betaFeedGeneration;
+  postNoSpin({action:'checkCABeta'},function(result) {
+    if ( ! ca_betaFeedReady || betaFeedGeneration !== ca_betaFeedGeneration ) return;
+    $('#tryCABeta').toggle(result.available === true);
+  });
+}
+
+function tryCABeta() {
+  swal({
+    title: "<?tr('Try The Beta');?>",
+    text: "<?tr('Try a much faster Community Applications with a redesigned interface, new features, and many improvements. Would you like to install the Beta version?');?>",
+    type: 'warning',
+    showCancelButton: true,
+    confirmButtonText: "<?tr('Try The Beta');?>",
+    cancelButtonText: "<?tr('Cancel');?>"
+  },function(isConfirm) {
+    if ( ! isConfirm ) return;
+    caSetDoneOverride(true);
+    ca_openPlugin('plugin install https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg force',"<?tr('Install Community Applications Beta');?>",'','reloadAfterCABeta');
+  });
+}
+
+function reloadAfterCABeta() {
+  window.location.reload();
 }
 
 function downloadStatistics() {
@@ -1782,7 +1930,13 @@ function uninstallDocker(application,humanName) {
         } else {
           post({action:'getPortsInUse'},function(data) {
             portsInUse = data.portsInUse;
-            $(".selectedMenu").trigger("click");
+            var category = $(".selectedMenu").data("category");
+            if ( category == "installed_apps" || category == "inst_docker" || category == "inst_plugins" ) {
+              // Rebuild installed membership directly, even when the submenu is disabled.
+              previousApps(true, false, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
+            } else {
+              $(".selectedMenu").trigger("click");
+            }
           });
         }
       });
@@ -2141,7 +2295,7 @@ function updateMulti() {
           postUpdateFunction = "installMultiPluginUpdatesAfterDocker";
           $.cookie("pluginVar",plugin,{path:"/;SameSite=Lax"});
           $.cookie("pluginCountVar",pluginCount,{path:"/;SameSite=Lax"});
-          ca_done_override = true;
+          caSetDoneOverride(true);
         }
 
         saveState();
@@ -2227,7 +2381,7 @@ function installMulti() {
         $.cookie("ca_plugininstallpending",plugin,{path:"/;SameSite=Lax"});
       }
       if ( docker.length ) {
-        ca_done_override = true;
+        caSetDoneOverride(true);
         $("#sb-nav-close").css("visibility","hidden"); // Because docker install cannot be aborted so why allow window to close
         setTimeout(function(){
           openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','postMultiDockerInstall');
@@ -2237,7 +2391,7 @@ function installMulti() {
           hidePluginPending(value[1]);
         });
         post({action:'saveMultiPluginPending',plugin:plugin},function(data) {
-          ca_openPlugin('multiplugin install '+plugin,tr('Install '+makePlural("Application",pluginCount)),'','refreshDisplay');
+          ca_openPlugin('multiplugin install '+plugin,tr('Install '+makePlural("Application",pluginCount)),'','reloadPage');
         });
 
         enableSearch();
@@ -2249,7 +2403,9 @@ function installMulti() {
 }
 
 function postMultiDockerInstall() {
-  window.location.reload();
+  setTimeout(function() {
+    window.location.reload();
+  },1000);
 }
 function updateDisplay(content) {
   // This has to be first.  If this doesn't happen, performance gets worse the more you click around
@@ -2305,6 +2461,7 @@ function updateDisplay(content) {
     $(".multi_installAll").attr("disabled",true);
   }
   myCloseAlert(true);
+  checkCABeta();
 }
 window.onbeforeunload = function() {
   if ( data.ignoreUnload ) {
