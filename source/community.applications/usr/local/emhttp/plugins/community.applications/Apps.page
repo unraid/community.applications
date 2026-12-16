@@ -1533,8 +1533,11 @@ openError = function(data) {
 	return originalOpenError(data);
 };
 
-$(document).ajaxError(function(event, xhr, settings) {
-	if ( settings.url.indexOf("TaskCommand.php") !== -1 && String(settings.data).indexOf("action=create") !== -1 ) {
+$(document).ajaxComplete(function(event, xhr, settings) {
+	if ( settings.url.indexOf("TaskCommand.php") === -1 || String(settings.data).indexOf("action=create") === -1 ) {
+		return;
+	}
+	if ( ! (xhr.responseJSON && xhr.responseJSON.id) ) {
 		restoreSweetAlertConfirm();
 	}
 });

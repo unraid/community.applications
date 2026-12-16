@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: Dismiss and Done buttons on task and changelog windows now use the standard webGUI button style
+
 - Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray stays hidden during installs that close on their own
 
 - Fixed: Relative links and images in an app's README now point to its GitHub repository, in both the app panel and the README popup
