@@ -522,3 +522,18 @@ body:has(.ca_useWholeDisplayWindow) {
 		max-height: calc(100vh - 9rem) !important;
 	}
 }
+
+@media (min-width: 768px) {
+	.op-tray {
+		translate: 0 -1rem;
+	}
+}
+@media (min-height: 500px) and (orientation: landscape) {
+	.op-tray {
+		translate: 0 -2rem;
+	}
+}
+
+body:has(.sidenavShow) .op-tray {
+	display: none !important;
+}
