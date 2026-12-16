@@ -3709,10 +3709,32 @@ function showCredits() {
 	$("#caCredits").showAlternateView();
 }
 
-/** Open the walkthrough above Info and return to Info when it closes. */
-function showReadme() {
+/** Open the Info walkthrough or an app's README in the same popup. */
+function showReadme($source) {
+	var isAppReadme = !!($source && $source.length);
+	var $content = $("#caReadme").children().clone();
+	if (isAppReadme) {
+		/* Build a fresh placeholder from the app's source attributes. The shared
+		   loader re-fetches, validates and sanitizes it exactly as in the sidebar. */
+		var $section = $content.find(".ReadmeSection");
+		["data-readme-url", "data-readme-url-fallback", "data-readme-web-url", "data-readme-repo", "data-readme-app"].forEach(function(name) {
+			$section.attr(name, $source.attr(name) || "");
+		});
+		$section.removeAttr("id").removeAttr("data-readme-id");
+		$section.find(".ca_readme_body").text(tr("Loading") + "...");
+	}
+	/* Match the gallery's top-right expand control. Keep this as a link so
+	   the page's external-link confirmation can handle the click. */
+	var webUrl = $content.find(".ReadmeSection").attr(isAppReadme ? "data-readme-web-url" : "data-readme-url") || "";
+	if (caIsPublicHttpUrlJs(webUrl)) {
+		$content.append($('<a class="caMfpFullSize caButton mfp-prevent-close caReadmeNewTab" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a>')
+			.attr("href", webUrl)
+			.attr("aria-label", tr("Open in new tab"))
+			.attr("title", tr("Open in new tab"))
+			.append($('<i class="fa fa-expand" aria-hidden="true"></i>')));
+	}
 	$.magnificPopup.open({
-		items: { src: $("#caReadme").children().clone(), type: "inline" },
+		items: { src: $content, type: "inline" },
 		mainClass: "caReadmeModal",
 		closeOnBgClick: true,
 		closeOnContentClick: false,
@@ -3724,9 +3746,10 @@ function showReadme() {
 				caLoadSidebarReadmeSections(this.content);
 				var popup = this;
 				this.wrap.add(this.bgOverlay).on("click.caReadmeModal", function(ev) {
-					/* Do not pass the closing click through to Info or the page. */
-					ev.stopPropagation();
+					/* README links must reach the page's external-link warning.
+					   Only a backdrop click is consumed while closing. */
 					if (!$(ev.target).closest(".caReadmeView").length) {
+						ev.stopPropagation();
 						ev.preventDefault();
 						popup.close();
 					}
@@ -3734,7 +3757,7 @@ function showReadme() {
 			},
 			afterClose: function() {
 				this.wrap.add(this.bgOverlay).off("click.caReadmeModal");
-				showCredits();
+				if (!isAppReadme) showCredits();
 			}
 		}
 	});

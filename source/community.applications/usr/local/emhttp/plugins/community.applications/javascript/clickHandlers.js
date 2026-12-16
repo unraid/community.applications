@@ -566,6 +566,11 @@ function caInitializeClickHandlers() {
 	 * body-delegated, so the handlers also reach the Credits buttons after the
 	 * panel is cloned into the live sidebar.
 	 */
+	$("body").on("click", ".caViewReadme", function(e) {
+		e.preventDefault();
+		e.stopPropagation();
+		showReadme($(this).closest(".ReadmeSection"));
+	});
 	$("body").on("click keydown", ".caCreditsInfo, .caReadmeButton, .caCreditsStatistics, .caCreditsChangeLog, .caCreditsDebugging", function(e) {
 		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
 		e.preventDefault();
