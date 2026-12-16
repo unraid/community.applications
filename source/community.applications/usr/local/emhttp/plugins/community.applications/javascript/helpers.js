@@ -1895,6 +1895,62 @@ function caExtractChangesFromXml(xmlText) {
 }
 
 /**
+ * Point the relative links and images of a rendered README at its GitHub repo.
+ * Resolution follows github.com: paths are relative to the README's own folder,
+ * a leading slash means the repo root, and idioms such as `../../issues` reach
+ * the repo's other pages. Images inside the repo are served from
+ * raw.githubusercontent.com. Absolute URLs are left alone. A raw URL does not
+ * say where a branch name containing a slash ends, so only its first segment is
+ * taken as the branch; folder-relative paths still resolve correctly.
+ *
+ * Must run before DOMPurify, which drops any URL that isn't absolute http(s).
+ *
+ * @param {string} html      Output of marked()
+ * @param {string} sourceUrl raw.githubusercontent.com URL the README came from
+ * @returns {string}
+ */
+function caResolveReadmeUrls(html, sourceUrl) {
+	var source;
+	try { source = new URL(sourceUrl); } catch (e) { return html; }
+	if (source.hostname !== "raw.githubusercontent.com") return html;
+
+	var parts = source.pathname.split("/").slice(1);
+	var repo = "/" + parts.splice(0, 2).join("/");
+	if (parts[0] === "refs" && (parts[1] === "heads" || parts[1] === "tags")) parts.splice(0, 2);
+	if (parts.length < 2) return html;
+	var root = "https://github.com" + repo + "/blob/" + parts[0] + "/";
+	var file = root + parts.slice(1).join("/");
+
+	function resolve(value) {
+		/* Anything with a scheme is already absolute. */
+		if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+		try {
+			if (value.charAt(0) === "/" && value.charAt(1) !== "/") return new URL("." + value, root).href;
+			return new URL(value, file).href;
+		} catch (e) { return value; }
+	}
+	function toRaw(value) {
+		var url = resolve(value);
+		if (url === value) return value;
+		var prefix = "https://github.com" + repo + "/";
+		if (url.indexOf(prefix) !== 0) return url;
+		return url.substring(prefix.length).match(/^(blob|raw)\//)
+			? "https://raw.githubusercontent.com" + repo + "/" + url.substring(prefix.length).replace(/^(blob|raw)\//, "")
+			: url;
+	}
+
+	/* DOMParser documents are inert, so nothing loads before sanitizing. */
+	var doc = new DOMParser().parseFromString(html, "text/html");
+	$(doc.body).find("a[href]").each(function() {
+		$(this).attr("href", resolve($(this).attr("href")));
+	});
+	$(doc.body).find("img[src]").each(function() {
+		$(this).attr("src", toRaw($(this).attr("src")));
+	});
+	return doc.body.innerHTML;
+}
+
+/**
  * Client-side replacement for PHP's caDownloadAndRenderReadme sanitizer.
  *
  * Three-pass pipeline — each layer is independently sufficient against most
@@ -1916,9 +1972,10 @@ function caExtractChangesFromXml(xmlText) {
  * README link or auto-loading image pointing at the user's router admin.
  *
  * @param {string} rawMarkdown Raw README.md text from the source URL
+ * @param {string} [sourceUrl] Where it came from; enables relative URL rewriting
  * @returns {string} Sanitized HTML ready to drop into the sidebar
  */
-function caSanitizeReadme(rawMarkdown) {
+function caSanitizeReadme(rawMarkdown, sourceUrl) {
 	if (typeof rawMarkdown !== "string" || rawMarkdown === "") return "";
 	if (typeof window.marked !== "function" || !window.DOMPurify || typeof window.DOMPurify.sanitize !== "function" || window.DOMPurify.isSupported !== true) {
 		console.error("Community Applications: required Markdown renderer or DOMPurify sanitizer is unavailable or unsupported.");
@@ -1953,6 +2010,8 @@ function caSanitizeReadme(rawMarkdown) {
 		console.error("Community Applications: Markdown rendering failed.", e);
 		return "";
 	}
+
+	if (sourceUrl) rendered = caResolveReadmeUrls(rendered, sourceUrl);
 
 	/* DOMPurify pass with its baseline html profile. ALLOWED_URI_REGEXP locks
 	   schemes to http(s) — drops javascript:/data:/vbscript:/mailto:/etc.

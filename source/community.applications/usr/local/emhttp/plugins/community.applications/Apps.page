@@ -5194,12 +5194,17 @@ function caLoadSidebarReadmeSections($scope) {
 			return $current;
 		}
 
+		var sourceUrl = url;
 		fetchText(url)
-			.catch(function() { return fallback ? fetchText(fallback) : Promise.reject(); })
+			.catch(function() {
+				if (!fallback) return Promise.reject();
+				sourceUrl = fallback;
+				return fetchText(fallback);
+			})
 			.then(function(text) {
 				var $current = locateCurrent();
 				if (!$current) return;
-				paint($current, caSanitizeReadme(text));
+				paint($current, caSanitizeReadme(text, sourceUrl));
 			})
 			.catch(function() {
 				var $current = locateCurrent();
