@@ -12,13 +12,15 @@ const code = page.slice(start, page.indexOf('\n/**', start));
 let dialog = {innerHTML: '<b>Docker done</b>'};
 let auto = true;
 const posts = [], timers = [];
-let originals = 0, confirms = 0, restores = 0;
+let originals = 0, confirms = 0, restores = 0, hides = 0;
 const $ = selector => ({
   html() {return selector === '#swaltext' ? dialog.innerHTML : '';},
   hasClass(name) {assert.equal(name, 'ca_done_override'); return auto;},
+  hide() {assert.equal(selector, 'button.confirm'); hides++;},
 });
 const context = {
   $, swal: {confirm() {confirms++;}},
+  document: {getElementById(id) {assert.equal(id, 'swaltext'); return dialog;}},
   restoreSweetAlertConfirm() {restores++; auto = false;},
   postNoSpin(options) {assert.equal(options.action, 'saveInstallLog'); posts.push(options.contents);},
   openDone() {originals++; return true;},
@@ -52,4 +54,14 @@ context.openDone('_DONE_');
 assert.deepEqual(posts, ['<b>Docker done</b>', '<b>Plugin done</b>', '<b>Manual done</b>']);
 assert.equal(timers.length, 0);
 assert.equal(originals, 6);
-console.log('PASS: each Done dialog saves once; automatic dialogs confirm after three seconds');
+assert.equal(hides, 2, 'Only automatic dialogs hide their button while waiting');
+
+// ca_openPlugin and ca_openDocker reset this when a task starts.
+context.donePending = null;
+auto = true;
+context.openDone('_DONE_');
+dialog = {innerHTML: 'another dialog'};
+timers.shift()();
+assert.equal(confirms, 2, 'The timer must not confirm a dialog that replaced the finished task');
+assert.equal(restores, 3);
+console.log('PASS: each Done dialog saves once; automatic dialogs confirm after three seconds unless replaced');
