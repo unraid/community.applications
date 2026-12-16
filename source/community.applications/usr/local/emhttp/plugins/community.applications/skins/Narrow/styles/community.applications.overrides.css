@@ -98,6 +98,9 @@
    left: var(--ca-sidebar-left, 65px);
    padding-left: 1rem;
 }
+.Theme--nav-top.Unraid--612 .menuItems {
+	left: 1rem;
+}
 
 
 /* CA dialogs share the card/detail surface and flat caButton treatment.

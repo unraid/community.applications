@@ -159,6 +159,9 @@ if ( ! $responsiveOS ) {
 	$classList[] = "Theme--responsive";
 }
 
+// Add the Unraid version without the minor, so 6.12.15 is Unraid--612 and 7.0.1 is Unraid--70.
+$classList[] = "Unraid--".implode("",array_slice(explode(".",$GLOBALS['caSettings']['unRaidVersion']),0,2));
+
 $htmlClasses = implode(" ",$classList);
 
 /* Settings-difference class list. For every key defined in default.cfg,
