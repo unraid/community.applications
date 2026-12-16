@@ -171,6 +171,7 @@ $("html").addClass("<?=$htmlClasses?>");
 
 <link rel='stylesheet' href='<?autov("/plugins/community.applications/skins/Narrow/styles/community.applications.colors.css");?>'></link>
 <link rel='stylesheet' href='<?autov("/plugins/community.applications/skins/Narrow/styles/community.applications.css");?>'></link>
+<link rel='stylesheet' href='<?autov("/plugins/community.applications/skins/Narrow/styles/community.applications.overrides.css");?>'></link>
 <? if ( $responsiveOS ):?>
 <link rel='stylesheet' href='<?autov("/plugins/community.applications/skins/Narrow/styles/community.applications.responsive.css");?>'></link>
 <?endif;?>
@@ -367,6 +368,7 @@ $(function(){
   <? endif;?>
 
   // Setup the dim effect for swal.  If the swal is not initialized yet, it will get setup once it is in the background.
+  swal.setDefaults({ customClass: "ca_sweetalert_open" });
   setupSwalDim();
 
   $(".content").addClass("menuAdjust");

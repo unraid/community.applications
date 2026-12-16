@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: Popup dialogs now match the look of the rest of Community Applications
+
 - Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray stays hidden during installs that close on their own
 
 - Changed: The monthly spotlight banner now ships with the plugin instead of being downloaded, so it appears instantly with no network request
