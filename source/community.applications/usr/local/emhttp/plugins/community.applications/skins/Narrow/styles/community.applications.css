@@ -262,7 +262,7 @@ body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 .ca_done_override .op-tray {
 	display: none !important;
 }
-.ca_done_override button.confirm {
+.ca_done_override .sweet-alert.nchan button.confirm {
 	display: none !important;
   }
   #sb-nav-close {

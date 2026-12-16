@@ -1524,6 +1524,21 @@ $(function(){
 	<?endif;?>
 });
 
+// A failed task or a task that never started must give back the Dismiss button and tray.
+const originalOpenError = openError;
+openError = function(data) {
+	if ( data == "_ERROR_" ) {
+		restoreSweetAlertConfirm();
+	}
+	return originalOpenError(data);
+};
+
+$(document).ajaxError(function(event, xhr, settings) {
+	if ( settings.url.indexOf("TaskCommand.php") !== -1 && String(settings.data).indexOf("action=create") !== -1 ) {
+		restoreSweetAlertConfirm();
+	}
+});
+
 // Save each completed dialog first, then handle optional automatic dismissal.
 const originalOpenDone = openDone;
 var donePending = null;

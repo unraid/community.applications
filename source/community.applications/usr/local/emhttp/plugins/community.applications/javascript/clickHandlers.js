@@ -1675,14 +1675,8 @@ function caInitializeEventHandlers() {
 	$("body").keydown(function(e) {
 		switch (e.which) {
 			case 27: {
-				/* No ESC while the swal done override is active. Stopping here
-				   keeps the key from reaching the SweetAlert window handler. */
-				if ($("body").hasClass("ca_done_override")) {
-					e.preventDefault();
-					e.stopPropagation();
-					return;
-				}
-				/* An open swal is on top, so ESC closes it and nothing else. */
+				/* ESC does nothing while a swal is open. Stopping here keeps the
+				   key from reaching the SweetAlert window handler. */
 				if ($(".showSweetAlert").length) {
 					e.preventDefault();
 					e.stopPropagation();
