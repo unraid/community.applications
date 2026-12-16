@@ -2527,6 +2527,10 @@ img.mfp-img {
   transform: translate(-50%, -50%) scale(1.0);
 }
 
+.ca_done_override .op-tray {
+  display: none !important;
+}
+
 .sweet-alert .nchan-close {
   display: none !important;
 }

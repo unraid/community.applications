@@ -536,6 +536,13 @@ $(function(){
   $('body').keydown(function(e) {
     switch (e.which) {
       case 27:
+        // ESC does nothing while a swal is open. Stopping here keeps the
+        // key from reaching the SweetAlert window handler.
+        if ( $(".showSweetAlert").length ) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if ( $("#alternateView").is(":visible") ) {
           e.preventDefault();
           e.stopPropagation();
@@ -1084,6 +1091,50 @@ function showSortIcons() {
   $("#sortIconArea").show();
 }
 
+// The body class hides the task tray while a task is going to close itself.
+function caSetDoneOverride(enabled) {
+  ca_done_override = enabled;
+  $("body").toggleClass("ca_done_override",enabled);
+}
+
+// A failed task or a task that never started must give back the tray.
+// Unraid 6.12 has no openError.
+if ( typeof openError === "function" ) {
+  const originalOpenError = openError;
+  openError = function(data) {
+    if ( data == "_ERROR_" ) {
+      caSetDoneOverride(false);
+    }
+    return originalOpenError(data);
+  };
+}
+
+$(document).ajaxComplete(function(event, xhr, settings) {
+  var request = String(settings.data);
+
+  // Before 7.4 a start request answers 0 or nothing when nothing was started.
+  if ( settings.url.indexOf("StartCommand.php") !== -1 ) {
+    if ( /(^|&)start=(0|1)(&|$)/.test(request) && (xhr.status != 200 || $.trim(xhr.responseText) == 0) ) {
+      caSetDoneOverride(false);
+    }
+    return;
+  }
+
+  if ( settings.url.indexOf("TaskCommand.php") === -1 ) {
+    return;
+  }
+  var createFailed = request.indexOf("action=create") !== -1 && ! (xhr.responseJSON && xhr.responseJSON.id);
+  // A failed log only matters if the task is already over, otherwise it still closes itself.
+  var logFailed = false;
+  if ( settings.url.indexOf("action=log") !== -1 && xhr.status != 200 ) {
+    var task = taskById(foregroundTaskId);
+    logFailed = !! task && (task.status == "done" || task.status == "error");
+  }
+  if ( createFailed || logFailed ) {
+    caSetDoneOverride(false);
+  }
+});
+
 // Delay CA's automatic dismissal without closing a replacement dialog.
 const originalOpenDone = openDone;
 var donePending = null;
@@ -1107,6 +1158,10 @@ openDone = function(data) {
     }
     if ( donePending === dialog ) {
       donePending = null;
+    }
+    // Leave the class alone if another auto closing task has started since.
+    if ( ! ca_done_override ) {
+      $("body").removeClass("ca_done_override");
     }
   },3000);
   return ret;
@@ -1163,7 +1218,7 @@ function updateContent(button) {
       myCloseAlert();
       post({action:'saveMultiPluginPending',plugin:plugins},function(data) {
         setTimeout(function() {
-          ca_done_override = true;
+          caSetDoneOverride(true);
           ca_openPlugin('multiplugin install '+plugins,"<?tr('Install Plugin Applications');?>",'','refresh');
         },750);
       });
@@ -1393,7 +1448,7 @@ function tryCABeta() {
     cancelButtonText: "<?tr('Cancel');?>"
   },function(isConfirm) {
     if ( ! isConfirm ) return;
-    ca_done_override = true;
+    caSetDoneOverride(true);
     ca_openPlugin('plugin install https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg force',"<?tr('Install Community Applications Beta');?>",'','reloadAfterCABeta');
   });
 }
@@ -2213,7 +2268,7 @@ function updateMulti() {
           postUpdateFunction = "installMultiPluginUpdatesAfterDocker";
           $.cookie("pluginVar",plugin,{path:"/;SameSite=Lax"});
           $.cookie("pluginCountVar",pluginCount,{path:"/;SameSite=Lax"});
-          ca_done_override = true;
+          caSetDoneOverride(true);
         }
 
         saveState();
@@ -2299,7 +2354,7 @@ function installMulti() {
         $.cookie("ca_plugininstallpending",plugin,{path:"/;SameSite=Lax"});
       }
       if ( docker.length ) {
-        ca_done_override = true;
+        caSetDoneOverride(true);
         $("#sb-nav-close").css("visibility","hidden"); // Because docker install cannot be aborted so why allow window to close
         setTimeout(function(){
           openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','postMultiDockerInstall');
