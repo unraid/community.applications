@@ -134,12 +134,12 @@ const pageSource = fs.readFileSync(path.join(__dirname,
 const loaderMatch = pageSource.match(/function caLoadSidebarReadmeSections\(\$scope\) \{[\s\S]*?\n\}/);
 assert.ok(loaderMatch, 'shared sidebar and popup README loader exists');
 
-async function loadReadme(inPopup, fetchFails = false) {
+async function loadReadme(inPopup, fetchFails = false, fallback = '') {
 	const raw = '<img src=x onerror="alert(1)">**README**';
 	const calls = { posts: [], sanitizer: [], html: [], hidden: false };
 	const attrs = {
 		'data-readme-url': 'https://raw.githubusercontent.com/example/app/main/README.md',
-		'data-readme-url-fallback': '',
+		'data-readme-url-fallback': fallback,
 		'data-readme-repo': 'example',
 		'data-readme-app': 'app',
 		'data-readme-expanded': '1',
@@ -178,7 +178,7 @@ async function loadReadme(inPopup, fetchFails = false) {
 	$.post = (url, params) => {
 		calls.posts.push({ url, params });
 		return {
-			done(fn) { fn(fetchFails ? { ok: false } : { ok: true, content: raw }); return this; },
+			done(fn) { fn(fetchFails || (fallback && params.url !== fallback) ? { ok: false } : { ok: true, content: raw }); return this; },
 			fail() { return this; },
 		};
 	};
@@ -186,7 +186,7 @@ async function loadReadme(inPopup, fetchFails = false) {
 		$,
 		execURL: '/exec',
 		caIsPublicHttpUrlJs: publicUrl,
-		caSanitizeReadme(value) { calls.sanitizer.push(value); return '<p>sanitized README</p>'; },
+		caSanitizeReadme(value, sourceUrl) { calls.sanitizer.push(value); calls.sourceUrl = sourceUrl; return '<p>sanitized README</p>'; },
 		caInitSidebarReadmore() { assert.fail('expanded README should not collapse'); },
 	};
 	vm.runInNewContext(loaderMatch[0], context);
@@ -202,10 +202,18 @@ for (const inPopup of [false, true]) {
 		assert.equal(calls.posts[0].params.action, 'caFetchSidebarSource');
 		assert.equal(calls.posts[0].params.kind, 'readme');
 		assert.equal(calls.sanitizer[0], raw);
+		assert.equal(calls.sourceUrl, calls.posts[0].params.url);
 		assert.deepEqual(calls.html, ['<p>sanitized README</p>']);
 		assert.equal(calls.hidden, false);
 	});
 }
+
+test('a README served by the fallback resolves against the fallback URL', async () => {
+	const fallback = 'https://raw.githubusercontent.com/example/app/master/README.md';
+	const { calls } = await loadReadme(false, false, fallback);
+	assert.equal(calls.posts.length, 2);
+	assert.equal(calls.sourceUrl, fallback);
+});
 
 test('failed sidebar preview keeps View ReadMe available for source navigation', async () => {
 	const { calls } = await loadReadme(false, true);

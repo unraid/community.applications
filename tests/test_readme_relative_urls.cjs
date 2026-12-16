@@ -38,6 +38,7 @@ test('relative images load from the repository', () => {
 	for (const [value, from, expected] of [
 		['img/a.png', root, raw + 'main/img/a.png'],
 		['/a.png', root, raw + 'main/a.png'],
+		['/shot:1.png', root, raw + 'main/shot:1.png'],
 		['img/a.png', nested, raw + 'dev/docs/img/a.png'],
 		['../a.png', nested, raw + 'dev/a.png'],
 		['a.png?raw=true', root, raw + 'main/a.png?raw=true'],

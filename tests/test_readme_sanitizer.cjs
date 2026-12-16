@@ -98,3 +98,19 @@ test('empty and non-string input bypass dependencies without logging errors', ()
 	assert.equal(calls.errors.length, 0);
 	assert.equal(calls.dom, 0);
 });
+
+test('relative URLs are resolved between rendering and sanitizing', () => {
+	const { render, calls, window } = harness();
+	const context = {
+		window,
+		stripTags: text => text,
+		caResolveReadmeUrls: (html, url) => `${html}|${url}`,
+		document: { createElement() { return { innerHTML: '' }; } },
+		$: () => ({ find: () => ({ each() {} }) }),
+	};
+	vm.runInNewContext(block[0], context);
+	context.caSanitizeReadme('hello', 'source');
+	assert.equal(calls.sanitize[0].html, '<p>rendered text</p>|source');
+	render('hello');
+	assert.equal(calls.sanitize[1].html, '<p>rendered text</p>');
+});

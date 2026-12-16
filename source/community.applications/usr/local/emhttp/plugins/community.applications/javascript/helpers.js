@@ -1899,7 +1899,9 @@ function caExtractChangesFromXml(xmlText) {
  * Resolution follows github.com: paths are relative to the README's own folder,
  * a leading slash means the repo root, and idioms such as `../../issues` reach
  * the repo's other pages. Images inside the repo are served from
- * raw.githubusercontent.com. Absolute URLs are left alone.
+ * raw.githubusercontent.com. Absolute URLs are left alone. A raw URL does not
+ * say where a branch name containing a slash ends, so only its first segment is
+ * taken as the branch; folder-relative paths still resolve correctly.
  *
  * Must run before DOMPurify, which drops any URL that isn't absolute http(s).
  *
@@ -1923,7 +1925,7 @@ function caResolveReadmeUrls(html, sourceUrl) {
 		/* Anything with a scheme is already absolute. */
 		if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
 		try {
-			if (value.charAt(0) === "/" && value.charAt(1) !== "/") return new URL(value.substring(1), root).href;
+			if (value.charAt(0) === "/" && value.charAt(1) !== "/") return new URL("." + value, root).href;
 			return new URL(value, file).href;
 		} catch (e) { return value; }
 	}
