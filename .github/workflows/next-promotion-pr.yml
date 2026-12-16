@@ -157,6 +157,8 @@ jobs:
     concurrency:
       group: next-to-beta-promotion
       cancel-in-progress: false
+      # Keep every waiting run; a replaced pending run would lose its package or promotion work.
+      queue: max
     steps:
       # Execute only code already on this repository's next branch, never a PR head.
       - uses: actions/checkout@v7
@@ -186,6 +188,13 @@ jobs:
             core.setOutput('package_sha', packageSha);
             core.setOutput('promote', String(promote));
             core.info(`Event: ${eventAction}; checked-out next head: ${currentAction}; package source: ${packageSha || 'none'}.`);
+      - name: Return the promotion PR to draft while packaging
+        if: steps.reconcile.outputs.package_sha != ''
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const {draftPromotion} = require('./scripts/maintain-next-promotion.cjs');
+            await draftPromotion({github, context, core});
       - name: Commit refreshed plugin checksums locally
         if: steps.reconcile.outputs.package_sha != ''
         run: bash scripts/refresh-ca-md5.sh
@@ -202,7 +211,8 @@ jobs:
           CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}
         run: bash scripts/open-next-package-pr.sh
       - name: Refresh the next to beta promotion PR
-        if: steps.reconcile.outputs.promote == 'true'
+        # A completed package merge is promoted even if packaging a newer source merge fails.
+        if: ${{ !cancelled() && steps.reconcile.outputs.promote == 'true' }}
         uses: actions/github-script@v9
         with:
           script: |

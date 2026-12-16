@@ -11,6 +11,8 @@ test('trigger works from next without a default-branch workflow', () => {
   assert.match(yaml, /  maintain:\n    needs: eligible\n    if: needs\.eligible\.outputs\.action != 'none'/);
   const eligible = yaml.split('  eligible:')[1].split('  maintain:')[0];
   assert.doesNotMatch(eligible, /concurrency:/);
+  assert.match(yaml, /      cancel-in-progress: false\n(?:      #.*\n)*      queue: max\n/);
+  assert.match(yaml, /!cancelled\(\) && steps\.reconcile\.outputs\.promote == 'true'/);
 });
 
 const context = {eventName: 'push', ref: 'refs/heads/next', sha: 'merge-sha', payload: {}, repo: {owner: 'unraid', repo: 'community.applications'}};
@@ -28,8 +30,10 @@ test('merged source PR opens a package PR, including a fork head', async () => {
 });
 test('merged generated package PR refreshes promotion without another package', async () => {
   const head = {ref: 'automation/next-package', repo: {full_name: 'unraid/community.applications'}};
-  assert.equal(await check([{...merged, head}]), 'promotion');
-  assert.equal(await check([{...merged, head: {...head, repo: {full_name: 'contributor/fork'}}}]), 'package');
+  const user = {login: 'github-actions[bot]'};
+  assert.equal(await check([{...merged, head, user}]), 'promotion');
+  assert.equal(await check([{...merged, head, user: {login: 'collaborator'}}]), 'package');
+  assert.equal(await check([{...merged, user, head: {...head, repo: {full_name: 'contributor/fork'}}}]), 'package');
 });
 test('direct commit and previously merged commit associations skip publication', async () => {
   assert.equal(await check([]), 'none');
@@ -42,7 +46,7 @@ test('open promotion and merges to other branches or repositories skip publicati
 });
 test('manual dispatch follows the current merge type; unrelated events skip', async () => {
   assert.equal(await check([merged], {...context, eventName: 'workflow_dispatch'}), 'package');
-  assert.equal(await check([{...merged, head: {ref: 'automation/next-package', repo: {full_name: 'unraid/community.applications'}}}],
+  assert.equal(await check([{...merged, user: {login: 'github-actions[bot]'}, head: {ref: 'automation/next-package', repo: {full_name: 'unraid/community.applications'}}}],
     {...context, eventName: 'workflow_dispatch'}), 'promotion');
   assert.equal(await check([], {...context, eventName: 'workflow_dispatch'}), 'none');
   assert.equal(await check([merged], {...context, eventName: 'pull_request'}), 'none');

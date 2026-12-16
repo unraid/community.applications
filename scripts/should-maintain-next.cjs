@@ -11,6 +11,7 @@ module.exports = async function shouldMaintainNext({github, context}) {
   const merged = prs.find(pr => pr.merged_at && pr.base.ref === 'next' &&
     pr.base.repo.full_name.toLowerCase() === fullName && pr.merge_commit_sha === context.sha);
   if (!merged) return 'none';
-  return merged.head?.ref === 'automation/next-package' &&
+  return merged.user?.login === 'github-actions[bot]' &&
+    merged.head?.ref === 'automation/next-package' &&
     merged.head.repo?.full_name.toLowerCase() === fullName ? 'promotion' : 'package';
 };

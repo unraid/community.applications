@@ -8,7 +8,8 @@ A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
 that exact pushed SHA. Maintenance requires a merged PR targeting this repository's
 `next` whose `merge_commit_sha` equals the pushed SHA. A separate read-only
 eligibility job checks this before entering publication concurrency. Direct
-pushes skip publication. Maintenance also checks the current `next` head. If
+pushes skip publication. Waiting runs queue (`queue: max`) instead of replacing
+each other. Maintenance also checks the current `next` head. If
 another merge arrived while a run was queued, it reconciles the original
 event and the newer merge. The newest source merge supplies the package marker,
 and any package merge refreshes the promotion PR. The recorded merge marker
@@ -86,8 +87,11 @@ is incomplete. Because this workflow runs from the PR merge commit, a PR that
 also changes the workflow or policy script can bypass this lint step. A trusted
 policy check would need a workflow sourced outside the PR branch.
 
+A source merge also returns an open promotion PR to draft before packaging. A
+completed package merge is still promoted if packaging newer source fails.
+
 When the generated package PR merges into `next`, the action recognizes its bot
-branch and refreshes the draft `next` → `beta` promotion PR. It does not create
+author and branch and refreshes the draft `next` → `beta` promotion PR. It does not create
 another package PR for the generated package merge.
 Release tags are not changed.
 

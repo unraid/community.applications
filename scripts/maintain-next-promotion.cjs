@@ -49,6 +49,33 @@ function sectionFor({repo, baseSha, headSha, commits, prs, hasChanges}) {
   return lines.join('\n');
 }
 
+async function findPromotion(github, repo) {
+  const fullName = `${repo.owner}/${repo.repo}`;
+  const open = await github.paginate(github.rest.pulls.list, {
+    ...repo, state: 'open', base: 'beta', head: `${repo.owner}:next`, per_page: 100,
+  });
+  const existing = open.filter(pr => pr.head.repo?.full_name === fullName && pr.head.ref === 'next');
+  if (existing.length > 1) throw new Error('Multiple next-to-beta PRs found; refusing to choose one.');
+  return existing[0];
+}
+
+async function returnToDraft(github, core, pr) {
+  if (pr.draft) return;
+  const converted = await github.graphql(`mutation($id: ID!) {
+    convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
+  }`, {id: pr.node_id});
+  if (!converted.convertPullRequestToDraft?.pullRequest?.isDraft) {
+    throw new Error('GitHub did not confirm draft state for the promotion PR.');
+  }
+  core.info(`Returned promotion PR #${pr.number} to draft.`);
+}
+
+// next has source that is not packaged yet, so a ready promotion PR is no longer ready.
+async function draftPromotion({github, context, core}) {
+  const pr = await findPromotion(github, context.repo);
+  if (pr) await returnToDraft(github, core, pr);
+}
+
 async function maintain({github, context, core, dryRun = false}) {
   const repo = context.repo;
   const fullName = `${repo.owner}/${repo.repo}`;
@@ -64,12 +91,8 @@ async function maintain({github, context, core, dryRun = false}) {
     commits.push(...data.commits);
     if (data.commits.length < 100) break;
   }
-  const open = await github.paginate(github.rest.pulls.list, {
-    ...repo, state: 'open', base: 'beta', head: `${repo.owner}:next`, per_page: 100,
-  });
-  const existing = open.filter(pr => pr.head.repo?.full_name === fullName && pr.head.ref === 'next');
-  if (existing.length > 1) throw new Error('Multiple next-to-beta PRs found; refusing to choose one.');
-  if (!existing.length && !hasChanges) {
+  const existing = await findPromotion(github, repo);
+  if (!existing && !hasChanges) {
     core.info('No file changes to promote; no PR created.');
     return {action: 'none'};
   }
@@ -90,7 +113,7 @@ async function maintain({github, context, core, dryRun = false}) {
   const [latestBase, latestHead] = await Promise.all([branch('beta'), branch('next')]);
   if (latestBase !== baseSha || latestHead !== headSha) throw new Error('Branches changed while collecting history; rerun for a consistent overview.');
   // Fetch the body after all other reads; GitHub has no atomic compare-and-swap for PR bodies.
-  const current = existing.length ? (await github.rest.pulls.get({...repo, pull_number: existing[0].number})).data : null;
+  const current = existing ? (await github.rest.pulls.get({...repo, pull_number: existing.number})).data : null;
   if (current && (current.state !== 'open' || current.base.ref !== 'beta' || current.head.ref !== 'next' || current.head.repo?.full_name !== fullName)) {
     throw new Error('Promotion PR changed while collecting history; rerun against the current branches.');
   }
@@ -98,15 +121,7 @@ async function maintain({github, context, core, dryRun = false}) {
   if (body.length > 60000) throw new Error('Promotion description is too long; refusing to truncate history or notes.');
   if (dryRun) return {action: current ? 'update' : 'create', number: current?.number, body, prs: prs.map(pr => pr.number)};
   if (current) {
-    if (!current.draft) {
-      const converted = await github.graphql(`mutation($id: ID!) {
-        convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
-      }`, {id: current.node_id});
-      if (!converted.convertPullRequestToDraft?.pullRequest?.isDraft) {
-        throw new Error('GitHub did not confirm draft state; refusing to update the promotion description.');
-      }
-      core.info(`Returned promotion PR #${current.number} to draft.`);
-    }
+    await returnToDraft(github, core, current);
     if (current.body === body) { core.info(`PR #${current.number} is already current.`); return {action: 'none', number: current.number}; }
     await github.rest.pulls.update({...repo, pull_number: current.number, body});
     core.info(`Updated promotion PR #${current.number}.`);
@@ -120,3 +135,4 @@ async function maintain({github, context, core, dryRun = false}) {
 module.exports = maintain;
 module.exports.replaceSection = replaceSection;
 module.exports.overview = overview;
+module.exports.draftPromotion = draftPromotion;

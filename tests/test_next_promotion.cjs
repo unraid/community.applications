@@ -154,3 +154,18 @@ test('draft conversion failure stops the description update', async () => {
   await assert.rejects(maintain(f), /Conversion denied/);
   assert.equal(f.writes.length, 0);
 });
+
+test('a source merge returns a ready promotion PR to draft without rewriting it', async () => {
+  const none = fixture();
+  await maintain.draftPromotion(none);
+  assert.equal(none.writes.length, 0, 'No promotion PR: nothing to do');
+  const f = fixture({existing: {...open('Human notes'), draft: false}});
+  const conversions = [];
+  f.github.graphql = async (query, {id}) => {
+    conversions.push(id);
+    return {convertPullRequestToDraft: {pullRequest: {isDraft: true}}};
+  };
+  await maintain.draftPromotion(f);
+  assert.deepEqual(conversions, ['PR_178']);
+  assert.equal(f.writes.length, 0);
+});
