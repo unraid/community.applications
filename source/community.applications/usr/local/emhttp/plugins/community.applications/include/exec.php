@@ -38,7 +38,6 @@ require_once "$docroot/plugins/dynamix/include/publish.php";
 require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php"; # must be first include due to paths defined
 require_once "$docroot/plugins/community.applications/include/paths.php";
 require_once "$docroot/plugins/community.applications/include/helpers.php";
-require_once "$docroot/plugins/community.applications/include/registryImageBuilt.php";
 /* skins/Narrow/skin.php (+ skin_helpers.php it pulls in) is ~3300 lines of
    rendering code that only 5 dispatch cases actually need (get_content,
    display_content, getPopupDescription, getRepoDescription, search_dockerhub).

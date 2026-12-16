@@ -3,7 +3,7 @@ require_once __DIR__ . '/lib.php';
 
 // Keep the production parser and registry flow; replace only network I/O.
 $root = dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/';
-$source = file_get_contents($root . 'include/registryImageBuilt.php');
+$source = file_get_contents($root . 'include/helpers.php');
 $start = strpos($source, 'function caRegistryImageBuiltAt(');
 $end = strpos($source, 'function caRegistryPublicTargets(', $start);
 eval(substr($source, $start, $end - $start));

@@ -18,6 +18,7 @@
  */
 
 require_once __DIR__.'/skin_helpers.php';
+require_once __DIR__.'/../../include/licence.php';
 
 /**
  * Build the "Settings limited the search results." note plus the "ALL RESULTS"
@@ -202,6 +203,7 @@ function displayPopup($template) {
 	$MinVer = $MinVer ?? "";
 	$MaxVer = $MaxVer ?? "";
 	$Licence = $Licence ?? ($License ?? "");
+	$Licence = caResolveLicence((string)$Licence, (string)($Project ?? ''), (string)($PluginURL ?? ''), CA_PATHS['templates-community']);
 	$ProfileIcon = $ProfileIcon ?? "";
 	$display_changes = $display_changes ?? null;
 	$display_changelogMessage = $display_changelogMessage ?? "";
