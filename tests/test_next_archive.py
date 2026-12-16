@@ -100,6 +100,7 @@ class ArchiveTests(unittest.TestCase):
         git(self.root, 'init', '--bare', str(remote))
         git(self.root, 'remote', 'add', 'origin', str(remote))
         git(self.root, 'push', '-u', 'origin', 'next')
+        base = git(self.root, 'rev-parse', 'HEAD')
         (self.root / 'notes').write_text('human staged edit')
         git(self.root, 'add', 'notes')
         script = REPO / 'scripts/refresh-next-archive.sh'
@@ -111,7 +112,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(len(changed.splitlines()), 2)
         self.assertIn('plugins/community.applications.plg', changed.splitlines())
         self.assertEqual(git(self.root, 'diff', '--cached', '--name-only'), 'notes')
-        self.assertEqual(git(remote, 'rev-parse', 'refs/heads/next'), head)
+        self.assertEqual(git(remote, 'rev-parse', 'refs/heads/next'), base)
         subprocess.run(['bash', str(script)], cwd=self.root, check=True, capture_output=True, env=environment)
         self.assertEqual(git(self.root, 'rev-parse', 'HEAD'), head)
 

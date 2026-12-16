@@ -2,16 +2,26 @@
 
 `next-promotion-pr.yml` runs maintenance only after a PR merges into `next`
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
+A source PR merge opens or refreshes a generated package PR against `next`.
+The package PR merge then refreshes the draft `next` → `beta` promotion PR.
 A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
 that exact pushed SHA. Maintenance requires a merged PR targeting this repository's
-`next` whose `merge_commit_sha` equals the pushed SHA. A separate read-only eligibility job checks this before entering publication concurrency, so direct pushes cannot replace a queued merge job. Direct pushes skip publication.
+`next` whose `merge_commit_sha` equals the pushed SHA. A separate read-only
+eligibility job checks this before entering publication concurrency. Direct
+pushes skip publication. Maintenance also checks the current `next` head. If
+another merge arrived while a run was queued, it reconciles the original
+event and the newer merge. The newest source merge supplies the package marker,
+and any package merge refreshes the promotion PR. The recorded merge marker
+makes retries of already packaged source merges a no-op.
 This supports merge, squash, and rebase PR merges, including fork PRs, using the
 trusted push token. Unlike `pull_request_target`, the push trigger reads the
 workflow from `next` and does not require it on the default branch. The job
-always checks out trusted `next`, never a PR head. It creates a draft `next` → `beta` PR when there is a file difference,
+always checks out trusted `next`, never a PR head. After the package PR
+merges, it creates a draft `next` → `beta` PR when there is a file difference,
 or updates the existing PR. Duplicate events are serialized and an unchanged
-body is not written again. Existing PR titles are preserved. Every maintenance run returns a ready promotion
-PR to draft, including when its description is already current. This deliberately
+body is not written again. Existing PR titles are preserved. Every promotion
+refresh returns a ready promotion PR to draft, including when its description
+is already current. This deliberately
 revokes a manual ready-for-review toggle on the next maintenance event. A
 maintainer must explicitly mark the reviewed promotion ready before merging.
 
@@ -32,71 +42,85 @@ race; avoid editing the description while maintenance is running. Do not duplica
 safely instead of overwriting notes. PR text is formatted as text and never
 executed or evaluated as instructions.
 
-Before refreshing the promotion description, the action regenerates the plugin
-payload's `ca.md5`, then commits and pushes that file to `next` only if it changed.
-Entries are sorted and use GNU `md5sum -c` format. The manifest excludes itself,
-symlinks, macOS metadata, local `.claude` files, and `sftp-config.json`, matching
-the package exclusions. Added and removed payload files are reflected in each run.
-After committing refreshed checksums, the workflow builds the archive from the
-**contents** of `source/community.applications`. Paths start at `./usr/...`, with
-root:root ownership (UID/GID 0) and 0755 permissions, using the existing
-deterministic tar writer and the `pkg_build.sh` package layout. Staged checksums
-must be current and development metadata is excluded.
+After a source PR merges, the action regenerates the plugin payload's `ca.md5`
+and commits it locally only if it changed. Entries are sorted and use GNU
+`md5sum -c` format. The manifest excludes itself, symlinks, macOS metadata,
+local `.claude` files, and `sftp-config.json`, matching the package exclusions.
+Added and removed payload files are reflected in each run.
 
-The post-merge job writes `archive/community.applications-YYYY.MM.DD-x86_64-1.txz`
+The action then builds the archive from the **contents** of
+`source/community.applications`. Paths start at `./usr/...`, with root:root
+ownership (UID/GID 0) and 0755 permissions, using the existing deterministic
+tar writer and the `pkg_build.sh` package layout. Staged checksums must be
+current and development metadata is excluded.
+
+The generated PR adds `archive/community.applications-YYYY.MM.DD-x86_64-1.txz`
 for the first build of the day, then `YYYY.MM.DDa`, `YYYY.MM.DDb`, etc.
-After z, advance the date rather than using aa, which Unraid would treat as older. The build date uses America/Toronto and
-never moves backwards behind the latest dated archive.
+After z, advance the date rather than using aa, which Unraid would treat as
+older. The build date uses America/Toronto and never moves backwards behind
+the latest dated archive on `next`.
 
-Every new merged PR allocates a version, including merges without payload changes.
-The same commit publishes `plugins/community.applications.plg` with that
-version, the archive's MD5, and download/update URLs on `next`. It retains the
-stable plugin's identity, install/remove commands, and changelog; it is the same
-plugin on a different update channel, not a second side-by-side installation.
-The installer on `master` is unchanged; `next` maintains its own copy with the
-same filename so Unraid replaces the existing CA registration.
+Every new merged source PR allocates a version, including merges without
+payload changes. The installer has that version, the archive's MD5, and
+next-channel download/update URLs. A `next-merge` XML comment records the
+source merge that triggered the generated PR. A retry of that merge reuses the
+current version when the payload is unchanged. Older archives remain untouched.
+The installer on `master` is unchanged.
 
-A `next-merge` XML comment records the triggering commit. A retry of that merge
-or an ancestor reuses the current version when the payload is unchanged. Older
-archives remain untouched. The local archive-only builder still deduplicates
-unchanged payloads; per-merge revision allocation belongs to the workflow's
-installer updater. The archive and installer are committed/pushed together so
-an installer never references an archive that was left out of the push. The
-promotion description is then calculated from the updated branch head.
+The generated changes are pushed to `automation/next-package`, which is never
+a target of the `next` protection rule. The action creates a ready-for-review
+PR targeting `next`, or updates that same PR if another source merge arrives
+before it is merged. Its publisher checks the diff against the triggering
+merge: only the optional `ca.md5` change, one new TXZ, and the installer may
+appear. An unexpected path fails before the bot branch is pushed. Updates use
+an exact-remote-SHA lease, so concurrent edits cannot be overwritten silently.
+The PR's required `lint` and `test` checks must pass before a maintainer merges
+it. Nothing merges automatically.
+
+The required `lint` check rejects `.plg` changes in ordinary PRs to `next`.
+Only the same-repository `automation/next-package` PR opened by
+`github-actions[bot]` may change a `.plg`; that PR must contain exactly one
+new TXZ, the modified main installer, and optionally the modified `ca.md5`.
+The check reads every changed path from the PR file API and fails if the list
+is incomplete. Because this workflow runs from the PR merge commit, a PR that
+also changes the workflow or policy script can bypass this lint step. A trusted
+policy check would need a workflow sourced outside the PR branch.
+
+When the generated package PR merges into `next`, the action recognizes its bot
+branch and refreshes the draft `next` → `beta` promotion PR. It does not create
+another package PR for the generated package merge.
 Release tags are not changed.
 
-The action uses `GITHUB_TOKEN` with `contents: write` and `pull-requests: write`.
-The checkout retains that token for the checksum and archive pushes and removes it during
-its post-job cleanup. The push never forces or bypasses branch rules. If another
-push wins the race, this run fails safely. A newer merged PR queues maintenance
-from a fresh checkout; a competing direct push instead requires rerunning the
-failed merge workflow. Duplicate runs make no generated commit when checksums and the latest archive
-are already current. Pushes using `GITHUB_TOKEN` do not trigger another workflow; description maintenance continues in the
-same job.
-The repository must allow GitHub Actions to create pull requests. It never
-merges, resolves conflicts, approves reviews, or adds challenge signoff.
+The action uses `GITHUB_TOKEN` with `contents: write` and
+`pull-requests: write`. The checkout retains that token for the generated
+branch push and removes it during post-job cleanup. No branch-rule bypass is
+needed. The repository must allow GitHub Actions to create pull requests.
 Workflow-created PRs may require a maintainer to approve their CI runs under
-GitHub's token-event rules. The workflow has no PAT or external service dependency.
+GitHub's token-event rules. Queued runs reconcile against the checked-out
+`next` head, including when a source and generated package merge overlap.
+The action never merges a PR, resolves conflicts, approves reviews, or adds
+challenge signoff.
 
-Once merged into `next`, the merge push activates this workflow and adopts the
-current promotion PR. `workflow_dispatch` is also declared, but GitHub only
-exposes manual dispatch after the workflow exists on the default branch.
-No scheduled refresh is used: updates happen after PRs merge into `next`. If beta changes independently, the next such event refreshes the
-comparison. A new promotion cycle is created when the next PR merges into `next` after
-the previous promotion is merged or closed.
+A source merge push into `next` opens the checked package PR. Merging that PR
+then adopts the current promotion PR. `workflow_dispatch` is also declared,
+but GitHub only exposes manual dispatch after the workflow exists on the
+default branch. No scheduled refresh is used. If beta changes independently,
+the next package PR merge refreshes the comparison. A new promotion cycle starts
+when the next package PR merges after the previous promotion is merged or closed.
 
 CI selects GNU `md5sum` (named `gnumd5sum` on newer Ubuntu runners) to verify
 compatibility with the appliance reader, including escaped filenames. It checks
 the validator version rather than silently substituting an incompatible tool.
 
-Validation: `node --test tests/test_next_promotion.cjs tests/test_next_trigger.cjs` and
-`python3 -m unittest discover -s tests -p test_ca_md5.py`, and
-`python3 -m unittest discover -s tests -p test_next_archive.py`, and
-`python3 -m unittest discover -s tests -p test_next_plugin.py`.
+Validation: the `next` PR workflow runs every PHP, JavaScript, and Python test,
+including `test_next_trigger.cjs`, `test_next_package_pr.py`,
+`test_ca_md5.py`, `test_next_archive.py`, and `test_next_plugin.py`.
 Regenerate locally with `python3 scripts/update-ca-md5.py`; validate without
 writing with `python3 scripts/update-ca-md5.py --check`.
-`scripts/refresh-ca-md5.sh` is the workflow publisher and pushes to `next`; use
-the Python generator for local-only work. `python3 scripts/build-next-archive.py`
-creates a local archive from committed source without pushing. The workflow-only
-`scripts/refresh-next-archive.sh` publishes it. The promotion-description script
-exports an optional `dryRun` argument for previews with an injected GitHub client.
+`scripts/refresh-ca-md5.sh` commits a refreshed manifest locally for the
+generated PR; use the Python generator for local-only work.
+`python3 scripts/build-next-archive.py` creates a local archive from committed
+source without pushing. The workflow-only `scripts/refresh-next-archive.sh`
+commits it locally, then `scripts/open-next-package-pr.sh` publishes the
+generated branch and PR. The promotion-description script exports an optional
+`dryRun` argument for previews with an injected GitHub client.
