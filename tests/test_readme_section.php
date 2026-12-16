@@ -51,4 +51,12 @@ foreach ([
 foreach (['', 'https://example.com/team/project/main/README.md', 'https://raw.githubusercontent.com.evil.example/team/project/main/README.md', 'http://raw.githubusercontent.com/team/project/main/README.md', 'https://raw.githubusercontent.com/team/project/README.md', 'https://raw.githubusercontent.com/team/project/main/file.txt'] as $url) {
 	eq('unsupported link stays external', '', caBuildReadmeSectionDiv(['ReadMe' => $url]));
 }
+$url = "https://github.com/team/project/blob/main/README.md#' onmouseover='alert(1)<svg onload=alert(2)>";
+$html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
+$document = new DOMDocument();
+@$document->loadHTML('<!doctype html><html><body>'.$html.'</body></html>', LIBXML_NONET);
+$section = $document->getElementsByTagName('div')->item(0);
+eq('inline README keeps the original URL as data', $url, $section->getAttribute('data-readme-web-url'));
+eq('inline README URL cannot add an event attribute', false, $section->hasAttribute('onmouseover'));
+eq('inline README URL cannot add HTML elements', 0, $document->getElementsByTagName('svg')->length);
 suite_done();
