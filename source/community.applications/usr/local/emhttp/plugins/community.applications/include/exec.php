@@ -31,7 +31,7 @@ if (false) {
 $docroot = $docroot ?? $_SERVER['DOCUMENT_ROOT'] ?: "/usr/local/emhttp";
 
 $_SERVER['REQUEST_URI'] = "docker/apps";
-
+mbk
 require_once "$docroot/plugins/dynamix/include/Wrappers.php";
 require_once "$docroot/plugins/dynamix/include/Translations.php";
 require_once "$docroot/plugins/dynamix/include/publish.php";
