@@ -2000,20 +2000,12 @@ function caCheckReadmeUrls(clean) {
 		   whatever host the maintainer chose. */
 		$(this).attr("referrerpolicy", "no-referrer");
 	});
-	/* Everything else that can load something: video, inline SVG and CSS. Inside
-	   an SVG, "#name" refers to another part of the same drawing. */
-	$(body).find("*").each(function() {
-		var element = this;
-		Array.prototype.slice.call(element.attributes).forEach(function(attribute) {
-			var name = attribute.name.toLowerCase();
-			var value = attribute.value.trim();
-			var bad = false;
-			if (name === "srcset" || name === "background") bad = true;
-			else if (name === "src" || name === "poster" || name === "xlink:href" || (name === "href" && element.localName !== "a"))
-				bad = value.charAt(0) !== "#" && !caIsPublicHttpUrlJs(value);
-			else if (name !== "alt" && name !== "title" && name !== "href")
-				bad = /url\(\s*["']?(?!["'#\s])|image-set|src\(/i.test(value) || (name === "style" && value.indexOf("\\") !== -1);
-			if (bad) element.removeAttribute(attribute.name);
+	/* Video, audio and their posters. Nothing else that loads gets this far:
+	   callers have DOMPurify drop SVG, styles, srcset and background. */
+	$(body).find("[src],[poster]").not("img").each(function() {
+		var $media = $(this);
+		["src", "poster"].forEach(function(name) {
+			if ($media.attr(name) && !caIsPublicHttpUrlJs($media.attr(name))) $media.removeAttr(name);
 		});
 	});
 	return body;
@@ -2046,8 +2038,8 @@ function caIsDarkTheme() {
 
 /**
  * Render a README for the popup's sandboxed iframe, keeping its HTML: pictures,
- * layout, inline styles, SVG and video. Scripts, event handlers, forms, style
- * sheets and nested frames are removed.
+ * layout and video. Scripts, event handlers, forms, styles, inline SVG and
+ * nested frames are removed.
  *
  * ONLY for the iframe. The result keeps class and data attributes, which in the
  * CA page itself would trigger CA's delegated click handlers. Anything rendered
@@ -2091,21 +2083,30 @@ function caCleanReadmeForFrame(rawMarkdown, sourceUrl) {
 	});
 
 	var clean = window.DOMPurify.sanitize(caResolveReadmeUrls(doc.body.innerHTML, sourceUrl, true), {
-		USE_PROFILES: { html: true, svg: true, svgFilters: true },
+		USE_PROFILES: { html: true },
 		FORBID_TAGS: ["style", "form", "input", "button", "select", "textarea", "option", "optgroup", "datalist", "fieldset", "dialog"],
-		FORBID_ATTR: ["autoplay"]
+		FORBID_ATTR: ["style", "srcset", "background", "autoplay"],
+		/* Keeps ids such as "links" that clash with document properties. They
+		   only matter to scripts, and the frame has none. */
+		SANITIZE_DOM: false
 	});
 
 	var body = caCheckReadmeUrls(clean);
-	return body.textContent.trim() || $(body).find("img,svg,video").length ? body : null;
+	/* A github.com page about a picture is not the picture itself. */
+	$(body).find("img").each(function() {
+		$(this).attr("src", caGithubImageUrl($(this).attr("src")) || $(this).attr("src"));
+	});
+	return body.textContent.trim() || $(body).find("img,video").length ? body : null;
 }
 
 /**
  * Build the standalone HTML page shown in the README popup's sandboxed iframe.
  *
- * The frame has an opaque origin and no scripts, so even markup that got past
+ * The frame has an opaque origin, so even markup that got past
  * caCleanReadmeForFrame could not reach CA's click handlers, cookies or CSRF token. The
- * page's own CSP also covers redirects: https pictures and video only.
+ * page's own CSP also covers redirects: https pictures and video only. Its one
+ * script is ours, which the CSP recognizes by a random nonce; any script in the
+ * README would lack it and not run.
  *
  * @param {string} rawMarkdown Raw README text
  * @param {string} sourceUrl   Where it came from; resolves relative URLs
@@ -2125,29 +2126,43 @@ function caBuildReadmePage(rawMarkdown, sourceUrl, theme) {
 		$(this).attr("href", "about:srcdoc" + $(this).attr("href"));
 	});
 
+	var nonce = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function(byte) {
+		return ("0" + byte.toString(16)).slice(-2);
+	}).join("");
+	/* Clicks and keys in a frame never reach the CA page, so pass on the two it
+	   needs: link clicks, for the External Link warning, and ESC. */
+	var script = "function link(e){" +
+		"var a=e.target.closest('a[href]');" +
+		"if(!a||a.href.indexOf('about:srcdoc#')===0)return;" +
+		"e.preventDefault();" +
+		"if(e.button<2)parent.postMessage({caReadmeLink:a.href},'*')}" +
+		"addEventListener('click',link);addEventListener('auxclick',link);" +
+		"addEventListener('keydown',function(e){if(e.key==='Escape')parent.postMessage({caReadmeEscape:true},'*')})";
+
 	var border = "1px solid color-mix(in srgb, " + theme.text + " 20%, " + theme.background + ")";
 	return "<!DOCTYPE html><html><head><meta charset='utf-8'>" +
-		"<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src https:; media-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
+		"<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src https:; media-src https:; style-src 'unsafe-inline'; script-src 'nonce-" + nonce + "'; base-uri 'none'; form-action 'none'\">" +
 		"<meta name='referrer' content='no-referrer'>" +
 		"<style>" +
 		":root{color-scheme:" + (caIsDarkTheme() ? "dark" : "light") + "}" +
 		"body{margin:0;padding:0 1em 1em 0;background:" + theme.background + ";color:" + theme.text + ";font:" + theme.fontSize + "/1.6 clear-sans,sans-serif;overflow-wrap:anywhere}" +
 		"a{color:" + theme.link + ";text-decoration:none}a:hover{text-decoration:underline}" +
-		"img,video,svg{max-width:100%;vertical-align:middle}img:not([height]){height:auto}" +
+		"img,video{max-width:100%;vertical-align:middle}img:not([height]){height:auto}" +
 		"pre,code,kbd{font-family:monospace;background:" + theme.code + ";border-radius:.3em}" +
 		"code,kbd{padding:.1em .3em}pre{padding:1em;overflow-x:auto;line-height:1.45;border:" + border + "}pre code{padding:0}" +
 		"table{border-collapse:collapse;max-width:100%}th,td{border:" + border + ";padding:.4em .8em}" +
 		"blockquote{margin:1em 0;padding:0 1em;border-left:.25em solid " + theme.link + "}" +
 		"hr{border:0;border-top:" + border + "}summary{cursor:pointer}" +
-		"</style></head><body>" + body.innerHTML + "</body></html>";
+		"</style><script nonce='" + nonce + "'>" + script + "</script></head><body>" + body.innerHTML + "</body></html>";
 }
 
 /**
  * Show a README in the popup, inside a sandboxed iframe.
  *
- * allow-same-origin and allow-scripts must never be added: without them the
- * frame is cross-site to the server, so nothing in it carries the login cookie.
- * The popup permissions only let links open in a normal new tab.
+ * allow-same-origin must never be added: without it the frame is cross-site to
+ * the server, so nothing in it carries the login cookie or can read the CA page.
+ * allow-scripts is for the page's own script only, see caBuildReadmePage. The
+ * frame cannot open tabs itself; this page does that after the usual warning.
  *
  * @param {jQuery} $section    The popup's .ReadmeSection
  * @param {string} rawMarkdown Raw README text
@@ -2167,13 +2182,25 @@ function caShowReadmeFrame($section, rawMarkdown, sourceUrl) {
 	});
 	if (page === "") return false;
 
-	$section.find(".ca_readme_body").empty().append(
-		$("<iframe class='caReadmeFrame'></iframe>")
-			.attr("sandbox", "allow-popups allow-popups-to-escape-sandbox")
-			.attr("referrerpolicy", "no-referrer")
-			.attr("title", tr("ReadMe"))
-			.attr("srcdoc", page)
-	);
+	var $frame = $("<iframe class='caReadmeFrame'></iframe>")
+		.attr("sandbox", "allow-scripts")
+		.attr("referrerpolicy", "no-referrer")
+		.attr("title", tr("ReadMe"))
+		.attr("srcdoc", page);
+	/* Clicked on the README's behalf, so the External Link warning of the webGUI
+	   or CA handles it. It has to stay in place until that warning is answered. */
+	var $link = $("<a target='_blank' rel='noopener noreferrer' style='display:none'></a>");
+	$section.find(".ca_readme_body").empty().append($frame, $link);
+
+	$(window).off("message.caReadmeFrame").on("message.caReadmeFrame", function(e) {
+		var message = e.originalEvent.data;
+		if (!message || e.originalEvent.source !== $frame[0].contentWindow || $(".showSweetAlert").length) return;
+		if (message.caReadmeEscape === true) {
+			$.magnificPopup.close();
+		} else if (typeof message.caReadmeLink === "string" && caIsPublicHttpUrlJs(message.caReadmeLink)) {
+			$link.attr("href", message.caReadmeLink)[0].click();
+		}
+	});
 	return true;
 }
 
@@ -2194,8 +2221,8 @@ function caGithubImageUrl(url) {
 	if (u.protocol !== "https:" || u.port || u.username || u.password) return "";
 	if (/^[a-z0-9-]+\.githubusercontent\.com$/.test(u.hostname)) return u.href;
 	if (u.hostname !== "github.com" && u.hostname !== "www.github.com") return "";
-	/* Pictures dropped into a GitHub editor. */
-	if (/^\/user-attachments\/assets\/[0-9a-f-]+$/i.test(u.pathname)) return "https://github.com" + u.pathname;
+	/* Pictures dropped into a GitHub editor, new and old address. */
+	if (/^\/(user-attachments\/assets|[^\/]+\/[^\/]+\/assets\/[0-9]+)\/[0-9a-f-]+$/i.test(u.pathname)) return "https://github.com" + u.pathname;
 	/* Repository files: go straight to the raw file, as github.com does. */
 	var file = u.pathname.match(/^\/([^\/]+\/[^\/]+)\/(?:blob|raw)\/(.+)$/);
 	return file ? "https://raw.githubusercontent.com/" + file[1] + "/" + file[2] : "";
@@ -2264,6 +2291,11 @@ function caSanitizeReadme(rawMarkdown, sourceUrl) {
 
 	if (sourceUrl) rendered = caResolveReadmeUrls(rendered, sourceUrl);
 
+	/* Task lists, as in the popup: a stripped checkbox would be a text box. */
+	rendered = rendered.replace(/<input\b[^>]*type="checkbox"[^>]*>/g, function(box) {
+		return /\schecked/.test(box) ? "\u2611 " : "\u2610 ";
+	});
+
 	/* DOMPurify pass with its baseline html profile. ALLOWED_URI_REGEXP locks
 	   schemes to http(s) — drops javascript:/data:/vbscript:/mailto:/etc.
 	   before our post-walk even runs. The DOMPurify result is parseable HTML
@@ -2281,7 +2313,8 @@ function caSanitizeReadme(rawMarkdown, sourceUrl) {
 	var body = caCheckReadmeUrls(clean);
 	$(body).find("img").each(function() {
 		var src = caGithubImageUrl($(this).attr("src"));
-		if (src) $(this).attr("src", src);
+		/* The class tells the page's image error handler to remove it on failure. */
+		if (src) $(this).attr("src", src).addClass("caReadmeImage");
 		else $(this).remove();
 	});
 	/* Links and paragraphs that only held a removed picture, such as badges. */

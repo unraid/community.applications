@@ -1556,9 +1556,20 @@ function caServerHostnames(): array {
 	$hosts = [];
 	foreach ($found as $host) {
 		$host = is_string($host) ? strtolower(trim($host, " .[]")) : "";
-		if ($host !== "") $hosts[] = $host;
+		if ($host !== "") $hosts[] = caShortIp($host);
 	}
 	return $hosts = array_values(array_unique($hosts));
+}
+
+/**
+ * Rewrite an IPv6 address to its one standard spelling, as browsers do.
+ *
+ * @param  string $host Hostname or address without brackets
+ * @return string Unchanged when it is not an IP address
+ */
+function caShortIp(string $host): string {
+	$packed = filter_var($host, FILTER_VALIDATE_IP) ? @inet_pton($host) : false;
+	return $packed === false ? $host : inet_ntop($packed);
 }
 
 /**
@@ -1583,6 +1594,7 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 	/* A trailing dot is the same host: "tower.local." is "tower.local". */
 	$host = rtrim($host, ".");
 	if ($host === "") return true;
+	$host = caShortIp($host);
 	/* This server under any of its own names, including ones in public DNS. */
 	if (in_array($host, caServerHostnames(), true)) return true;
 	/* Any Unraid server ({ip}.{hash}.myunraid.net) or Tailscale machine. Not all
@@ -1591,19 +1603,8 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 	/* Trivial hostname matches and the unspecified address. */
 	if (in_array($host, ["localhost", "0", "0.0.0.0", "::", "0:0:0:0:0:0:0:0"], true)) return true;
 
-	/* Normalize decimal- and hex-encoded IPv4 (browser-accepted bypass forms)
-	   to a dotted quad so the byte-range checks below cover them. */
-	$normalized = $host;
-	if (ctype_digit($host)) {
-		$n = (int)$host;
-		$normalized = sprintf("%d.%d.%d.%d", ($n >> 24) & 0xFF, ($n >> 16) & 0xFF, ($n >> 8) & 0xFF, $n & 0xFF);
-	} elseif (preg_match('/^0x[0-9a-f]{1,8}$/i', $host)) {
-		$n = (int)hexdec(substr($host, 2));
-		$normalized = sprintf("%d.%d.%d.%d", ($n >> 24) & 0xFF, ($n >> 16) & 0xFF, ($n >> 8) & 0xFF, $n & 0xFF);
-	}
-
-	if (filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-		$parts = explode(".", $normalized);
+	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+		$parts = explode(".", $host);
 		$b = [(int)$parts[0], (int)$parts[1], (int)$parts[2], (int)$parts[3]];
 		if ($b[0] === 0)   return true;                                  // 0.0.0.0/8
 		if ($b[0] === 10)  return true;                                  // 10.0.0.0/8
@@ -1611,8 +1612,12 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 		if ($b[0] === 169 && $b[1] === 254) return true;                 // 169.254.0.0/16 link-local
 		if ($b[0] === 172 && $b[1] >= 16 && $b[1] <= 31) return true;    // 172.16.0.0/12
 		if ($b[0] === 192 && $b[1] === 168) return true;                 // 192.168.0.0/16
+		if ($b[0] === 100 && $b[1] >= 64 && $b[1] <= 127) return true;   // 100.64.0.0/10 CGNAT, Tailscale
 		return false;
 	}
+	/* Browsers also read 3232235777, 0xc0.0xa8.1.1 and 192.168.257 as IPv4.
+	   Nothing legitimate is published that way, so refuse every such form. */
+	if (preg_match('/(^|\.)([0-9]+|0x[0-9a-f]*)$/', $host)) return true;
 
 	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		$packed = @inet_pton($host);
@@ -1748,62 +1753,33 @@ function caFetchCachedSource(string $url, string $cacheName): string {
 }
 
 /**
- * Cache file for a README looked up through the GitHub API. Sits beside the
- * other sidebar sources, so an appfeed refresh clears it too.
+ * Cache file for a repository's own README. Sits beside the other sidebar
+ * sources, so an appfeed refresh clears it too. An empty file means "no README".
  *
- * @param  string $apiUrl https://api.github.com/repos/{owner}/{repo}/readme
+ * @param  string $url https://raw.githubusercontent.com/{owner}/{repo}/HEAD/README.md
  * @return string
  */
-function caGithubReadmeCachePath(string $apiUrl): string {
-	return CA_PATHS['templates-community'] . "/github-readme-" . hash("sha256", strtolower($apiUrl)) . ".json";
+function caGithubReadmeCachePath(string $url): string {
+	return CA_PATHS['templates-community'] . "/github-readme-" . hash("sha256", strtolower($url)) . ".md";
 }
 
 /**
- * Look up a repository's README through the GitHub API, caching the result.
+ * Download README.md from the root of a repository's default branch, for apps
+ * whose template has no ReadMe. A missing file is cached too. Network errors
+ * are not: they say nothing about the repository, so the next open retries.
  *
- * GitHub picks the file, so any branch name, filename case or location works.
- * A 404 is cached as "no README". Rate limits and network errors are not
- * cached: they say nothing about the repository, so the next open retries.
- *
- * @param  string $apiUrl https://api.github.com/repos/{owner}/{repo}/readme
- * @return array{content:string,url:string} Empty content when there is no README
+ * @param  string $url https://raw.githubusercontent.com/{owner}/{repo}/HEAD/README.md
+ * @return string Empty when there is no README
  */
-function caFetchGithubReadme(string $apiUrl): array {
-	$none = ["content" => "", "url" => ""];
-	$cachePath = caGithubReadmeCachePath($apiUrl);
-	$cached = is_file($cachePath) ? json_decode((string)@file_get_contents($cachePath), true) : null;
-	if (is_array($cached) && is_string($cached['content'] ?? null) && is_string($cached['url'] ?? null)) {
-		return $cached;
-	}
+function caFetchGithubReadme(string $url): string {
+	$cachePath = caGithubReadmeCachePath($url);
+	if (is_file($cachePath)) return (string)@file_get_contents($cachePath);
 
-	$headers = ["Accept: application/vnd.github+json", "User-Agent: CommunityApplications"];
-	$url = $apiUrl;
-	$response = null;
-	/* Renamed repositories answer with a redirect within api.github.com. */
-	for ($hop = 0; $hop < 3; $hop++) {
-		$response = caRegistryHttp($url, $headers);
-		if (!$response || !in_array($response['status'], [301, 302, 307, 308], true)) break;
-		$url = (string)$response['redirect'];
-		if (!startsWith($url, "https://api.github.com/")) return $none;
-	}
-	if (!$response || !in_array($response['status'], [200, 404], true)) return $none;
-
-	$result = $none;
-	if ($response['status'] === 200) {
-		$data = json_decode($response['body'], true);
-		if (!is_array($data)) return $none;
-		$name = (string)($data['name'] ?? "");
-		$content = ($data['encoding'] ?? "") === "base64" ? base64_decode((string)($data['content'] ?? "")) : "";
-		/* The sidebar renders Markdown. Other formats (rst, adoc) would show
-		   as raw markup, so they count as having no README. */
-		$renderable = strpos($name, ".") === false || preg_match('/\.(md|markdown|mdown|mkd|txt)$/i', $name);
-		if ($renderable && is_string($content) && trim($content) !== "") {
-			$result = ["content" => $content, "url" => (string)($data['download_url'] ?? "")];
-		}
-	}
-	$json = json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE);
-	if (is_string($json)) ca_file_put_contents($cachePath, $json);
-	return $result;
+	$response = caRegistryHttp($url, ["User-Agent: CommunityApplications"]);
+	if (!$response || !in_array($response['status'], [200, 404], true)) return "";
+	$content = $response['status'] === 200 ? trim($response['body']) : "";
+	ca_file_put_contents($cachePath, $content);
+	return $content;
 }
 
 /**

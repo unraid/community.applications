@@ -27,7 +27,7 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 - Changed: The README popup now shows pictures, light and dark images, and page layout much as GitHub does, in its own isolated frame
 - Changed: The app panel, change logs and requirements only show pictures hosted on GitHub
 - Fixed: README and change log links and pictures can no longer point at your own server or other devices on your network
-- Fixed: The licence now shows for more plugins hosted on GitHub
+- Fixed: Pressing ESC while the external link warning is open no longer closes the popup behind it
 
 - Changed: Dismiss and Done buttons on task and changelog windows now use the standard webGUI button style
 

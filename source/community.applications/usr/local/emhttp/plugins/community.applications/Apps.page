@@ -5230,8 +5230,6 @@ function caLoadSidebarReadmeSections($scope) {
 				})
 				.done(function(result) {
 					if (result && result.ok && typeof result.content === "string" && result.content !== "") {
-						/* A GitHub API lookup reports which file it found. */
-						if (result.sourceUrl) sourceUrl = result.sourceUrl;
 						resolve(result.content);
 					} else {
 						reject(new Error((result && result.message) ? result.message : "fetch failed"));
