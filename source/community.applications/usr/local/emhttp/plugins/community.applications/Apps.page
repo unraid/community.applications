@@ -3241,13 +3241,7 @@ function caUpdateAlphaActive(globalIndex) {
 		$(".caSpacerHintLetter").text("");
 		return;
 	}
-	var label = entry.fl || entry.l;
-	if ($.isArray(data.alphaVals) && data.alphaVals.length) {
-		var step = parseInt(data.alphaValStep, 10) || 1;
-		var vi = Math.floor(Math.max(0, globalIndex) / step);
-		label = data.alphaVals[Math.min(data.alphaVals.length - 1, vi)];
-	}
-	label = String(label);
+	var label = String(entry.fl || entry.l);
 	if (label.length === 1) label = label.toUpperCase();
 	var perPage = parseInt(data.maxPerPage, 10) || 0;
 	var page = perPage > 0 ? Math.floor(globalIndex / perPage) : entry.i;
@@ -3361,8 +3355,6 @@ function updateDisplay(content, append) {
 	var isStructured = content && typeof content === "object" && $.isArray(content.cards);
 
 	if (!append) {
-		data.alphaVals = (isStructured && $.isArray(content.alphaVals)) ? content.alphaVals : null;
-		data.alphaValStep = (isStructured && content.alphaValStep) ? (parseInt(content.alphaValStep, 10) || 1) : 1;
 		caUpdateAlphaBar(isStructured ? content.alphaBar : null);
 	}
 	/* Empty result payloads have no navigation script. Clear the previous
