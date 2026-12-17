@@ -49,8 +49,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 - Fixed: Duplicate feed templates receive distinct local paths so their details remain separate
 - Fixed: Application cards and details preserve each template’s deprecation and blacklist status
 
-- Changed: 7.2+: The alphabetical and recently-added index now uses a compact left-side tick rail with equal jumps, a mouse-following wave, and clickable gaps
-- Changed: 7.2+: Date index labels always show month and year; the index is hidden when sorting by downloads
+- Changed: 7.2+: The clickable index down the left side of the alphabetical and recently-added lists is gone; the current letter or date now appears briefly near the top middle of the page as you scroll
+- Changed: 7.2+: Date labels shown while scrolling always include month and year; no label is shown when sorting by downloads
 - Changed: Home Show More controls now match application cards, including hover styling and keyboard activation
 - Fixed: Home rows reserve space for Show More and the vertical scrollbar before calculating how many apps fit
 - Changed: Reduced application-card horizontal spacing and increased padding above application names
