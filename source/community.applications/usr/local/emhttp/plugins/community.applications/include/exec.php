@@ -2651,7 +2651,10 @@ function startLiveStatsPublisher() {
  *   readme  → {alphaNumeric(repoName . appName)}-{sha256(url)}-README.md
  *   changes → {alphaNumeric(repoName)}-{sanitisedBasename(url)}   (preserves .plg / .xml)
  *
- * Response: { ok: true, content: "<file contents>" }
+ * A readme url of https://api.github.com/repos/{owner}/{repo}/readme goes through
+ * caFetchGithubReadme instead, which has its own cache file.
+ *
+ * Response: { ok: true, content: "<file contents>", sourceUrl?: "<raw url>" }
  *           { ok: false, message: "<reason>" }
  *
  * @return void
@@ -2668,6 +2671,19 @@ function caFetchSidebarSource() {
 	}
 	if (!in_array($kind, ["readme", "changes"], true)) {
 		postReturn(["ok"=>false, "message"=>tr("Unknown source kind")]);
+		return;
+	}
+
+	/* No ReadMe in the template: the sidebar asks for the repository's README
+	   through the GitHub API instead. sourceUrl is the file GitHub chose, which
+	   the client needs to resolve relative links and images. */
+	if ($kind === "readme" && preg_match('#^https://api\.github\.com/repos/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/readme$#D', $url)) {
+		$readme = caFetchGithubReadme($url);
+		if ($readme['content'] === "") {
+			postReturn(["ok"=>false, "message"=>tr("Could not download")." ".htmlspecialchars($url, ENT_QUOTES)]);
+			return;
+		}
+		postReturn(["ok"=>true, "content"=>$readme['content'], "sourceUrl"=>$readme['url']]);
 		return;
 	}
 

@@ -1607,13 +1607,27 @@ function caResolveAuthor(array $template, string $repoName): string {
  * a README fragment, or a README / README.md file. GitHub blob links and direct HTTPS
  * raw.githubusercontent.com README links retain their exact branch and path. Content is fetched lazily client-side.
  *
- * @param  array<string,mixed> $template Template entry (uses `ReadMe` field).
+ * Without a `ReadMe` the section points at the GitHub README API for the app's repository
+ * (`PluginURL` for plugins, `Project` otherwise), unless a lookup already found no README.
+ *
+ * @param  array<string,mixed> $template Template entry (uses `ReadMe`, `Plugin`, `PluginURL` and `Project`).
  * @return string HTML markup, or empty string if URL is missing/invalid.
  */
 function caBuildReadmeSectionDiv(array $template): string {
 	$readmeUrl = trim($template['ReadMe'] ?? "");
+	$apiUrl = "";
 	if ($readmeUrl === "") {
-		return "";
+		$source = !empty($template['Plugin']) ? ($template['PluginURL'] ?? "") : ($template['Project'] ?? "");
+		$githubRepo = is_string($source) ? caGithubLicenceRepository($source) : null;
+		if ($githubRepo === null) {
+			return "";
+		}
+		$apiUrl = "https://api.github.com/repos/{$githubRepo[0]}/{$githubRepo[1]}/readme";
+		$cached = @json_decode((string)@file_get_contents(caGithubReadmeCachePath($apiUrl)), true);
+		if (is_array($cached) && ($cached['content'] ?? null) === "") {
+			return "";
+		}
+		$readmeUrl = "https://github.com/{$githubRepo[0]}/{$githubRepo[1]}#readme";
 	}
 
 	$urlParts = @parse_url($readmeUrl);
@@ -1669,6 +1683,13 @@ function caBuildReadmeSectionDiv(array $template): string {
 		$rawMainUrl .= isset($urlParts['query']) ? str_replace("?", "&", $readmeCacheBust) : $readmeCacheBust;
 		$rawMasterUrl = "";
 	}
+	$autoAttribute = "";
+	if ($apiUrl !== "") {
+		$rawMainUrl = $apiUrl;
+		$rawMasterUrl = "";
+		// Tells the client to drop the whole section when there is no README.
+		$autoAttribute = " data-readme-auto='1'";
+	}
 	// Stable cache key derived from the template-provided README URL (avoids re-trying main/master on repeat views).
 	$cacheKey = hash("sha256", $readmeUrl);
 	$readmeId = "ca_readme_" . $cacheKey;
@@ -1683,7 +1704,7 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$loadingReadme =
 		"<div class='ca_center caLogoIcon'></div>".
 		"<div class='ca_center ca_italic'>".tr("Loading README...")."</div>";
-	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawMainUrl}' data-readme-url-fallback='{$safeRawMasterUrl}' data-readme-web-url='{$safeReadmeUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'><div class='ReadmeSectionLabel ca_bold'><a class='popUpLink caViewReadme' href='#'>".tr("View ReadMe")."</a></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
+	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawMainUrl}' data-readme-url-fallback='{$safeRawMasterUrl}' data-readme-web-url='{$safeReadmeUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'{$autoAttribute}><div class='ReadmeSectionLabel ca_bold'><a class='popUpLink caViewReadme' href='#'>".tr("View ReadMe")."</a></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
 }
 
 /**
@@ -2240,12 +2261,17 @@ function caGithubLicenceRepository(string $source): ?array {
   $owner = $segments[0];
   $repo = preg_replace('/\.git$/i', '', $segments[1]);
   if (!preg_match('/^[A-Za-z0-9-]{1,39}$/', $owner) || !preg_match('/^[A-Za-z0-9._-]{1,100}$/', $repo)) return null;
-  $ref = '';
+  $refSegments = [];
   if (in_array($host, ['raw.githubusercontent.com', 'raw.github.com'], true)) {
-    $ref = $segments[2] ?? '';
+    $refSegments = array_slice($segments, 2);
   } elseif (in_array($segments[2] ?? '', ['raw', 'blob', 'tree'], true)) {
-    $ref = $segments[3] ?? '';
+    $refSegments = array_slice($segments, 3);
   }
+  // GitHub also writes branches and tags out in full: refs/heads/main.
+  if (($refSegments[0] ?? '') === 'refs' && in_array($refSegments[1] ?? '', ['heads', 'tags'], true)) {
+    $refSegments = array_slice($refSegments, 2);
+  }
+  $ref = $refSegments[0] ?? '';
   if ($ref !== '' && !preg_match('/^[A-Za-z0-9._-]{1,100}$/', $ref)) return null;
   return [$owner, $repo, $ref];
 }

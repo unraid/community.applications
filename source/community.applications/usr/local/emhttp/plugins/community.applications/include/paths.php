@@ -122,6 +122,7 @@ define("CA_PATHS",[
 	'unRaidVersion'                       => "/etc/unraid-version",
 	'unRaidVars'                          => "/var/local/emhttp/var.ini",
 	'network_ini'                         => "/var/local/emhttp/network.ini",
+	'nginx_ini'                           => "/var/local/emhttp/nginx.ini",
 	'docker_cfg'                          => "/boot/config/docker.cfg",
 	'dockerUpdateStatus'                  => "/var/lib/docker/unraid-update-status.json",
 	'pinnedV2'                            => "$flashDrive/pinned_appsV2.json",

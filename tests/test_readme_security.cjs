@@ -17,7 +17,12 @@ function functionSource(name) {
 // marked and DOMPurify libraries are represented by doubles; their internals
 // are not tested here.
 const stripTags = vm.runInNewContext(`(${functionSource('stripTags')})`);
-const publicUrl = vm.runInNewContext(`(${functionSource('caIsPublicHttpUrlJs')})`, { URL });
+const publicUrl = vm.runInNewContext(`(${functionSource('caIsPublicHttpUrlJs')})`, {
+	URL,
+	window: { location: { hostname: 'nas.example.com' }, caServerHosts: ['nas.example.net', '2606:4700::99'] },
+});
+const githubImage = vm.runInNewContext(`(${functionSource('caGithubImageUrl')})`, { URL });
+const checkSource = functionSource('caCheckReadmeUrls');
 const sanitizerSource = functionSource('caSanitizeReadme');
 
 function sanitizerHarness({ marked, purify, nodes = [] }) {
@@ -27,7 +32,7 @@ function sanitizerHarness({ marked, purify, nodes = [] }) {
 		if (value === container) {
 			return {
 				find(tag) {
-					return { each(fn) { nodes.filter(node => node.tag === tag).forEach(node => fn.call(node)); } };
+					return { each(fn) { nodes.filter(node => !node.removed && (node.tag === tag || tag === '*')).forEach(node => fn.call(node)); } };
 				},
 			};
 		}
@@ -40,6 +45,7 @@ function sanitizerHarness({ marked, purify, nodes = [] }) {
 			},
 			contents() { return value.children; },
 			replaceWith(children) { value.unwrapped = true; assert.equal(children, value.children); },
+			removeAttr(name) { delete value.attrs[name]; },
 			remove() { value.removed = true; },
 		};
 	}
@@ -51,15 +57,21 @@ function sanitizerHarness({ marked, purify, nodes = [] }) {
 		stripTags,
 		caIsPublicHttpUrlJs: publicUrl,
 		$: $,
-		document: { createElement(tag) { assert.equal(tag, 'div'); return container; } },
+		caGithubImageUrl: githubImage,
+		// Inert, unlike an element of the live page, so nothing loads early.
+		DOMParser: class { parseFromString(html) { container.innerHTML = html; return { body: container }; } },
 		console: { error(...args) { calls.errors.push(args); } },
 	};
-	vm.runInNewContext(sanitizerSource, context);
-	return { render: context.caSanitizeReadme, calls };
+	vm.runInNewContext(checkSource + sanitizerSource, context);
+	return { render: context.caSanitizeReadme, check: context.caCheckReadmeUrls, calls };
 }
 
 function node(tag, attrs) {
-	return { tag, attrs: { ...attrs }, children: [], unwrapped: false, removed: false };
+	return {
+		tag, localName: tag, attrs: { ...attrs }, children: [], unwrapped: false, removed: false,
+		get attributes() { return Object.entries(this.attrs).map(([name, value]) => ({ name, value })); },
+		removeAttribute(name) { delete this.attrs[name]; },
+	};
 }
 
 test('raw HTML tags and event attributes are stripped before Markdown rendering', () => {
@@ -103,21 +115,25 @@ test('README URL gate rejects executable schemes and local destinations', () => 
 		'http://127.0.0.1/', 'http://192.168.1.1/', 'http://10.0.0.1/',
 		'http://169.254.1.1/', 'http://2130706433/', 'http://0x7f000001/',
 		'http://router.local/', 'http://router.internal/', 'http://[::1]/',
+		'http://tower/', 'http://tower.local./', 'https://nas.example.com/', 'https://nas.example.net./', 'http://[2606:4700::99]/',
+		`https://192-168-1-5.${'a1'.repeat(20)}.myunraid.net/`, 'https://nas.tail1234.ts.net/',
 	]) assert.equal(publicUrl(url), false, url);
-	assert.equal(publicUrl('https://linuxserver.io/'), true);
+	for (const url of ['https://linuxserver.io/', 'https://connect.myunraid.net/', 'https://docs.unraid.net/', 'https://[2606:4700::1]/'])
+		assert.equal(publicUrl(url), true, url);
 });
 
 test('post-walk unwraps unsafe links, removes unsafe images, and hardens public URLs', () => {
 	const safeLink = node('a', { href: 'https://linuxserver.io/' });
 	const scriptLink = node('a', { href: 'javascript:alert(1)' });
 	const localLink = node('a', { href: 'http://192.168.1.1/' });
-	const safeImage = node('img', { src: 'https://example.com/image.png' });
+	const safeImage = node('img', { src: 'https://github.com/o/r/blob/main/image.png?raw=true' });
+	const offsiteImage = node('img', { src: 'https://example.com/image.png' });
 	const dataImage = node('img', { src: 'data:image/svg+xml,x' });
 	const localImage = node('img', { src: 'http://localhost/icon.png' });
 	const { render } = sanitizerHarness({
 		marked() { return '<p>Markdown output</p>'; },
 		purify(html) { return html; },
-		nodes: [safeLink, scriptLink, localLink, safeImage, dataImage, localImage],
+		nodes: [safeLink, scriptLink, localLink, safeImage, offsiteImage, dataImage, localImage],
 	});
 	render('README');
 	assert.equal(safeLink.attrs.target, '_blank');
@@ -125,8 +141,53 @@ test('post-walk unwraps unsafe links, removes unsafe images, and hardens public 
 	assert.equal(scriptLink.unwrapped, true);
 	assert.equal(localLink.unwrapped, true);
 	assert.equal(safeImage.attrs.referrerpolicy, 'no-referrer');
+	assert.equal(safeImage.attrs.src, 'https://raw.githubusercontent.com/o/r/main/image.png');
+	assert.equal(offsiteImage.removed, true);
 	assert.equal(dataImage.removed, true);
 	assert.equal(localImage.removed, true);
+});
+
+test('sidebar pictures must be files GitHub serves itself', () => {
+	const raw = 'https://raw.githubusercontent.com/o/r/main/a.png';
+	for (const [url, expected] of [
+		[raw, raw],
+		['https://github.com/o/r/blob/main/a.png?raw=true', raw],
+		['https://github.com/o/r/raw/main/a.png', raw],
+		['https://user-images.githubusercontent.com/1/a.png', 'https://user-images.githubusercontent.com/1/a.png'],
+		['https://github.com/user-attachments/assets/0a1b-2c', 'https://github.com/user-attachments/assets/0a1b-2c'],
+	]) assert.equal(githubImage(url), expected, url);
+	for (const url of [
+		'http://raw.githubusercontent.com/o/r/main/a.png', 'https://o.github.io/a.png', 'https://example.com/a.png',
+		'https://github.com/login/oauth/authorize?redirect_uri=x', 'https://github.com/user-attachments/assets/%2e%2e/%2e%2e/login',
+		'https://raw.githubusercontent.com.evil.example/a', 'https://evilgithubusercontent.com/a',
+		'https://raw.githubusercontent.com@evil.example/a', 'https://raw.githubusercontent.com:8443/a', 'data:image/png;base64,AA',
+	]) assert.equal(githubImage(url), '', url);
+});
+
+test('other attributes that load something are checked too', () => {
+	const video = node('video', { poster: 'http://tower/x', src: 'https://example.com/a.mp4' });
+	const image = node('img', { src: 'https://example.com/a.png', srcset: 'http://tower/x 2x' });
+	const styled = node('div', { style: 'background:url(http://tower/x)', title: 'url(x)' });
+	const escaped = node('div', { style: 'background:\\75rl(http://tower/x)' });
+	const plain = node('div', { style: 'color:red', fill: 'url(#gradient)' });
+	const use = node('use', { href: 'http://tower/x.svg', 'xlink:href': '#shape' });
+	sanitizerHarness({ nodes: [video, image, styled, escaped, plain, use] }).check('');
+	assert.deepEqual(video.attrs, { src: 'https://example.com/a.mp4' });
+	assert.deepEqual(image.attrs, { src: 'https://example.com/a.png', referrerpolicy: 'no-referrer' });
+	assert.deepEqual(styled.attrs, { title: 'url(x)' });
+	assert.deepEqual(escaped.attrs, {});
+	assert.deepEqual(plain.attrs, { style: 'color:red', fill: 'url(#gradient)' });
+	assert.deepEqual(use.attrs, { 'xlink:href': '#shape' });
+});
+
+test('README frame stays cut off from the page', () => {
+	const frame = functionSource('caShowReadmeFrame');
+	const sandbox = frame.match(/attr\("sandbox", "([^"]*)"\)/);
+	assert.ok(sandbox, 'frame is sandboxed');
+	assert.deepEqual(sandbox[1].split(' ').sort(), ['allow-popups', 'allow-popups-to-escape-sandbox']);
+	const page = functionSource('caBuildReadmePage');
+	assert.match(page, /default-src 'none'; img-src https:; media-src https:;/);
+	assert.doesNotMatch(page, /script-src/);
 });
 
 const pageSource = fs.readFileSync(path.join(__dirname,
@@ -134,15 +195,16 @@ const pageSource = fs.readFileSync(path.join(__dirname,
 const loaderMatch = pageSource.match(/function caLoadSidebarReadmeSections\(\$scope\) \{[\s\S]*?\n\}/);
 assert.ok(loaderMatch, 'shared sidebar and popup README loader exists');
 
-async function loadReadme(inPopup, fetchFails = false, fallback = '') {
+async function loadReadme(inPopup, { fetchFails = false, fallback = '', auto = false, apiSource = '' } = {}) {
 	const raw = '<img src=x onerror="alert(1)">**README**';
-	const calls = { posts: [], sanitizer: [], html: [], hidden: false };
+	const calls = { posts: [], sanitizer: [], frames: [], html: [], hidden: false };
 	const attrs = {
 		'data-readme-url': 'https://raw.githubusercontent.com/example/app/main/README.md',
 		'data-readme-url-fallback': fallback,
 		'data-readme-repo': 'example',
 		'data-readme-app': 'app',
 		'data-readme-expanded': '1',
+		'data-readme-auto': auto ? '1' : undefined,
 	};
 	const flags = {};
 	const body = {
@@ -159,6 +221,7 @@ async function loadReadme(inPopup, fetchFails = false, fallback = '') {
 		attr(name) { return attrs[name]; },
 		find(selector) {
 			if (selector === '.caViewReadme') return { length: inPopup ? 0 : 1 };
+			if (selector === '.ca_readme_body img') return { on() {} };
 			assert.equal(selector, '.ca_readme_body');
 			return body;
 		},
@@ -178,7 +241,7 @@ async function loadReadme(inPopup, fetchFails = false, fallback = '') {
 	$.post = (url, params) => {
 		calls.posts.push({ url, params });
 		return {
-			done(fn) { fn(fetchFails || (fallback && params.url !== fallback) ? { ok: false } : { ok: true, content: raw }); return this; },
+			done(fn) { fn(fetchFails || (fallback && params.url !== fallback) ? { ok: false } : { ok: true, content: raw, sourceUrl: apiSource || undefined }); return this; },
 			fail() { return this; },
 		};
 	};
@@ -187,6 +250,7 @@ async function loadReadme(inPopup, fetchFails = false, fallback = '') {
 		execURL: '/exec',
 		caIsPublicHttpUrlJs: publicUrl,
 		caSanitizeReadme(value, sourceUrl) { calls.sanitizer.push(value); calls.sourceUrl = sourceUrl; return '<p>sanitized README</p>'; },
+		caShowReadmeFrame(target, value, sourceUrl) { calls.frames.push(value); calls.sourceUrl = sourceUrl; return true; },
 		caInitSidebarReadmore() { assert.fail('expanded README should not collapse'); },
 	};
 	vm.runInNewContext(loaderMatch[0], context);
@@ -196,29 +260,41 @@ async function loadReadme(inPopup, fetchFails = false, fallback = '') {
 }
 
 for (const inPopup of [false, true]) {
-	test(`${inPopup ? 'popup' : 'sidebar'} fetch passes README through the sanitizer before painting`, async () => {
+	test(inPopup ? 'popup fetch shows the README only inside the frame' : 'sidebar fetch passes README through the sanitizer before painting', async () => {
 		const { calls, raw } = await loadReadme(inPopup);
 		assert.equal(calls.posts.length, 1);
 		assert.equal(calls.posts[0].params.action, 'caFetchSidebarSource');
 		assert.equal(calls.posts[0].params.kind, 'readme');
-		assert.equal(calls.sanitizer[0], raw);
+		assert.deepEqual(calls.sanitizer, inPopup ? [] : [raw]);
+		assert.deepEqual(calls.frames, inPopup ? [raw] : []);
 		assert.equal(calls.sourceUrl, calls.posts[0].params.url);
-		assert.deepEqual(calls.html, ['<p>sanitized README</p>']);
+		assert.deepEqual(calls.html, inPopup ? [] : ['<p>sanitized README</p>']);
 		assert.equal(calls.hidden, false);
 	});
 }
 
 test('a README served by the fallback resolves against the fallback URL', async () => {
 	const fallback = 'https://raw.githubusercontent.com/example/app/master/README.md';
-	const { calls } = await loadReadme(false, false, fallback);
+	const { calls } = await loadReadme(false, { fallback });
 	assert.equal(calls.posts.length, 2);
 	assert.equal(calls.sourceUrl, fallback);
 });
 
 test('failed sidebar preview keeps View ReadMe available for source navigation', async () => {
-	const { calls } = await loadReadme(false, true);
+	const { calls } = await loadReadme(false, { fetchFails: true });
 	assert.equal(calls.posts.length, 1);
 	assert.equal(calls.hidden, false);
 	assert.equal(calls.bodyEmptied, true);
 	assert.deepEqual(calls.html, []);
+});
+
+test('a README found through the GitHub API resolves against the file GitHub chose', async () => {
+	const apiSource = 'https://raw.githubusercontent.com/example/app/dev/docs/README.md';
+	const { calls } = await loadReadme(false, { auto: true, apiSource });
+	assert.equal(calls.sourceUrl, apiSource);
+});
+
+test('an app without any README shows no README section', async () => {
+	const { calls } = await loadReadme(false, { auto: true, fetchFails: true });
+	assert.equal(calls.hidden, true);
 });

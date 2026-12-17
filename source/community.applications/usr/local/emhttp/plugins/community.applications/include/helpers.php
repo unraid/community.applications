@@ -1530,6 +1530,38 @@ function validURL($URL) {
 }
 
 /**
+ * Every hostname and address this server answers to, lowercase.
+ *
+ * Same sources as Management Access: emhttp's nginx.ini (LAN, WireGuard and
+ * Tailscale names, plus the WAN ones that page leaves out) and the server name
+ * from var.ini. The name in the current request covers reverse proxies.
+ *
+ * @return array<int,string>
+ */
+function caServerHostnames(): array {
+	static $hosts = null;
+	if ($hosts !== null) return $hosts;
+
+	$found = [];
+	foreach ((array)@parse_ini_file(CA_PATHS['nginx_ini']) as $key => $value) {
+		if (preg_match('/^NGINX_\w*(?:FQDN|IP|MDNS)6?$/', (string)$key)) $found[] = $value;
+	}
+	$var = (array)@parse_ini_file(CA_PATHS['unRaidVars']);
+	if (!empty($var['NAME'])) {
+		$found[] = $var['NAME'];
+		if (!empty($var['LOCAL_TLD'])) $found[] = $var['NAME'] . "." . $var['LOCAL_TLD'];
+	}
+	$found[] = parse_url("http://" . ($_SERVER['HTTP_HOST'] ?? ""), PHP_URL_HOST);
+
+	$hosts = [];
+	foreach ($found as $host) {
+		$host = is_string($host) ? strtolower(trim($host, " .[]")) : "";
+		if ($host !== "") $hosts[] = $host;
+	}
+	return $hosts = array_values(array_unique($hosts));
+}
+
+/**
  * Test whether a host string resolves to a private or loopback address.
  *
  * Used by the README/changelog sanitizers, which need a stricter policy than
@@ -1548,6 +1580,14 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 	if ($host[0] === "[" && substr($host, -1) === "]") {
 		$host = substr($host, 1, -1);
 	}
+	/* A trailing dot is the same host: "tower.local." is "tower.local". */
+	$host = rtrim($host, ".");
+	if ($host === "") return true;
+	/* This server under any of its own names, including ones in public DNS. */
+	if (in_array($host, caServerHostnames(), true)) return true;
+	/* Any Unraid server ({ip}.{hash}.myunraid.net) or Tailscale machine. Not all
+	   of myunraid.net: connect.myunraid.net is a public site. */
+	if (preg_match('/(^|\.)([0-9a-f]{40}\.(my)?unraid\.net|ts\.net)$/', $host)) return true;
 	/* Trivial hostname matches and the unspecified address. */
 	if (in_array($host, ["localhost", "0", "0.0.0.0", "::", "0:0:0:0:0:0:0:0"], true)) return true;
 
@@ -1597,6 +1637,8 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 	   would otherwise reach a hosts-file or search-domain alias. */
 	if (preg_match('/(^|\.)local$/', $host)) return true;
 	if (preg_match('/(^|\.)(internal|intranet|lan|home|corp|private)$/', $host)) return true;
+	/* A name without a dot ("tower") only ever resolves on the local network. */
+	if (strpos($host, ".") === false) return true;
 
 	/* Domain name — without a DNS lookup we can't know where it points, so
 	   accept it. DNS-rebinding-style attacks are a different threat model. */
@@ -1703,6 +1745,65 @@ function caFetchCachedSource(string $url, string $cacheName): string {
 		return "";
 	}
 	return $content;
+}
+
+/**
+ * Cache file for a README looked up through the GitHub API. Sits beside the
+ * other sidebar sources, so an appfeed refresh clears it too.
+ *
+ * @param  string $apiUrl https://api.github.com/repos/{owner}/{repo}/readme
+ * @return string
+ */
+function caGithubReadmeCachePath(string $apiUrl): string {
+	return CA_PATHS['templates-community'] . "/github-readme-" . hash("sha256", strtolower($apiUrl)) . ".json";
+}
+
+/**
+ * Look up a repository's README through the GitHub API, caching the result.
+ *
+ * GitHub picks the file, so any branch name, filename case or location works.
+ * A 404 is cached as "no README". Rate limits and network errors are not
+ * cached: they say nothing about the repository, so the next open retries.
+ *
+ * @param  string $apiUrl https://api.github.com/repos/{owner}/{repo}/readme
+ * @return array{content:string,url:string} Empty content when there is no README
+ */
+function caFetchGithubReadme(string $apiUrl): array {
+	$none = ["content" => "", "url" => ""];
+	$cachePath = caGithubReadmeCachePath($apiUrl);
+	$cached = is_file($cachePath) ? json_decode((string)@file_get_contents($cachePath), true) : null;
+	if (is_array($cached) && is_string($cached['content'] ?? null) && is_string($cached['url'] ?? null)) {
+		return $cached;
+	}
+
+	$headers = ["Accept: application/vnd.github+json", "User-Agent: CommunityApplications"];
+	$url = $apiUrl;
+	$response = null;
+	/* Renamed repositories answer with a redirect within api.github.com. */
+	for ($hop = 0; $hop < 3; $hop++) {
+		$response = caRegistryHttp($url, $headers);
+		if (!$response || !in_array($response['status'], [301, 302, 307, 308], true)) break;
+		$url = (string)$response['redirect'];
+		if (!startsWith($url, "https://api.github.com/")) return $none;
+	}
+	if (!$response || !in_array($response['status'], [200, 404], true)) return $none;
+
+	$result = $none;
+	if ($response['status'] === 200) {
+		$data = json_decode($response['body'], true);
+		if (!is_array($data)) return $none;
+		$name = (string)($data['name'] ?? "");
+		$content = ($data['encoding'] ?? "") === "base64" ? base64_decode((string)($data['content'] ?? "")) : "";
+		/* The sidebar renders Markdown. Other formats (rst, adoc) would show
+		   as raw markup, so they count as having no README. */
+		$renderable = strpos($name, ".") === false || preg_match('/\.(md|markdown|mdown|mkd|txt)$/i', $name);
+		if ($renderable && is_string($content) && trim($content) !== "") {
+			$result = ["content" => $content, "url" => (string)($data['download_url'] ?? "")];
+		}
+	}
+	$json = json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE);
+	if (is_string($json)) ca_file_put_contents($cachePath, $json);
+	return $result;
 }
 
 /**

@@ -1665,6 +1665,14 @@ function caIsPublicHttpUrlJs(url) {
 	if (host.charAt(0) === "[" && host.charAt(host.length - 1) === "]") {
 		host = host.substring(1, host.length - 1);
 	}
+	/* A trailing dot is the same host: "tower.local." is "tower.local". */
+	host = host.replace(/\.+$/, "");
+	/* This server under any of its own names, including ones in public DNS.
+	   caServerHosts comes from PHP's caServerHostnames via Apps.page. */
+	if (host === window.location.hostname.toLowerCase() || (window.caServerHosts || []).indexOf(host) !== -1) return false;
+	/* Any Unraid server ({ip}.{hash}.myunraid.net) or Tailscale machine. Not all
+	   of myunraid.net: connect.myunraid.net is a public site. */
+	if (/(^|\.)([0-9a-f]{40}\.(my)?unraid\.net|ts\.net)$/.test(host)) return false;
 	if (host === "localhost" || host === "0" || host === "0.0.0.0" || host === "::" || host === "::1" || host === "0:0:0:0:0:0:0:1") return false;
 	/* IPv4 private/loopback/link-local/CGNAT ranges. Lifted into a reusable
 	   block so the IPv4-mapped IPv6 case below can re-run the same checks
@@ -1716,6 +1724,9 @@ function caIsPublicHttpUrlJs(url) {
 	   are blocked. Matches PHP caIsPrivateOrLoopbackHost. */
 	if (/(^|\.)local$/.test(host)) return false;
 	if (/(^|\.)(internal|intranet|lan|home|corp|private)$/.test(host)) return false;
+	/* A name without a dot ("tower") only ever resolves on the local network.
+	   IPv6 literals have colons instead and were checked above. */
+	if (host.indexOf(".") === -1 && host.indexOf(":") === -1) return false;
 	return true;
 }
 
@@ -1907,9 +1918,10 @@ function caExtractChangesFromXml(xmlText) {
  *
  * @param {string} html      Output of marked()
  * @param {string} sourceUrl raw.githubusercontent.com URL the README came from
+ * @param {boolean} [keepFragments] Leave "#section" links alone instead of sending them to GitHub
  * @returns {string}
  */
-function caResolveReadmeUrls(html, sourceUrl) {
+function caResolveReadmeUrls(html, sourceUrl, keepFragments) {
 	var source;
 	try { source = new URL(sourceUrl); } catch (e) { return html; }
 	if (source.hostname !== "raw.githubusercontent.com") return html;
@@ -1942,12 +1954,251 @@ function caResolveReadmeUrls(html, sourceUrl) {
 	/* DOMParser documents are inert, so nothing loads before sanitizing. */
 	var doc = new DOMParser().parseFromString(html, "text/html");
 	$(doc.body).find("a[href]").each(function() {
+		if (keepFragments && $(this).attr("href").charAt(0) === "#") return;
 		$(this).attr("href", resolve($(this).attr("href")));
 	});
 	$(doc.body).find("img[src]").each(function() {
 		$(this).attr("src", toRaw($(this).attr("src")));
 	});
 	return doc.body.innerHTML;
+}
+
+/**
+ * Final pass over DOMPurify output: enforce caIsPublicHttpUrlJs on every link
+ * and image, and add target / rel / referrer hardening. Failed links are
+ * unwrapped so their text survives; failed images are removed.
+ *
+ * Works in a DOMParser document, which is inert. A div made by the live
+ * document would start loading its images on innerHTML, before this check
+ * could remove them.
+ *
+ * @param {string} clean DOMPurify output
+ * @returns {HTMLElement} Inert body element holding the result
+ */
+function caCheckReadmeUrls(clean) {
+	var body = new DOMParser().parseFromString(clean, "text/html").body;
+
+	$(body).find("a").each(function() {
+		var $a = $(this);
+		var href = $a.attr("href") || "";
+		if (href.charAt(0) === "#") return;
+		if (caIsPublicHttpUrlJs(href)) {
+			$a.attr("target", "_blank").attr("rel", "noopener noreferrer");
+		} else if ($a.attr("id")) {
+			/* A jump target for links elsewhere in the README. */
+			$a.removeAttr("href");
+		} else {
+			$a.replaceWith($a.contents());
+		}
+	});
+	$(body).find("img").each(function() {
+		if (!caIsPublicHttpUrlJs($(this).attr("src") || "")) {
+			$(this).remove();
+			return;
+		}
+		/* Privacy: these auto-load, and the user's Unraid URL must not leak to
+		   whatever host the maintainer chose. */
+		$(this).attr("referrerpolicy", "no-referrer");
+	});
+	/* Everything else that can load something: video, inline SVG and CSS. Inside
+	   an SVG, "#name" refers to another part of the same drawing. */
+	$(body).find("*").each(function() {
+		var element = this;
+		Array.prototype.slice.call(element.attributes).forEach(function(attribute) {
+			var name = attribute.name.toLowerCase();
+			var value = attribute.value.trim();
+			var bad = false;
+			if (name === "srcset" || name === "background") bad = true;
+			else if (name === "src" || name === "poster" || name === "xlink:href" || (name === "href" && element.localName !== "a"))
+				bad = value.charAt(0) !== "#" && !caIsPublicHttpUrlJs(value);
+			else if (name !== "alt" && name !== "title" && name !== "href")
+				bad = /url\(\s*["']?(?!["'#\s])|image-set|src\(/i.test(value) || (name === "style" && value.indexOf("\\") !== -1);
+			if (bad) element.removeAttribute(attribute.name);
+		});
+	});
+	return body;
+}
+
+/**
+ * Convert any CSS color to [r, g, b].
+ *
+ * @param {string} color
+ * @param {string} fallback Used when the color is empty or invalid
+ * @returns {number[]}
+ */
+function caColorToRgb(color, fallback) {
+	var canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+	canvas.fillStyle = fallback;
+	canvas.fillStyle = color;
+	canvas.fillRect(0, 0, 1, 1);
+	return Array.prototype.slice.call(canvas.getImageData(0, 0, 1, 1).data, 0, 3);
+}
+
+/**
+ * Whether the active Unraid theme is dark, judged by the sidebar / popup background.
+ *
+ * @returns {boolean}
+ */
+function caIsDarkTheme() {
+	var rgb = caColorToRgb(window.getComputedStyle(document.body).getPropertyValue("--mild-background-color").trim(), "#ffffff");
+	return rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 < 128;
+}
+
+/**
+ * Render a README for the popup's sandboxed iframe, keeping its HTML: pictures,
+ * layout, inline styles, SVG and video. Scripts, event handlers, forms, style
+ * sheets and nested frames are removed.
+ *
+ * ONLY for the iframe. The result keeps class and data attributes, which in the
+ * CA page itself would trigger CA's delegated click handlers. Anything rendered
+ * into the page goes through caSanitizeReadme instead.
+ *
+ * @param {string} rawMarkdown Raw README text
+ * @param {string} sourceUrl   Where it came from; resolves relative URLs
+ * @returns {HTMLElement|null} Inert body element, or null when there is nothing to show
+ */
+function caCleanReadmeForFrame(rawMarkdown, sourceUrl) {
+	if (typeof rawMarkdown !== "string" || rawMarkdown.trim() === "") return null;
+	if (typeof window.marked !== "function" || !window.DOMPurify || window.DOMPurify.isSupported !== true) {
+		console.error("Community Applications: required Markdown renderer or DOMPurify sanitizer is unavailable or unsupported.");
+		return null;
+	}
+	var rendered;
+	try {
+		rendered = window.marked(rawMarkdown, { gfm: true, breaks: false });
+	} catch (e) {
+		console.error("Community Applications: Markdown rendering failed.", e);
+		return null;
+	}
+
+	var dark = caIsDarkTheme();
+	var doc = new DOMParser().parseFromString(rendered, "text/html");
+	/* Light / dark variants: pick the one for the Unraid theme. Left in place,
+	   the browser would follow the operating system's setting instead. */
+	$(doc.body).find("picture").each(function() {
+		var $img = $(this).find("img").first();
+		$(this).find("source[srcset]").each(function() {
+			var scheme = ($(this).attr("media") || "").match(/prefers-color-scheme:\s*(dark|light)/i);
+			if (!scheme || (scheme[1].toLowerCase() === "dark") !== dark) return;
+			$img.attr("src", $(this).attr("srcset").trim().split(/\s+/)[0].replace(/,$/, ""));
+			return false;
+		});
+		$(this).replaceWith($img);
+	});
+	/* Task lists: form controls are not allowed through. */
+	$(doc.body).find("input[type=checkbox]").each(function() {
+		$(this).replaceWith(doc.createTextNode(this.hasAttribute("checked") ? "\u2611 " : "\u2610 "));
+	});
+
+	var clean = window.DOMPurify.sanitize(caResolveReadmeUrls(doc.body.innerHTML, sourceUrl, true), {
+		USE_PROFILES: { html: true, svg: true, svgFilters: true },
+		FORBID_TAGS: ["style", "form", "input", "button", "select", "textarea", "option", "optgroup", "datalist", "fieldset", "dialog"],
+		FORBID_ATTR: ["autoplay"]
+	});
+
+	var body = caCheckReadmeUrls(clean);
+	return body.textContent.trim() || $(body).find("img,svg,video").length ? body : null;
+}
+
+/**
+ * Build the standalone HTML page shown in the README popup's sandboxed iframe.
+ *
+ * The frame has an opaque origin and no scripts, so even markup that got past
+ * caCleanReadmeForFrame could not reach CA's click handlers, cookies or CSRF token. The
+ * page's own CSP also covers redirects: https pictures and video only.
+ *
+ * @param {string} rawMarkdown Raw README text
+ * @param {string} sourceUrl   Where it came from; resolves relative URLs
+ * @param {{text:string,background:string,link:string,code:string,fontSize:string}} theme
+ * @returns {string} Complete HTML document, or "" when it cannot be rendered
+ */
+function caBuildReadmePage(rawMarkdown, sourceUrl, theme) {
+	var body = caCleanReadmeForFrame(rawMarkdown, sourceUrl);
+	if (!body) return "";
+	/* The CSP below only allows https media; most hosts serve both. */
+	$(body).find("[src]").each(function() {
+		$(this).attr("src", $(this).attr("src").replace(/^http:/i, "https:"));
+	});
+	/* A bare "#section" resolves against the CA page's URL in a srcdoc frame and
+	   would navigate away from the README. Name the frame's own document. */
+	$(body).find("a[href^='#']").each(function() {
+		$(this).attr("href", "about:srcdoc" + $(this).attr("href"));
+	});
+
+	var border = "1px solid color-mix(in srgb, " + theme.text + " 20%, " + theme.background + ")";
+	return "<!DOCTYPE html><html><head><meta charset='utf-8'>" +
+		"<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src https:; media-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
+		"<meta name='referrer' content='no-referrer'>" +
+		"<style>" +
+		":root{color-scheme:" + (caIsDarkTheme() ? "dark" : "light") + "}" +
+		"body{margin:0;padding:0 1em 1em 0;background:" + theme.background + ";color:" + theme.text + ";font:" + theme.fontSize + "/1.6 clear-sans,sans-serif;overflow-wrap:anywhere}" +
+		"a{color:" + theme.link + ";text-decoration:none}a:hover{text-decoration:underline}" +
+		"img,video,svg{max-width:100%;vertical-align:middle}img:not([height]){height:auto}" +
+		"pre,code,kbd{font-family:monospace;background:" + theme.code + ";border-radius:.3em}" +
+		"code,kbd{padding:.1em .3em}pre{padding:1em;overflow-x:auto;line-height:1.45;border:" + border + "}pre code{padding:0}" +
+		"table{border-collapse:collapse;max-width:100%}th,td{border:" + border + ";padding:.4em .8em}" +
+		"blockquote{margin:1em 0;padding:0 1em;border-left:.25em solid " + theme.link + "}" +
+		"hr{border:0;border-top:" + border + "}summary{cursor:pointer}" +
+		"</style></head><body>" + body.innerHTML + "</body></html>";
+}
+
+/**
+ * Show a README in the popup, inside a sandboxed iframe.
+ *
+ * allow-same-origin and allow-scripts must never be added: without them the
+ * frame is cross-site to the server, so nothing in it carries the login cookie.
+ * The popup permissions only let links open in a normal new tab.
+ *
+ * @param {jQuery} $section    The popup's .ReadmeSection
+ * @param {string} rawMarkdown Raw README text
+ * @param {string} sourceUrl   Where it came from
+ * @returns {boolean} False when there was nothing to show
+ */
+function caShowReadmeFrame($section, rawMarkdown, sourceUrl) {
+	function css(color, fallback) { return "rgb(" + caColorToRgb(color, fallback).join(",") + ")"; }
+
+	var style = window.getComputedStyle($section.closest(".caReadmeView")[0] || $section[0]);
+	var page = caBuildReadmePage(rawMarkdown, sourceUrl, {
+		text: css(style.color, "#000000"),
+		background: css(style.backgroundColor, "#ffffff"),
+		link: css(style.getPropertyValue("--link-text-color").trim(), "#486dba"),
+		code: css(style.getPropertyValue("--background-color").trim(), "#f2f2f2"),
+		fontSize: window.getComputedStyle($section[0]).fontSize
+	});
+	if (page === "") return false;
+
+	$section.find(".ca_readme_body").empty().append(
+		$("<iframe class='caReadmeFrame'></iframe>")
+			.attr("sandbox", "allow-popups allow-popups-to-escape-sandbox")
+			.attr("referrerpolicy", "no-referrer")
+			.attr("title", tr("ReadMe"))
+			.attr("srcdoc", page)
+	);
+	return true;
+}
+
+/**
+ * Return an image URL if GitHub itself serves the file, otherwise "".
+ *
+ * Address checks only see the first URL, not where it redirects. So sidebar
+ * pictures are limited to hosts where the author cannot create a redirect. That
+ * excludes github.io, which redirects to custom domains, and github.com in
+ * general, where some pages redirect to other sites.
+ *
+ * @param {string} url
+ * @returns {string}
+ */
+function caGithubImageUrl(url) {
+	var u;
+	try { u = new URL(url); } catch (e) { return ""; }
+	if (u.protocol !== "https:" || u.port || u.username || u.password) return "";
+	if (/^[a-z0-9-]+\.githubusercontent\.com$/.test(u.hostname)) return u.href;
+	if (u.hostname !== "github.com" && u.hostname !== "www.github.com") return "";
+	/* Pictures dropped into a GitHub editor. */
+	if (/^\/user-attachments\/assets\/[0-9a-f-]+$/i.test(u.pathname)) return "https://github.com" + u.pathname;
+	/* Repository files: go straight to the raw file, as github.com does. */
+	var file = u.pathname.match(/^\/([^\/]+\/[^\/]+)\/(?:blob|raw)\/(.+)$/);
+	return file ? "https://raw.githubusercontent.com/" + file[1] + "/" + file[2] : "";
 }
 
 /**
@@ -2020,40 +2271,24 @@ function caSanitizeReadme(rawMarkdown, sourceUrl) {
 	   parser for the public-IP enforcement below. */
 	var clean = window.DOMPurify.sanitize(rendered, {
 		USE_PROFILES: { html: true },
+		/* CA's click handlers are delegated by class and read data attributes,
+		   so nothing here may carry either, or an id that clashes with CA's. */
+		FORBID_ATTR: ["class", "id", "name", "style"],
+		ALLOW_DATA_ATTR: false,
 		ALLOWED_URI_REGEXP: /^https?:\/\//i
 	});
 
-	/* Post-walk: enforce caIsPublicHttpUrlJs on every surviving href / src and
-	   add target=_blank + rel hardening to allowed anchors. Mirrors the PHP
-	   server-side behavior — anchors get unwrapped (inner text survives) when
-	   the href fails; images get removed entirely (no useful fallback). */
-	var container = document.createElement("div");
-	container.innerHTML = clean;
-
-	$(container).find("a").each(function() {
-		var $a = $(this);
-		var href = $a.attr("href") || "";
-		if (caIsPublicHttpUrlJs(href)) {
-			$a.attr("target", "_blank").attr("rel", "noopener noreferrer");
-		} else {
-			/* Unwrap: replace the anchor with its children so the visible text
-			   stays put but the click goes nowhere. Matches PHP behavior. */
-			$a.replaceWith($a.contents());
-		}
+	var body = caCheckReadmeUrls(clean);
+	$(body).find("img").each(function() {
+		var src = caGithubImageUrl($(this).attr("src"));
+		if (src) $(this).attr("src", src);
+		else $(this).remove();
 	});
-	$(container).find("img").each(function() {
-		var src = $(this).attr("src") || "";
-		if (!caIsPublicHttpUrlJs(src)) {
-			$(this).remove();
-			return;
-		}
-		/* Privacy: README / Changes images auto-load when the sidebar paints,
-		   and we don't want the user's Unraid URL leaking to whatever host the
-		   maintainer chose. Matches the PHP-emitted icon/screenshot/etc tags. */
-		$(this).attr("referrerpolicy", "no-referrer");
+	/* Links and paragraphs that only held a removed picture, such as badges. */
+	$(body).find("a,p").each(function() {
+		if (!this.textContent.trim() && !$(this).find("img").length) $(this).remove();
 	});
-
-	return container.innerHTML;
+	return body.innerHTML;
 }
 
 /* Sort controls */

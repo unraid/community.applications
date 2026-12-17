@@ -10,6 +10,10 @@ mkdir($dir);
 try {
   checkLicence(caGithubLicenceRepository('https://github.com/example/project/tree/main') === ['example', 'project', 'main'], 'project URL');
   checkLicence(caGithubLicenceRepository('https://raw.githubusercontent.com/example/project/beta/plugins/foo.plg') === ['example', 'project', 'beta'], 'plugin URL');
+  foreach (['heads', 'tags'] as $kind) {
+    checkLicence(caGithubLicenceRepository("https://raw.githubusercontent.com/example/project/refs/$kind/main/foo.plg") === ['example', 'project', 'main'], "full $kind ref in raw URL");
+  }
+  checkLicence(caGithubLicenceRepository('https://github.com/example/project/raw/refs/heads/main/foo.plg') === ['example', 'project', 'main'], 'full ref in GitHub URL');
   checkLicence(caGithubLicenceRepository('https://github.com.evil.test/example/project') === null, 'lookalike host');
   checkLicence(caGithubLicenceRepository('https://user@github.com/example/project') === null, 'URL credentials');
 

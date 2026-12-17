@@ -9,6 +9,7 @@ foreach (['caPublicConnectTargets','caCurlExecPublic','caIsPrivateOrLoopbackHost
  eval('namespace CAAuditTransport;'.$match[0]);
 }
 function check($ok,$label) {if (!$ok) throw new \RuntimeException($label); echo "PASS: $label\n";}
+function caServerHostnames() {return [];}
 function caIsPublicHttpUrl($url) {return in_array(parse_url($url, PHP_URL_SCHEME), ['http','https'],true);}
 function gethostbynamel($host) {return $host === 'docs.example.test' ? ($GLOBALS['addresses'] ?? ['93.184.216.34']) : false;}
 function dns_get_record($host,$type) {return $host === 'docs.example.test' ? ($GLOBALS['ipv6'] ?? []) : [];}
