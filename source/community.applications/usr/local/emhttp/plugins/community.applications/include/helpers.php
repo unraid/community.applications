@@ -1530,6 +1530,49 @@ function validURL($URL) {
 }
 
 /**
+ * Every hostname and address this server answers to, lowercase.
+ *
+ * Same sources as Management Access: emhttp's nginx.ini (LAN, WireGuard and
+ * Tailscale names, plus the WAN ones that page leaves out) and the server name
+ * from var.ini. The name in the current request covers reverse proxies.
+ *
+ * @return array<int,string>
+ */
+function caServerHostnames(): array {
+	static $hosts = null;
+	if ($hosts !== null) return $hosts;
+
+	$found = [];
+	foreach ((array)@parse_ini_file(CA_PATHS['nginx_ini']) as $key => $value) {
+		if (preg_match('/^NGINX_\w*(?:FQDN|IP|MDNS)6?$/', (string)$key)) $found[] = $value;
+	}
+	$var = (array)@parse_ini_file(CA_PATHS['unRaidVars']);
+	if (!empty($var['NAME'])) {
+		$found[] = $var['NAME'];
+		if (!empty($var['LOCAL_TLD'])) $found[] = $var['NAME'] . "." . $var['LOCAL_TLD'];
+	}
+	$found[] = parse_url("http://" . ($_SERVER['HTTP_HOST'] ?? ""), PHP_URL_HOST);
+
+	$hosts = [];
+	foreach ($found as $host) {
+		$host = is_string($host) ? strtolower(trim($host, " .[]")) : "";
+		if ($host !== "") $hosts[] = caShortIp($host);
+	}
+	return $hosts = array_values(array_unique($hosts));
+}
+
+/**
+ * Rewrite an IPv6 address to its one standard spelling, as browsers do.
+ *
+ * @param  string $host Hostname or address without brackets
+ * @return string Unchanged when it is not an IP address
+ */
+function caShortIp(string $host): string {
+	$packed = filter_var($host, FILTER_VALIDATE_IP) ? @inet_pton($host) : false;
+	return $packed === false ? $host : inet_ntop($packed);
+}
+
+/**
  * Test whether a host string resolves to a private or loopback address.
  *
  * Used by the README/changelog sanitizers, which need a stricter policy than
@@ -1548,22 +1591,20 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 	if ($host[0] === "[" && substr($host, -1) === "]") {
 		$host = substr($host, 1, -1);
 	}
+	/* A trailing dot is the same host: "tower.local." is "tower.local". */
+	$host = rtrim($host, ".");
+	if ($host === "") return true;
+	$host = caShortIp($host);
+	/* This server under any of its own names, including ones in public DNS. */
+	if (in_array($host, caServerHostnames(), true)) return true;
+	/* Any Unraid server ({ip}.{hash}.myunraid.net) or Tailscale machine. Not all
+	   of myunraid.net: connect.myunraid.net is a public site. */
+	if (preg_match('/(^|\.)([0-9a-f]{40}\.(my)?unraid\.net|ts\.net)$/', $host)) return true;
 	/* Trivial hostname matches and the unspecified address. */
 	if (in_array($host, ["localhost", "0", "0.0.0.0", "::", "0:0:0:0:0:0:0:0"], true)) return true;
 
-	/* Normalize decimal- and hex-encoded IPv4 (browser-accepted bypass forms)
-	   to a dotted quad so the byte-range checks below cover them. */
-	$normalized = $host;
-	if (ctype_digit($host)) {
-		$n = (int)$host;
-		$normalized = sprintf("%d.%d.%d.%d", ($n >> 24) & 0xFF, ($n >> 16) & 0xFF, ($n >> 8) & 0xFF, $n & 0xFF);
-	} elseif (preg_match('/^0x[0-9a-f]{1,8}$/i', $host)) {
-		$n = (int)hexdec(substr($host, 2));
-		$normalized = sprintf("%d.%d.%d.%d", ($n >> 24) & 0xFF, ($n >> 16) & 0xFF, ($n >> 8) & 0xFF, $n & 0xFF);
-	}
-
-	if (filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-		$parts = explode(".", $normalized);
+	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+		$parts = explode(".", $host);
 		$b = [(int)$parts[0], (int)$parts[1], (int)$parts[2], (int)$parts[3]];
 		if ($b[0] === 0)   return true;                                  // 0.0.0.0/8
 		if ($b[0] === 10)  return true;                                  // 10.0.0.0/8
@@ -1571,8 +1612,12 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 		if ($b[0] === 169 && $b[1] === 254) return true;                 // 169.254.0.0/16 link-local
 		if ($b[0] === 172 && $b[1] >= 16 && $b[1] <= 31) return true;    // 172.16.0.0/12
 		if ($b[0] === 192 && $b[1] === 168) return true;                 // 192.168.0.0/16
+		if ($b[0] === 100 && $b[1] >= 64 && $b[1] <= 127) return true;   // 100.64.0.0/10 CGNAT, Tailscale
 		return false;
 	}
+	/* Browsers also read 3232235777, 0xc0.0xa8.1.1 and 192.168.257 as IPv4.
+	   Nothing legitimate is published that way, so refuse every such form. */
+	if (preg_match('/(^|\.)([0-9]+|0x[0-9a-f]*)$/', $host)) return true;
 
 	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		$packed = @inet_pton($host);
@@ -1597,6 +1642,8 @@ function caIsPrivateOrLoopbackHost(string $host): bool {
 	   would otherwise reach a hosts-file or search-domain alias. */
 	if (preg_match('/(^|\.)local$/', $host)) return true;
 	if (preg_match('/(^|\.)(internal|intranet|lan|home|corp|private)$/', $host)) return true;
+	/* A name without a dot ("tower") only ever resolves on the local network. */
+	if (strpos($host, ".") === false) return true;
 
 	/* Domain name — without a DNS lookup we can't know where it points, so
 	   accept it. DNS-rebinding-style attacks are a different threat model. */
@@ -1702,6 +1749,36 @@ function caFetchCachedSource(string $url, string $cacheName): string {
 		@unlink($path);
 		return "";
 	}
+	return $content;
+}
+
+/**
+ * Cache file for a repository's own README. Sits beside the other sidebar
+ * sources, so an appfeed refresh clears it too. An empty file means "no README".
+ *
+ * @param  string $url https://raw.githubusercontent.com/{owner}/{repo}/HEAD/README.md
+ * @return string
+ */
+function caGithubReadmeCachePath(string $url): string {
+	return CA_PATHS['templates-community'] . "/github-readme-" . hash("sha256", strtolower($url)) . ".md";
+}
+
+/**
+ * Download README.md from the root of a repository's default branch, for apps
+ * whose template has no ReadMe. A missing file is cached too. Network errors
+ * are not: they say nothing about the repository, so the next open retries.
+ *
+ * @param  string $url https://raw.githubusercontent.com/{owner}/{repo}/HEAD/README.md
+ * @return string Empty when there is no README
+ */
+function caFetchGithubReadme(string $url): string {
+	$cachePath = caGithubReadmeCachePath($url);
+	if (is_file($cachePath)) return (string)@file_get_contents($cachePath);
+
+	$response = caRegistryHttp($url, ["User-Agent: CommunityApplications"]);
+	if (!$response || !in_array($response['status'], [200, 404], true)) return "";
+	$content = $response['status'] === 200 ? trim($response['body']) : "";
+	ca_file_put_contents($cachePath, $content);
 	return $content;
 }
 

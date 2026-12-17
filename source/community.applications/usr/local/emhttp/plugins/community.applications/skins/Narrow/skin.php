@@ -202,7 +202,6 @@ function displayPopup($template) {
 	$MinVer = $MinVer ?? "";
 	$MaxVer = $MaxVer ?? "";
 	$Licence = $Licence ?? ($License ?? "");
-	$Licence = caResolveLicence((string)$Licence, (string)($Project ?? ''), (string)($PluginURL ?? ''), CA_PATHS['templates-community']);
 	$ProfileIcon = $ProfileIcon ?? "";
 	$display_changes = $display_changes ?? null;
 	$display_changelogMessage = $display_changelogMessage ?? "";

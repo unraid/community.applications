@@ -386,6 +386,7 @@ var restoreStateMenu = false;
 var restoreStateHomeSection = false;
 var resizeTimer;
 var startupSearch = <?= json_encode($startupSearch, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+var caServerHosts = <?= json_encode(caServerHostnames(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 var startupTemplateURL = <?= json_encode($startupTemplateURL, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 
 /* MagnificPopup iframe URL patterns for the media gallery. The lib's defaults
@@ -3785,7 +3786,7 @@ function showReadme($source) {
 	var $content = $("#caReadme").children().clone();
 	if (isAppReadme) {
 		/* Build a fresh placeholder from the app's source attributes. The shared
-		   loader re-fetches, validates and sanitizes it exactly as in the sidebar. */
+		   loader re-fetches it, then shows it in a sandboxed iframe. */
 		var $section = $content.find(".ReadmeSection");
 		["data-readme-url", "data-readme-url-fallback", "data-readme-web-url", "data-readme-repo", "data-readme-app"].forEach(function(name) {
 			$section.attr(name, $source.attr(name) || "");
@@ -5243,8 +5244,9 @@ function caLoadSidebarReadmeSections($scope) {
 			// An unavailable or unrenderable README adds nothing to the sidebar.
 			if (!html || !html.trim()) {
 				/* Keep the app's View ReadMe entry available: its popup still
-				   offers the original web URL when the preview cannot load. */
-				if (!$current.find(".caViewReadme").length) $current.hide();
+				   offers the original web URL when the preview cannot load.
+				   A README the template never mentioned has no such entry to keep. */
+				if ($current.attr("data-readme-auto") === "1" || !$current.find(".caViewReadme").length) $current.hide();
 				else $current.find(".ca_readme_body").empty();
 				return;
 			}
@@ -5274,7 +5276,20 @@ function caLoadSidebarReadmeSections($scope) {
 			.then(function(text) {
 				var $current = locateCurrent();
 				if (!$current) return;
+				/* The popup is a sandboxed iframe and can keep the HTML. The
+				   sidebar renders into this page, so it gets pure Markdown. */
+				if ($scope) {
+					$current.data("readmeLoaded", true);
+					$current.data("readmeLoading", false);
+					if (!caShowReadmeFrame($current, text, sourceUrl)) paint($current, "");
+					return;
+				}
 				paint($current, caSanitizeReadme(text, sourceUrl));
+				/* Pictures add height after Show More measured the section. Check
+				   again as they arrive, until it has been collapsed once. */
+				$current.find(".ca_readme_body img").on("load", function() {
+					if (!$current.children(".caReadmoreContent").hasClass("readmore-js-section")) caInitSidebarReadmore($current);
+				});
 			})
 			.catch(function() {
 				var $current = locateCurrent();

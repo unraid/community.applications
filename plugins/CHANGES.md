@@ -23,6 +23,12 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Added: Apps and plugins without a README link now show the README from their GitHub repository, when it has one
+- Changed: The README popup now shows pictures, light and dark images, and page layout much as GitHub does, in its own isolated frame
+- Changed: The app panel, change logs and requirements only show pictures hosted on GitHub
+- Fixed: README and change log links and pictures can no longer point at your own server or other devices on your network
+- Fixed: Pressing ESC while the external link warning is open no longer closes the popup behind it
+
 - Changed: Dismiss and Done buttons on task and changelog windows now use the standard webGUI button style
 
 - Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray no longer shows on the Apps page

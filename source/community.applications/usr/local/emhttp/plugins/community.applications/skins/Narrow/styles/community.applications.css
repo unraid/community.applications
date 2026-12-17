@@ -5295,9 +5295,19 @@ input[type="button"] {
 		flex: 0 0 auto;
 	}
 	.caReadmeModal .ReadmeSection {
+		flex: 1 1 auto;
 		min-height: 0;
 		overflow: auto;
 		overscroll-behavior: contain;
+	}
+	.caReadmeModal .ca_readme_body {
+		height: 100%;
+	}
+	.caReadmeModal .caReadmeFrame {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border: 0;
 	}
 
 	.ReadmeSection.popupDescription {

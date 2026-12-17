@@ -41,6 +41,18 @@ function caInitializeClickHandlers() {
 		span.click();
 	});
 
+	/* Normalize quotes in link addresses; %27 is the same address. Capture
+	   phase, so every other click handler gets the encoded form. */
+	document.addEventListener("click", function(e) {
+		$(e.target).closest("a,.ca_href,.dockerPopup").each(function() {
+			var $link = $(this);
+			["href", "data-href", "data-dockerhub"].forEach(function(name) {
+				var url = $link.attr(name);
+				if (url && url.indexOf("'") !== -1 && !/^\s*javascript:/i.test(url)) $link.attr(name, url.replace(/'/g, "%27"));
+			});
+		});
+	}, true);
+
 	if (window.caEnableLegacyExternalLinkGuard) {
 		/**
 		 * Legacy external-link guard: intercept clicks on anchors, `.ca_href`,
@@ -1265,6 +1277,12 @@ function caInitializeEventHandlers() {
 			return;
 		}
 
+		/* Pictures in a README, change log or Requires text: show nothing. */
+		if ($(target).hasClass("caReadmeImage")) {
+			$(target).remove();
+			return;
+		}
+
 		target.src = "/plugins/dynamix.docker.manager/images/question.png";
 		target.onerror = null;
 
@@ -1664,6 +1682,12 @@ function caInitializeEventHandlers() {
 				});
 			} else doSearch();
 		}
+	});
+
+	/* MagnificPopup closes when ESC is released, so an open swal has to stop
+	   that too, or the popup behind it would close. */
+	$("body").on("keyup", function(e) {
+		if (e.which === 27 && $(".showSweetAlert").length) e.stopPropagation();
 	});
 
 	/**

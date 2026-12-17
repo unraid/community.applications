@@ -2651,6 +2651,9 @@ function startLiveStatsPublisher() {
  *   readme  → {alphaNumeric(repoName . appName)}-{sha256(url)}-README.md
  *   changes → {alphaNumeric(repoName)}-{sanitisedBasename(url)}   (preserves .plg / .xml)
  *
+ * A README.md on a repository's HEAD goes through caFetchGithubReadme instead,
+ * which also remembers that a repository has none.
+ *
  * Response: { ok: true, content: "<file contents>" }
  *           { ok: false, message: "<reason>" }
  *
@@ -2668,6 +2671,17 @@ function caFetchSidebarSource() {
 	}
 	if (!in_array($kind, ["readme", "changes"], true)) {
 		postReturn(["ok"=>false, "message"=>tr("Unknown source kind")]);
+		return;
+	}
+
+	/* No ReadMe in the template: the sidebar asks for the repository's own. */
+	if ($kind === "readme" && preg_match('#^https://raw\.githubusercontent\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/HEAD/README\.md$#D', $url)) {
+		$content = caFetchGithubReadme($url);
+		if ($content === "") {
+			postReturn(["ok"=>false, "message"=>tr("Could not download")." ".htmlspecialchars($url, ENT_QUOTES)]);
+			return;
+		}
+		postReturn(["ok"=>true, "content"=>$content]);
 		return;
 	}
 

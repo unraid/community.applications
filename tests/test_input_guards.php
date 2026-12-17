@@ -3,7 +3,16 @@
 require_once __DIR__ . "/lib.php";
 require_once __DIR__ . "/load_functions.php";
 
+$nginxIni = tempnam(sys_get_temp_dir(), "ca-nginx-");
+$varIni = tempnam(sys_get_temp_dir(), "ca-var-");
+register_shutdown_function(static function () use ($nginxIni, $varIni) { unlink($nginxIni); unlink($varIni); });
+file_put_contents($nginxIni, "NGINX_LANFQDN=\"nas.example.com\"\nNGINX_LANIP6=\"[2606:4700:0:0::99]\"\nNGINX_WANIP=\"203.0.113.7\"\nNGINX_TAILSCALE1FQDN=\"NAS.example.net\"\nNGINX_DEFAULTURL=\"https://docs.example.org\"\n");
+file_put_contents($varIni, "NAME=\"Tower\"\nLOCAL_TLD=\"example.edu\"\n");
+$_SERVER["HTTP_HOST"] = "proxy.example.com:8443";
+
 define("CA_PATHS", [
+	"nginx_ini" => $nginxIni,
+	"unRaidVars" => $varIni,
 	"pluginProxy" => "https://ca.unraid.net/dl/",
 	"community-templates-info" => "/tmp/ca-input-guards-feed",
 ]);
@@ -24,6 +33,8 @@ caTestLoadFunctions("include/helpers.php", [
 	"caContainerByName",
 	"caHtml",
 	"caJsArg",
+	"caShortIp",
+	"caServerHostnames",
 	"caIsPrivateOrLoopbackHost",
 	"caIsPublicHttpUrl",
 	"caDownloadLandedOnPublicUrl",
@@ -57,6 +68,17 @@ ok("file URL is refused", !caPluginInstallUrlInFeed("file:///etc/passwd"));
 
 ok("public host is allowed", caIsPublicHttpUrl("https://example.com/plugin.plg"));
 ok("loopback host is refused", !caIsPublicHttpUrl("http://127.0.0.1/x.plg"));
+eq("server names come from nginx.ini, var.ini and the request",
+	["nas.example.com", "2606:4700::99", "203.0.113.7", "nas.example.net", "tower", "tower.example.edu", "proxy.example.com"], caServerHostnames());
+$hash = str_repeat("a1", 20);
+foreach (["nas.example.com", "NAS.example.com.", "[2606:4700::99]", "[2606:4700:0:0:0:0:0:99]", "[::ffff:203.0.113.7]",
+	"203.0.113.7", "3405803783", "0xcb007107", "0313.0.0161.7", "203.0.28935", "0xc0.0xa8.1.1", "100.100.1.1", "nas.example.net", "tower.example.edu", "proxy.example.com:8443",
+	"tower", "otherbox", "tower.local.", "192-168-1-5.$hash.myunraid.net", "$hash.unraid.net", "nas.tail1234.ts.net"] as $host) {
+	ok("server address $host is refused", !caIsPublicHttpUrl("https://$host/x"));
+}
+foreach (["connect.myunraid.net", "203.0.113.8", "[2606:4700::98]", "100.128.1.1", "docs.unraid.net", "docs.example.org", "notnas.example.com"] as $host) {
+	ok("public site $host is allowed", caIsPublicHttpUrl("https://$host/x"));
+}
 $curl = curl_init("http://127.0.0.1:1/");
 curl_setopt_array($curl, [
 	CURLOPT_RETURNTRANSFER => true,

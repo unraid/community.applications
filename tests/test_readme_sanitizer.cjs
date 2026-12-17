@@ -32,7 +32,7 @@ function harness(overrides = {}) {
 		console: { error: (...args) => calls.errors.push(args) },
 		stripTags: text => text,
 		caEscapeAttr: text => text, // Supports comparison with the base fallback.
-		document: { createElement() { calls.dom++; return { innerHTML: '' }; } },
+		caCheckReadmeUrls(html) { calls.dom++; return { innerHTML: html }; },
 		$: () => ({ find: () => ({ each() {} }) }),
 	};
 	vm.runInNewContext(block[0], context);
@@ -79,6 +79,9 @@ test('supported rendering returns sanitizer output, not raw renderer output', ()
 	assert.equal(calls.sanitize.length, 1);
 	assert.equal(calls.sanitize[0].html, '<p>rendered text</p>');
 	assert.equal(calls.sanitize[0].options.USE_PROFILES.html, true);
+	// CA's delegated click handlers match classes and read data attributes.
+	for (const name of ['class', 'id', 'name', 'style']) assert.ok(calls.sanitize[0].options.FORBID_ATTR.includes(name), name);
+	assert.equal(calls.sanitize[0].options.ALLOW_DATA_ATTR, false);
 	assert.equal(calls.dom, 1);
 	assert.equal(calls.errors.length, 0);
 });
@@ -105,7 +108,7 @@ test('relative URLs are resolved between rendering and sanitizing', () => {
 		window,
 		stripTags: text => text,
 		caResolveReadmeUrls: (html, url) => `${html}|${url}`,
-		document: { createElement() { return { innerHTML: '' }; } },
+		caCheckReadmeUrls: html => ({ innerHTML: html }),
 		$: () => ({ find: () => ({ each() {} }) }),
 	};
 	vm.runInNewContext(block[0], context);
