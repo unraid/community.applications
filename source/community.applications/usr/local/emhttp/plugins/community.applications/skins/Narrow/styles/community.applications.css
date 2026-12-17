@@ -2391,18 +2391,6 @@ body,
 		color: var(--background-color);
 		box-shadow: 0 2px 12px var(--ca-shadow-color);
 	}
-	.caSpacerHint .caSpacerHintLetter {
-		display: block;
-		font-size: 10rem;
-		line-height: 1;
-		font-weight: 700;
-		color: var(--text-color);
-		text-shadow: 0 2px 12px var(--ca-shadow-color);
-		margin-bottom: 1rem;
-	}
-	.caSpacerHint .caSpacerHintLetter:empty {
-		display: none;
-	}
 
 	.ca_twitter::before {
 		content: "\f099";

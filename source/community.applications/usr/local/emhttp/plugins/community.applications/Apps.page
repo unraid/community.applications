@@ -3237,10 +3237,7 @@ function caUpdateAlphaBar(entries) {
 
 function caUpdateAlphaActive(globalIndex) {
 	var entry = caAlphaEntryFor(data.alphaAll, globalIndex);
-	if (!entry) {
-		$(".caSpacerHintLetter").text("");
-		return;
-	}
+	if (!entry) return;
 	var label = String(entry.fl || entry.l);
 	if (label.length === 1) label = label.toUpperCase();
 	var perPage = parseInt(data.maxPerPage, 10) || 0;
@@ -3250,7 +3247,6 @@ function caUpdateAlphaActive(globalIndex) {
 	}
 	data.alphaLastActive = entry.i;
 	data.alphaLastPage = page;
-	$(".caSpacerHintLetter").text(label);
 }
 
 /* Show the current section label centered in the top third of the visible card area. */
@@ -5818,7 +5814,7 @@ function caSpacerHintHtml() {
 	   keeps this label in sync with the toolbar "X - Y of Z" indicator as the
 	   user drags, showing where in the list they are scrubbing to. No extra wiring
 	   needed; the existing scroll-driven update populates it. */
-	return "<div class='caSpacerHint' aria-hidden='true'><span class='caSpacerHintLetter'></span><span class='ca_displayCount'></span></div>";
+	return "<div class='caSpacerHint' aria-hidden='true'><span class='ca_displayCount'></span></div>";
 }
 /* Virtualization: evict cards far above the viewport into a top-spacer (so
    scroll height stays the same) and restore them from caCardCache.cache when the
