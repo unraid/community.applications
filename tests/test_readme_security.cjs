@@ -175,6 +175,8 @@ test('the frame sanitizer drops everything else that can load a URL', () => {
 	const frame = functionSource('caCleanReadmeForFrame');
 	assert.match(frame, /USE_PROFILES: \{ html: true \}/);
 	const forbidden = frame.match(/FORBID_ATTR: \[([^\]]*)\]/)[1];
+	const tags = frame.match(/FORBID_TAGS: \[([^\]]*)\]/)[1];
+	for (const name of ['map', 'area', 'form', 'style']) assert.ok(tags.includes(`"${name}"`), name);
 	for (const name of ['style', 'srcset', 'background']) assert.ok(forbidden.includes(`"${name}"`), name);
 });
 
@@ -185,7 +187,7 @@ test('README frame stays cut off from the page', () => {
 	assert.equal(sandbox[1], 'allow-scripts', 'allow-same-origin would let the frame into the CA page');
 	const page = functionSource('caBuildReadmePage');
 	assert.match(page, /default-src 'none'; img-src https:; media-src https:; style-src 'unsafe-inline'; script-src 'nonce-" \+ nonce \+ "';/);
-	assert.match(page, /crypto\.getRandomValues/);
+	assert.match(frame, /crypto\.getRandomValues/);
 	assert.equal(page.match(/<script/g).length, 1);
 });
 
@@ -198,7 +200,10 @@ function readmeFrame() {
 	const link = chain({ 0: { click() { calls.clicked.push(link.href); } }, attr(name, value) { link.href = value; return this; } });
 	const section = chain({ 0: {}, closest: () => [{}], find: () => chain({}) });
 	const context = {
-		window: { getComputedStyle: () => ({ getPropertyValue: () => '' }) },
+		window: {
+			getComputedStyle: () => ({ getPropertyValue: () => '' }),
+			crypto: { getRandomValues: bytes => bytes.fill(1) },
+		},
 		$(value) {
 			if (value === context.window) return { off() { return this; }, on(name, handler) { receive = handler; } };
 			if (value === '.showSweetAlert') return { length: alertOpen ? 1 : 0 };
@@ -213,24 +218,28 @@ function readmeFrame() {
 	vm.runInNewContext(functionSource('caShowReadmeFrame'), context);
 	assert.equal(context.caShowReadmeFrame(section, '', ''), true);
 	return { calls, setAlert(value) { alertOpen = value; },
-		send(data, source = contentWindow) { receive({ originalEvent: { data, source } }); } };
+		send(data, source = contentWindow, caReadme = '01'.repeat(16)) {
+			receive({ originalEvent: { data: data && typeof data === 'object' ? { caReadme, ...data } : data, source } });
+		} };
 }
 
 test('README links and ESC reach the page, and nothing else does', () => {
 	const { calls, send, setAlert } = readmeFrame();
-	send({ caReadmeLink: 'https://linuxserver.io/' });
+	send({ link: 'https://linuxserver.io/' });
 	assert.deepEqual(calls.clicked, ['https://linuxserver.io/']);
-	for (const url of ['http://tower/', 'javascript:alert(1)', 'https://nas.example.com/', 5]) send({ caReadmeLink: url });
-	send({ caReadmeLink: 'https://linuxserver.io/' }, {});
-	send({ caReadmeEscape: true }, {});
-	for (const data of [null, 'x', {}, { caReadmeEscape: 'yes' }]) send(data);
+	for (const url of ['http://tower/', 'javascript:alert(1)', 'https://nas.example.com/', 5]) send({ link: url });
+	send({ link: 'https://linuxserver.io/' }, {});
+	send({ escape: true }, {});
+	send({ link: 'https://linuxserver.io/' }, undefined, 'guess');
+	send({ escape: true }, undefined, 'guess');
+	for (const data of [null, 'x', {}, { escape: 'yes' }]) send(data);
 	assert.equal(calls.clicked.length, 1);
 	assert.equal(calls.closed, 0);
 	setAlert(true);
-	send({ caReadmeEscape: true });
+	send({ escape: true });
 	assert.equal(calls.closed, 0, 'an open warning keeps the popup');
 	setAlert(false);
-	send({ caReadmeEscape: true });
+	send({ escape: true });
 	assert.equal(calls.closed, 1);
 });
 

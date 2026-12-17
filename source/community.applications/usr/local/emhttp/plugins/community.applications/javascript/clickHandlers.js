@@ -41,6 +41,18 @@ function caInitializeClickHandlers() {
 		span.click();
 	});
 
+	/* Normalize quotes in link addresses; %27 is the same address. Capture
+	   phase, so every other click handler gets the encoded form. */
+	document.addEventListener("click", function(e) {
+		$(e.target).closest("a,.ca_href,.dockerPopup").each(function() {
+			var $link = $(this);
+			["href", "data-href", "data-dockerhub"].forEach(function(name) {
+				var url = $link.attr(name);
+				if (url && url.indexOf("'") !== -1 && !/^\s*javascript:/i.test(url)) $link.attr(name, url.replace(/'/g, "%27"));
+			});
+		});
+	}, true);
+
 	if (window.caEnableLegacyExternalLinkGuard) {
 		/**
 		 * Legacy external-link guard: intercept clicks on anchors, `.ca_href`,

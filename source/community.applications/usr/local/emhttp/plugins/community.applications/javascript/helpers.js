@@ -2038,8 +2038,8 @@ function caIsDarkTheme() {
 
 /**
  * Render a README for the popup's sandboxed iframe, keeping its HTML: pictures,
- * layout and video. Scripts, event handlers, forms, styles, inline SVG and
- * nested frames are removed.
+ * layout and video. Scripts, event handlers, forms, styles, inline SVG, image
+ * maps and nested frames are removed.
  *
  * ONLY for the iframe. The result keeps class and data attributes, which in the
  * CA page itself would trigger CA's delegated click handlers. Anything rendered
@@ -2084,7 +2084,7 @@ function caCleanReadmeForFrame(rawMarkdown, sourceUrl) {
 
 	var clean = window.DOMPurify.sanitize(caResolveReadmeUrls(doc.body.innerHTML, sourceUrl, true), {
 		USE_PROFILES: { html: true },
-		FORBID_TAGS: ["style", "form", "input", "button", "select", "textarea", "option", "optgroup", "datalist", "fieldset", "dialog"],
+		FORBID_TAGS: ["style", "map", "area", "form", "input", "button", "select", "textarea", "option", "optgroup", "datalist", "fieldset", "dialog"],
 		FORBID_ATTR: ["style", "srcset", "background", "autoplay"],
 		/* Keeps ids such as "links" that clash with document properties. They
 		   only matter to scripts, and the frame has none. */
@@ -2111,9 +2111,10 @@ function caCleanReadmeForFrame(rawMarkdown, sourceUrl) {
  * @param {string} rawMarkdown Raw README text
  * @param {string} sourceUrl   Where it came from; resolves relative URLs
  * @param {{text:string,background:string,link:string,code:string,fontSize:string}} theme
+ * @param {string} nonce       Random code that marks the page's own script and its messages
  * @returns {string} Complete HTML document, or "" when it cannot be rendered
  */
-function caBuildReadmePage(rawMarkdown, sourceUrl, theme) {
+function caBuildReadmePage(rawMarkdown, sourceUrl, theme, nonce) {
 	var body = caCleanReadmeForFrame(rawMarkdown, sourceUrl);
 	if (!body) return "";
 	/* The CSP below only allows https media; most hosts serve both. */
@@ -2126,18 +2127,15 @@ function caBuildReadmePage(rawMarkdown, sourceUrl, theme) {
 		$(this).attr("href", "about:srcdoc" + $(this).attr("href"));
 	});
 
-	var nonce = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function(byte) {
-		return ("0" + byte.toString(16)).slice(-2);
-	}).join("");
 	/* Clicks and keys in a frame never reach the CA page, so pass on the two it
 	   needs: link clicks, for the External Link warning, and ESC. */
 	var script = "function link(e){" +
 		"var a=e.target.closest('a[href]');" +
 		"if(!a||a.href.indexOf('about:srcdoc#')===0)return;" +
 		"e.preventDefault();" +
-		"if(e.button<2)parent.postMessage({caReadmeLink:a.href},'*')}" +
+		"if(e.button<2)parent.postMessage({caReadme:'" + nonce + "',link:a.href},'*')}" +
 		"addEventListener('click',link);addEventListener('auxclick',link);" +
-		"addEventListener('keydown',function(e){if(e.key==='Escape')parent.postMessage({caReadmeEscape:true},'*')})";
+		"addEventListener('keydown',function(e){if(e.key==='Escape')parent.postMessage({caReadme:'" + nonce + "',escape:true},'*')})";
 
 	var border = "1px solid color-mix(in srgb, " + theme.text + " 20%, " + theme.background + ")";
 	return "<!DOCTYPE html><html><head><meta charset='utf-8'>" +
@@ -2172,6 +2170,9 @@ function caBuildReadmePage(rawMarkdown, sourceUrl, theme) {
 function caShowReadmeFrame($section, rawMarkdown, sourceUrl) {
 	function css(color, fallback) { return "rgb(" + caColorToRgb(color, fallback).join(",") + ")"; }
 
+	var nonce = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function(byte) {
+		return ("0" + byte.toString(16)).slice(-2);
+	}).join("");
 	var style = window.getComputedStyle($section.closest(".caReadmeView")[0] || $section[0]);
 	var page = caBuildReadmePage(rawMarkdown, sourceUrl, {
 		text: css(style.color, "#000000"),
@@ -2179,7 +2180,7 @@ function caShowReadmeFrame($section, rawMarkdown, sourceUrl) {
 		link: css(style.getPropertyValue("--link-text-color").trim(), "#486dba"),
 		code: css(style.getPropertyValue("--background-color").trim(), "#f2f2f2"),
 		fontSize: window.getComputedStyle($section[0]).fontSize
-	});
+	}, nonce);
 	if (page === "") return false;
 
 	var $frame = $("<iframe class='caReadmeFrame'></iframe>")
@@ -2194,11 +2195,12 @@ function caShowReadmeFrame($section, rawMarkdown, sourceUrl) {
 
 	$(window).off("message.caReadmeFrame").on("message.caReadmeFrame", function(e) {
 		var message = e.originalEvent.data;
-		if (!message || e.originalEvent.source !== $frame[0].contentWindow || $(".showSweetAlert").length) return;
-		if (message.caReadmeEscape === true) {
+		/* The nonce proves it is our script, not another page loaded in the frame. */
+		if (!message || message.caReadme !== nonce || e.originalEvent.source !== $frame[0].contentWindow || $(".showSweetAlert").length) return;
+		if (message.escape === true) {
 			$.magnificPopup.close();
-		} else if (typeof message.caReadmeLink === "string" && caIsPublicHttpUrlJs(message.caReadmeLink)) {
-			$link.attr("href", message.caReadmeLink)[0].click();
+		} else if (typeof message.link === "string" && caIsPublicHttpUrlJs(message.link)) {
+			$link.attr("href", message.link)[0].click();
 		}
 	});
 	return true;
