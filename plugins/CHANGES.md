@@ -23,6 +23,10 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Added: Home page order setting to drag the Home rows into any order, which also reorders the menu under Home
+- Changed: Settings now has a Save button, and closes only with Save or Cancel
+- Changed: Default buttons in Settings are only available when something differs from the defaults
+
 - Added: Apps and plugins without a README link now show the README from their GitHub repository, when it has one
 - Changed: The README popup now shows pictures, light and dark images, and page layout much as GitHub does, in its own isolated frame
 - Changed: The app panel, change logs and requirements only show pictures hosted on GitHub

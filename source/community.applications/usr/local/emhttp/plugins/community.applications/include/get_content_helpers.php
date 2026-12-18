@@ -136,6 +136,11 @@ class GetContentHelpers {
 			);
 		}
 
+		$sectionOrder = array_flip(caHomeSectionOrder());
+		usort($startupTypes, function($a, $b) use ($sectionOrder) {
+			return ($sectionOrder[$a['type']] ?? PHP_INT_MAX) <=> ($sectionOrder[$b['type']] ?? PHP_INT_MAX);
+		});
+
 		$homeCache = ['generation' => bin2hex(random_bytes(16)), 'sections' => []];
 		$o = ['display' => ""];
 		foreach ($startupTypes as $type) {

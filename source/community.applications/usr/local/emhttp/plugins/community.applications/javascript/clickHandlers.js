@@ -207,6 +207,8 @@ function caInitializeClickHandlers() {
 			return;
 		}
 		if ($(".sidenav").hasClass("sidenavShow")) {
+			/* Settings only closes through its own Save or Cancel. */
+			if (caIsSettingsOpen()) return;
 			/* Same close-cascade the old .sidebarClose handler used. */
 			if ($(".moderationContainer").length) {
 				showStatistics();
@@ -576,6 +578,20 @@ function caInitializeClickHandlers() {
 			e.stopPropagation();
 			showSettings();
 		}
+	});
+	$("body").on("click keydown", ".caHomeOrderButton", function(e) {
+		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+		e.preventDefault();
+		e.stopPropagation();
+		var $card = $(this).closest(".ca_settingCard");
+		if ($card.hasClass("ca_settingDisabled")) return;
+		var $input = $card.find(".caHomeOrderInput");
+		postNoSpin({ action: "feedHasFeatured" }, function(result) {
+			/* The sidebar may have been cancelled while this was in flight. */
+			if (!$(".sidenav").hasClass("sidenavShow") || !$.contains(document.documentElement, $input[0])) return;
+			var disabled = $input.closest("form").find(".caSettingSwitch[name='featuredDisable']").is(":checked");
+			caShowHomeOrderPopup($input, !!result.featured && !disabled);
+		});
 	});
 	/**
 	 * Info button (search row, left of the gear) opens the Credits panel. The
@@ -1672,6 +1688,8 @@ function caInitializeEventHandlers() {
 				if ($(".sidenav").hasClass("sidenavShow")) {
 					e.preventDefault();
 					e.stopPropagation();
+					/* Settings only closes through its own Save or Cancel. */
+					if (caIsSettingsOpen()) return;
 					if ( ! $(".popUpBack").hasClass("ca_hide") ) {
 						$(".popUpBack").click();
 						return;
@@ -1708,8 +1726,112 @@ function caInitializeEventHandlers() {
 	});
 }
 
+/** True while the settings panel is the open sidebar view. */
+function caIsSettingsOpen() {
+	return $(".sidenav").hasClass("sidenavShow") && $("#sidenavContent .ca_settingsForm").length > 0;
+}
+
 /**
- * Wire CA settings form in the sidebar: dirty detection, submit, and unsaved-warning on close.
+ * Settings popup: drag the Home rows into a new order. OK only puts the order in
+ * the settings form; it is stored when the settings themselves are saved.
+ * Focused rows can also be moved with the up / down arrow keys.
+ *
+ * @param {JQuery} $input Hidden form field holding the order
+ * @param {boolean} showFeatured False when Featured is disabled or the feed has none
+ */
+function caShowHomeOrderPopup($input, showFeatured) {
+	var order = String($input.val()).split(",");
+	var defaultOrder = String($input.attr("data-default")).split(",");
+	var $button = $(".caHomeOrderButton").first();
+	var $list = $("<ul class='caHomeOrderList'></ul>");
+	order.forEach(function(type) {
+		var label = type === "featured"
+			? $button.attr("data-featured-label")
+			: $(".caHomeSectionItem[data-section='" + type + "']").first().attr("data-des");
+		var $row = $("<li tabindex='0'><i class='fa fa-bars' aria-hidden='true'></i></li>")
+			.attr("data-section", type)
+			.append($("<span></span>").text(label || type));
+		/* Keep an unused Featured row in the list, unseen, so it returns to its
+		   place if it is ever shown again. */
+		if (type === "featured" && !showFeatured) $row.addClass("ca_hide");
+		$list.append($row);
+	});
+
+	function listOrder() {
+		return $list.children("[data-section]").map(function() { return $(this).attr("data-section"); }).get();
+	}
+	/* Compare only the rows the user can see. */
+	function differsFrom(other) {
+		function shown(type) { return type !== "featured" || showFeatured; }
+		return listOrder().filter(shown).join(",") !== other.filter(shown).join(",");
+	}
+	function syncButtons() {
+		$dialog.find("button.confirm").prop("disabled", !differsFrom(order));
+		$dialog.find(".caHomeOrderDefault").prop("disabled", !differsFrom(defaultOrder));
+	}
+
+	swal({
+		title: tr("Home page order"),
+		text: "<span>" + tr("Drag the rows into the order you want.") + "</span><div class='caHomeOrderHolder'></div>",
+		html: true,
+		animation: false,
+		allowOutsideClick: false,
+		showCancelButton: true,
+		cancelButtonText: tr("Cancel"),
+		confirmButtonText: tr("OK")
+	}, function(isConfirm) {
+		if (!isConfirm || !differsFrom(order)) return;
+		$input.val(listOrder().join(",")).trigger("change");
+	});
+
+	var $dialog = $(".sweet-alert.ca_sweetalert_open");
+	$dialog.find(".caHomeOrderHolder").append($list);
+	/* SweetAlert reuses one dialog element, so clear any earlier Default button.
+	   CSS hides a leftover one whenever the list is not in the dialog. */
+	$dialog.find(".caHomeOrderDefault").remove();
+	$("<button type='button' class='caHomeOrderDefault' tabindex='0'></button>")
+		.text(tr("Default"))
+		.appendTo($dialog.find(".sa-button-container"))
+		.on("click", function() {
+			/* Only rearranges the list; nothing is kept until OK. */
+			defaultOrder.forEach(function(type) {
+				$list.append($list.children("[data-section='" + type + "']"));
+			});
+			syncButtons();
+			/* This button just disabled itself, so keep focus in the dialog. */
+			$list.children(":not(.ca_hide)").first().trigger("focus");
+		});
+	$list.sortable({ axis: "y", items: "> li:not(.ca_hide)", containment: "parent", tolerance: "pointer", cursor: "grabbing", forcePlaceholderSize: true, placeholder: "caHomeOrderPlaceholder", update: syncButtons });
+	$list.on("keydown", "li", function(e) {
+		/* SweetAlert would treat these as a press of OK. */
+		if (e.key === "Enter" || e.key === " ") {
+			e.preventDefault();
+			e.stopPropagation();
+			return;
+		}
+		if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+		e.preventDefault();
+		if (e.key === "ArrowUp") $(this).insertBefore($(this).prevAll(":not(.ca_hide)").first());
+		else $(this).insertAfter($(this).nextAll(":not(.ca_hide)").first());
+		$(this).trigger("focus");
+		syncButtons();
+	});
+	/* SweetAlert only tabs between buttons and gets stuck on a disabled one, so
+	   cycle through the rows and the usable buttons here instead. */
+	$dialog.off("keydown.caHomeOrder").on("keydown.caHomeOrder", function(e) {
+		if (e.key !== "Tab" || !$dialog.find($list).length) return;
+		e.preventDefault();
+		e.stopPropagation();
+		var $stops = $dialog.find(".caHomeOrderList > li, button").filter(":visible:enabled, li:visible");
+		var next = $stops.index(document.activeElement) + (e.shiftKey ? -1 : 1);
+		$stops.eq(next % $stops.length).trigger("focus");
+	});
+	syncButtons();
+	$list.children(":not(.ca_hide)").first().trigger("focus");
+}
+
+/**
+ * Wire CA settings form in the sidebar: dirty detection, Save / Cancel / Default, and submit.
  * Snapshots the initial (post-legacy-disable) form state itself for dirty comparison.
  */
 function caBindSettingsFormHandlers() {
@@ -1747,64 +1869,71 @@ function caBindSettingsFormHandlers() {
 	}
 	caApplyLegacyDisables();
 
-	/* Stash the initial serialized state on the form so closeSidebar() can
-	   detect dirty fields and auto-submit when the panel is dismissed. Snapshot
+	/* Stash the initial serialized state so Save is only active while something
+	   differs from it. Snapshot
 	   AFTER caApplyLegacyDisables() above, not in the caller: a disabled checkbox
 	   is dropped from serialize(), so a baseline taken while it was still enabled
 	   (and checked, i.e. its value differs from the default) would never match the
-	   post-disable serialize() at close time — the form would look permanently
-	   dirty and auto-submit/reload on every close even though nothing changed. */
-	$form.data("caInitialState", $form.serialize());
+	   post-disable serialize() — the form would look permanently dirty. */
+	var initialState = $form.serialize();
+	var $toolbar = $(".ca_settingsToolbar");
+	function isDirty() { return $form.serialize() !== initialState; }
+	/* Locked switches are skipped here and by the Default button itself. */
+	function isDefault() {
+		return !$form.find("input.caSettingSwitch:enabled").filter(function() {
+			return this.checked !== ($(this).attr("data-default-on") === "1");
+		}).length && !$form.find("select.caSettingSelect, .caHomeOrderInput").filter(function() {
+			return $(this).val() !== $(this).attr("data-default");
+		}).length;
+	}
+	function setActive(selector, active) {
+		$toolbar.find(selector).toggleClass("ca_disabled", !active).attr("aria-disabled", String(!active));
+	}
+	function syncToolbar() {
+		var submitting = !!$form.data("submitting");
+		var active = isDirty() && !submitting;
+		setActive(".caSettingsSave", active);
+		/* Compared with the defaults, not the saved settings. */
+		setActive(".caSettingsDefault", !submitting && !$form.find(".caFactoryReset").is(":checked") && !isDefault());
+		/* Dynamix warns about leaving the page while this is set. */
+		window.formHasUnsavedChanges = active;
+	}
 
-	/* Cancel / Default / factory-reset controls. Bound delegated on the
-	   persistent #sidenavContent (off/on so re-opening doesn't stack them).
-	   Nothing here saves - the existing dirty-on-close submit handles that. */
-	/* The Cancel / Default controls are <div role=button> (caButton), so their
-	   disabled state is the .ca_disabled class, not the disabled property. The
-	   real <input> switches still use prop("disabled"). */
-	$sidenav.off("change.caSettingsDirty", "input.caSettingSwitch, select.caSettingSelect")
-		.on("change.caSettingsDirty", "input.caSettingSwitch, select.caSettingSelect", function() {
-			$sidenav.find(".caSettingsCancel").removeClass("ca_disabled");
+	/* Save / Cancel / Default sit in the sidebar top bar, which outlives the
+	   cloned form, so rebind them to this form each time settings opens. They
+	   are <div role=button> (caButton): disabled is the .ca_disabled class. */
+	function bindButton(selector, action) {
+		$toolbar.find(selector).off(".caSettings").on("click.caSettings keydown.caSettings", function(e) {
+			if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+			e.preventDefault();
+			e.stopPropagation();
+			if (!$(this).hasClass("ca_disabled")) action();
 		});
-	/* Cancel: restore every switch to the user's saved (server-rendered) state
-	   via defaultChecked, drop the factory-reset row, re-enable everything. */
-	$sidenav.off("click.caSettingsCancel", ".caSettingsCancel")
-		.on("click.caSettingsCancel", ".caSettingsCancel", function() {
-			if ($(this).hasClass("ca_disabled")) return;
-			/* Setting .checked / .prop("checked") programmatically does NOT fire a
-			   change event, so the change.caSettingsDirty handler below stays quiet
-			   during this reset - the final addClass("ca_disabled") is not racing
-			   any removeClass and the form ends up clean + Cancel disabled. */
-			$form.find("input.caSettingSwitch").each(function() { this.checked = this.defaultChecked; });
-			$form.find("select.caSettingSelect option").each(function() { this.selected = this.defaultSelected; });
-			$form.find("select.caSettingSelect").prop("disabled", false);
-			$form.find(".caFactoryReset").prop("checked", false);
-			$form.find("input.caSettingSwitch").prop("disabled", false);
-			$form.find(".ca_settingCard").not(".caFactoryResetCard").removeClass("ca_settingDisabled");
-			$sidenav.find(".caSettingsDefault").removeClass("ca_disabled");
-			caApplyLegacyDisables();
-			$(this).addClass("ca_disabled");
+	}
+	syncToolbar();
+	$form.on("change", syncToolbar);
+	bindButton(".caSettingsSave", function() { $form.trigger("submit"); });
+	/* Cancel: close and drop every edit. Reopening clones a fresh form. */
+	bindButton(".caSettingsCancel", function() {
+		window.formHasUnsavedChanges = false;
+		closeSidebar();
+	});
+	/* Default: set every setting to its default.cfg value. Still needs Save. */
+	bindButton(".caSettingsDefault", function() {
+		$form.find("input.caSettingSwitch:enabled").each(function() {
+			this.checked = ($(this).attr("data-default-on") === "1");
 		});
-	/* Default: set every switch to its default.cfg value (data-default-on) and
-	   reveal the factory-reset row. Counts as a change, so Cancel turns on. */
-	$sidenav.off("click.caSettingsDefault", ".caSettingsDefault")
-		.on("click.caSettingsDefault", ".caSettingsDefault", function() {
-			if ($(this).hasClass("ca_disabled")) return;
-			$form.find("input.caSettingSwitch").each(function() {
-				this.checked = ($(this).attr("data-default-on") === "1");
-			});
-			$form.find("select.caSettingSelect").each(function() { $(this).val($(this).attr("data-default")); });
-			$sidenav.find(".caSettingsCancel").removeClass("ca_disabled");
-		});
+		$form.find("select.caSettingSelect, .caHomeOrderInput").each(function() { $(this).val($(this).attr("data-default")); });
+		syncToolbar();
+	});
 	/* Factory reset: while checked, lock out every other setting option. */
 	$sidenav.off("change.caFactoryReset", ".caFactoryReset")
 		.on("change.caFactoryReset", ".caFactoryReset", function() {
 			var on = this.checked;
-			$sidenav.find(".caSettingsCancel").removeClass("ca_disabled");
 			$form.find("input.caSettingSwitch, select.caSettingSelect").prop("disabled", on);
 			$form.find(".ca_settingCard").not(".caFactoryResetCard").toggleClass("ca_settingDisabled", on);
-			$sidenav.find(".caSettingsDefault").toggleClass("ca_disabled", on);
 			if (!on) caApplyLegacyDisables();
+			syncToolbar();
 		});
 
 	/**
@@ -1821,12 +1950,9 @@ function caBindSettingsFormHandlers() {
 		   from the countdown modal. */
 		e.preventDefault();
 		var $localForm = $(this);
-		if ($localForm.data("submitting")) return false;
+		if ($localForm.data("submitting") || !isDirty()) return false;
 		$localForm.data("submitting", true);
-		/* Mark the form clean so closeSidebar() (called from inside the reload
-		   modal) doesn't see dirty fields and try to re-submit. */
-		$localForm.data("caInitialState", $localForm.serialize());
-
+		syncToolbar();
 		/* Collect each toggle's effective value — the checkbox's value when
 		   checked, otherwise its paired hidden ("off") input — and persist them. */
 		var settings = { action: "saveSettings" };
@@ -1843,6 +1969,7 @@ function caBindSettingsFormHandlers() {
 		$localForm.find("select.caSettingSelect:enabled").each(function() {
 			settings[this.name] = this.value;
 		});
+		settings.homeSectionOrder = $localForm.find(".caHomeOrderInput").val();
 		/* Only raise the reload countdown once the save is confirmed — a failed
 		   save (network/server error) shouldn't reload the page onto settings
 		   that never persisted. On failure, clear the submitting guard and warn
@@ -1850,10 +1977,14 @@ function caBindSettingsFormHandlers() {
 		postNoSpin(settings, function(result) {
 			if (!result || !result.ok) {
 				$localForm.data("submitting", false);
+				syncToolbar();
 				addBannerWarning(tr("Failed to save settings. Please try again."), false, true);
 				return;
 			}
 			caShowReloadNoticeBanner();
+		}).fail(function() {
+			$localForm.data("submitting", false);
+			syncToolbar();
 		});
 		return false;
 	});

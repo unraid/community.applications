@@ -209,12 +209,21 @@ $(function() {
 					<ul>
 						<!-- Visible label is short; data-des keeps the full section title so it
 						     matches the Show More overlay for active highlighting. -->
-						<li class='caMenuItem caHomeSectionItem' data-cat='All' data-des='<?tr("Recently Added");?>' data-sortby='FirstSeen' data-sortdir='Down'><?tr("Recent");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='spotlight:' data-des='<?tr("Spotlight Apps");?>' data-sortby='RecommendedDate' data-sortdir='Down'><?tr("Spotlight");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='All' data-des='<?tr("Top Trending Apps");?>' data-sortby='topTrending' data-sortdir='Down'><?tr("Trending");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='All' data-des='<?tr("Top New Installs");?>' data-sortby='topPerforming' data-sortdir='Down'><?tr("Top Installs");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='plugins:' data-des='<?tr("Most Popular Plugins");?>' data-sortby='previousMonthDownloads' data-sortdir='Down'><?tr("Popular Plugins");?></li>
-						<li class='caMenuItem caHomeSectionItem' data-cat='homeRandom' data-des='<?tr("Random Apps");?>' data-sortby='random' data-sortdir='Down'><?tr("Random");?></li>
+						<?php
+						$caHomeMenuItems = [
+							'onlynew' => ['All', tr("Recently Added",true), 'FirstSeen', tr("Recent",true)],
+							'spotlight' => ['spotlight:', tr("Spotlight Apps",true), 'RecommendedDate', tr("Spotlight",true)],
+							'trending' => ['All', tr("Top Trending Apps",true), 'topTrending', tr("Trending",true)],
+							'topperforming' => ['All', tr("Top New Installs",true), 'topPerforming', tr("Top Installs",true)],
+							'topPlugins' => ['plugins:', tr("Most Popular Plugins",true), 'previousMonthDownloads', tr("Popular Plugins",true)],
+							'random' => ['homeRandom', tr("Random Apps",true), 'random', tr("Random",true)],
+						];
+						foreach (caHomeSectionOrder() as $caHomeType):
+							if (!isset($caHomeMenuItems[$caHomeType])) continue;
+							[$caHomeCat, $caHomeDes, $caHomeSort, $caHomeLabel] = $caHomeMenuItems[$caHomeType];
+						?>
+						<li class='caMenuItem caHomeSectionItem' data-section='<?=$caHomeType?>' data-cat='<?=$caHomeCat?>' data-des='<?=$caHomeDes?>' data-sortby='<?=$caHomeSort?>' data-sortdir='Down'><?=$caHomeLabel?></li>
+						<?php endforeach; ?>
 					</ul>
 				</li>
 				<li><hr class='onlyShowWithFeed'/></li>
@@ -275,9 +284,13 @@ $(function() {
 			<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
 			<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
 		</div>
-		<!-- Shown only while the settings panel is open AND Cancel is enabled
-		     (i.e. there are pending edits) - pure CSS via :has(), see below. -->
-		<div class='ca_settingsSaveNote'><?tr("Settings are saved when closing the sidebar.");?></div>
+		<!-- Shown only while the settings panel is open, in place of the close X -
+		     see body:has(#sidenavContent .ca_settingsForm) in the CSS. -->
+		<div class='ca_settingsToolbar'>
+			<div class='caButton caSettingsSave ca_disabled' role='button' tabindex='0' aria-disabled='true'><?tr("Save");?></div>
+			<div class='caButton caSettingsCancel' role='button' tabindex='0'><?tr("Cancel");?></div>
+			<div class='caButton caSettingsDefault' role='button' tabindex='0'><?tr("Default");?></div>
+		</div>
 	</div>
 	<!-- Mirror of popupCloseArea but at the BOTTOM of the viewport. The
 	     server keeps emitting .popupStickyActions inline with the popup
@@ -584,11 +597,6 @@ $(function() {
 			<form class='ca_settingsForm js-confirm-leave' method='POST' action='/update.php' target='progressFrame'>
 				<input type='hidden' name='#file' value='community.applications/community.applications.cfg'>
 
-				<div class='ca_settingsToolbar ca_center'>
-					<div class='caButton caSettingsCancel ca_disabled' role='button' tabindex='0'><?tr("Cancel");?></div>
-					<div class='caButton caSettingsDefault' role='button' tabindex='0'><?tr("Default");?></div>
-				</div>
-
 				<div class='ca_settingsGrid'>
 					<div class='ca_settingCard'>
 						<div class='ca_settingHeader'>
@@ -682,6 +690,15 @@ $(function() {
 							<?=caSettingSwitchInputs('featuredDisable', $caDefaults)?>
 						</div>
 						<div class='ca_settingDescription'><?tr("Disable featured applications on the Home view.");?></div>
+					</div>
+
+					<div class='ca_settingCard'>
+						<div class='ca_settingHeader'>
+							<span><?tr("Home page order");?></span>
+							<input type='hidden' class='caHomeOrderInput' name='homeSectionOrder' value='<?=implode(",",caHomeSectionOrder())?>' data-default='<?=implode(",",caHomeSectionOrder(""))?>'>
+							<div class='caButton caHomeOrderButton' role='button' tabindex='0' data-featured-label='<?tr("Featured Applications");?>'><?tr("Change");?></div>
+						</div>
+						<div class='ca_settingDescription'><?tr("Change the order of the rows on the Home view and in the Home menu.");?></div>
 					</div>
 
 					<div class='ca_settingCard'>

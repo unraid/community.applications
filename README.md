@@ -14,7 +14,7 @@ The left side has three useful groups:
 
 | Area | What it does |
 | --- | --- |
-| **Home** | Shows Recently Added, Spotlight, Trending, Top Installs, Popular Plugins, and Random rows. Use a row's **Show More** tile to open its full list. |
+| **Home** | Shows Recently Added, Spotlight, Trending, Top Installs, Popular Plugins, and Random rows. Use a row's **Show More** tile to open its full list. You can change the order of the rows in [Settings](#13-adjust-cas-own-settings). |
 | **Installed Apps** | Shows what is installed now. Choose **All**, **Docker**, or **Plugins**. |
 | **Previous Apps** | Shows apps whose saved templates can be installed again. Its **Docker** and **Plugins** filters are useful for batch selection. |
 | **Pinned Apps** | Shows apps you pinned from a details panel. |
@@ -35,7 +35,7 @@ Clicking the `searxng` suggestion replaced the query and narrowed the visible re
 
 ![Search after choosing the searxng autocomplete button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/14-search-chosen.png)
 
-The exact result count can change with the feed. In this walkthrough, the search moved from 4,734 matches for `se` to ten for `searxng`.
+The exact result count can change with the feed. In this walkthrough, the search moved from 4,734 matches for `se` to ten for `searxng`. To match only on app name, author, and repository, turn on **Limit search results** in [Settings](#13-adjust-cas-own-settings).
 
 ## 3. Browse a category without page buttons
 
@@ -71,13 +71,13 @@ Click the large app icon or media preview in a details panel to open CA's enlarg
 
 ![User Scripts image in a mixed photo and video gallery](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/22-user-scripts-photo.png)
 
-Selecting the video thumbnail opened an embedded player inside the same popup. The playback controls belong to the video player; the popup's close button remains at the top right. CA's **Autoplay videos** setting controls automatic playback.
+Selecting the video thumbnail opened an embedded player inside the same popup. The playback controls belong to the video player; the popup's close button remains at the top right. CA's **Autoplay videos** switch in [Settings](#13-adjust-cas-own-settings) controls automatic playback.
 
 ![User Scripts video playing in the media popup](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/20-user-scripts-video.png)
 
 ## 6. Install one Docker app from Spotlight
 
-For the single-container example, click **Install** on Spotlight's **SearXNG**. CA passes the app's template to Unraid's **Add Container** form. Review the name, repository, network, ports, appdata path, and other fields there. In this capture, **Community Applications adjusted the suggested host port** from 8080 to 8082 because 8080 was already in use. This behavior is optional: control it with **Adjust Ports** in CA's Settings. **Apply** in Unraid would perform the install after you review the form.
+For the single-container example, click **Install** on Spotlight's **SearXNG**. CA passes the app's template to Unraid's **Add Container** form. Review the name, repository, network, ports, appdata path, and other fields there. In this capture, **Community Applications adjusted the suggested host port** from 8080 to 8082 because 8080 was already in use. This behavior is optional: control it with **Adjust Ports** in CA's [Settings](#13-adjust-cas-own-settings). **Apply** in Unraid would perform the install after you review the form.
 
 ![Unraid Add Container form opened from SearXNG Spotlight](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/04-spotlight-add-container.png)
 
@@ -129,7 +129,7 @@ For live resource information, open **Installed Apps → Docker → LocalAI → 
 
 ![LocalAI details with CPU, host CPU, memory, and network dials](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/23-localai-dials.png)
 
-Choose **CPU** for a history graph comparing the container and host. **Memory** and **Network I/O** have their own tabs. The dials answer “what is happening now?” while the graph shows how the reading changed over time.
+Choose **CPU** for a history graph comparing the container and host. **Memory** and **Network I/O** have their own tabs. The dials answer “what is happening now?” while the graph shows how the reading changed over time. If you do not see them, turn on **Display usage graphs** in [Settings](#13-adjust-cas-own-settings); it needs Unraid 7.2 or later.
 
 ![LocalAI CPU history graph](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/24-localai-cpu-history.jpg)
 
@@ -149,11 +149,43 @@ Use **Pin** in an app's details panel when you want a shortcut in **Pinned Apps*
 
 ## 13. Adjust CA's own settings
 
-Click **Settings** above the catalog. These are CA display and behavior preferences, separate from the settings of any Docker container or plugin. The captured panel includes switches for second-instance installs, CA update checks, using the whole display window, limiting search results, showing usage graphs, video autoplay, Cloudflare CDN, hiding deprecated or incompatible apps, featured apps, port adjustment, and developer mode. **Delete all setting files** is a reset action; check its wording before using it.
+Click **Settings** above the catalog. These are CA display and behavior preferences, separate from the settings of any Docker container or plugin.
 
 ![Community Applications settings panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/05-settings.png)
 
-The **Display usage graphs** switch controls the graphs and dials described in the LocalAI section. **Adjust Ports** helps avoid a suggested host-port collision when opening a Docker template. Close the panel after reviewing preferences, or use its **Default** and **Cancel** controls as appropriate.
+This screenshot was taken before **Home page order** and the **Save** button were added. **Save**, **Cancel**, and **Default** are now in a bar at the top of the panel, in place of the **×**.
+
+| Setting | What it does |
+| --- | --- |
+| **Allow install of second instance** | Offers a reinstall option on apps you already have, so you can add another copy using the template's default values. |
+| **Allow CA to check for updates to applications** | Checks for app updates in the background. |
+| **Use whole display window** | Uses the full height of the window. This is automatic on mobile. Unraid 7.2 or later. |
+| **Limit search results** | Searches only the app name, author, and repository. |
+| **Display usage graphs** | Shows the dials and graphs described in [section 10](#10-check-installed-apps-and-resource-use). Unraid 7.2 or later. |
+| **Autoplay videos** | Starts videos automatically in the media popup. |
+| **Use Cloudflare CDN** | Uses an alternative source for the application feed. |
+| **Hide Deprecated Applications** | Hides deprecated apps from the catalog. They still show in Installed Apps and Previous Apps. |
+| **Hide Incompatible Applications** | Hides apps marked as incompatible with your Unraid version. |
+| **Disable Featured Applications** | Removes the featured row from Home. |
+| **Home page order** | Changes the order of the rows on Home. See below. |
+| **Adjust Ports** | Changes a suggested host port that is already in use when you install an app. |
+| **Enable developer mode** | Unlocks developer features. Not recommended for general use. |
+| **Delete all setting files** | Resets CA completely. This also removes your pinned apps and favourite repositories. |
+
+### Save or cancel your changes
+
+Nothing changes until you click **Save**, which saves everything in the panel and then reloads the page. **Save** is available only when you have changed something. **Cancel** closes the panel and discards your changes. Clicking outside the panel or pressing Escape does not close it.
+
+**Default** puts the settings back to their defaults, and is available only when something differs from them. Click **Save** afterwards to keep the result.
+
+### Change the order of the Home rows
+
+1. On **Home page order**, click **Change**.
+2. Drag the rows into the order you want. You can also select a row and move it with the up and down arrow keys.
+3. Click **OK** to keep the new order, **Cancel** to leave it as it was, or **Default** to go back to CA's own order.
+4. Click **Save** in the settings panel.
+
+The new order applies to the rows on the Home page and to the menu under **Home**. The featured row is listed only when there are featured apps and **Disable Featured Applications** is off.
 
 ## 14. Find information and diagnostics
 
