@@ -461,7 +461,8 @@ function readJsonFile($filename, $default = []) {
  * The Home startup "Show More" sections (everything except the special Featured
  * row), used by the Home startup renderer (handleHomeStartupDisplay). The
  * left-menu Home submenu in skin.html hard-codes the same entries (it can't loop
- * this list because tr() echoes during page render) — keep the two in sync.
+ * this list because tr() echoes during page render) — keep the two in sync,
+ * along with the default order in caHomeSectionOrder().
  * Each entry: type, text1 (label/des), text2 (subtitle), cat, sortby, sortdir.
  *
  * @return array<int,array<string,string>>
@@ -475,6 +476,30 @@ function caHomeSections() {
 		["type"=>"topPlugins",    "text1"=>tr("Most Popular Plugins"),"text2"=>tr("The most popular plugins installed by other Unraid users last month"), "cat"=>"plugins:",   "sortby"=>"previousMonthDownloads", "sortdir"=>"Down"],
 		["type"=>"random",        "text1"=>tr("Random Apps"),         "text2"=>tr("An assortment of randomly chosen apps"),                                "cat"=>"homeRandom",        "sortby"=>"random",             "sortdir"=>"Down"],
 	];
+}
+
+/**
+ * Every Home row type in the user's saved order (homeSectionOrder in the cfg).
+ *
+ * Unknown and repeated types are dropped. A type missing from the saved list
+ * (eg. a row added by a later CA release) goes back in after the row that
+ * precedes it by default, so the result always holds each type exactly once.
+ * Plain keys only, no tr(), so it is also safe to call during page render.
+ *
+ * @param  string|null $saved Comma separated types; null reads the saved setting.
+ * @return array<int,string>
+ */
+function caHomeSectionOrder(?string $saved = null): array {
+	$default = ["featured", "onlynew", "spotlight", "trending", "topperforming", "topPlugins", "random"];
+	$saved = $saved ?? (string)($GLOBALS['caSettings']['homeSectionOrder'] ?? "");
+	$order = array_values(array_unique(array_intersect(explode(",", $saved), $default)));
+	if ( ! $order ) return $default;
+	foreach ($default as $index => $type) {
+		if ( in_array($type, $order, true) ) continue;
+		$previous = $index ? array_search($default[$index - 1], $order, true) : false;
+		array_splice($order, $previous === false ? 0 : $previous + 1, 0, [$type]);
+	}
+	return $order;
 }
 
 function caIsDockerRunning() {

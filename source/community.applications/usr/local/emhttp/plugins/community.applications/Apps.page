@@ -2319,7 +2319,7 @@ function clearSearchBox() {
 }
 
 /**
- * Close the description sidebar: optionally preserve cookies, tear down context menus, submit dirty settings forms, and animate `sidenav` closed.
+ * Close the description sidebar: optionally preserve cookies, tear down context menus, and animate `sidenav` closed.
  *
  * @param {boolean} [cookie=false] When false, clear `sidebarAppPath` / `sidebarAppName` cookies
  * @param {boolean} [visible=false] Legacy visibility hint (unused)
@@ -2373,17 +2373,6 @@ function closeSidebar(keepIdentity=false,visible=false) {
 	/* Drop the relocated per-app action strip so a stale row from the
 	   previous app doesn't linger next to CLOSE when the sidebar reopens. */
 	$(".popupActionsAreaInner .popupStickyActions").remove();
-
-	/* If a settings form was open with unsaved edits, submit it instead of just
-	   closing — the submit handler saves and reloads, which subsumes closing. */
-	var $settingsForm = $("#sidenavContent .ca_settingsForm");
-	if ($settingsForm.length) {
-		var initialState = $settingsForm.data("caInitialState");
-		if (typeof initialState === "string" && $settingsForm.serialize() !== initialState) {
-			$settingsForm.trigger("submit");
-			return;
-		}
-	}
 
 	$(".sidenav").removeClass("sidenavShow").addClass("sidenavHide").scrollTop(0);
 	$(".nav-user.show").show();

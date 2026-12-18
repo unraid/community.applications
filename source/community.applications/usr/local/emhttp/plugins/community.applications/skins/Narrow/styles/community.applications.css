@@ -1352,40 +1352,26 @@ body,
 		gap: 1.2rem;
 	}
 
-	/* "Settings are saved when closing the sidebar" note. It lives in the sidebar
-	   top bar (.popupCloseArea) and only shows while the settings panel is open
-	   AND the Cancel control is enabled (i.e. there are pending edits). The
-	   .caSettingsCancel:not(.ca_disabled) test covers both at once - that element
-	   only exists in the settings view, and loses .ca_disabled once dirty. */
-	@keyframes ca-settings-note-in {
-		from { opacity: 0; transform: translate(-50%, calc(-50% - 0.3rem)); }
-		to   { opacity: 0.85; transform: translate(-50%, -50%); }
-	}
-	.ca_settingsSaveNote {
+	/* Save / Cancel / Default, centered in the sidebar top bar while settings is
+	   open. The close X is hidden then: settings closes only through these. */
+	.ca_settingsToolbar {
 		display: none;
 	}
-	body:has(#sidenavContent .caSettingsCancel:not(.ca_disabled)) .ca_settingsSaveNote {
-		display: block;
+	body:has(#sidenavContent .ca_settingsForm) .ca_settingsToolbar {
+		display: flex;
+		flex-direction: row;
+		gap: 0.75rem;
 		position: absolute;
 		left: 50%;
 		top: 50%;
 		transform: translate(-50%, -50%);
-		max-width: 60%;
-		text-align: center;
-		color: var(--text-color);
-		font-style: italic;
-		opacity: 0.85;
 		z-index: 6;
-		animation: ca-settings-note-in 220ms ease;
 	}
-
-	/* Cancel / Default action row at the top of the settings panel. */
-	.ca_settingsToolbar {
-		display: flex;
-		flex-direction: row;
-		justify-content: center;
-		gap: 0.75rem;
-		margin-bottom: 1.2rem;
+	.ca_settingsToolbar .caButton {
+		margin-right: 0;
+	}
+	body:has(#sidenavContent .ca_settingsForm) .popupCloseAreaButtons {
+		visibility: hidden;
 	}
 	.ca_settingsToolbar .caButton.ca_disabled {
 		opacity: 0.45;
@@ -1412,6 +1398,52 @@ body,
 
 	.ca_settingHeader .caSettingSwitch {
 		flex-shrink: 0;
+	}
+
+	.ca_settingHeader .caHomeOrderButton {
+		flex-shrink: 0;
+		margin-right: 0;
+	}
+
+	/* Home page order popup: draggable row names */
+	.caHomeOrderList {
+		list-style: none;
+		margin: 1.5rem 0 0 0;
+		padding: 0;
+		text-align: left;
+	}
+	.sweet-alert:not(:has(.caHomeOrderList)) .caHomeOrderDefault {
+		display: none !important;
+	}
+	/* SweetAlert shows its loading dots over any disabled Confirm button; here
+	   disabled only means the order has not changed. */
+	.sweet-alert:has(.caHomeOrderList) .la-ball-fall {
+		display: none !important;
+	}
+	.caHomeOrderList > li {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		box-sizing: border-box;
+		margin: 0 0 0.6rem 0;
+		padding: 1rem 1.2rem;
+		border: 1px solid var(--border-color);
+		border-radius: 0.6rem;
+		background-color: var(--mild-background-color);
+		color: var(--text-color);
+		cursor: grab;
+		user-select: none;
+		-webkit-user-select: none;
+		touch-action: none;
+	}
+	.caHomeOrderList > li:focus-visible,
+	.caHomeOrderList > li.ui-sortable-helper {
+		outline: none;
+		border-color: var(--brand-orange);
+	}
+	.caHomeOrderList > li.caHomeOrderPlaceholder {
+		border-style: dashed;
+		opacity: 0.5;
 	}
 
 	.ca_settingDescription {

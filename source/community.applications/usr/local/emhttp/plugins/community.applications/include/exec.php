@@ -241,6 +241,9 @@ switch ($_POST['action']) {
 	case 'saveSettings':
 		saveSettings();
 		break;
+	case 'feedHasFeatured':
+		feedHasFeatured();
+		break;
 	case 'populateAutoComplete':
 		populateAutoComplete();
 		break;
@@ -1048,6 +1051,12 @@ function saveSettings() {
 			$cfg[$key] = $posted;
 		}
 	}
+	$postedOrder = getPost("homeSectionOrder", null);
+	if ( $postedOrder !== null ) {
+		/* Store the default order as empty so it follows any later change to it. */
+		$order = caHomeSectionOrder((string)$postedOrder);
+		$cfg['homeSectionOrder'] = $order === caHomeSectionOrder("") ? "" : implode(",", $order);
+	}
 	write_ini_file(CA_PATHS['pluginSettings'], $cfg);
 
 	/* Feed-source toggle changed -> drop the cached feed tree
@@ -1063,6 +1072,21 @@ function saveSettings() {
 	}
 
 	postReturn(["ok" => true]);
+}
+
+/**
+ * Tell the Settings "Home page order" popup whether the feed has any Featured apps.
+ *
+ * @return void
+ */
+function feedHasFeatured() {
+	foreach ($GLOBALS['templates'] as $template) {
+		if ( $template['Featured'] ?? false ) {
+			postReturn(["featured" => true]);
+			return;
+		}
+	}
+	postReturn(["featured" => false]);
 }
 
 /**
