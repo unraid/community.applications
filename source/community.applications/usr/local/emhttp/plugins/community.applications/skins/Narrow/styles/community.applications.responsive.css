@@ -176,10 +176,8 @@ body:has(.ca_useWholeDisplayWindow) {
 	}
 }
 @media (max-width: 767px) {
-	/* Hide the index and its body-mounted labels together on narrow screens. */
-	#caAlphaBar,
-	#caAlphaHover,
-	#caAlphaFlash {
+	/* On narrow screens the section label shows only while dragging the scrollbar. */
+	body:not(.caScrollGrabbing) #caAlphaFlash {
 		display: none !important;
 	}
 	/* At narrow viewports the nav-top toolbar wraps onto a second line,
