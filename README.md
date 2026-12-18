@@ -153,7 +153,7 @@ Click **Settings** above the catalog. These are CA display and behavior preferen
 
 ![Community Applications settings panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/05-settings.png)
 
-This screenshot was taken before **Home page order** and the **Save** button were added. **Save**, **Cancel**, and **Default** are now in a bar at the top of the panel, in place of the **×**.
+**Save**, **Cancel**, and **Default** are at the top of the panel. This capture also shows **File Formats**, an internal option that most users do not see.
 
 | Setting | What it does |
 | --- | --- |
@@ -182,8 +182,11 @@ Nothing changes until you click **Save**, which saves everything in the panel an
 
 1. On **Home page order**, click **Change**.
 2. Drag the rows into the order you want. You can also select a row and move it with the up and down arrow keys.
-3. Click **OK** to keep the new order, **Cancel** to leave it as it was, or **Default** to go back to CA's own order.
-4. Click **Save** in the settings panel.
+3. To go back to CA's own order, click **Default**.
+4. Click **OK** to keep the order shown, or **Cancel** to leave it as it was.
+5. Click **Save** in the settings panel.
+
+![Home page order popup with Random Apps moved up the list](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/28-home-page-order.png)
 
 The new order applies to the rows on the Home page and to the menu under **Home**. The featured row is listed only when there are featured apps and **Disable Featured Applications** is off.
 
@@ -199,4 +202,4 @@ If an install fails, start with the log for the route that actually ran it: CA *
 
 ### About this capture
 
-The screenshots show a test server on 12 December 2026. Names, paths, ports, and catalog data are examples. The only app installs performed for the walkthrough were the two saved Docker apps in the batch above; SearXNG and kglueck/blah were opened to their Unraid templates but not applied, and no plugin or update was installed.
+The screenshots show a test server on 12 December 2026. The two in the settings section were taken on 18 December 2026, using Unraid OS 7.4.2-rc.0.10. Names, paths, ports, and catalog data are examples. The only app installs performed for the walkthrough were the two saved Docker apps in the batch above; SearXNG and kglueck/blah were opened to their Unraid templates but not applied, and no plugin or update was installed.

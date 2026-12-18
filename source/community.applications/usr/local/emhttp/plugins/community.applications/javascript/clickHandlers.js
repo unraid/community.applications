@@ -1746,21 +1746,24 @@ function caShowHomeOrderPopup($input, showFeatured) {
 	var defaultOrder = String($input.attr("data-default")).split(",");
 	var $button = $(".caHomeOrderButton").first();
 	var $list = $("<ul class='caHomeOrderList'></ul>");
+	/* An unused Featured row is left out of the list but keeps its position, so
+	   it returns to its place if it is ever shown again. */
+	var featuredAt = order.indexOf("featured");
 	order.forEach(function(type) {
+		if (type === "featured" && !showFeatured) return;
 		var label = type === "featured"
 			? $button.attr("data-featured-label")
 			: $(".caHomeSectionItem[data-section='" + type + "']").first().attr("data-des");
 		var $row = $("<li tabindex='0'><i class='fa fa-bars' aria-hidden='true'></i></li>")
 			.attr("data-section", type)
 			.append($("<span></span>").text(label || type));
-		/* Keep an unused Featured row in the list, unseen, so it returns to its
-		   place if it is ever shown again. */
-		if (type === "featured" && !showFeatured) $row.addClass("ca_hide");
 		$list.append($row);
 	});
 
 	function listOrder() {
-		return $list.children("[data-section]").map(function() { return $(this).attr("data-section"); }).get();
+		var types = $list.children("[data-section]").map(function() { return $(this).attr("data-section"); }).get();
+		if (!showFeatured) types.splice(featuredAt, 0, "featured");
+		return types;
 	}
 	/* Compare only the rows the user can see. */
 	function differsFrom(other) {
@@ -1799,11 +1802,12 @@ function caShowHomeOrderPopup($input, showFeatured) {
 			defaultOrder.forEach(function(type) {
 				$list.append($list.children("[data-section='" + type + "']"));
 			});
+			featuredAt = defaultOrder.indexOf("featured");
 			syncButtons();
 			/* This button just disabled itself, so keep focus in the dialog. */
-			$list.children(":not(.ca_hide)").first().trigger("focus");
+			$list.children().first().trigger("focus");
 		});
-	$list.sortable({ axis: "y", items: "> li:not(.ca_hide)", containment: "parent", tolerance: "pointer", cursor: "grabbing", forcePlaceholderSize: true, placeholder: "caHomeOrderPlaceholder", update: syncButtons });
+	$list.sortable({ axis: "y", items: "> li", containment: "parent", tolerance: "pointer", cursor: "grabbing", forcePlaceholderSize: true, placeholder: "caHomeOrderPlaceholder", update: syncButtons });
 	$list.on("keydown", "li", function(e) {
 		/* SweetAlert would treat these as a press of OK. */
 		if (e.key === "Enter" || e.key === " ") {
@@ -1813,8 +1817,8 @@ function caShowHomeOrderPopup($input, showFeatured) {
 		}
 		if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
 		e.preventDefault();
-		if (e.key === "ArrowUp") $(this).insertBefore($(this).prevAll(":not(.ca_hide)").first());
-		else $(this).insertAfter($(this).nextAll(":not(.ca_hide)").first());
+		if (e.key === "ArrowUp") $(this).insertBefore($(this).prev());
+		else $(this).insertAfter($(this).next());
 		$(this).trigger("focus");
 		syncButtons();
 	});
@@ -1829,7 +1833,7 @@ function caShowHomeOrderPopup($input, showFeatured) {
 		$stops.eq(next % $stops.length).trigger("focus");
 	});
 	syncButtons();
-	$list.children(":not(.ca_hide)").first().trigger("focus");
+	$list.children().first().trigger("focus");
 }
 
 /**

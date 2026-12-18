@@ -1436,9 +1436,6 @@ body,
 		-webkit-user-select: none;
 		touch-action: none;
 	}
-	.caHomeOrderList > li.ca_hide {
-		display: none;
-	}
 	.caHomeOrderList > li:focus-visible,
 	.caHomeOrderList > li.ui-sortable-helper {
 		outline: none;
