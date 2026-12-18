@@ -162,7 +162,7 @@ This screenshot was taken before **Home page order** and the **Save** button wer
 | **Use whole display window** | Uses the full height of the window. This is automatic on mobile. Unraid 7.2 or later. |
 | **Limit search results** | Searches only the app name, author, and repository. |
 | **Display usage graphs** | Shows the dials and graphs described in [section 10](#10-check-installed-apps-and-resource-use). Unraid 7.2 or later. |
-| **Autoplay videos** | Starts videos automatically in the media popup. |
+| **Autoplay videos** | Plays videos automatically in the media popup, and as muted previews in the details panel. |
 | **Use Cloudflare CDN** | Uses an alternative source for the application feed. |
 | **Hide Deprecated Applications** | Hides deprecated apps from the catalog. They still show in Installed Apps and Previous Apps. |
 | **Hide Incompatible Applications** | Hides apps marked as incompatible with your Unraid version. |

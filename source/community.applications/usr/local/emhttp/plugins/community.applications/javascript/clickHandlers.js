@@ -583,15 +583,17 @@ function caInitializeClickHandlers() {
 		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
 		e.preventDefault();
 		e.stopPropagation();
-		var $card = $(this).closest(".ca_settingCard");
-		if ($card.hasClass("ca_settingDisabled")) return;
+		var $button = $(this);
+		var $card = $button.closest(".ca_settingCard");
+		if ($card.hasClass("ca_settingDisabled") || $button.data("loading")) return;
+		$button.data("loading", true);
 		var $input = $card.find(".caHomeOrderInput");
 		postNoSpin({ action: "feedHasFeatured" }, function(result) {
 			/* The sidebar may have been cancelled while this was in flight. */
 			if (!$(".sidenav").hasClass("sidenavShow") || !$.contains(document.documentElement, $input[0])) return;
 			var disabled = $input.closest("form").find(".caSettingSwitch[name='featuredDisable']").is(":checked");
 			caShowHomeOrderPopup($input, !!result.featured && !disabled);
-		});
+		}).always(function() { $button.data("loading", false); });
 	});
 	/**
 	 * Info button (search row, left of the gear) opens the Credits panel. The
@@ -1893,6 +1895,7 @@ function caBindSettingsFormHandlers() {
 		var submitting = !!$form.data("submitting");
 		var active = isDirty() && !submitting;
 		setActive(".caSettingsSave", active);
+		setActive(".caSettingsCancel", !submitting);
 		/* Compared with the defaults, not the saved settings. */
 		setActive(".caSettingsDefault", !submitting && !$form.find(".caFactoryReset").is(":checked") && !isDefault());
 		/* Dynamix warns about leaving the page while this is set. */

@@ -1053,7 +1053,9 @@ function saveSettings() {
 	}
 	$postedOrder = getPost("homeSectionOrder", null);
 	if ( $postedOrder !== null ) {
-		$cfg['homeSectionOrder'] = implode(",", caHomeSectionOrder((string)$postedOrder));
+		/* Store the default order as empty so it follows any later change to it. */
+		$order = caHomeSectionOrder((string)$postedOrder);
+		$cfg['homeSectionOrder'] = $order === caHomeSectionOrder("") ? "" : implode(",", $order);
 	}
 	write_ini_file(CA_PATHS['pluginSettings'], $cfg);
 
