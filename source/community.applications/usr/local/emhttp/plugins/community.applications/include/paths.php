@@ -78,6 +78,7 @@ define("CA_PATHS",[
 
 	'haveTemplates'                       => "/tmp/ca_haveTemplates",
 	'gettingTemplates'                    => "/tmp/ca_gettingTemplates", /* flag to indicate that the templates are being downloaded */
+	'fullFeedLock'                        => "/tmp/ca_fullFeed.lock", /* held while the full feed downloads, so only one request downloads it */
 	'home-sections'                     => "$tempFiles/homeSections{$caTabSuffix}.json", /* ordered IDs per home render */
 	'community-templates-displayed'       => "$tempFiles/displayed{$caTabSuffix}.json",        /* json file containing all of the templates currently displayed (per-tab) */
 	'community-templates-allSearchResults'=> "$tempFiles/allSearchResults{$caTabSuffix}.json", /* per-tab */

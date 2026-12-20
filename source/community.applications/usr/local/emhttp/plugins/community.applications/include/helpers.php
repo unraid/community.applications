@@ -3217,8 +3217,8 @@ function caCurlExecPublic(&$ch, array $options, string $url) {
 }
 
 /** Serialize feed writers; process exit releases flock even after fatal errors. */
-function caWithFeedLock(callable $work, float $waitSeconds = 60) {
-	$handle = @fopen(CA_PATHS['gettingTemplates'].'.lock', 'c');
+function caWithFeedLock(callable $work, float $waitSeconds = 60, string $lockPath = "") {
+	$handle = @fopen($lockPath ?: CA_PATHS['gettingTemplates'].'.lock', 'c');
 	if (!$handle) return false;
 	$deadline = microtime(true) + $waitSeconds;
 	try {

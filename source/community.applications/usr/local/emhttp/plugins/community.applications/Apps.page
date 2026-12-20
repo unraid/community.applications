@@ -3216,6 +3216,25 @@ function installMulti() {
 	});
 }
 
+var caFeedRetrying = false;
+/** Explain that nothing installs until the full feed is here, and fetch it if no other request is. */
+function caShowFeedPending() {
+	swal({
+		title: "<?tr("Unavailable until feed downloads");?>",
+		text: "<?tr("Please try again shortly. The installation was not started.");?>",
+		type: "info",
+		showConfirmButton: true,
+		allowOutsideClick: true
+	}, function() {
+		enableSearch();
+	});
+	if ( caFeedRetrying ) return;
+	caFeedRetrying = true;
+	postNoSpin({action:'hydrateFullFeed'}).always(function() {
+		caFeedRetrying = false;
+	});
+}
+
 /**
  * Skip containers with port conflicts, then install the Docker part of a batch followed by its plugins.
  *
@@ -3244,15 +3263,15 @@ function caStartInstallBatch(batch) {
 		}
 	}
 
-	if ( ! batch.expected.docker.length ) {
-		proceed();
-		return;
-	}
 	function checked(res) {
 		caReinstallChecking = false;
+		if ( res && res.feedPending ) {
+			caShowFeedPending();
+			return;
+		}
 		if ( ! res || ! Array.isArray(res.conflicts) || ! Array.isArray(res.existing) ) {
 			swal({
-				title: "<?tr("Unable to verify port conflicts");?>",
+				title: batch.expected.docker.length ? "<?tr("Unable to verify port conflicts");?>" : "<?tr("Unable to install application");?>",
 				text: "<?tr("Please try again. The installation was not started.");?>",
 				type: "error",
 				showConfirmButton: true,
@@ -5990,6 +6009,10 @@ function dockerConvert(repo, descB64) {
 	   spinner covers the latency of the three API calls. */
 	saveState();
 	post({ action: 'convert_docker', repo: repo, description: descB64 }, function(result) {
+		if (result && result.feedPending) {
+			caShowFeedPending();
+			return;
+		}
 		myCloseAlert();
 		/* Gate the redirect on a usable response. Without this, a backend
 		   error (network blip on the Hub API path, malformed image config,

@@ -11,7 +11,7 @@ function source(name) {
   assert.ok(match, `${name} must exist`);
   return match[0].replace(/<\?tr\(["']([^"']*)["']\);?\?>/g, '$1').replace("<?=CA_PATHS['pluginProxy']?>", 'https://proxy.test/');
 }
-function harness(selected, verification = {missing: []}, conflicts = [], {category = '', sidebar = '/sidebar/path', existing = [], hold = false, checkFails = false} = {}) {
+function harness(selected, verification = {missing: []}, conflicts = [], {category = '', sidebar = '/sidebar/path', existing = [], hold = false, checkFails = false, feedPending = false} = {}) {
   const calls = [], tasks = [], held = [];
   let confirm;
   const alerts = [];
@@ -39,17 +39,18 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
       requests.push(options);
       if (options.action === 'checkMultiPortConflicts' && checkFails) return {fail(fn) {fn();}};
       if (options.action === 'checkMultiPortConflicts' && hold) {held.push(() => callback({conflicts, existing})); return {fail() {}};}
-      if (verification !== 'network' || options.action !== 'verifyMultiInstall') callback(options.action === 'checkMultiPortConflicts' ? {conflicts, existing} : options.action === 'verifyMultiInstall' ? verification : {saved: true});
+      if (verification !== 'network' || options.action !== 'verifyMultiInstall') callback(options.action === 'checkMultiPortConflicts' ? feedPending ? {feedPending} : {conflicts, existing} : options.action === 'verifyMultiInstall' ? verification : {saved: true});
       return {fail(fn) {if (verification === 'network' && options.action === 'verifyMultiInstall') fn();}};
     },
+    postNoSpin(options) {requests.push(options); return {always() {}};},
     ca_openDocker(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['docker', command, callback]);},
     ca_openPlugin(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['plugin', command, callback]);},
   });
   vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); };", ctx);
-  vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false;', ctx);
+  vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false; var caFeedRetrying = false;', ctx);
   ctx.window = ctx;
   $.trim = text => (text || '').trim();
-  for (const name of ['installMulti', 'caStartInstallBatch', 'installMultiPlugins', 'verifyMultiInstall', 'caPreviousAppsSection',
+  for (const name of ['installMulti', 'caShowFeedPending', 'caStartInstallBatch', 'installMultiPlugins', 'verifyMultiInstall', 'caPreviousAppsSection',
     'deleteMulti', 'actuallyInstallPlugin', 'reinstallDocker', 'caInstallFailed']) {
     vm.runInContext(source(name), ctx);
   }
@@ -201,6 +202,15 @@ console.log('PASS: single plugin and container installs, failure logs, and port 
   h.ctx.reinstallDocker('container'); h.accept();
   assert.match(h.alerts.at(-1).text, /already exists: container/);
   assert.equal(h.tasks.length, 0, 'an existing container is never replaced');
+}
+{
+  const h = harness(none(), undefined, [], {feedPending: true});
+  h.ctx.reinstallDocker('container'); h.accept();
+  assert.match(h.alerts.at(-1).title, /Unavailable until feed downloads/);
+  h.ctx.reinstallDocker('container');
+  assert.equal(h.alerts.length, 4, 'waiting for the feed does not block the next click');
+  assert.equal(h.tasks.length, 0);
+  assert.equal(h.requests.filter(r => r.action === 'hydrateFullFeed').length, 1, 'repeated clicks ask for the feed once');
 }
 console.log('PASS: double clicks, existing containers, and failed checks');
 
