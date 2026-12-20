@@ -99,7 +99,7 @@ Array.prototype.uniqueArrayElements = function() {
 	var uniqueEntries = new Array();
 	$.each(this, function(i, el) {
 		if ($.inArray(el,uniqueEntries) === -1) {
-		 uniqueEntries.push(el)
+		uniqueEntries.push(el)
 		}
 	});
 	return uniqueEntries;
@@ -158,14 +158,14 @@ var caSpinnerTimer = null;
  */
 function mySpinner(wait=250) {
 	if (caSpinnerTimer !== null) return;            // a show is already pending
-	if ($("div.spinner").is(":visible")) return;  
+	if ($("div.spinner").is(":visible")) return;
 	if ( wait===0) {	  // Skip the delay
 		$("div.spinner").show();
 	} else {
 		caSpinnerTimer = setTimeout(function() {
 			caSpinnerTimer = null;
 			mySpinner(0);
-		}, wait);	
+		}, wait);
 	}
 }
 
@@ -732,7 +732,7 @@ function caRestoreCommittedSearchIfDrafted() {
  * @returns {string}
  */
 function tr(string) {
- return _(string);
+	return _(string);
 }
 
 /**
@@ -1166,7 +1166,7 @@ function restoreSweetAlertConfirm() {
 	$("body").removeClass("ca_done_override");
 }
 /**
- * 
+ *
  * Per-tab session-storage helpers used in place of cookies for transient CA
  * state (sidebar app, plugin-install round-trip, language update, etc.) so two
  * CA tabs in the same browser can't overwrite each other's state. Wrapped in
@@ -2543,7 +2543,7 @@ function setPageOne() {
  * Clear the persisted category title cookie (UI category line is driven elsewhere).
  */
 function clearCategory() {
- // $(".category").html("&nbsp;");
+	// $(".category").html("&nbsp;");
 	caSessRemove("ca_categoryText");
 }
 

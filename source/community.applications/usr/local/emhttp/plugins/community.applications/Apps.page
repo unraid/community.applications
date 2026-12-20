@@ -337,7 +337,7 @@ var caCardCache = {
 	});
 
 		swal.setDefaults({ customClass: "ca_sweetalert_open" });
-	
+
 	/* Use SweetAlert's own Confirm click path, including its callback,
 	   validation, loading, and close behavior. Hidden auto-dismiss buttons
 	   can still be confirmed programmatically. */
@@ -1535,7 +1535,7 @@ $(function(){
 				myAlert("","<div class='ca_center caLogoIcon'></div><?tr('Community Applications');?><br><br><?tr('Updating Applications');?><br><span class='updateContent-swal'>"+tr('Please Wait')+"</span><div class='caDownloadProgress ca_hide'><span class='caDownloadProgressText'></span><div class='caButton ca_quitUpdate'>"+tr('Abort')+"</div></div>","","",false,false,false,"");
 
 				updateContent(false,false);
-			 // clearTimeout(downloadStatusTimer);
+			// clearTimeout(downloadStatusTimer);
 				/* Home / wasHome case: the templates-view restore is intentionally
 				   skipped (the home view has no .ca_templatesDisplay grid to
 				   restore into — see saveState()). But the user was looking at
@@ -2028,7 +2028,7 @@ function doSearch(button,newSearch,limitToName) {
 	if (filter) {
 		if (typeof caCloseSearchModal === "function") caCloseSearchModal();
 		$("#sortIconArea").show();
-	 // $(".category").html(sprintf("<?tr("Search for %s")?>",filter));
+	// $(".category").html(sprintf("<?tr("Search for %s")?>",filter));
 		data.searchFlag = true;
 	} else {
 		if (searchBoxAwesomplete) searchBoxAwesomplete.close();
@@ -2213,7 +2213,7 @@ function getContent(init,category,description,newApp,startupDisplay) {
 			$('.dockerSearch,.templateSearch').addClass("ca_hide");
 		}
 		if ( description && ! filter ) {
-		 // $(".category").html(description);
+		// $(".category").html(description);
 		}
 		post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchLimitOverride:data.searchLimitOverride},function(result) {
 			updateDisplay(result.display_data || result.display);
@@ -2269,7 +2269,7 @@ function populateAutoComplete(after) {
 			inlineSearchAwesomplete.maxItems = 100;
 			inlineSearchAwesomplete.minChars = 2;
 		}
-		
+
 		$("#searchBox").off("awesomplete-selectcomplete", awesompleteSearch);
 		$("#searchBox").on("awesomplete-selectcomplete", awesompleteSearch);
 		searchBoxAwesomplete.close(); // otherwise it opens automatically during restore state
@@ -2708,7 +2708,7 @@ function getPrevApps(installed,filter,dontClear) {
 				var msg = "<?tr("Action Centre");?>";
 				break;
 		}
-	 // $(".category").html(msg);
+	// $(".category").html(msg);
 		changeSortOrder(null,null,"true");
 		enableMultiInstall();
 	});
@@ -3800,8 +3800,8 @@ function restoreState(s) {
 	} else {
 		showSortIcons();
 		if (data.searchActive
-		    && !dockerNotEnabled
-		    && (s.filter || "").indexOf(" Repository") < 1) {
+			&& !dockerNotEnabled
+			&& (s.filter || "").indexOf(" Repository") < 1) {
 			$('.dockerSearch').removeClass("ca_hide");
 		} else {
 			$('.dockerSearch').addClass("ca_hide");
@@ -4568,8 +4568,8 @@ function caBuildGauge($mount, opts) {
 		var s = polar(fromA, r), e = polar(toA, r);
 		var large = (toA - fromA) > 180 ? 1 : 0;
 		return 'M ' + s.x.toFixed(3) + ' ' + s.y.toFixed(3) +
-		       ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' +
-		       e.x.toFixed(3) + ' ' + e.y.toFixed(3);
+			' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' +
+			e.x.toFixed(3) + ' ' + e.y.toFixed(3);
 	}
 	function valToAngle(v) {
 		v = Math.max(0, Math.min(100, v));
@@ -4954,7 +4954,7 @@ function caStartLiveStats(containerName) {
 					txRate = Math.max(0, (result.netTxBytes - prev.netTxBytes) / elapsedSec);
 
 					var hostNetDelta = (result.hostNetRxBytes - prev.hostNetRxBytes) +
-					                   (result.hostNetTxBytes - prev.hostNetTxBytes);
+						(result.hostNetTxBytes - prev.hostNetTxBytes);
 					hostNetRate = Math.max(0, hostNetDelta / elapsedSec);
 				}
 				/* Host CPU% from /proc/stat jiffies: busy_delta / total_delta. */

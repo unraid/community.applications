@@ -95,8 +95,8 @@
 	left: 0;
 }
 .Theme--sidebar .menuItems {
-   left: var(--ca-sidebar-left, 65px);
-   padding-left: 1rem;
+	left: var(--ca-sidebar-left, 65px);
+	padding-left: 1rem;
 }
 .Theme--nav-top.Unraid--612 .menuItems {
 	left: 1rem;

@@ -71,7 +71,7 @@ body {
 .Theme--sidebar {
 	--search-area-top: 0.25rem;
 	--search-area-left: 65px;
-	
+
 
 	/* Sidebar layout has no top-bar (`--ca-menu-height: 0`) and tighter
 	   above-card chrome (`--ca-theme-top-offset: 3rem`). Header image
