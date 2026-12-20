@@ -2347,7 +2347,9 @@ function caSanitizeRenderedHtml(rendered) {
 		});
 	});
 	$(body).find("video,audio").each(function() {
-		if (!$(this).attr("src") && !$(this).find("source[src]").length) $(this).remove();
+		/* DOMPurify drops controls="controls", as it only allows web addresses as values. */
+		if ($(this).attr("src") || $(this).find("source[src]").length) $(this).attr("controls", "");
+		else $(this).remove();
 	});
 	/* Links and paragraphs that only held a removed picture, such as badges. */
 	$(body).find("a,p").each(function() {

@@ -42,6 +42,10 @@ const baked = localAI.replace(/<br>/g, '\nbr');
 assert.equal(render(baked), expected, 'a saved copy with the angle brackets stripped has no br at the end');
 assert.equal(render('First line\nbr&nbsp;&nbsp;&nbsp;&nbsp;Second line\nbr'),
 	'First line  \nSecond line', 'br before a short indentation or alone on a line is removed');
+for (const space of ['&#160;', '&#xA0;', '\u00a0', '&amp;nbsp;']) {
+	assert.equal(render('First line&#xD;\nbr' + space.repeat(4) + 'Second line&#xD;\nbr&#xD;'),
+		'First line  \nSecond line', 'br is removed before any form of space or line end');
+}
 assert.equal(render('br0 must exist\nbridge mode'), 'br0 must exist  \nbridge mode', 'words starting with br are preserved');
 assert.equal(render('Store logs in C:\\reports before installation.'),
 	'Store logs in C:\\reports before installation.', 'literal paths keep their backslash');

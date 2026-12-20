@@ -90,6 +90,31 @@ test('supported rendering returns sanitizer output, not raw renderer output', ()
 	assert.equal(calls.errors.length, 0);
 });
 
+test('video and audio only load from GitHub, and can be played', () => {
+	const ok = 'https://github.com/user-attachments/assets/1';
+	const media = [{ src: ok, poster: 'https://evil.test/p' }, { src: 'https://evil.test/v' }];
+	const removed = [];
+	const wrap = node => ({
+		attr(name, value) { if (value === undefined) return node[name]; node[name] = value; return this; },
+		removeAttr(name) { delete node[name]; return this; },
+		remove() { removed.push(node); },
+		find: selector => selector
+			? { length: 0, each(callback) { if (/poster|video/.test(selector)) media.forEach(item => callback.call(item)); } }
+			: null,
+	});
+	const context = {
+		window: harness().window,
+		caCheckReadmeUrls: html => ({ innerHTML: html }),
+		caGithubImageUrl: url => url.startsWith('https://github.com/') ? url : '',
+		$: wrap,
+	};
+	vm.runInNewContext(block[0], context);
+	context.caSanitizeRenderedHtml('<video></video>');
+	assert.deepEqual(media[0], { src: ok, controls: '' });
+	assert.deepEqual(removed, [media[1]]);
+	assert.equal(media[1].src, undefined);
+});
+
 test('successful empty sanitization is not reported as a rendering failure', () => {
 	const { render, calls, window } = harness();
 	window.DOMPurify.sanitize = () => '';

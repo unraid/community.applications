@@ -606,7 +606,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 					if ($template['InstallPath']) {
 						if (!$template['Blacklist']) {
 							$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Reinstall"),"action"=>"reinstallDocker(".caJsArg((string)$template['Name']).");"];
-							$actionsContext[] = ["icon"=>"ca_fa-edit","text"=>tr("Edit"),"action"=>"popupInstallXML('".addslashes($template['InstallPath'])."','user');"];
+							$actionsContext[] = ["icon"=>"ca_fa-edit","text"=>tr("Edit"),"action"=>"popupInstallXML('".addslashes($template['InstallPath'])."','user');","install"=>true];
 							if (($template['ID'] ?? false) !== false) {
 								if ($template['BranchID'] ?? false) {
 									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Default Install"),"action"=>"displayTags('{$template['ID']}',false);"];
@@ -625,7 +625,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 								$caPrevXml = readXmlFile($caPrevTemplate, true);
 								if ($caPrevXml && ($caPrevXml['Repository'] ?? null) == $template['Repository']) {
 									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Reinstall"),"action"=>"reinstallDocker(".caJsArg((string)$caPrevXml['Name']).");"];
-									$actionsContext[] = ["icon"=>"ca_fa-edit","text"=>tr("Edit"),"action"=>"popupInstallXML('".addslashes($caPrevTemplate)."','user');"];
+									$actionsContext[] = ["icon"=>"ca_fa-edit","text"=>tr("Edit"),"action"=>"popupInstallXML('".addslashes($caPrevTemplate)."','user');","install"=>true];
 									$caHasPrev = true;
 								}
 							}

@@ -5524,9 +5524,9 @@ function caRenderSidebarRequires() {
 			var normalized = raw
 				.replace(/&(?:amp;)?lt;br\s*\/?&(?:amp;)?gt;/gi, "\n")
 				.replace(/<br\s*\/?>/gi, "\n")
-				.replace(/(?:^|\r?\n|\r)[ \t]*br(?=(?:&(?:amp;)?nbsp;){4,}|(?:&(?:amp;)?nbsp;|[ \t\r]|\\r)*(?:\n|$))/gi, "\n")
-				.replace(/&(?:amp;)?nbsp;|&#160;|&#xA0;/gi, " ")
+				.replace(/&(?:amp;)?nbsp;|&#160;|&#xA0;|\u00a0/gi, " ")
 				.replace(/&#xD;|&#13;|\\r(?=[ \t]*(?:\n|$))|\r/gi, "")
+				.replace(/^[ \t]*br(?= {4,}|[ \t]*$)/gim, "")
 				.replace(/^[ \t]+/gm, "")
 				.replace(/[ \t]+$/gm, "")
 				.replace(/^\n+|\n+$/g, "")

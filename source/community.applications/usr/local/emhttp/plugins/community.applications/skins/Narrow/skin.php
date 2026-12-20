@@ -267,6 +267,9 @@ function displayPopup($template) {
 	if ($Blacklist) {
 		$ModeratorComment .= "<br>".tr("This application template has been blacklisted.");
 	}
+	/* Ask about the comments before an install, but not for the translation
+	   disclaimer that every language gets below. */
+	$confirmInstall = $ModeratorComment || $CAComment;
 	if ($Language && $LanguagePack !== "en_US") {
 		if (validURL($disclaimLineLink)) {
 			$safeDisclaim = htmlspecialchars($disclaimLineLink, ENT_QUOTES);
@@ -277,6 +280,7 @@ function displayPopup($template) {
 	}
 	if ((! ($Compatible ?? false) || ($UninstallOnly ?? false)) && ($Featured ?? false)) {
 		$ModeratorComment = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Please update the OS to proceed"), $Name)."</span>";
+		$confirmInstall = true;
 	}
 
 	/* Both go at the top of the Details section, same styling: ModeratorComment
@@ -581,10 +585,10 @@ function displayPopup($template) {
 		$readmeButton = "<div class='caButton actionsPopup'><a href='{$safeReadmeUrl}' target='_blank' rel='noopener noreferrer'><span class='ca_fa-readme'> ".tr("Read Me First")."</span></a></div>";
 	}
 	/* Every kind of install first shows the comments above and asks to continue.
-	   Not for languages, where the comment is only the translation disclaimer. */
-	if (empty($Language) && ($ModeratorCommentBlock !== "" || $CACommentBlock !== "")) {
+	   Edit on an app that is not installed is one too, and is marked as such. */
+	if ($confirmInstall) {
 		foreach ($actionsContext as &$context) {
-			if (($context['icon'] ?? "") === "ca_fa-install" && !empty($context['action'])) {
+			if ((($context['icon'] ?? "") === "ca_fa-install" || !empty($context['install'])) && !empty($context['action'])) {
 				$context['action'] = "caConfirmComments(function(){".$context['action']."});";
 			}
 		}

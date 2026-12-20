@@ -2500,6 +2500,9 @@ body,
 	.changelog {
 		overflow-wrap: anywhere;
 	}
+	.ca_template_changes {
+		overflow-x: auto;
+	}
 	.ca_template_changes img,
 	.ca_template_changes video {
 		max-width: 100%;

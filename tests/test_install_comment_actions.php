@@ -1,13 +1,15 @@
 <?php
 /* The app panel puts the comment prompt in front of installs only. */
 require_once __DIR__.'/lib.php';
-$source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin.php');
-$found = preg_match('/^\tif \(empty\(\$Language\) && \(\$ModeratorCommentBlock.*?^\t\}$/ms', $source, $match);
+$skin = dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/';
+$source = file_get_contents($skin.'skin.php');
+$found = preg_match('/^\tif \(\$confirmInstall\) \{.*?^\t\}$/ms', $source, $match, PREG_OFFSET_CAPTURE);
 eq('comment prompt exists', 1, $found);
-function caTestActions(string $code, $Language, string $ModeratorCommentBlock, string $CACommentBlock): array {
+function caTestActions(string $code, bool $confirmInstall): array {
 	$actionsContext = [
 		['icon'=>'ca_fa-install', 'action'=>'reinstallDocker("chat");'],
-		['icon'=>'ca_fa-edit', 'action'=>'edit();'],
+		['icon'=>'ca_fa-edit', 'action'=>'editSaved();', 'install'=>true],
+		['icon'=>'ca_fa-edit', 'action'=>'editInstalled();'],
 		['icon'=>'ca_fa-update', 'action'=>'update();'],
 		['divider'=>true],
 	];
@@ -15,11 +17,16 @@ function caTestActions(string $code, $Language, string $ModeratorCommentBlock, s
 	return array_column($actionsContext, 'action');
 }
 if ($found) {
-	$plain = ['reinstallDocker("chat");', 'edit();', 'update();'];
-	$asked = ['caConfirmComments(function(){reinstallDocker("chat");});', 'edit();', 'update();'];
-	eq('moderator comment asks before an install', $asked, caTestActions($match[0], null, 'x', ''));
-	eq('CA comment asks before an install', $asked, caTestActions($match[0], null, '', 'x'));
-	eq('no comment does not ask', $plain, caTestActions($match[0], null, '', ''));
-	eq('language disclaimer does not ask', $plain, caTestActions($match[0], 'French', 'x', ''));
+	[$code, $offset] = $match[0];
+	eq('installs ask when there is a comment', ['caConfirmComments(function(){reinstallDocker("chat");});', 'caConfirmComments(function(){editSaved();});', 'editInstalled();', 'update();'], caTestActions($code, true));
+	eq('nothing asks without a comment', ['reinstallDocker("chat");', 'editSaved();', 'editInstalled();', 'update();'], caTestActions($code, false));
+	eq('the prompt is added before the buttons are built', true, $offset < strpos($source, '$installFirstAction = null;'));
+	$decided = strpos($source, '$confirmInstall = $ModeratorComment || $CAComment;');
+	eq('a language disclaimer alone does not ask', true, $decided !== false && $decided < strpos($source, '$ModeratorComment .= $disclaimLine1;'));
+	eq('a deprecated language does ask', true, $decided > strpos($source, 'This application template has been deprecated'));
 }
+// Opening a saved template of an app that is not installed leads to an install.
+preg_match_all('/^.*popupInstallXML\(.*\'user\'\);".*$/m', preg_replace('/^function caProcessDockerTemplate\(.*?^\}/ms', '', file_get_contents($skin.'skin_helpers.php')), $saved);
+eq('saved templates are found', 2, count($saved[0]));
+foreach ($saved[0] as $line) eq('saved template is marked as an install', true, str_contains($line, '"install"=>true'));
 suite_done();
