@@ -46,7 +46,15 @@ for (const space of ['&#160;', '&#xA0;', '\u00a0', '&amp;nbsp;']) {
 	assert.equal(render('First line&#xD;\nbr' + space.repeat(4) + 'Second line&#xD;\nbr&#xD;'),
 		'First line  \nSecond line', 'br is removed before any form of space or line end');
 }
-assert.equal(render('eth0    LAN\nbr      bridge name'), 'eth0    LAN  \nbr      bridge name', 'br before ordinary spaces is preserved');
+// Reading a saved template turns its non-breaking spaces into ordinary ones.
+for (const space of [' ', '&nbsp;', '&amp;nbsp;', '&#160;', '\u00a0']) {
+	for (const br of ['<br>', '<br />', '&lt;br&gt;', '\nbr', '\n', '\n\nbr', '&#xD;\n<br>', '\r<br><br>']) {
+		const edge = br + space.repeat(4);
+		const output = render(edge + 'First line' + edge + 'Second line' + edge);
+		assert.match(output, /^First line\s+Second line$/, JSON.stringify(edge) + ' leaves nothing at the start or end');
+		assert.equal(render(edge.trimStart() + 'Only line' + edge), 'Only line', JSON.stringify(edge) + ' at the very start');
+	}
+}
 assert.equal(render('First line\nbr &nbsp;&nbsp;&nbsp;&nbsp;Second line\nbr&nbsp;&nbsp;'),
 	'First line  \nSecond line', 'br is removed with a space before its indentation, or a short one at the end');
 assert.equal(render('br0 must exist\nbridge mode'), 'br0 must exist  \nbridge mode', 'words starting with br are preserved');
@@ -55,7 +63,9 @@ assert.equal(render('Store logs in C:\\reports before installation.'),
 assert.equal(render('First line\\r'), 'First line', 'trailing feed padding is removed');
 assert.equal(render('First line\\r <br>Second line'),
 	'First line  \nSecond line', 'feed padding before a spaced break is removed');
-assert.equal(render('br&nbsp;&nbsp;is the language code for Breton.'),
-	'br  is the language code for Breton.', 'intentional br text is preserved');
+assert.equal(render('First line\\r&nbsp;\nSecond line\\r&nbsp;'), 'First line  \nSecond line', 'feed padding before a non-breaking space is removed');
+assert.equal(render('br&nbsp;&nbsp;1. Only line'), '1. Only line', 'br before a two space indentation is removed');
+assert.equal(render('br is the language code for Breton.'),
+	'br is the language code for Breton.', 'intentional br text is preserved');
 
 console.log('PASS: Additional Requirements layout markers render as clean lines');
