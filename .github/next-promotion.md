@@ -75,7 +75,11 @@ The installer on `master` is unchanged.
 The generated changes are pushed to `automation/next-package`, which is never
 a target of the `next` protection rule. The action creates a ready-for-review
 PR targeting `next`, or updates that same PR if another source merge arrives
-before it is merged. Its publisher checks the diff against the triggering
+before it is merged. The description lists every PR merged since the last
+package, using the `next-merge` marker in the installer on `next`. PRs merged
+into a feature branch first are listed too. Each run rebuilds the list between
+`ca-next-package:start` and `ca-next-package:end` and keeps the rest of the
+description. Its publisher checks the diff against the triggering
 merge: only the optional `ca.md5` change, one new TXZ, and the installer may
 appear. An unexpected path fails before the bot branch is pushed. Updates use
 an exact-remote-SHA lease, so concurrent edits cannot be overwritten silently.

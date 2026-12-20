@@ -22,15 +22,15 @@ function overview(pr) {
   return plain(paragraph || 'See the linked PR for details.');
 }
 
-function replaceSection(body, section) {
+function replaceSection(body, section, start = START, end = END) {
   body = body || '';
-  const starts = body.split(START).length - 1;
-  const ends = body.split(END).length - 1;
+  const starts = body.split(start).length - 1;
+  const ends = body.split(end).length - 1;
   if (!starts && !ends) return `${body.trimEnd()}${body ? '\n\n' : ''}${section}\n`;
-  if (starts !== 1 || ends !== 1 || body.indexOf(END) < body.indexOf(START)) {
-    throw new Error('Promotion markers are malformed; refusing to overwrite human notes.');
+  if (starts !== 1 || ends !== 1 || body.indexOf(end) < body.indexOf(start)) {
+    throw new Error('PR description markers are malformed; refusing to overwrite human notes.');
   }
-  return body.slice(0, body.indexOf(START)) + section + body.slice(body.indexOf(END) + END.length);
+  return body.slice(0, body.indexOf(start)) + section + body.slice(body.indexOf(end) + end.length);
 }
 
 function sectionFor({repo, baseSha, headSha, commits, prs, hasChanges}) {
@@ -135,4 +135,5 @@ async function maintain({github, context, core, dryRun = false}) {
 module.exports = maintain;
 module.exports.replaceSection = replaceSection;
 module.exports.overview = overview;
+module.exports.plain = plain;
 module.exports.draftPromotion = draftPromotion;
