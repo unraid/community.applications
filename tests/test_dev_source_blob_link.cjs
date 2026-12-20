@@ -15,6 +15,7 @@ test('repository files map to their GitHub page', () => {
 		['https://raw.githubusercontent.com/a/b/refs/heads/feat/one/x.xml', page + 'refs/heads/feat/one/x.xml'],
 		['https://raw.github.com/a/b/master/x.plg?token=1', page + 'master/x.plg'],
 		['https://github.com/a/b/raw/main/x.plg', page + 'main/x.plg'],
+		['https://www.github.com/a/b/raw/main/x.plg', page + 'main/x.plg'],
 		['https://github.com/a/b/blob/main/my%20app.xml', page + 'main/my%20app.xml'],
 	]) assert.equal(context.caGithubBlobUrl(url), expected);
 });
@@ -24,6 +25,9 @@ test('files without a GitHub page get no link', () => {
 		'https://github.com/a/b/releases/latest/download/x.plg',
 		'https://gitlab.com/a/b/-/raw/main/x.xml',
 		'https://raw.githubusercontent.com.example.com/a/b/main/x.xml',
+		'https://notraw.githubusercontent.com/a/b/main/x.xml',
+		'https://notgithub.com/a/b/raw/main/x.xml',
+		'https://github.com.example.com/a/b/raw/main/x.xml',
 		'https://raw.githubusercontent.com/a/b/main',
 		'not a url',
 		'',
