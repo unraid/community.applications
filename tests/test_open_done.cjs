@@ -80,3 +80,14 @@ for (const order of [['_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_', '_DONE_']])
   assert.deepEqual(posts.splice(0), [order.join()], order.join() + ' saves the log exactly once');
 }
 console.log('PASS: a failed task saves its log once');
+
+const minStart = page.indexOf('if ( typeof minimizeForegroundTask === "function" )');
+assert.ok(minStart > 0);
+let minimized = 0;
+context.minimizeForegroundTask = () => {minimized++;};
+vm.runInContext(page.slice(minStart, page.indexOf('\n}\n', minStart) + 3), context);
+auto = true;
+context.minimizeForegroundTask();
+assert.equal(minimized, 1);
+assert.equal(auto, false, 'Minimizing must not leave automatic dismissal on for the next task');
+console.log('PASS: minimizing a task turns automatic dismissal off');

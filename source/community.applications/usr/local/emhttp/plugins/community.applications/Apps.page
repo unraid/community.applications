@@ -1546,6 +1546,16 @@ if ( typeof openError === "function" ) {
 	};
 }
 
+// A minimized task finishes without openDone or openError, so it must give back the
+// Dismiss button now. Otherwise the next dialog would hide it or close itself.
+if ( typeof minimizeForegroundTask === "function" ) {
+	const originalMinimizeForegroundTask = minimizeForegroundTask;
+	minimizeForegroundTask = function() {
+		restoreSweetAlertConfirm();
+		return originalMinimizeForegroundTask();
+	};
+}
+
 // 7.4 calls this after every task list update. A queued task canceled from another tab
 // just disappears, which would leave its window open with no button.
 window.onTaskListChanged = function() {
@@ -2475,8 +2485,8 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 		expected: {docker: [], plugin: [pluginURL]},
 		command: "plugin install <?=CA_PATHS['pluginProxy']?>" + pluginURL,
 		title: "<?tr("Install Plugin");?>",
-		done: window[postFunction],
-		failed: function() { caInstallFailed(pluginURL); }
+		single: true,
+		done: window[postFunction]
 	}));
 }
 
@@ -2484,19 +2494,31 @@ function actuallyInstallPlugin(pluginURL,update=false) {
  * After a single application fails to install: reopen its sidebar, then show the install log a second later.
  * Nothing was installed, so the grid is not refreshed. A refresh would also close the log dialog.
  *
- * @param {string} [pluginURL] Plugin that failed, omitted for a container
+ * @param {string} batchId Id from {@link caAddInstallBatch}
+ * @param {object} batch Install batch that failed
  */
-function caInstallFailed(pluginURL) {
-	var apppath = caSessGet("sidebarAppPath");
-	var showLogs = function() { setTimeout(caShowInstallLogs,1000); };
+function caInstallFailed(batchId,batch) {
+	var showLogs = function() { setTimeout(function() { caShowFailedInstallLog(batchId); },1000); };
 
 	data.deprecated = false;
-	if ( pluginURL ) $(".actionsButton").filter(function() { return $(this).data("pluginurl") == pluginURL; }).show();
-	if ( $.trim(apppath) ) {
-		showSidebarApp(apppath,stripTags(caSessGet("sidebarAppName")),showLogs);
+	if ( $.trim(batch.sidebarPath) ) {
+		showSidebarApp(batch.sidebarPath,stripTags(batch.sidebarName),showLogs);
 	} else {
 		showLogs();
 	}
+}
+
+/**
+ * Show the output of a failed install. A minimized task is still in the tray and its output was
+ * never saved, so reopen that task. Otherwise the Install Logs have it.
+ *
+ * @param {string} batchId Id the task was started with
+ */
+function caShowFailedInstallLog(batchId) {
+	var tasks = typeof taskList !== "undefined" && typeof foregroundTask === "function" ? taskList : new Array();
+	var task = tasks.find(function(item) { return item.plg == batchId; });
+	if ( task ) foregroundTask(task.id);
+	else caShowInstallLogs();
 }
 
 /**
@@ -3152,11 +3174,28 @@ function caStartInstallBatch(batch) {
 		proceed();
 		return;
 	}
-	post({action:'checkMultiPortConflicts',templates:JSON.stringify(batch.expected.docker),noSpinner:true},function(res) {
-		if ( ! res || ! Array.isArray(res.conflicts) ) {
+	// The sidebar stays open during this check, so ignore more clicks until it answers.
+	if ( caCheckingInstall ) return;
+	caCheckingInstall = true;
+	function checked(res) {
+		caCheckingInstall = false;
+		if ( ! res || ! Array.isArray(res.conflicts) || ! Array.isArray(res.existing) ) {
 			swal({
 				title: "<?tr("Unable to verify port conflicts");?>",
 				text: "<?tr("Please try again. The installation was not started.");?>",
+				type: "error",
+				showConfirmButton: true,
+				allowOutsideClick: true
+			}, function() {
+				enableSearch();
+			});
+			return;
+		}
+		// The install would replace a container that already has this name, whatever its image.
+		if ( batch.single && res.existing.length ) {
+			swal({
+				title: "<?tr("Unable to install application");?>",
+				text: "<?tr("A container with this name already exists:");?> " + res.existing.join(", "),
 				type: "error",
 				showConfirmButton: true,
 				allowOutsideClick: true
@@ -3189,6 +3228,9 @@ function caStartInstallBatch(batch) {
 		}, function(){
 			proceed();
 		});
+	}
+	post({action:'checkMultiPortConflicts',templates:JSON.stringify(batch.expected.docker),noSpinner:true},checked).fail(function() {
+		checked(null);
 	});
 }
 
@@ -3210,8 +3252,7 @@ function reinstallDocker(containerName) {
 		pluginCount: 0,
 		expected: {docker: new Array(containerName), plugin: new Array()},
 		single: true,
-		done: OpenSidebarAndRefreshDisplay,
-		failed: caInstallFailed
+		done: OpenSidebarAndRefreshDisplay
 	});
 }
 var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pending: false};
@@ -3219,11 +3260,18 @@ var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pending: false};
    comes back to the completion callback, so overlapping installs stay separate. */
 var caInstallBatches = {};
 var caInstallBatchCount = 0;
+var caCheckingInstall = false;
 
 /** Remember an install until it has been verified, and return its batch id. */
 function caAddInstallBatch(batch) {
-	var id = "ca_install_" + (++caInstallBatchCount);
+	// Tasks outlive the page and are shared between tabs, so a plain counter would repeat.
+	var id = "ca_install_" + Date.now() + "_" + (++caInstallBatchCount);
 	caInstallBatches[id] = batch;
+	// Another app may be open by the time this one fails.
+	if ( batch.single ) {
+		batch.sidebarPath = caSessGet("sidebarAppPath");
+		batch.sidebarName = caSessGet("sidebarAppName");
+	}
 	return id;
 }
 
@@ -3275,7 +3323,7 @@ function verifyMultiInstall(batchId) {
 			showConfirmButton: true,
 			allowOutsideClick: false
 		}, function() {
-			if (missing && batch.failed) batch.failed();
+			if (missing && batch.single) caInstallFailed(batchId,batch);
 			else finish();
 		});
 	}

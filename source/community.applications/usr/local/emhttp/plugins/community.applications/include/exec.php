@@ -2866,13 +2866,17 @@ function verifyMultiInstall() {
  * Reads POST templates (JSON array of app names, as sent by installMulti - the
  * checkbox data-name). Each resolves to its saved dockerMan template
  * (my-NAME.xml). No-op (empty list) when the "Adjust Ports" setting is off.
+ * Also returns the names that already belong to a container, read from Docker
+ * itself, because installing one of those would replace that container.
  * Calls postReturn().
  *
  * @return void
  */
 function checkMultiPortConflicts() {
+	global $DockerClient;
 	$names = json_decode(getPost("templates", "[]"), true);
 	if ( ! is_array($names) ) $names = [];
+	$existing = array_values(array_intersect($names, array_column($DockerClient->getDockerContainers(), 'Name')));
 
 	$conflicting = [];
 	if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
@@ -2898,7 +2902,7 @@ function checkMultiPortConflicts() {
 			}
 		}
 	}
-	postReturn(["conflicts"=>$conflicting]);
+	postReturn(["conflicts"=>$conflicting, "existing"=>$existing]);
 }
 
 /**

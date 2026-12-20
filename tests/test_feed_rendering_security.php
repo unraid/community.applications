@@ -73,4 +73,25 @@ foreach (['sidebar' => $sidebar, 'card' => $card] as $surface => $actions) {
 	ok("$surface keeps valid TS WebUI with invalid main URL", (bool)array_filter($actions, fn($item) => ($item['text'] ?? '') === 'TS WebUI'));
 }
 
+// Buttons for a removed container, from Previous Apps and from a store app with a saved template.
+if (!function_exists('readXmlFile')) {
+	function readXmlFile($path) { return ['Name' => 'sample', 'Repository' => 'example/sample:latest']; }
+}
+if (!defined('CA_PATHS')) define('CA_PATHS', ['dockerManTemplates' => sys_get_temp_dir().'/ca-buttons-'.getmypid()]);
+$saved = CA_PATHS['dockerManTemplates'].'/my-sample.xml';
+@mkdir(dirname($saved), 0777, true);
+touch($saved);
+$GLOBALS['caSettings'] += ['hideIncompatible' => 'true', 'hideDeprecated' => 'true'];
+foreach (['previous app' => '/boot/my-sample.xml', 'store app' => false] as $surface => $installPath) {
+	$removed = ['ID' => 5, 'Path' => '/default.xml', 'InstallPath' => $installPath, 'Compatible' => true, 'Deprecated' => false] + $template;
+	$actions = array_values(array_filter(caBuildActionsContext($removed, [], [], null, null, null), fn($item) => empty($item['divider'])));
+	eq("$surface buttons", [
+		['Reinstall', 'reinstallDocker("sample");'],
+		['Edit', "popupInstallXML('".($installPath ?: $saved)."','user');"],
+		['Default Install', "popupInstallXML('/default.xml','default');"],
+	], array_map(fn($item) => [$item['text'], $item['action']], array_slice($actions, 0, 3)));
+}
+unlink($saved);
+@rmdir(dirname($saved));
+
 suite_done();
