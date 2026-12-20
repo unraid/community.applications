@@ -4443,6 +4443,10 @@ input[type="button"] {
 	.popupInfoSection .rightTitle {
 		margin-top: 0;
 	}
+	/* Heading and comments are centered; the table cells stay left aligned. */
+	.popupInfoSection .popupInfoLeft {
+		text-align: center;
+	}
 	.caMediaGallery:has(.screenshot:not(.caGalleryIconSeed)) + .spotlightPopup {
 		margin-top: 1rem;
 	}
