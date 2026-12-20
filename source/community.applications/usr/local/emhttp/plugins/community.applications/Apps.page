@@ -5539,7 +5539,7 @@ function caRenderSidebarRequires() {
 				.replace(/[ \t]+$/gm, "")
 				.replace(/^\n+|\n+$/g, "")
 				.replace(/\n/g, "  \n");
-			var html = caSanitizeReadme(normalized);
+			var html = caSanitizeReadme(caProtectSearchMarkers(normalized));
 			html = caApplySidebarSearchLinksJs(html);
 			$section.html(html);
 		}

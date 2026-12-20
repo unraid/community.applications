@@ -1718,6 +1718,24 @@ function caIsPublicHttpUrlJs(url) {
 }
 
 /**
+ * Keep markdown from splitting the term of a `//term\\` search marker. An
+ * address in it (`//URL:https://...\\`) gets an invisible character so it does
+ * not become a link of its own, and bold or code marks in it are dropped.
+ *
+ * Run this on the markdown source. caApplySidebarSearchLinksJs takes the
+ * character out of the term again.
+ *
+ * @param {string} markdown
+ * @returns {string}
+ */
+function caProtectSearchMarkers(markdown) {
+	return markdown.replace(/(^|[^:])\/\/([^\\\r\n]{1,200}?)(?=\\|&#92;)/g, function(match, before, term) {
+		term = term.replace(/\*\*|^[*_`]+|[*_`]+$/g, "").replace(/:\/\//g, ":\u2060//");
+		return before + "//" + term;
+	});
+}
+
+/**
  * Turn CA's search markup, `//term\\` in the template, into links that search
  * for the term. Markdown leaves one of the two backslashes, or both when they
  * were written as `&#92;`.
@@ -1748,9 +1766,10 @@ function caApplySidebarSearchLinksJs(html) {
 				marker.lastIndex = match.index + 2;
 				continue;
 			}
-			var search = "doSidebarSearch(" + JSON.stringify(match[1]) + ");";
+			var term = match[1].replace(/\u2060/g, "");
+			var search = "doSidebarSearch(" + JSON.stringify(term) + ");";
 			parts.push(doc.createTextNode(text.slice(end, match.index)));
-			parts.push($(doc.createElement("a")).text(match[1]).attr({
+			parts.push($(doc.createElement("a")).text(term).attr({
 				style: "cursor:pointer;",
 				role: "button",
 				tabindex: "0",

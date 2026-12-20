@@ -23,6 +23,7 @@ function render(raw) {
 		$: target => typeof target === 'string'
 			? { length: 1, each(callback) { callback.call(section); } }
 			: section,
+		caProtectSearchMarkers: value => value,
 		caSanitizeReadme: value => { sanitized = true; return value; },
 		caApplySidebarSearchLinksJs: value => value,
 	};

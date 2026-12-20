@@ -52,4 +52,16 @@ assert.deepEqual(render([text('See http://tower/x then //Redis\\')]), [['See htt
 assert.deepEqual(render([text('//x");alert(1);("\\')]), [[link('x");alert(1);("')]], 'quotes stay inside the argument');
 assert.deepEqual(render([text('//' + 'x'.repeat(201) + '\\'), text('//\\'), text('C:\\reports')]), ['//' + 'x'.repeat(201) + '\\', '//\\', 'C:\\reports']);
 
+const protect = source.match(/^function caProtectSearchMarkers\([\s\S]*?^\}/m);
+assert.ok(protect, 'search marker protection exists');
+const context = {};
+vm.runInNewContext(protect[0], context);
+const template = 'URL:https://raw.githubusercontent.com/o/r/main/my_app.xml';
+const guarded = context.caProtectSearchMarkers(`Needs //${template}\\\\ first`);
+assert.doesNotMatch(guarded, /https:\/\//, 'markdown sees no address to turn into a link');
+assert.deepEqual(render([text(guarded.replace('\\\\', '\\'))]), [['Needs ', link(template), ' first']], 'the link opens the exact address');
+assert.equal(context.caProtectSearchMarkers('//**Redis**\\\\ and //my_app&#92;&#92;'), '//Redis\\\\ and //my_app&#92;&#92;', 'bold marks are dropped from the term');
+const plain = 'See https://x.com/a and **bold** text';
+assert.equal(context.caProtectSearchMarkers(plain), plain, 'text without a marker is unchanged');
+
 console.log('PASS: Search links are only made from text');
