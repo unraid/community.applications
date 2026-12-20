@@ -75,7 +75,7 @@ define("CA_PATHS",[
 	/* Global (NOT per-tab): the application feed and the lock that gates
 	   concurrent downloads are shared state — only one download should be in
 	   flight across all tabs, and "feed is ready" is a server-wide fact. */
-  
+
 	'haveTemplates'                       => "/tmp/ca_haveTemplates",
 	'gettingTemplates'                    => "/tmp/ca_gettingTemplates", /* flag to indicate that the templates are being downloaded */
 	'home-sections'                     => "$tempFiles/homeSections{$caTabSuffix}.json", /* ordered IDs per home render */
@@ -97,14 +97,14 @@ define("CA_PATHS",[
 	   the marker exists. */
 	'registeredTabs'                      => "$tempFiles/registeredID",
 	'application-feed-unraidnet'          => "https://ca.unraid.net/assets/feed/applicationFeed.json",
-  'application-feed-cdn'                => "https://ca.unraid.net/cdn/feed/applicationFeed.json",
+	'application-feed-cdn'                => "https://ca.unraid.net/cdn/feed/applicationFeed.json",
 	/* Slimmed-down feed: same shape as the full feed, just with each template's
 	   Config entries stripped out. CA tries this first for a faster initial
 	   render and then background-hydrates the full feed afterwards. */
 	'application-feed-small-unraidnet'    => "https://ca.unraid.net/assets/feed/applicationFeed-small.json",
-  'application-feed-small-cdn'          => "https://ca.unraid.net/cdn/feed/applicationFeed-small.json",
-  'application-feed-last-updated-unraidnet' => "https://ca.unraid.net/assets/feed/applicationFeed-lastUpdated.json",
-  'application-feed-last-updated-cdn'   => "https://ca.unraid.net/cdn/feed/applicationFeed-lastUpdated.json",
+	'application-feed-small-cdn'          => "https://ca.unraid.net/cdn/feed/applicationFeed-small.json",
+	'application-feed-last-updated-unraidnet' => "https://ca.unraid.net/assets/feed/applicationFeed-lastUpdated.json",
+	'application-feed-last-updated-cdn'   => "https://ca.unraid.net/cdn/feed/applicationFeed-lastUpdated.json",
 	'appFeedDownloadError'                => "$tempFiles/downloaderror.txt",
 	'rawAppFeed'                          => "$tempFiles/applicationFeed-raw.json", /* raw applicationFeed.json snapshot — populated by hydrateFullFeedWork() ONLY when dev mode is enabled, consumed by the dev-mode Diff button (caGetCachedApplicationFeed) */
 	'jsonFormat'                          => "/tmp/ca_json_format", /* volatile admin preference; survives feed cache refreshes */

@@ -556,7 +556,7 @@ function caInitializeClickHandlers() {
 		   selected) category to return to it. Re-clicking Repositories itself
 		   while it's selected is still a no-op. */
 		if ($(this).hasClass("selectedMenu") &&
-		    (!$(".caRepositoryMenu").hasClass("selectedMenu") || $(this).hasClass("caRepositoryMenu"))) return;
+			(!$(".caRepositoryMenu").hasClass("selectedMenu") || $(this).hasClass("caRepositoryMenu"))) return;
 		/* Parent of a sub-menu: clicking it only expands the subs (no fetch),
 		   so on mobile we keep the menu open until the user actually picks
 		   one — the auto "All" entry or a real sub. */
@@ -635,7 +635,7 @@ function caInitializeClickHandlers() {
 		var menu = this;
 		if ($(menu).hasClass("caMenuDisabled")) return;
 		if ($(menu).hasClass("selectedMenu") &&
-		    (!$(".caRepositoryMenu").hasClass("selectedMenu") || $(menu).hasClass("caRepositoryMenu"))) return;
+			(!$(".caRepositoryMenu").hasClass("selectedMenu") || $(menu).hasClass("caRepositoryMenu"))) return;
 		/* Parent of a sub-menu — let the body handler slide the subs open,
 		   but don't fetch anything. The auto-generated "All" sub is the
 		   one that fetches the parent's full result set. */
@@ -1216,7 +1216,7 @@ function caInitializeEventHandlers() {
 	$(document).on("keydown", function(e) {
 		var key = e.key || "";
 		if (key !== "ArrowUp" && key !== "ArrowDown" && key !== "PageUp" && key !== "PageDown" &&
-		    key !== "Home" && key !== "End" && key !== " " && key !== "Spacebar") return;
+			key !== "Home" && key !== "End" && key !== " " && key !== "Spacebar") return;
 		if (!caHoverTarget) return;
 		if (document.activeElement === caHoverTarget) return;
 		var ae = document.activeElement;

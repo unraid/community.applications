@@ -270,12 +270,12 @@ function caRenderDiff(aText, bText, labelA, labelB, title) {
 	   inner block expands to the widest row, every row inherits that width,
 	   and backgrounds travel with the content. */
 	return "<div class='ca_diffWrap'>"
-	     + titleHtml
-	     + "<div class='ca_diffHeader'><div>" + lblA + "</div><div>" + lblB + "</div></div>"
-	     + "<div class='ca_diffSplit'>"
-	     + "<div class='ca_diffCol'><div class='ca_diffColInner'>" + leftRows + "</div></div>"
-	     + "<div class='ca_diffCol'><div class='ca_diffColInner'>" + rightRows + "</div></div>"
-	     + "</div></div>";
+		+ titleHtml
+		+ "<div class='ca_diffHeader'><div>" + lblA + "</div><div>" + lblB + "</div></div>"
+		+ "<div class='ca_diffSplit'>"
+		+ "<div class='ca_diffCol'><div class='ca_diffColInner'>" + leftRows + "</div></div>"
+		+ "<div class='ca_diffCol'><div class='ca_diffColInner'>" + rightRows + "</div></div>"
+		+ "</div></div>";
 }
 
 /**
@@ -382,20 +382,20 @@ function caRenderDevSource(leftRowsHtml, rightRowsHtml, titleText, leftLabel, ri
 	var titleHtml = titleText ? "<div class='ca_diffTitle'>" + caEscapeHtml(titleText) + "</div>" : "";
 	if (rightRowsHtml === null || rightRowsHtml === undefined) {
 		return "<div class='ca_diffWrap'>"
-		     + titleHtml
-		     + "<div class='ca_diffSplit'>"
-		     + "<div class='ca_diffCol'><div class='ca_diffColInner'>" + leftRowsHtml + "</div></div>"
-		     + "</div></div>";
+			+ titleHtml
+			+ "<div class='ca_diffSplit'>"
+			+ "<div class='ca_diffCol'><div class='ca_diffColInner'>" + leftRowsHtml + "</div></div>"
+			+ "</div></div>";
 	}
 	var lblA = leftLabel  || "";
 	var lblB = rightLabel || "";
 	return "<div class='ca_diffWrap'>"
-	     + titleHtml
-	     + "<div class='ca_diffHeader'><div>" + lblA + "</div><div>" + lblB + "</div></div>"
-	     + "<div class='ca_diffSplit'>"
-	     + "<div class='ca_diffCol'><div class='ca_diffColInner'>" + leftRowsHtml + "</div></div>"
-	     + "<div class='ca_diffCol'><div class='ca_diffColInner'>" + rightRowsHtml + "</div></div>"
-	     + "</div></div>";
+		+ titleHtml
+		+ "<div class='ca_diffHeader'><div>" + lblA + "</div><div>" + lblB + "</div></div>"
+		+ "<div class='ca_diffSplit'>"
+		+ "<div class='ca_diffCol'><div class='ca_diffColInner'>" + leftRowsHtml + "</div></div>"
+		+ "<div class='ca_diffCol'><div class='ca_diffColInner'>" + rightRowsHtml + "</div></div>"
+		+ "</div></div>";
 }
 
 /**
@@ -409,8 +409,8 @@ function caBuildSourceRows(text) {
 	var html = "";
 	for (var i = 0; i < lines.length; i++) {
 		html += "<div class='ca_diffRow'>"
-		     + (lines[i] === "" ? "&nbsp;" : caEscapeHtml(lines[i]))
-		     + "</div>";
+			+ (lines[i] === "" ? "&nbsp;" : caEscapeHtml(lines[i]))
+			+ "</div>";
 	}
 	return html;
 }

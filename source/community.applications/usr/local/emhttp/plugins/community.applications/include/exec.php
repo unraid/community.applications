@@ -1580,9 +1580,9 @@ function get_content() {
 	}
 
 	if ( $categoryContext['action'] === 'repos' ) {
-			 displayRepositories(); // writes repositoriesDisplayed cache
-			 $o['display_data'] = display_apps(1, false, false, true);
-			 postReturn($o);
+			displayRepositories(); // writes repositoriesDisplayed cache
+			$o['display_data'] = display_apps(1, false, false, true);
+			postReturn($o);
 		return;
 	}
 
@@ -3725,48 +3725,48 @@ function showInApps() {
  * @return string|array|null Formatted date, label/date pair, or feed fallback.
  */
 function getLastUpdate($ID) {
-  $count = 0;
-  while ( $count < 5 ) {
-    $templates = &$GLOBALS['templates'];
-    if ( $templates ) break;
-    sleep(1); // Keep trying in case of a collision between reading and writing.
-    $count++;
-  }
-  $index = searchArray($templates, "ID", $ID);
-  if ( $index === false ) return "Unknown";
+	$count = 0;
+	while ( $count < 5 ) {
+		$templates = &$GLOBALS['templates'];
+		if ( $templates ) break;
+		sleep(1); // Keep trying in case of a collision between reading and writing.
+		$count++;
+	}
+	$index = searchArray($templates, "ID", $ID);
+	if ( $index === false ) return "Unknown";
 
-  $app = $templates[$index];
-  if ( ($app['PluginURL'] ?? null) || ($app['LanguageURL'] ?? null) ) return;
-  $repository = $app['Repository'] ?? '';
-  $first = explode('/', $repository, 2)[0];
-  $dockerHubHosts = ['docker.io', 'index.docker.io', 'registry-1.docker.io', 'registry.hub.docker.com', 'hub.docker.com'];
-  if ( strpos($repository, '/') !== false && (strpos($first, '.') !== false || strpos($first, ':') !== false) && ! in_array($first, $dockerHubHosts, true) ) {
-    $built = caRegistryImageBuiltAt($repository);
-    if ( ! $built ) return null; // Keep the feed date when lookup or metadata is unavailable.
-    if ( $built['status'] === 'invalid' )
-      return ['date' => tr('Unknown Time Format'), 'label' => tr('Image built:')];
-    return ['date' => tr(date('M j, Y', $built['time']), 0), 'label' => tr('Image built:')];
-  }
+	$app = $templates[$index];
+	if ( ($app['PluginURL'] ?? null) || ($app['LanguageURL'] ?? null) ) return;
+	$repository = $app['Repository'] ?? '';
+	$first = explode('/', $repository, 2)[0];
+	$dockerHubHosts = ['docker.io', 'index.docker.io', 'registry-1.docker.io', 'registry.hub.docker.com', 'hub.docker.com'];
+	if ( strpos($repository, '/') !== false && (strpos($first, '.') !== false || strpos($first, ':') !== false) && ! in_array($first, $dockerHubHosts, true) ) {
+		$built = caRegistryImageBuiltAt($repository);
+		if ( ! $built ) return null; // Keep the feed date when lookup or metadata is unavailable.
+		if ( $built['status'] === 'invalid' )
+			return ['date' => tr('Unknown Time Format'), 'label' => tr('Image built:')];
+		return ['date' => tr(date('M j, Y', $built['time']), 0), 'label' => tr('Image built:')];
+	}
 
-  $regs = preg_replace('#^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io|registry\.hub\.docker\.com|hub\.docker\.com)/#', '', $repository);
-  $reg = explode(':', $regs, 2);
-  $tag = $reg[1] ?? 'latest';
-  if ( ! preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/', $tag) ) return null;
-  if ( strpos($reg[0], '/') === false ) $reg[0] = "library/{$reg[0]}";
-  if ( ! preg_match('#^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$#', $reg[0]) ) return null;
+	$regs = preg_replace('#^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io|registry\.hub\.docker\.com|hub\.docker\.com)/#', '', $repository);
+	$reg = explode(':', $regs, 2);
+	$tag = $reg[1] ?? 'latest';
+	if ( ! preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/', $tag) ) return null;
+	if ( strpos($reg[0], '/') === false ) $reg[0] = "library/{$reg[0]}";
+	if ( ! preg_match('#^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$#', $reg[0]) ) return null;
 
-  $hubURL = "https://registry.hub.docker.com/v2/repositories/{$reg[0]}/tags/".rawurlencode($tag);
-  for ( $count = 0; $count < 5; $count++ ) {
-    $reply = download_url($hubURL);
-    if ( ! $reply ) {
-      sleep(1);
-      continue;
-    }
-    $json = json_decode($reply, true);
-    $updated = strtotime($json['last_updated'] ?? '');
-    return $updated ? tr(date('M j, Y', $updated), 0) : null;
-  }
-  return null;
+	$hubURL = "https://registry.hub.docker.com/v2/repositories/{$reg[0]}/tags/".rawurlencode($tag);
+	for ( $count = 0; $count < 5; $count++ ) {
+		$reply = download_url($hubURL);
+		if ( ! $reply ) {
+			sleep(1);
+			continue;
+		}
+		$json = json_decode($reply, true);
+		$updated = strtotime($json['last_updated'] ?? '');
+		return $updated ? tr(date('M j, Y', $updated), 0) : null;
+	}
+	return null;
 }
 
 /**
