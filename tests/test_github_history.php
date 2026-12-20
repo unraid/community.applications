@@ -19,7 +19,7 @@ function caRegistryImageConfig($repository) { $GLOBALS['requests'][] = "image $r
 if (!function_exists('ca_file_put_contents')) { function ca_file_put_contents($path, $data) { return file_put_contents($path, $data); } }
 function postReturn($value) { $GLOBALS['returned'] = $value; }
 function getPost($name, $default) { return $_POST[$name] ?? $default; }
-caTestLoadFunctions('include/helpers.php', ['caGithubRepository', 'caGithubFeed', 'caGithubReleases', 'caRegistryReference', 'caContainerReleases', 'caGithubApiCommits', 'caGithubFeedCommits', 'caPluginCommits']);
+caTestLoadFunctions('include/helpers.php', ['caGithubRepository', 'caGithubFeed', 'caGithubReleases', 'caRegistryReference', 'caProjectMatchesImage', 'caContainerReleases', 'caGithubApiCommits', 'caGithubFeedCommits', 'caPluginCommits']);
 caTestLoadFunctions('include/exec.php', ['caFetchPluginCommits']);
 
 function requestsFor(callable $run): array {
@@ -97,4 +97,39 @@ eq('a failed registry lookup is not repeated', [], $asked);
 $answers = ['https://github.com/i/private/releases.atom' => ['status' => 302, 'redirect' => 'https://github.com/login']];
 [, $asked] = requestsFor(static fn() => caContainerReleases('i/private', 'https://github.com/i/private'));
 ok('a redirect away from the feed is not followed', !in_array('https://github.com/login', $asked, true));
+
+// Only the project of the image itself supplies its notes
+foreach ([
+	['vaultwarden/server:latest', 'dani-garcia/vaultwarden', true],
+	['lscr.io/linuxserver/radarr', 'Radarr/Radarr', true],
+	['ghcr.io/immich-app/immich-server:release', 'immich-app/immich', true],
+	['postgres:17', 'postgres/postgres', true],
+	['postgres:17', 'seiggy/lucia-dotnet', false],
+	['redis:alpine', 'someone/redis-dashboard', false],
+	['valkey/valkey', 'bdlnaredi/photos', false],
+	['registry.example.com:5000/team/tool@sha256:abc', 'team/other', true],
+] as [$image, $project, $expected]) eq("$project for $image", $expected, caProjectMatchesImage($image, explode('/', $project)));
+$answers = ['https://github.com/seiggy/lucia-dotnet/releases.atom' => $answers[$releases] ?? $feed('')];
+[$found, $asked] = requestsFor(static fn() => caContainerReleases('postgres:17', 'https://github.com/seiggy/lucia-dotnet'));
+eq('an unrelated project is not asked', [null, ['image registry-1.docker.io/library/postgres:17']], [$found, $asked]);
+
+// GitHub down: no registry request either, and cached
+$answers = [];
+[, $asked] = requestsFor(static fn() => caContainerReleases('j/app', 'https://github.com/j/app'));
+eq('an outage does not use a registry request', ['https://github.com/j/app/releases.atom'], $asked);
+[, $asked] = requestsFor(static fn() => caContainerReleases('j/app', 'https://github.com/j/app'));
+eq('an outage is not asked for again', [], $asked);
+
+// Merge commits of plain tags are not notes
+$merge = 'Merge pull request #12 from a/some-branch with a longer commit subject line';
+$answers = ['https://github.com/k/tags/releases.atom' => $feed($entry('v1', "<p>$merge</p>", 'https://github.com/k/tags/releases/tag/v1'))];
+eq('a tag with only a merge commit has no notes', [], caGithubReleases('k', 'tags'));
+
+// Pictures must still load from the cache
+$uuid = '12345678-abcd-4bcd-8bcd-1234567890ab';
+$answers = ['https://github.com/l/pics/releases.atom' => $feed($entry('v1', '<p>'.str_repeat('Long enough. ', 8).'</p><img src="https://private-user-images.githubusercontent.com/1/2-'.$uuid.'.png?jwt=secret.a-b_c&amp;x=1" width="9">', 'https://github.com/l/pics/releases/tag/v1'))];
+caContainerReleases('l/pics', 'https://github.com/l/pics');
+$stored = implode('', array_map('file_get_contents', glob($cacheDir.'/releases-*')));
+ok('no expiring picture address is cached', strpos($stored, 'jwt=') === false);
+ok('the permanent picture address is cached', strpos(stripslashes($stored), '<img src="https://github.com/user-attachments/assets/'.$uuid.'" width="9">') !== false);
 suite_done();

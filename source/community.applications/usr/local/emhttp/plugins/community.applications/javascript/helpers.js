@@ -2378,6 +2378,8 @@ function caToggleCommits($button) {
 		show();
 		return;
 	}
+	/* Without a change log there is nothing to switch back to. */
+	if (!$content.children().length) $button.hide();
 
 	$list = $("<div class='caCommitList'></div>").text(tr("Loading commits...")).appendTo($content);
 	show();

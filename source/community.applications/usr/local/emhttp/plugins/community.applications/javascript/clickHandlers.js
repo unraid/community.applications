@@ -607,6 +607,15 @@ function caInitializeClickHandlers() {
 		e.stopPropagation();
 		showReadme($(this).closest(".ReadmeSection"));
 	});
+	$("body").on("keydown", ".ca_readmore_top", function(e) {
+		if (e.key !== "Enter" && e.key !== " ") return;
+		e.preventDefault();
+		var $box = $(this).closest(".popup_readmore");
+		$(this).trigger("click");
+		/* The click replaced the button, so move the focus to the new one. */
+		var button = $box.find(".ca_readmore_top")[0];
+		if (button) button.focus({ preventScroll: true });
+	});
 	$("body").on("click", ".caCommitsButton", function(e) {
 		e.preventDefault();
 		e.stopPropagation();

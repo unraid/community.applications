@@ -5443,7 +5443,8 @@ input[type="button"] {
 	}
 
 
-	.ReadmeSection > .caReadmoreContent.readmore-js-expanded {
+	/* The library fixes the height it measured, but pictures can load later. */
+	.popup_readmore > .caReadmoreContent.readmore-js-expanded {
 		height: unset !important;
 	}
 

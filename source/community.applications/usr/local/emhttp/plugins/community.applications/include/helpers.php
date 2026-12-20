@@ -3365,7 +3365,9 @@ function caGithubReleases(string $owner, string $repo): ?array {
 		$text = trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 		if ($text === "" || $text === "No content.") continue;
 		// A plain tag is listed with its commit message, often just "v1.2.3".
-		if (strlen($text) >= 60) $hasNotes = true;
+		if (strlen($text) >= 60 && !preg_match('/^Merge (?:pull request|branch|tag|remote-tracking) /', $text)) $hasNotes = true;
+		// The feed signs the addresses of uploaded pictures for five minutes only. These are the permanent ones.
+		$html = preg_replace('#https://(?:private|secured)-user-images\.githubusercontent\.com/\d+/\d+-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.\w+\?[^"\'\s<>]*#i', 'https://github.com/user-attachments/assets/$1', $html);
 		$releases[] = [
 			'title' => trim((string)$entry->title),
 			'url'   => (string)$entry->link['href'],
@@ -3389,7 +3391,7 @@ function caGithubReleases(string $owner, string $repo): ?array {
 function caGithubApiCommits(string $source, string $branch) {
 	$url = "https://api.github.com/repos/$source/commits?per_page=100" . ($branch === "" ? "" : "&sha=" . rawurlencode($branch));
 	for ($step = 0; $step < 4; $step++) {
-		$response = caRegistryHttp($url, ["User-Agent: CommunityApplications", "Accept: application/vnd.github+json"]);
+		$response = caRegistryHttp($url, ["User-Agent: CommunityApplications", "Accept: application/vnd.github+json"], 4194304);
 		if (!$response) return null;
 		if (!in_array($response['status'], [301, 302, 307, 308], true)) break;
 		// A renamed repository.
@@ -3488,6 +3490,31 @@ function caPluginCommits(string $pluginURL): ?array {
 }
 
 /**
+ * Whether a template's Project is likely the project of its image. Helper
+ * containers, such as a database, often name the app that they belong to.
+ *
+ * @param  string $repository Image name
+ * @param  array  $github     [owner, repo] of the Project
+ * @return bool
+ */
+function caProjectMatchesImage(string $repository, array $github): bool {
+	$normal = static function ($name) {
+		return preg_replace('/[^a-z0-9]/', '', strtolower($name));
+	};
+	$image = preg_replace('#^[^/]+/|@.*$|:[^/]*$#', '', caRegistryReference($repository));
+	$parts = array_map($normal, explode('/', $image));
+	$names = array_map($normal, $github);
+	if ($parts[0] === 'library') return $names[1] === ($parts[1] ?? "");
+	if ($parts[0] === $names[0]) return true;
+	foreach ($parts as $part) {
+		foreach ($names as $name) {
+			if (min(strlen($part), strlen($name)) >= 3 && (strpos($part, $name) !== false || strpos($name, $part) !== false)) return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Find the release notes for a container image.
  *
  * Registries do not store a change log. The notes are on the GitHub repository
@@ -3513,6 +3540,7 @@ function caContainerReleases(string $repository, string $project): ?array {
 	foreach (['project', 'image'] as $from) {
 		if ($from === 'project') {
 			$github = caGithubRepository($project);
+			if ($github && !caProjectMatchesImage($repository, $github)) $github = null;
 		} else {
 			$config = caRegistryImageConfig(caRegistryReference($repository));
 			if (!$config) break;
@@ -3527,6 +3555,8 @@ function caContainerReleases(string $repository, string $project): ?array {
 		if (strcasecmp($name, $tried) === 0) continue;
 		$tried = $name;
 		$releases = caGithubReleases($github[0], $github[1]);
+		// GitHub is not reachable, so the image's label would not help either.
+		if ($releases === null) break;
 		if ($releases) {
 			$result = ['source' => $name, 'releases' => $releases];
 			ca_file_put_contents($cachePath, json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE));
@@ -3646,7 +3676,7 @@ function caRegistryPublicTargets($url) {
   return $targets;
 }
 
-function caRegistryHttp($url, $headers) {
+function caRegistryHttp($url, $headers, $maxBytes = 1048576) {
   $targets = caRegistryPublicTargets($url);
   if ( ! $targets ) return null;
   foreach ( $targets as $target ) {
@@ -3669,8 +3699,8 @@ function caRegistryHttp($url, $headers) {
         }
         return strlen($line);
       },
-      CURLOPT_WRITEFUNCTION => function($ch, $chunk) use (&$body) {
-        if ( strlen($body) + strlen($chunk) > 1048576 ) return 0;
+      CURLOPT_WRITEFUNCTION => function($ch, $chunk) use (&$body, $maxBytes) {
+        if ( strlen($body) + strlen($chunk) > $maxBytes ) return 0;
         $body .= $chunk;
         return strlen($chunk);
       }
