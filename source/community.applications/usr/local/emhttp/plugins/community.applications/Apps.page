@@ -2395,19 +2395,20 @@ function closeSidebar(keepIdentity=false,visible=false) {
 }
 
 /**
- * Show the moderator and CA comments of the app in the sidebar, and only install once the user accepts them.
+ * Show the moderator and CA comments of an app, and only install once the user accepts them.
  *
+ * @param {string[]} comments Comment HTML, from the server
  * @param {function} install Starts the install
  */
-function caConfirmComments(install) {
-	var comments = $("#sidenavContent .modComment").map(function() {
-		var $comment = $(this).clone();
+function caConfirmComments(comments,install) {
+	comments = $.map(comments, function(html) {
+		var $comment = $("<div>").html(html);
 		// Search links would act on the page behind the dialog.
 		$comment.find("a[onclick]").each(function() {
 			$(this).replaceWith($(this).contents());
 		});
 		return $.trim($comment.text()) ? $comment.html().replace(/^(\s*<br\s*\/?>)+/i, "") : null;
-	}).get();
+	});
 	if ( ! comments.length ) {
 		install();
 		return;
@@ -5524,9 +5525,10 @@ function caRenderSidebarRequires() {
 			var normalized = raw
 				.replace(/&(?:amp;)?lt;br\s*\/?&(?:amp;)?gt;/gi, "\n")
 				.replace(/<br\s*\/?>/gi, "\n")
-				.replace(/&(?:amp;)?nbsp;|&#160;|&#xA0;|\u00a0/gi, " ")
 				.replace(/&#xD;|&#13;|\\r(?=[ \t]*(?:\n|$))|\r/gi, "")
-				.replace(/^[ \t]*br(?= {4,}|[ \t]*$)/gim, "")
+				.replace(/&(?:amp;)?nbsp;|&#160;|&#xA0;/gi, "\u00a0")
+				.replace(/^[ \t\u00a0]*br(?=[ \t]*\u00a0{4}|[ \t\u00a0]*$)/gim, "")
+				.replace(/\u00a0/g, " ")
 				.replace(/^[ \t]+/gm, "")
 				.replace(/[ \t]+$/gm, "")
 				.replace(/^\n+|\n+$/g, "")

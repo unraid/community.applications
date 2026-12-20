@@ -269,7 +269,7 @@ function displayPopup($template) {
 	}
 	/* Ask about the comments before an install, but not for the translation
 	   disclaimer that every language gets below. */
-	$confirmInstall = $ModeratorComment || $CAComment;
+	$installComments = [$ModeratorComment, $CAComment];
 	if ($Language && $LanguagePack !== "en_US") {
 		if (validURL($disclaimLineLink)) {
 			$safeDisclaim = htmlspecialchars($disclaimLineLink, ENT_QUOTES);
@@ -280,7 +280,7 @@ function displayPopup($template) {
 	}
 	if ((! ($Compatible ?? false) || ($UninstallOnly ?? false)) && ($Featured ?? false)) {
 		$ModeratorComment = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Please update the OS to proceed"), $Name)."</span>";
-		$confirmInstall = true;
+		$installComments[0] = $ModeratorComment;
 	}
 
 	/* Both go at the top of the Details section, same styling: ModeratorComment
@@ -586,10 +586,11 @@ function displayPopup($template) {
 	}
 	/* Every kind of install first shows the comments above and asks to continue.
 	   Edit on an app that is not installed is one too, and is marked as such. */
-	if ($confirmInstall) {
+	$installComments = array_values(array_filter($installComments));
+	if ($installComments) {
 		foreach ($actionsContext as &$context) {
 			if ((($context['icon'] ?? "") === "ca_fa-install" || !empty($context['install'])) && !empty($context['action'])) {
-				$context['action'] = "caConfirmComments(function(){".$context['action']."});";
+				$context['action'] = "caConfirmComments([".implode(",", array_map('caJsArg', $installComments))."],function(){".$context['action']."});";
 			}
 		}
 		unset($context);

@@ -17,15 +17,24 @@ function run(comments, answer) {
 	const events = [];
 	let delayed;
 	const context = {
-		$: target => typeof target === 'string'
-			? { map: callback => ({ get: () => comments.map(html => callback.call({ html })).filter(value => value !== null) }) }
-			: { clone: () => ({ find: () => ({ each() {} }), text: () => target.html.replace(/<[^>]*>/g, ''), html: () => target.html }) },
+		$: selector => {
+			// The sidebar may already show something else, so the comments must not be read from the page.
+			assert.equal(selector, '<div>');
+			let content;
+			const element = {
+				find: () => ({ each() {} }),
+				text: () => content.replace(/<[^>]*>/g, ''),
+				html(value) { if (value === undefined) return content; content = value; return element; },
+			};
+			return element;
+		},
 		swal(options, callback) { events.push(['dialog', options.text]); callback(answer); },
 		setTimeout(callback, delay) { assert.ok(delay >= 300, 'wait until the dialog has closed'); delayed = callback; },
 	};
 	context.$.trim = value => value.trim();
+	context.$.map = (list, callback) => list.map(value => callback(value)).filter(value => value !== null);
 	vm.runInNewContext(block('caConfirmComments'), context);
-	context.caConfirmComments(() => events.push(['install']));
+	context.caConfirmComments(comments, () => events.push(['install']));
 	if (delayed) {
 		assert.equal(events.length, 1, 'no install while the dialog closes');
 		delayed();

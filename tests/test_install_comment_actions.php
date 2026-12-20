@@ -1,11 +1,13 @@
 <?php
 /* The app panel puts the comment prompt in front of installs only. */
 require_once __DIR__.'/lib.php';
+require_once __DIR__.'/load_functions.php';
+caTestLoadFunctions('include/helpers.php', ['caJsArg']);
 $skin = dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/';
 $source = file_get_contents($skin.'skin.php');
-$found = preg_match('/^\tif \(\$confirmInstall\) \{.*?^\t\}$/ms', $source, $match, PREG_OFFSET_CAPTURE);
+$found = preg_match('/^\t\$installComments = array_values.*?^\t\}$/ms', $source, $match, PREG_OFFSET_CAPTURE);
 eq('comment prompt exists', 1, $found);
-function caTestActions(string $code, bool $confirmInstall): array {
+function caTestActions(string $code, array $installComments): array {
 	$actionsContext = [
 		['icon'=>'ca_fa-install', 'action'=>'reinstallDocker("chat");'],
 		['icon'=>'ca_fa-edit', 'action'=>'editSaved();', 'install'=>true],
@@ -18,10 +20,10 @@ function caTestActions(string $code, bool $confirmInstall): array {
 }
 if ($found) {
 	[$code, $offset] = $match[0];
-	eq('installs ask when there is a comment', ['caConfirmComments(function(){reinstallDocker("chat");});', 'caConfirmComments(function(){editSaved();});', 'editInstalled();', 'update();'], caTestActions($code, true));
-	eq('nothing asks without a comment', ['reinstallDocker("chat");', 'editSaved();', 'editInstalled();', 'update();'], caTestActions($code, false));
+	eq('installs ask when there is a comment', ['caConfirmComments(["It\u0027s old"],function(){reinstallDocker("chat");});', 'caConfirmComments(["It\u0027s old"],function(){editSaved();});', 'editInstalled();', 'update();'], caTestActions($code, ['', "It's old"]));
+	eq('nothing asks without a comment', ['reinstallDocker("chat");', 'editSaved();', 'editInstalled();', 'update();'], caTestActions($code, ['', '']));
 	eq('the prompt is added before the buttons are built', true, $offset < strpos($source, '$installFirstAction = null;'));
-	$decided = strpos($source, '$confirmInstall = $ModeratorComment || $CAComment;');
+	$decided = strpos($source, '$installComments = [$ModeratorComment, $CAComment];');
 	eq('a language disclaimer alone does not ask', true, $decided !== false && $decided < strpos($source, '$ModeratorComment .= $disclaimLine1;'));
 	eq('a deprecated language does ask', true, $decided > strpos($source, 'This application template has been deprecated'));
 }
