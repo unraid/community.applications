@@ -79,7 +79,6 @@ memory_test() {
 		echo "FAIL  no Unraid server set. Set UNRAID_HOST=user@host or create .unraid-host"
 		return 1
 	fi
-	echo "Running this checkout's code as root on the Unraid server"
 	COPYFILE_DISABLE=1 tar --no-xattrs -cf - \
 		-C "$root/tests" unraid_memory_limit.php \
 		-C "$root/source/community.applications/usr/local/emhttp/plugins" community.applications |
@@ -89,6 +88,10 @@ memory_test() {
 			tar -xf - -C "$dir" || { echo "FAIL  could not unpack the plugin on the server"; exit 1; }
 			php "$dir/unraid_memory_limit.php" --source="$dir/community.applications"'
 }
+
+if [ -n "$host" ]; then
+	echo "The memory test will run this checkout's code as root on the Unraid server"
+fi
 
 # The groups do not share files, so they run side by side, each with its own TMPDIR.
 groups="php_tests js_tests python_tests memory_test"
