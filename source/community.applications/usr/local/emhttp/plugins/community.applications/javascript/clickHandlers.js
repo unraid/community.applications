@@ -801,8 +801,8 @@ function caInitializeClickHandlers() {
 	$(".dockerSearch").click(function() { initDockerSearch(); });
 	/**
 	 * "Show All Results" affordance on the display-count line: widens the
-	 * current search by setting the one-shot override flag and re-running
-	 * doSearch. Delegated to body since caUpdateDisplayCount re-renders
+	 * current search by running it again without the limit to names.
+	 * Delegated to body since caUpdateDisplayCount re-renders
 	 * .ca_displayCount on every refresh and would tear off a directly-
 	 * bound handler.
 	 */
@@ -811,12 +811,7 @@ function caInitializeClickHandlers() {
 		e.preventDefault();
 		var currentFilter = $.trim($("#searchBox").val() || "");
 		if (!currentFilter) return;
-		data.searchLimitOverride = true;
-		data.searchLimitOverrideFilter = currentFilter;
-		/* Bypass doSearch's "same filter" early-return guard so the
-		   re-run actually fires against the server. */
-		data.committedSearchFilter = "";
-		doSearch(false);
+		doSearch(false, currentFilter, "no");
 	});
 	$(".multi_installClear").click(function() { clearMultiInstall(); });
 	$(".multi_deleteButton").click(function() { deleteMulti(); });

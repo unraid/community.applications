@@ -23,17 +23,18 @@ require_once __DIR__.'/skin_helpers.php';
  * Build the "Settings limited the search results." note plus the "ALL RESULTS"
  * affordance shown beneath "No Matching Applications Found" when "Limit search
  * results" narrowed everything away. Returns "" when
- * the link shouldn't appear (no active search filter, setting off, or the
- * override is already in effect — get_content() applies any incoming
+ * the link shouldn't appear (no active search filter, or the search isn't
+ * limited — get_content() applies any incoming
  * searchLimitOverride to $GLOBALS BEFORE this runs, so checking
- * searchLimitToName === "yes" here implicitly means override-not-in-effect).
+ * searchLimitToName === "yes" covers both the setting and a search link).
+ * The note is left out when a link, not the settings, limited the search.
  */
 function caBuildSearchLimitHintHtml(): string {
 	$filter = trim((string)getPost("filter", ""));
 	if ($filter === "") return "";
 	if (($GLOBALS['caSettings']['searchLimitToName'] ?? "no") !== "yes") return "";
 	$all = tr("ALL RESULTS");
-	$note = tr("Settings limited the search results.");
+	$note = getPost("searchLimitOverride","") === "yes" ? "" : tr("Settings limited the search results.");
 	return "<div class='ca_searchLimitNote'>"
 		. "<div class='ca_searchLimitNoteText'>"
 		. htmlspecialchars($note, ENT_QUOTES, 'UTF-8')

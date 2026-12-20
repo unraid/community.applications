@@ -291,8 +291,7 @@ data.prevpage = 0;
 data.currentpage = 1;
 data.searchFlag = false;
 data.searchActive = false; // Sets whether changepage re-sorts the displayed templates.
-data.searchLimitOverride = false; // One-shot "Show All Results" override on the display-count line: widens the current search past the searchLimitToName setting until the next user-typed search resets it.
-data.searchLimitOverrideFilter = ""; // Filter string that earned the override — once it changes, the override is dropped.
+data.searchLimitOverride = ""; // Replaces the searchLimitToName setting for the current search only: "yes" from a sidebar search link, "no" from Show All Results, empty to follow the setting.
 data.searchEpoch = 0; // Per-search token. Bumped on each doSearch and on any clearSearchBox; live-search callbacks compare their captured value against the current and bail out if the user has moved on.
 data.previousAppsSection = ""; // The section the user is on within previous apps
 data.searchInProgress = false;
@@ -1872,7 +1871,7 @@ function changePage(pageNumber, append) {
 }
 
 /**
- * Close any modal, collapse the sidebar, and run {@link doSearch} with `newSearch`.
+ * Close any modal, collapse the sidebar, and run {@link doSearch} with `newSearch`, limited to names.
  *
  * @param {string} newSearch Committed search string
  */
@@ -1888,7 +1887,7 @@ function doSidebarSearch(newSearch) {
 		caShowInApps($.trim(urlMatch[1]));
 		return;
 	}
-	doSearch(false, term);
+	doSearch(false, term, "yes");
 }
 
 /**
@@ -1896,8 +1895,9 @@ function doSidebarSearch(newSearch) {
  *
  * @param {*} button Legacy; often `false` means “use current `#searchBox` value”
  * @param {string|false} [newSearch] When a string, pre-fills the search box before filtering
+ * @param {string} [limitToName] "yes" or "no" replaces the "Limit searches to name" setting for this search only
  */
-function doSearch(button,newSearch) {
+function doSearch(button,newSearch,limitToName) {
 	if ( data.searchInProgress )
 		return;
 
@@ -1910,13 +1910,14 @@ function doSearch(button,newSearch) {
 	filter = $.trim(filter);
 	filter = stripTags(filter);
 
-	/* Drop the one-shot "Show All Results" override the moment the user
-	   edits the search term. The override is scoped to the exact filter
-	   that earned it; anything else and we're back to whatever the user
-	   set under "Limit searches to name". */
-	if (data.searchLimitOverride && filter !== data.searchLimitOverrideFilter) {
-		data.searchLimitOverride = false;
-		data.searchLimitOverrideFilter = "";
+	/* The override belongs to the search that asked for it. Any other search
+	   follows the setting again. Clearing the committed term lets the same term
+	   run again with a different limit. */
+	if (limitToName) {
+		data.searchLimitOverride = limitToName;
+		data.committedSearchFilter = "";
+	} else if (filter !== $.trim(String(data.committedSearchFilter || ""))) {
+		data.searchLimitOverride = "";
 	}
 
 	/* Sticky Docker Hub search: once a Docker Hub search has run, keep search
@@ -2039,7 +2040,7 @@ function doSearch(button,newSearch) {
 	   inline-pill collapse + unselected-subs hide are both skipped — so
 	   typing doesn't fold the input away or fight menu state. Nested
 	   getCategoriesPresent uses the same route. */
-	postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchLimitOverride:data.searchLimitOverride?1:0},function(result) {
+	postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchLimitOverride:data.searchLimitOverride},function(result) {
 		if (myEpoch !== data.searchEpoch) return; // user moved on
 		enableButtons();
 		$(".selectedMenu").removeClass("selectedMenu");
@@ -2180,7 +2181,7 @@ function getContent(init,category,description,newApp,startupDisplay) {
 		if ( description && ! filter ) {
 		 // $(".category").html(description);
 		}
-		post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchLimitOverride:data.searchLimitOverride?1:0},function(result) {
+		post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchLimitOverride:data.searchLimitOverride},function(result) {
 			updateDisplay(result.display_data || result.display);
 			if ( initialize ) {
 				populateAutoComplete();
@@ -3410,7 +3411,10 @@ function caUpdateDisplayCount() {
 	   still belonging to the current committed term, the same signal the
 	   subtitle uses, so it self clears the moment the user searches or navigates. */
 	var inShowInApps = !!(data.committedSearchSubtitleFor && data.committedSearchSubtitleFor === committed);
-	if ((total < 2 && !inShowInApps) || loaded === 0) {
+	/* A search limited by a link also offers ALL RESULTS for a single match. */
+	var searchOn = !!(data.searchActive || data.searchFlag);
+	var limitedByLink = searchOn && data.searchLimitOverride === "yes";
+	if ((total < 2 && !inShowInApps && !limitedByLink) || loaded === 0) {
 		$el.empty().hide();
 		return;
 	}
@@ -3438,14 +3442,13 @@ function caUpdateDisplayCount() {
 
 	var countText = first + " - " + last + " " + tr("of") + " " + total;
 	/* Append an "ALL RESULTS" affordance when the user has narrowed search
-	   via the "Limit search results" setting and a search is actually
+	   via the "Limit search results" setting or a search link and a search is actually
 	   active — one click to widen the current search. Skipped while the
 	   one-shot override is already in effect, and on Docker Hub search
 	   (different code path on the server, the setting doesn't apply). */
-	var searchOn = !!(data.searchActive || data.searchFlag);
 	var limitedByName = $("#caSettingsFlags").hasClass("ca_searchLimitToName");
 	var isDockerSearch = !!data.docker;
-	if (!isDockerSearch && (inShowInApps || (searchOn && limitedByName && !data.searchLimitOverride))) {
+	if (!isDockerSearch && (inShowInApps || limitedByLink || (searchOn && limitedByName && !data.searchLimitOverride))) {
 		var allTx = stripTags(tr("ALL RESULTS"));
 		$el.html(
 			$("<span></span>").text(countText).prop("outerHTML")
@@ -3680,6 +3683,7 @@ function saveState() {
 	};
 	if (!isHome) {
 		state.filter        = $("#searchBox").val() || "";
+		state.searchLimit   = data.searchLimitOverride;
 		state.installMulti  = $(".multi_installDiv").is(":visible");
 		state.selectedMenu  = $(".selectedMenu").data("category") || "";
 		/* Home "Show More" sections are .caHomeSectionItem rows keyed by
@@ -3720,6 +3724,7 @@ function restoreState(s) {
 
 	$("#searchBox").val(s.filter || "");
 	data.committedSearchFilter = $.trim(s.filter || "");
+	data.searchLimitOverride = s.searchLimit || "";
 	data.searchActive = (s.filter || "") !== "";
 	/* Restore searchFlag too, not just searchActive. The category-menu click
 	   handler clears the search box and committed term unless data.searchFlag is
@@ -5770,6 +5775,7 @@ function caShowInApps(templateURL, name) {
 	$(".caInlineSearchClear").removeClass("ca_hide");
 	if (typeof caInlineSearchSetCommitted === "function") caInlineSearchSetCommitted(boxTerm);
 	data.committedSearchFilter = boxTerm;
+	data.searchLimitOverride = "";
 	data.searchActive = true;
 	data.searchFlag = true;
 	/* Subtitle override: show the URL on the Clear Search line while the box
