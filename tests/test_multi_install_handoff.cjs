@@ -26,6 +26,7 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
     showSidebarApp(path, name, onShown) {calls.push(['sidebar', path]); onShown();}, caShowInstallLogs() {calls.push('logs');}, caSessRemove() {}, saveState() {},
     installSort: () => 0,
     disableSearch() {}, enableSearch() {}, myCloseAlert() {}, clearMultiInstall() {calls.push('clear');},
+    restoreSweetAlertConfirm() {},
     overrideSweetAlertConfirm() {calls.push('overrideConfirm');},
     hidePluginPending(url) {calls.push(['hide', url]);},
     refreshDisplay() {calls.push('refresh');}, previousApps() {calls.push('previousApps');}, actionCentre() {calls.push('actionCentre');},
@@ -158,7 +159,9 @@ for (const sidebar of ['/sidebar/path', '']) {
 {
   const h = harness(none());
   h.ctx.reinstallDocker('container');
-  assert.equal(h.alerts.length, 0, 'no confirmation');
+  assert.equal(h.alerts.length, 1, 'no confirmation');
+  assert.equal(h.alerts[0].showConfirmButton, false, 'the port check blocks the page');
+  assert.equal(h.alerts[0].allowOutsideClick, false);
   assert.deepEqual(h.calls.find(c => c[0] === 'docker'), ['docker', 'update_container container ca_docker_run_override', 'installMultiPlugins']);
   h.finish();
   assert.deepEqual(verifyRequests(h), [{docker: ['container'], plugin: []}]);
@@ -167,7 +170,7 @@ for (const sidebar of ['/sidebar/path', '']) {
 {
   const h = harness(none(), undefined, [{name: 'container'}]);
   h.ctx.reinstallDocker('container'); h.accept();
-  assert.match(h.alerts[0].text, /Click Edit/);
+  assert.match(h.alerts.at(-1).text, /Click Edit/);
   assert.equal(h.calls.some(c => c[0] === 'docker') || h.calls.includes('closeSidebar'), false, 'a port conflict leaves the sidebar open');
 }
 for (const name of ['a b', 'a;b', 'a*b', '-a', 'a\n', '']) {
@@ -188,22 +191,15 @@ console.log('PASS: single plugin and container installs, failure logs, and port 
 {
   const h = harness(none(), undefined, [], {checkFails: true});
   h.ctx.reinstallDocker('container');
-  assert.match(h.alerts[0].title, /Unable to verify port conflicts/);
+  assert.match(h.alerts.at(-1).title, /Unable to verify port conflicts/);
   h.ctx.reinstallDocker('container');
-  assert.equal(h.alerts.length, 2, 'a failed check does not block the next click');
+  assert.equal(h.alerts.length, 4, 'a failed check does not block the next click');
   assert.equal(h.tasks.length, 0);
 }
 {
   const h = harness(none(), undefined, [], {existing: ['container']});
   h.ctx.reinstallDocker('container'); h.accept();
-  assert.match(h.alerts[0].text, /already exists: container/);
+  assert.match(h.alerts.at(-1).text, /already exists: container/);
   assert.equal(h.tasks.length, 0, 'an existing container is never replaced');
-}
-{
-  const h = harness({plugin: [], docker: ['multi'], language: []}, undefined, [], {hold: true});
-  h.ctx.reinstallDocker('container');
-  h.ctx.installMulti(); h.accept();
-  h.held[1]();
-  assert.equal(h.tasks.length, 1, 'a pending reinstall check does not swallow a multi-install');
 }
 console.log('PASS: double clicks, existing containers, and failed checks');

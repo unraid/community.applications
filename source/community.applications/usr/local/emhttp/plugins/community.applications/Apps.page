@@ -3218,10 +3218,17 @@ function reinstallDocker(containerName) {
 		swal({title:"<?tr('Unable to install application');?>",text:"<?tr('Invalid container name');?>",type:'error'});
 		return;
 	}
-	// The sidebar stays open during the port check, so ignore more clicks until it answers.
 	if ( caReinstallChecking ) return;
 	caReinstallChecking = true;
 	disableSearch();
+	// Block the page during the port check, so no other install can start before this one.
+	swal({
+		title: "<?tr('Install Application');?>",
+		text: "<?tr('Please Wait');?>",
+		showConfirmButton: false,
+		allowEscapeKey: false,
+		allowOutsideClick: false
+	});
 	caStartInstallBatch({
 		pluginArray: new Array(),
 		plugin: "",
@@ -3260,6 +3267,7 @@ function verifyMultiInstall() {
 	var batch = caInstallBatch;
 	if (!batch) return;
 	caInstallBatch = null;
+	restoreSweetAlertConfirm();
 	var expected = batch.expected;
 	function finish() {
 		if (batch.done) batch.done();
