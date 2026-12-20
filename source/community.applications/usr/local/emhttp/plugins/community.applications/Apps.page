@@ -5413,8 +5413,8 @@ function caInitSidebarReadmore($scope) {
 			// The row with the button stays in view while the section scrolls, so it cannot be inside the part that collapses.
 			$content.children('.popupSectionHeader').insertBefore($content);
 		}
-		var moreLink = "<i class='ca_readmore caButton fa fa-chevron-down' role='button' tabindex='0' aria-label='<?tr("Show More");?>'><span class='caLabelWide'><?tr("Show More");?></span></i>";
-		var lessLink = "<i class='ca_readmore caButton fa fa-chevron-up' role='button' tabindex='0' aria-label='<?tr("Show Less");?>'><span class='caLabelWide'><?tr("Show Less");?></span></i>";
+		var moreLink = "<i class='ca_readmore caButton fa fa-chevron-down' role='button' aria-label='<?tr("Show More");?>'><span class='caLabelWide'><?tr("Show More");?></span></i>";
+		var lessLink = "<i class='ca_readmore caButton fa fa-chevron-up' role='button' aria-label='<?tr("Show Less");?>'><span class='caLabelWide'><?tr("Show Less");?></span></i>";
 		// The visible toggle is above the content. Clicks on it are passed to the library's own, which is hidden below.
 		function showTopToggle(expanded) {
 			$box.find('.ca_readmore_top').remove();
