@@ -3459,10 +3459,12 @@ function caPluginCommits(string $pluginURL): ?array {
 		$ref = in_array($ref[0] ?? "", ['raw', 'blob'], true) ? array_slice($ref, 1) : [];
 	}
 	if (($ref[0] ?? "") === "refs") $ref = array_slice($ref, 2);
-	$branch = $ref[0] ?? "";
-	if (!preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*$/D', $branch)) $branch = "";
+	// A branch name can contain slashes, so only GitHub knows where it ends and the folder starts.
+	$folder = implode("/", array_slice($ref, 0, -1));
+	if (!preg_match('#^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$#D', $folder)) $folder = "";
+	$branch = explode("/", $folder)[0];
 
-	$cachePath = CA_PATHS['templates-community'] . "/commit-history-" . hash("sha256", strtolower($source) . "|$branch") . ".json";
+	$cachePath = CA_PATHS['templates-community'] . "/commit-history-" . hash("sha256", strtolower($source) . "|$folder") . ".json";
 	if (is_file($cachePath)) {
 		$cached = json_decode((string)@file_get_contents($cachePath), true);
 		if (is_array($cached)) return $cached ?: null;
@@ -3472,7 +3474,10 @@ function caPluginCommits(string $pluginURL): ?array {
 	foreach (['caGithubApiCommits', 'caGithubFeedCommits'] as $download) {
 		$commits = $download($source, $branch);
 		if ($commits === false && $branch !== "") {
-			$branch = "";
+			// The feed finds the branch at the start of a path, and does not count toward the API limit.
+			$feed = $branch === $folder ? null : caGithubFeed("https://github.com/$source/commits/$folder.atom");
+			$found = $feed ? (string)substr(strrchr((string)$feed->title, ":"), 1) : "";
+			$branch = $found !== "" && strpos("$folder/", "$found/") === 0 ? $found : "";
 			$commits = $download($source, $branch);
 		}
 		// Only a failed API request is worth asking the feed about.

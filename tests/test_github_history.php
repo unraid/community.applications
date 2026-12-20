@@ -54,6 +54,24 @@ foreach ([
 }
 $answers = [$api('c/gone', 'old') => ['status' => 404], $api('c/gone') => $apiCommits];
 eq('a missing branch uses the default branch', 'https://github.com/c/gone/commits', caPluginCommits('https://raw.githubusercontent.com/c/gone/old/a.plg')['url'] ?? null);
+// Branches with a slash in their name
+$slash = 'https://raw.githubusercontent.com/m/slash/refs/heads/release/1.x/plugins/a.plg';
+$lookup = 'https://github.com/m/slash/commits/release/1.x/plugins.atom';
+$named = static fn($title) => ['body' => '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>'.$title.'</title></feed>'];
+$answers = [$api('m/slash', 'release') => ['status' => 404], $lookup => $named('Recent Commits to slash:release/1.x'), $api('m/slash', 'release%2F1.x') => $apiCommits];
+[$found, $asked] = requestsFor(static fn() => caPluginCommits($slash));
+eq('a branch with a slash is found with two API requests', [$api('m/slash', 'release'), $lookup, $api('m/slash', 'release%2F1.x')], $asked);
+eq('its commits page', 'https://github.com/m/slash/commits/release/1.x', $found['url'] ?? null);
+[, $asked] = requestsFor(static fn() => caPluginCommits($slash));
+eq('a branch with a slash is cached', [], $asked);
+[, $asked] = requestsFor(static fn() => caPluginCommits(str_replace('1.x', '2.x', $slash)));
+ok('another branch with the same start has its own cache', count($asked) > 0);
+$answers = [$api('m/other', 'old') => ['status' => 404], 'https://github.com/m/other/commits/old/plugins.atom' => $named('Recent Commits to other:unrelated'), $api('m/other') => $apiCommits];
+eq('a branch that is not in the address is not used', 'https://github.com/m/other/commits', caPluginCommits('https://raw.githubusercontent.com/m/other/old/plugins/a.plg')['url'] ?? null);
+$answers = [$api('m/folder', 'main') => $apiCommits];
+[$found, $asked] = requestsFor(static fn() => caPluginCommits('https://raw.githubusercontent.com/m/folder/main/plugins/a.plg'));
+eq('a plg in a folder still needs one request', [[$api('m/folder', 'main')], 'https://github.com/m/folder/commits/main'], [$asked, $found['url'] ?? null]);
+
 $answers = [$api('d/limit', 'main') => ['status' => 403], 'https://github.com/d/limit/commits/main.atom' => $feed($entry(' feat: x ', "<pre>feat: x &amp; y\n\nbody</pre>", 'https://github.com/d/limit/commit/1'))];
 $found = caPluginCommits('https://raw.githubusercontent.com/d/limit/main/a.plg');
 eq('the feed takes over when the API limit is used up', ['feat: x & y', 'body'], [$found['commits'][0]['title'] ?? null, $found['commits'][0]['body'] ?? null]);
