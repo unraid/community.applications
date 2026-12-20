@@ -2,7 +2,8 @@ name: Maintain next to beta promotion PR
 
 on:
   pull_request:
-    branches: [next]
+    # Stacked PRs target another feature or fix branch before they reach next.
+    branches: [next, 'feat/**', 'fix/**']
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [next]

@@ -2,6 +2,8 @@
 
 `next-promotion-pr.yml` runs maintenance only after a PR merges into `next`
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
+The `lint` and `test` jobs run on PRs into `next`, and on stacked PRs whose base
+is a `feat/**` or `fix/**` branch. They are only required to pass on `next`.
 A source PR merge opens or refreshes a generated package PR against `next`.
 The package PR merge then refreshes the draft `next` → `beta` promotion PR.
 A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
