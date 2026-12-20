@@ -49,10 +49,38 @@ data.committedSearchFilter = '';
 context.doSearch(false, 'Redis');
 assert.deepEqual(last(), ['Redis', ''], 'typing the term after leaving the search is not limited');
 
-// changeMax() saves every setting, so the override must not be set before it.
-const exec = fs.readFileSync(path.join(plugin, 'include/exec.php'), 'utf8');
-const content = exec.slice(exec.indexOf('\nfunction get_content()'), exec.indexOf('\nfunction force_update_skip()'));
-assert.ok(content.lastIndexOf('changeMax(') > 0);
-assert.ok(content.indexOf("['searchLimitToName'] =") > content.lastIndexOf('changeMax('), 'the override is never saved as the setting');
+data.docker = 'searching docker';
+context.caLeaveDockerMode = () => { data.docker = ''; };
+context.dockerSearch = () => assert.fail('a link does not search Docker Hub');
+context.doSidebarSearch('Plex');
+assert.deepEqual(last(), ['Plex', 'yes'], 'a link leaves Docker Hub mode');
+
+// The count line offers ALL RESULTS only for a search that is limited.
+const countLine = page.match(/^function caUpdateDisplayCount\([\s\S]*?^\}/m);
+assert.ok(countLine, 'caUpdateDisplayCount exists');
+function shown(state, total, settingOn = false) {
+	let output = '';
+	const line = { length: 1, empty() { output = ''; return this; }, hide() { return this; }, show() { return this; },
+		html(value) { output = value; return this; }, text(value) { output = value; return this; } };
+	const span = () => ({ text(value) { this.value = value; return this; }, prop() { return this.value; }, html() { return this.value; } });
+	const query = selector => selector === '.ca_displayCount' ? line : selector === '<span></span>' ? span()
+		: selector === '#caSettingsFlags' ? { hasClass: () => settingOn } : nothing;
+	Object.assign(query, { trim: $.trim, isArray: Array.isArray });
+	const scope = { $: query, tr: value => value, stripTags: value => value, caCardCache: { cache: Array(total), offset: 0 },
+		data: { totalApps: total, searchActive: true, searchFlag: false, committedSearchFilter: 'Redis', ...state } };
+	vm.runInNewContext(countLine[0] + '\ncaUpdateDisplayCount();', scope);
+	return output;
+}
+assert.match(shown({ searchLimitOverride: 'yes' }, 3), /ALL RESULTS/);
+assert.match(shown({ searchLimitOverride: 'yes' }, 1), /ALL RESULTS/, 'also for a single match');
+assert.match(shown({ searchLimitOverride: '' }, 3, true), /ALL RESULTS/, 'also when the setting limits');
+assert.doesNotMatch(shown({ searchLimitOverride: '' }, 3), /ALL RESULTS/);
+assert.doesNotMatch(shown({ searchLimitOverride: 'no' }, 3, true), /ALL RESULTS/);
+assert.doesNotMatch(shown({ searchLimitOverride: 'yes', committedSearchFilter: '' }, 3), /ALL RESULTS/, 'not on a category page');
+
+const body = name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
+assert.match(body('getContent'), /searchLimitOverride:data\.searchLimitOverride\}/, 'a category inside the search keeps the limit');
+assert.match(body('saveState'), /state\.searchLimit\s*=\s*data\.searchLimitOverride;/);
+assert.match(body('restoreState'), /data\.searchLimitOverride = s\.searchLimit \|\| "";/);
 
 console.log('PASS: Search links limit only their own search');

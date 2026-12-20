@@ -23,7 +23,7 @@ function render(raw) {
 		$: target => typeof target === 'string'
 			? { length: 1, each(callback) { callback.call(section); } }
 			: section,
-		caProtectSearchMarkers: value => value,
+		caProtectSearchMarkers: value => value.replace('//URL:https:', '//URL:guarded:'),
 		caSanitizeReadme: value => { sanitized = true; return value; },
 		caApplySidebarSearchLinksJs: value => value,
 	};
@@ -70,5 +70,7 @@ assert.equal(render('First line\\r&nbsp;\nSecond line\\r&nbsp;'), 'First line  \
 assert.equal(render('br&nbsp;&nbsp;1. Only line'), '1. Only line', 'br before a two space indentation is removed');
 assert.equal(render('br is the language code for Breton.'),
 	'br is the language code for Breton.', 'intentional br text is preserved');
+
+assert.equal(render('//URL:https://h.io/x.xml\\\\'), '//URL:guarded://h.io/x.xml\\\\', 'markers are protected before markdown runs');
 
 console.log('PASS: Additional Requirements layout markers render as clean lines');

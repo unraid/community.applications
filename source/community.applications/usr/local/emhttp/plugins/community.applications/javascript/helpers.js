@@ -1718,21 +1718,24 @@ function caIsPublicHttpUrlJs(url) {
 }
 
 /**
- * Keep markdown from splitting the term of a `//term\\` search marker. An
- * address in it (`//URL:https://...\\`) gets an invisible character so it does
- * not become a link of its own, and bold or code marks in it are dropped.
+ * Keep markdown from splitting a `//URL:https://...\\` search marker: the
+ * characters it would turn into a link or into formatting become entities. A
+ * term that is bold as a whole, `//**term**\\`, loses its bold marks.
  *
- * Run this on the markdown source. caApplySidebarSearchLinksJs takes the
- * character out of the term again.
+ * Run this on the markdown source. Only these two forms are changed, so a "//"
+ * in other text or in an address is left alone.
  *
  * @param {string} markdown
  * @returns {string}
  */
 function caProtectSearchMarkers(markdown) {
-	return markdown.replace(/(^|[^:])\/\/([^\\\r\n]{1,200}?)(?=\\|&#92;)/g, function(match, before, term) {
-		term = term.replace(/\*\*|^[*_`]+|[*_`]+$/g, "").replace(/:\/\//g, ":\u2060//");
-		return before + "//" + term;
-	});
+	return markdown
+		.replace(/(^|[^:])\/\/(URL:[^\\\s]{1,196}?)(?=\\|&#92;)/gi, function(match, before, term) {
+			return before + "//" + term.replace(/[:._*~`@]/g, function(character) {
+				return "&#" + character.charCodeAt(0) + ";";
+			});
+		})
+		.replace(/(^|[^:])\/\/\*\*([^*\\\r\n]{1,200})\*\*(?=\\|&#92;)/g, "$1//$2");
 }
 
 /**
@@ -1766,7 +1769,10 @@ function caApplySidebarSearchLinksJs(html) {
 				marker.lastIndex = match.index + 2;
 				continue;
 			}
-			var term = match[1].replace(/\u2060/g, "");
+			/* Inside code, markdown shows the entities caProtectSearchMarkers added as text. */
+			var term = match[1].replace(/&#(\d{2,3});/g, function(entity, code) {
+				return String.fromCharCode(code);
+			});
 			var search = "doSidebarSearch(" + JSON.stringify(term) + ");";
 			parts.push(doc.createTextNode(text.slice(end, match.index)));
 			parts.push($(doc.createElement("a")).text(term).attr({

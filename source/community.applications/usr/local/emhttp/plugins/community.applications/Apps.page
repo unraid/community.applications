@@ -1887,6 +1887,8 @@ function doSidebarSearch(newSearch) {
 		caShowInApps($.trim(urlMatch[1]));
 		return;
 	}
+	/* These links search the app store, also from Docker Hub results. */
+	caLeaveDockerMode();
 	doSearch(false, term, "yes");
 }
 
@@ -3412,7 +3414,7 @@ function caUpdateDisplayCount() {
 	   subtitle uses, so it self clears the moment the user searches or navigates. */
 	var inShowInApps = !!(data.committedSearchSubtitleFor && data.committedSearchSubtitleFor === committed);
 	/* A search limited by a link also offers ALL RESULTS for a single match. */
-	var searchOn = !!(data.searchActive || data.searchFlag);
+	var searchOn = committed !== "" && !!(data.searchActive || data.searchFlag);
 	var limitedByLink = searchOn && data.searchLimitOverride === "yes";
 	if ((total < 2 && !inShowInApps && !limitedByLink) || loaded === 0) {
 		$el.empty().hide();

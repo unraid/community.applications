@@ -56,12 +56,21 @@ const protect = source.match(/^function caProtectSearchMarkers\([\s\S]*?^\}/m);
 assert.ok(protect, 'search marker protection exists');
 const context = {};
 vm.runInNewContext(protect[0], context);
-const template = 'URL:https://raw.githubusercontent.com/o/r/main/my_app.xml';
-const guarded = context.caProtectSearchMarkers(`Needs //${template}\\\\ first`);
-assert.doesNotMatch(guarded, /https:\/\//, 'markdown sees no address to turn into a link');
-assert.deepEqual(render([text(guarded.replace('\\\\', '\\'))]), [['Needs ', link(template), ' first']], 'the link opens the exact address');
-assert.equal(context.caProtectSearchMarkers('//**Redis**\\\\ and //my_app&#92;&#92;'), '//Redis\\\\ and //my_app&#92;&#92;', 'bold marks are dropped from the term');
-const plain = 'See https://x.com/a and **bold** text';
-assert.equal(context.caProtectSearchMarkers(plain), plain, 'text without a marker is unchanged');
+const decode = value => value.replace(/&#(\d+);/g, (entity, code) => String.fromCharCode(code));
+for (const address of ['https://h.io/o/r/main/my_app.xml', 'https://h.io/_templates_/*a*~b~.xml?x=1&y=2', 'www.h.io/x.xml']) {
+	const guarded = context.caProtectSearchMarkers(`Needs //URL:${address}\\\\ first`);
+	assert.doesNotMatch(guarded.slice(0, guarded.indexOf('\\')), /https:|www\.|[_*~]/, 'markdown sees no address or formatting');
+	const shown = decode(guarded).replace('\\\\', '\\');
+	assert.deepEqual(render([text(shown)]), [['Needs ', link('URL:' + address), ' first']], 'the link has the exact address');
+	assert.deepEqual(render([text(guarded)]), [['Needs ', link('URL:' + address), ' first']], 'also inside code');
+}
+assert.equal(context.caProtectSearchMarkers('//**Redis**\\\\ and //_my_app_&#92;&#92;'), '//Redis\\\\ and //_my_app_&#92;&#92;', 'only whole bold terms change');
+for (const other of [
+	'[cdn](//cdn.io/x) [site](https://y.io/z) path C:\\\\',
+	'See http://a.io//b and https://y.io/z then C:\\dir',
+	'Share //tower/media, docs https://y.io/z , my\\_app',
+	'// note **https://y.io/z** then C:\\dir',
+	'See https://x.com/a and **bold** text',
+]) assert.equal(context.caProtectSearchMarkers(other), other, 'other text is unchanged');
 
 console.log('PASS: Search links are only made from text');
