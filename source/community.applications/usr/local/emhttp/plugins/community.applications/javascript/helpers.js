@@ -2293,6 +2293,19 @@ function caSanitizeReadme(rawMarkdown, sourceUrl) {
 
 	if (sourceUrl) rendered = caResolveReadmeUrls(rendered, sourceUrl);
 
+	return caSanitizeRenderedHtml(rendered);
+}
+
+/**
+ * Last stage of caSanitizeReadme, also for text that is already HTML, such as
+ * the release notes in a GitHub feed.
+ *
+ * @param {string} rendered Untrusted HTML
+ * @returns {string} Sanitized HTML ready to drop into the sidebar
+ */
+function caSanitizeRenderedHtml(rendered) {
+	if (!window.DOMPurify || typeof window.DOMPurify.sanitize !== "function" || window.DOMPurify.isSupported !== true) return "";
+
 	/* Task lists, as in the popup: a stripped checkbox would be a text box. */
 	rendered = rendered.replace(/<input\b[^>]*type="checkbox"[^>]*>/g, function(box) {
 		return /\schecked/.test(box) ? "\u2611 " : "\u2610 ";
@@ -2324,6 +2337,80 @@ function caSanitizeReadme(rawMarkdown, sourceUrl) {
 		if (!this.textContent.trim() && !$(this).find("img").length) $(this).remove();
 	});
 	return body.innerHTML;
+}
+
+/**
+ * Scroll the sidebar up to the top of a section, if that is out of view or
+ * behind the fixed header.
+ *
+ * @param {jQuery} $box
+ */
+function caScrollToSectionTop($box) {
+	var sidenav = $box.closest('.sidenav')[0];
+	if (!sidenav) return;
+	var visibleTop = sidenav.getBoundingClientRect().top;
+	var header = $('.popupCloseArea:visible')[0];
+	if (header) visibleTop = Math.max(visibleTop, header.getBoundingClientRect().bottom);
+	var hidden = visibleTop + 10 - $box[0].getBoundingClientRect().top;
+	if (hidden > 0) sidenav.scrollTop -= hidden;
+}
+
+/**
+ * Switch a plugin's change log to the commits of its repository, or back.
+ * They are only downloaded the first time the button is used.
+ *
+ * @param {jQuery} $button The .caCommitsButton
+ */
+function caToggleCommits($button) {
+	var $box = $button.closest(".popup_readmore");
+	var $content = $box.children(".caReadmoreContent");
+	var $list = $content.children(".caCommitList");
+	var showing = !$box.hasClass("caShowCommits");
+
+	function show() {
+		caInitSidebarReadmore($box);
+		caScrollToSectionTop($box);
+	}
+	$box.toggleClass("caShowCommits", showing);
+	$button.text(showing ? tr("Change Log") : tr("Commits"));
+	$box.find("> .popupSectionHeader > .popupSectionTitle").text(showing ? tr("Commits") : tr("Change Log"));
+	if ($list.length) {
+		show();
+		return;
+	}
+
+	$list = $("<div class='caCommitList'></div>").text(tr("Loading commits...")).appendTo($content);
+	show();
+	function link(url, text) {
+		if (!caIsPublicHttpUrlJs(url)) return $("<span></span>").text(text);
+		return $("<a target='_blank' rel='noopener noreferrer'></a>").attr("href", url).text(text);
+	}
+	function failed() {
+		$list.text(tr("Commits can't be loaded"));
+	}
+	$.post(execURL, {
+		action: "caFetchPluginCommits",
+		url: $button.attr("data-plugin-url"),
+		noSpinner: true,
+		tabId: (typeof data !== "undefined" && data.tabId) ? data.tabId : ""
+	})
+	.done(function(result) {
+		if (!result || !result.ok || !$.isArray(result.commits)) {
+			failed();
+			return;
+		}
+		$list.empty().append($("<div class='changelogMessage'></div>").text(tr("Latest commits from") + " ").append(link(result.url, result.source)));
+		$.each(result.commits, function(i, commit) {
+			var sha = (/\/commit\/([0-9a-f]{7})/.exec(commit.url) || ["", ""])[1];
+			var $commit = $("<div class='caCommit'></div>").append(link(commit.url, commit.title));
+			$("<div class='caCommitInfo'></div>").text([commit.author, commit.date, sha].filter(Boolean).join(" - ")).appendTo($commit);
+			if (commit.body) $("<div class='caCommitBody'></div>").text(commit.body).appendTo($commit);
+			$list.append($commit);
+		});
+		/* The sidebar may have moved on, or the change log may be back. */
+		if ($list.closest("html").length && $box.hasClass("caShowCommits")) caInitSidebarReadmore($box);
+	})
+	.fail(failed);
 }
 
 /* Sort controls */
@@ -2596,12 +2683,17 @@ function caToggleMenuItem(category, enabled) {
  * it ships with the right per-app actions for the template); this just
  * relocates it after each render so the buttons stay glued to the bottom
  * edge of the viewport while the user scrolls the popup content above.
- * The top bar (.popupCloseAreaButtons) is left with just CLOSE/BACK/STAT.
+ * The app's or repository's name moves the same way into the fixed top bar
+ * (.popupCloseAreaButtons), to the left of CLOSE.
  */
 function caRelocatePopupActions() {
 	$(".popupActionsAreaInner .popupStickyActions").remove();   // clear any stragglers
 	var $strip = $("#sidenavContent .popupStickyActions").first();
 	if ($strip.length) $strip.detach().appendTo(".popupActionsAreaInner");
+	$(".popupCloseAreaButtons .popupHeaderName").remove();
+	var $name = $("#sidenavContent .popupHeaderName").first();
+	/* Long names are cut off with an ellipsis; the tooltip has all of it. */
+	if ($name.length) $name.detach().attr("title", $name.text()).prependTo(".popupCloseAreaButtons");
 	caSyncSidenavBottomPadding();
 }
 
@@ -2614,6 +2706,7 @@ function caRelocatePopupActions() {
  * to viewport changes elsewhere).
  */
 function caSyncSidenavBottomPadding() {
+	caSyncSidenavTop();
 	var $bar = $(".popupActionsArea").first();
 	if (!$bar.length || !$bar.is(":visible")) {
 		document.documentElement.style.removeProperty("--ca-sidenav-bottom");
@@ -2624,6 +2717,18 @@ function caSyncSidenavBottomPadding() {
 	   below the last row so content doesn't kiss the buttons. */
 	var h = $bar.outerHeight(true) + 16;
 	document.documentElement.style.setProperty("--ca-sidenav-bottom", h + "px");
+}
+
+/**
+ * Stamp how far the top bar reaches down over the scrolling part of the sidebar
+ * into --ca-sidenav-top, so the Show More / Show Less rows stick just below it.
+ */
+function caSyncSidenavTop() {
+	var $bar = $(".popupCloseArea:visible").first();
+	var sidenav = $(".sidenav")[0];
+	if (!$bar.length || !sidenav || $bar.css("position") !== "fixed") return;
+	var covered = $bar[0].getBoundingClientRect().bottom - sidenav.getBoundingClientRect().top;
+	document.documentElement.style.setProperty("--ca-sidenav-top", Math.max(0, covered) + "px");
 }
 
 

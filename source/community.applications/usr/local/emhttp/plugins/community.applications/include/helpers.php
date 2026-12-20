@@ -3236,6 +3236,13 @@ function caWithFeedLock(callable $work, float $waitSeconds = 60) {
 
 /** Read the build time of the linux/amd64 image addressed by a public registry tag. */
 function caRegistryImageBuiltAt($repository) {
+  $json = caRegistryImageConfig($repository);
+  if ( ! $json || ! isset($json['created']) ) return null;
+  return caRegistryCreatedTime($json['created']);
+}
+
+/** Read the config of the linux/amd64 image addressed by a public registry tag. */
+function caRegistryImageConfig($repository) {
   if ( ! preg_match('#^([a-z0-9.-]+(?::[0-9]{2,5})?)/([a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*)(?::([a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}))?$#', $repository, $parts) )
     return null;
   $host = $parts[1];
@@ -3280,9 +3287,254 @@ function caRegistryImageBuiltAt($repository) {
   if ( ! $config ) return null;
   if ( hash('sha256', $config['body']) !== substr($digest, 7) ) return null;
   $json = json_decode($config['body'], true);
-  if ( ! is_array($json) ) return null;
-  if ( ! array_key_exists('created', $json) || $json['created'] === null ) return null;
-  return caRegistryCreatedTime($json['created']);
+  return is_array($json) ? $json : null;
+}
+
+/**
+ * Find which GitHub repository a project page or raw file URL belongs to.
+ *
+ * @param  string $source Template URL
+ * @return array{0:string,1:string}|null [owner, repository], or null for any other URL
+ */
+function caGithubRepository(string $source): ?array {
+	$parts = parse_url(trim($source));
+	if (!is_array($parts) || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)) return null;
+	if (isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) return null;
+	$host = strtolower((string)($parts['host'] ?? ''));
+	if (!in_array($host, ['github.com', 'www.github.com', 'raw.githubusercontent.com', 'raw.github.com'], true)) return null;
+	$segments = explode('/', trim((string)($parts['path'] ?? ''), '/'));
+	if (count($segments) < 2) return null;
+	$owner = $segments[0];
+	$repo = preg_replace('/\.git$/i', '', $segments[1]);
+	if (!preg_match('/^[A-Za-z0-9-]{1,39}$/', $owner) || !preg_match('/^[A-Za-z0-9._-]{1,100}$/', $repo)) return null;
+	return [$owner, $repo];
+}
+
+/**
+ * Add the registry host that Docker assumes when an image name has none.
+ *
+ * @param  string $repository As in the template, such as "nginx" or "ghcr.io/owner/app:tag"
+ * @return string
+ */
+function caRegistryReference(string $repository): string {
+	$repository = preg_replace('#^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io|registry\.hub\.docker\.com|hub\.docker\.com)/#', '', trim($repository));
+	$parts = explode('/', $repository, 2);
+	if (count($parts) === 1) return "registry-1.docker.io/library/$repository";
+	if (strpbrk($parts[0], '.:') !== false) return $repository;
+	return "registry-1.docker.io/$repository";
+}
+
+/**
+ * Download the public feed of a GitHub repository's releases or commits page.
+ * Used instead of the API, which only allows 60 anonymous requests an hour.
+ *
+ * @param  string $url
+ * @return SimpleXMLElement|false|null False when there is no such page, null
+ *         when GitHub could not be reached.
+ */
+function caGithubFeed(string $url) {
+	for ($step = 0; $step < 4; $step++) {
+		$response = caRegistryHttp($url, ["User-Agent: CommunityApplications"]);
+		if (!$response) return null;
+		if (!in_array($response['status'], [301, 302, 307, 308], true)) break;
+		// A renamed repository. A private one redirects to the login page.
+		$url = (string)$response['redirect'];
+		if (!preg_match('#^https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/(?:releases|commits(?:/[A-Za-z0-9._%/-]+)?)\.atom$#D', $url)) return false;
+	}
+	if ($response['status'] === 404) return false;
+	if ($response['status'] !== 200) return null;
+	return @simplexml_load_string($response['body'], "SimpleXMLElement", LIBXML_NONET) ?: null;
+}
+
+/**
+ * Download the newest releases of a GitHub repository.
+ *
+ * @param  string $owner
+ * @param  string $repo
+ * @return array<int,array<string,mixed>>|null Empty when there are no release
+ *         notes, null when GitHub could not be reached.
+ */
+function caGithubReleases(string $owner, string $repo): ?array {
+	$feed = caGithubFeed("https://github.com/$owner/$repo/releases.atom");
+	if ($feed === null) return null;
+	if ($feed === false) return [];
+	$releases = [];
+	$hasNotes = false;
+	foreach ($feed->entry as $entry) {
+		$html = trim((string)$entry->content);
+		$text = trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+		if ($text === "" || $text === "No content.") continue;
+		// A plain tag is listed with its commit message, often just "v1.2.3".
+		if (strlen($text) >= 60) $hasNotes = true;
+		$releases[] = [
+			'title' => trim((string)$entry->title),
+			'url'   => (string)$entry->link['href'],
+			'time'  => (int)strtotime((string)$entry->updated),
+			'html'  => $html,
+		];
+	}
+	return $hasNotes ? $releases : [];
+}
+
+/**
+ * Download the latest 100 commits of a GitHub repository, the most that the API
+ * returns at once.
+ *
+ * @param  string $source "owner/repo"
+ * @param  string $branch Empty for the default branch
+ * @return array<int,array<string,mixed>>|false|null False when there is no such
+ *         repository or branch, null when the API could not be used, such as
+ *         after its 60 anonymous requests an hour.
+ */
+function caGithubApiCommits(string $source, string $branch) {
+	$url = "https://api.github.com/repos/$source/commits?per_page=100" . ($branch === "" ? "" : "&sha=" . rawurlencode($branch));
+	for ($step = 0; $step < 4; $step++) {
+		$response = caRegistryHttp($url, ["User-Agent: CommunityApplications", "Accept: application/vnd.github+json"]);
+		if (!$response) return null;
+		if (!in_array($response['status'], [301, 302, 307, 308], true)) break;
+		// A renamed repository.
+		$url = (string)$response['redirect'];
+		if (strpos($url, "https://api.github.com/") !== 0) return null;
+	}
+	if ($response['status'] === 404) return false;
+	$json = $response['status'] === 200 ? json_decode($response['body'], true) : null;
+	if (!is_array($json)) return null;
+	$commits = [];
+	foreach ($json as $entry) {
+		$commit = $entry['commit'] ?? null;
+		if (!is_array($commit)) continue;
+		$commits[] = [
+			'message' => (string)($commit['message'] ?? ""),
+			'author'  => (string)($entry['author']['login'] ?? $commit['author']['name'] ?? ""),
+			'url'     => (string)($entry['html_url'] ?? ""),
+			'time'    => (int)strtotime((string)($commit['committer']['date'] ?? "")),
+		];
+	}
+	return $commits;
+}
+
+/**
+ * Download the latest 20 commits of a GitHub repository from its public feed,
+ * which has no hourly limit. Same parameters and result as caGithubApiCommits.
+ *
+ * @param  string $source
+ * @param  string $branch
+ * @return array<int,array<string,mixed>>|false|null
+ */
+function caGithubFeedCommits(string $source, string $branch) {
+	$feed = caGithubFeed("https://github.com/$source/commits" . ($branch === "" ? "" : "/$branch") . ".atom");
+	if (!$feed) return $feed;
+	$commits = [];
+	foreach ($feed->entry as $entry) {
+		$commits[] = [
+			'message' => html_entity_decode(strip_tags((string)$entry->content), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+			'author'  => trim((string)$entry->author->name),
+			'url'     => (string)$entry->link['href'],
+			'time'    => (int)strtotime((string)$entry->updated),
+		];
+	}
+	return $commits;
+}
+
+/**
+ * Get the latest commits of the GitHub repository that a plugin is hosted in,
+ * on the branch its .plg comes from, or else the default branch.
+ *
+ * Cached like the release notes, including when nothing was found.
+ *
+ * @param  string $pluginURL
+ * @return array{source:string,url:string,commits:array<int,array<string,mixed>>}|null
+ */
+function caPluginCommits(string $pluginURL): ?array {
+	$github = caGithubRepository($pluginURL);
+	if (!$github) return null;
+	$source = implode("/", $github);
+
+	// raw.githubusercontent.com/owner/repo/branch/file or github.com/owner/repo/raw/branch/file
+	$path = explode('/', trim((string)parse_url(trim($pluginURL), PHP_URL_PATH), '/'));
+	$ref = array_slice($path, 2);
+	if (stripos((string)parse_url(trim($pluginURL), PHP_URL_HOST), "raw.") !== 0) {
+		$ref = in_array($ref[0] ?? "", ['raw', 'blob'], true) ? array_slice($ref, 1) : [];
+	}
+	if (($ref[0] ?? "") === "refs") $ref = array_slice($ref, 2);
+	$branch = $ref[0] ?? "";
+	if (!preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*$/D', $branch)) $branch = "";
+
+	$cachePath = CA_PATHS['templates-community'] . "/commit-history-" . hash("sha256", strtolower($source) . "|$branch") . ".json";
+	if (is_file($cachePath)) {
+		$cached = json_decode((string)@file_get_contents($cachePath), true);
+		if (is_array($cached)) return $cached ?: null;
+	}
+
+	$commits = null;
+	foreach (['caGithubApiCommits', 'caGithubFeedCommits'] as $download) {
+		$commits = $download($source, $branch);
+		if ($commits === false && $branch !== "") {
+			$branch = "";
+			$commits = $download($source, $branch);
+		}
+		// Only a failed API request is worth asking the feed about.
+		if ($commits !== null) break;
+	}
+	$commits = array_map(static function ($commit) {
+		$lines = explode("\n", trim($commit['message']), 2);
+		unset($commit['message']);
+		return ['title' => trim($lines[0]), 'body' => trim($lines[1] ?? "")] + $commit;
+	}, $commits ?: []);
+	$page = "https://github.com/$source/commits";
+	$result = $commits ? ['source' => $source, 'url' => $branch === "" ? $page : "$page/$branch", 'commits' => $commits] : [];
+	ca_file_put_contents($cachePath, json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE));
+	return $result ?: null;
+}
+
+/**
+ * Find the release notes for a container image.
+ *
+ * Registries do not store a change log. The notes are on the GitHub repository
+ * that the image is built from: the template's Project, or else the one named
+ * in the image's own labels. Project goes first because reading an image on
+ * Docker Hub counts towards the user's pull limit.
+ *
+ * Results are cached beside the other sidebar sources until the next appfeed
+ * refresh. So are failed lookups, to not use up registry limits on retries.
+ *
+ * @param  string $repository Image, as in the template
+ * @param  string $project    The template's Project URL
+ * @return array{source:string,releases:array<int,array<string,mixed>>}|null
+ */
+function caContainerReleases(string $repository, string $project): ?array {
+	$cachePath = CA_PATHS['templates-community'] . "/releases-" . hash("sha256", "$repository|$project") . ".json";
+	if (is_file($cachePath)) {
+		$cached = json_decode((string)@file_get_contents($cachePath), true);
+		if (is_array($cached)) return $cached ?: null;
+	}
+
+	$tried = "";
+	foreach (['project', 'image'] as $from) {
+		if ($from === 'project') {
+			$github = caGithubRepository($project);
+		} else {
+			$config = caRegistryImageConfig(caRegistryReference($repository));
+			if (!$config) break;
+			$labels = $config['config']['Labels'] ?? null;
+			$source = is_array($labels) ? ($labels['org.opencontainers.image.source'] ?? $labels['org.label-schema.vcs-url'] ?? "") : "";
+			$github = is_string($source) ? caGithubRepository($source) : null;
+			// An image without labels of its own has those of its base image.
+			if ($github && preg_match('/base-?image/i', $github[1]) && !preg_match('/base-?image/i', $repository)) $github = null;
+		}
+		if (!$github) continue;
+		$name = implode("/", $github);
+		if (strcasecmp($name, $tried) === 0) continue;
+		$tried = $name;
+		$releases = caGithubReleases($github[0], $github[1]);
+		if ($releases) {
+			$result = ['source' => $name, 'releases' => $releases];
+			ca_file_put_contents($cachePath, json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE));
+			return $result;
+		}
+	}
+	ca_file_put_contents($cachePath, "[]");
+	return null;
 }
 
 function caRegistryValidDigest($digest) {

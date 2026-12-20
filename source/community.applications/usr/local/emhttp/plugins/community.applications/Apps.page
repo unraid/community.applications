@@ -5027,7 +5027,7 @@ function showSidebarApp(apppath,appname) {
 
 			if (!data.caReadmoreTopLessBound) {
 				data.caReadmoreTopLessBound = true;
-				$("#sidenavContent").on("click", ".ca_readless_top", function(e) {
+				$("#sidenavContent").on("click", ".ca_readmore_top", function(e) {
 					e.preventDefault();
 					e.stopPropagation();
 					// Both controls belong to the same section box.
@@ -5125,16 +5125,15 @@ function caLoadSidebarReadmeSections($scope) {
 				.fail(function() { reject(new Error("transport failure")); });
 			});
 		}
-		function paint($current, html) {
+		function paint($current, html, popupCanShow) {
 			$current.data("readmeLoaded", true);
 			$current.data("readmeLoading", false);
 			// An unavailable or unrenderable README adds nothing to the sidebar.
 			if (!html || !html.trim()) {
-				/* Keep the app's View ReadMe entry available: its popup still
-				   offers the original web URL when the preview cannot load.
-				   A README the template never mentioned has no such entry to keep. */
-				if ($current.attr("data-readme-auto") === "1" || !$current.find(".caViewReadme").length) $current.hide();
-				else $current.find(".ca_readme_body").empty();
+				/* Keep the View ReadMe entry only when the README did download and
+				   its popup can show it, such as one written entirely in HTML. */
+				if (popupCanShow && $current.attr("data-readme-auto") !== "1") $current.find(".ca_readme_body").empty();
+				else $current.hide();
 				return;
 			}
 			$current.find(".ca_readme_body").html(html);
@@ -5171,7 +5170,8 @@ function caLoadSidebarReadmeSections($scope) {
 					if (!caShowReadmeFrame($current, text, sourceUrl)) paint($current, "");
 					return;
 				}
-				paint($current, caSanitizeReadme(text, sourceUrl));
+				var html = caSanitizeReadme(text, sourceUrl);
+				paint($current, html, !html.trim() && !!caCleanReadmeForFrame(text, sourceUrl));
 				/* Pictures add height after Show More measured the section. Check
 				   again as they arrive, until it has been collapsed once. */
 				$current.find(".ca_readme_body img").on("load", function() {
@@ -5200,6 +5200,9 @@ function caLoadSidebarReadmeSections($scope) {
  * The `<CHANGES>` element is then extracted via caExtractChangesFromXml and
  * the markdown run through caSanitizeReadme (same strip+marked+DOMPurify+
  * URL allowlist pipeline as README).
+ *
+ * Containers first ask for the release notes of their image and only use the
+ * template when there are none. The section is hidden when nothing loads.
  */
 function caLoadSidebarTemplateChanges() {
 	var $sections = $("#sidenavContent .ca_template_changes[data-changes-url]");
@@ -5221,59 +5224,123 @@ function caLoadSidebarTemplateChanges() {
 			if (url && currentUrl !== url) return null;
 			return $current;
 		}
-		function paint($current, content, isHtml) {
-			if (isHtml) $current.html(content);
-			else $current.text(content);
+		function setLoaded($current) {
 			$current.data("changesLoaded", true);
 			$current.data("changesLoading", false);
 			$current.attr("data-changes-loaded", "1");
 		}
-
-		/* Gate the URL through caIsPublicHttpUrlJs before posting so a
-		   future drift that lets a feed-controlled value land in the
-		   data-changes-url attribute can't make the server pull from a
-		   LAN host. The backend re-validates anyway. */
-		/* $.post directly (not postNoSpin) so the Promise also rejects on
-		   transport failures — non-2xx, XHR aborts, JSON parse errors. The
-		   postNoSpin callback only fires on the success path, which would
-		   leave the Changes section stuck in "Loading…" on any backend
-		   hiccup. See the README block above for the same pattern. */
-		var fetchPromise = caIsPublicHttpUrlJs(url)
-			? new Promise(function(resolve, reject) {
-				$.post(execURL, {
-					action: "caFetchSidebarSource",
-					url: url,
-					repoName: repoName,
-					kind: "changes",
-					noSpinner: true,
-					tabId: (typeof data !== "undefined" && data.tabId) ? data.tabId : ""
-				})
-				.done(function(result) {
-					if (result && result.ok && typeof result.content === "string" && result.content !== "") {
-						resolve(result.content);
-					} else {
-						reject(new Error((result && result.message) ? result.message : "fetch failed"));
-					}
-				})
-				.fail(function() { reject(new Error("transport failure")); });
-			})
-			: Promise.reject(new Error("URL not allowed"));
-		fetchPromise
-			.then(function(xmlText) {
-				var $current = locateCurrent();
-				if (!$current) return;
-				var markdown = caExtractChangesFromXml(xmlText);
-				if (markdown === "") {
-					paint($current, tr("Change log can't be loaded"), false);
-					return;
-				}
-				paint($current, caSanitizeReadme(markdown), true);
-			})
-			.catch(function() {
-				var $current = locateCurrent();
-				if (!$current) return;
-				paint($current, tr("Change log can't be loaded"), false);
+		function hideSection() {
+			var $current = locateCurrent();
+			if (!$current) return;
+			setLoaded($current);
+			/* Dev mode: the Commits button still has a use without a change log. */
+			var $box = $current.closest(".popup_readmore");
+			if ($box.find(".caCommitsButton").is(":visible")) {
+				$current.siblings(".changelogMessage").addBack().remove();
+				caInitSidebarReadmore($box);
+				return;
+			}
+			$current.closest(".popupChangeLogBlock").hide();
+		}
+		function paint($current, content) {
+			$current.html(content);
+			setLoaded($current);
+			$current.removeAttr("data-changes-optional");
+			/* The text arrives after the sidebar's own Show More setup ran, so
+			   measure this box again, and once more as any pictures load. */
+			var $box = $current.closest(".popup_readmore");
+			if (!$box.length) return;
+			caInitSidebarReadmore($box);
+			$current.find("img").on("load", function() {
+				if (!$box.children(".caReadmoreContent").hasClass("readmore-js-section")) caInitSidebarReadmore($box);
 			});
+		}
+
+		function paintReleases($current, result) {
+			var $notes = $("<div>");
+			$.each(result.releases, function(i, release) {
+				var body = caSanitizeRenderedHtml(release.html);
+				if (!body.trim()) return;
+				var $title = $("<div class='caReleaseTitle'>");
+				if (caIsPublicHttpUrlJs(release.url)) {
+					$("<a target='_blank' rel='noopener noreferrer'>").attr("href", release.url).text(release.title).appendTo($title);
+				} else {
+					$title.text(release.title);
+				}
+				$("<span class='caReleaseDate'>").text(release.date).appendTo($title);
+				$notes.append($title, $("<div>").html(body));
+			});
+			if (!$notes.children().length) return false;
+			/* Replaces the note about maintainers, which is for template changes. */
+			var $source = $("<a target='_blank' rel='noopener noreferrer'>").attr("href", "https://github.com/" + result.source + "/releases").text(result.source);
+			$current.siblings(".changelogMessage").text(tr("Release notes from") + " ").append($source);
+			paint($current, $notes.children());
+			return true;
+		}
+
+		function loadFromTemplate() {
+			if (!url) {
+				hideSection();
+				return;
+			}
+			/* Gate the URL through caIsPublicHttpUrlJs before posting so a
+			   future drift that lets a feed-controlled value land in the
+			   data-changes-url attribute can't make the server pull from a
+			   LAN host. The backend re-validates anyway. */
+			/* $.post directly (not postNoSpin) so the Promise also rejects on
+			   transport failures — non-2xx, XHR aborts, JSON parse errors. The
+			   postNoSpin callback only fires on the success path, which would
+			   leave the Changes section stuck in "Loading…" on any backend
+			   hiccup. See the README block above for the same pattern. */
+			var fetchPromise = caIsPublicHttpUrlJs(url)
+				? new Promise(function(resolve, reject) {
+					$.post(execURL, {
+						action: "caFetchSidebarSource",
+						url: url,
+						repoName: repoName,
+						kind: "changes",
+						noSpinner: true,
+						tabId: (typeof data !== "undefined" && data.tabId) ? data.tabId : ""
+					})
+					.done(function(result) {
+						if (result && result.ok && typeof result.content === "string" && result.content !== "") {
+							resolve(result.content);
+						} else {
+							reject(new Error((result && result.message) ? result.message : "fetch failed"));
+						}
+					})
+					.fail(function() { reject(new Error("transport failure")); });
+				})
+				: Promise.reject(new Error("URL not allowed"));
+			fetchPromise
+				.then(function(xmlText) {
+					var $current = locateCurrent();
+					if (!$current) return;
+					var html = caSanitizeReadme(caExtractChangesFromXml(xmlText));
+					if (html.trim()) paint($current, html);
+					else hideSection();
+				})
+				.catch(hideSection);
+		}
+
+		var image = $section.attr("data-changes-image") || "";
+		if (!image) {
+			loadFromTemplate();
+			return;
+		}
+		$.post(execURL, {
+			action: "caFetchContainerReleases",
+			repository: image,
+			project: $section.attr("data-changes-project") || "",
+			noSpinner: true,
+			tabId: (typeof data !== "undefined" && data.tabId) ? data.tabId : ""
+		})
+		.done(function(result) {
+			var $current = locateCurrent();
+			if (!$current) return;
+			if (!result || !result.ok || !$.isArray(result.releases) || !paintReleases($current, result)) loadFromTemplate();
+		})
+		.fail(loadFromTemplate);
 	});
 }
 
@@ -5328,27 +5395,35 @@ function caRenderSidebarRequires() {
  */
 function caInitSidebarReadmore($scope) {
 	var $targets = $scope ? $scope : $('.popup_readmore');
+	caSyncSidenavTop();
 	$targets.each(function() {
 		var $box = $(this);
 		var $content = $box.children('.caReadmoreContent');
 		if (!$content.length) {
 			$box.wrapInner("<div class='caReadmoreContent'></div>");
 			$content = $box.children('.caReadmoreContent');
+			// The row with the button stays in view while the section scrolls, so it cannot be inside the part that collapses.
+			$content.children('.popupSectionHeader').insertBefore($content);
 		}
-		$box.children('.ca_readless_top').remove();
+		var moreLink = "<i class='ca_readmore caButton fa fa-chevron-down' aria-label='<?tr("Show More");?>'><span class='caLabelWide'><?tr("Show More");?></span></i>";
+		var lessLink = "<i class='ca_readmore caButton fa fa-chevron-up' aria-label='<?tr("Show Less");?>'><span class='caLabelWide'><?tr("Show Less");?></span></i>";
+		// The visible toggle is above the content. Clicks on it are passed to the library's own, which is hidden below.
+		function showTopToggle(expanded) {
+			$box.find('.ca_readmore_top').remove();
+			if (!$box.hasClass('popupDescription') || !$content.hasClass('readmore-js-section')) return;
+			$(expanded ? lessLink : moreLink).addClass('ca_readmore_top').prependTo($box.find('> .popupSectionHeader > .popupSectionButtons'));
+		}
 		// Collapse only the content; the library's sibling toggle stays inside the box.
 		$content.readmore({
 			maxHeight:250,
-			moreLink:"<i class='ca_readmore fa fa-chevron-down'> <?=tr("SHOW MORE");?></i>",
-			lessLink:"<i class='ca_readmore fa fa-chevron-up'> <?=tr("SHOW LESS");?></i>",
+			moreLink:moreLink,
+			lessLink:lessLink,
 			afterToggle:function(trigger, element, expanded) {
-				var $content = $(element);
-				var $box = $content.parent('.popup_readmore');
-				$box.children('.ca_readless_top').remove();
-				if (!$box.hasClass('ReadmeSection') || !expanded) return;
-				$content.before("<i class='ca_readmore ca_readless_top fa fa-chevron-up'> <?=tr("SHOW LESS");?></i>");
+				showTopToggle(expanded);
+				if (!expanded) caScrollToSectionTop($box);
 			}
 		});
+		showTopToggle($content.hasClass('readmore-js-expanded'));
 	});
 }
 
@@ -5420,7 +5495,7 @@ function showRepoPopup(repository) {
 		caLoadSidebarReadmeSections();
 		if (!data.caReadmoreTopLessBound) {
 			data.caReadmoreTopLessBound = true;
-			$("#sidenavContent").on("click", ".ca_readless_top", function(e) {
+			$("#sidenavContent").on("click", ".ca_readmore_top", function(e) {
 				e.preventDefault();
 				e.stopPropagation();
 				// Both controls belong to the same section box.

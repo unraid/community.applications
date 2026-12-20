@@ -157,8 +157,8 @@ function caFormatTemplateChanges(array &$template) {
 
 	$safeRepoName = htmlspecialchars((string)($template['RepoName'] ?? ""), ENT_QUOTES);
 	/* Loading placeholder rendered inside the lazy-fetch div. JS replaces the
-	   whole inner DOM via .html(content) / .text("Change log can't be loaded")
-	   once the postNoSpin call completes, so we don't need to hide or remove
+	   whole inner DOM via .html(content) once the fetch completes, or hides the
+	   section when there is nothing to show, so we don't need to hide or remove
 	   it explicitly — it self-evicts on first paint. */
 	$loadingChanges =
 		"<div class='ca_center caLogoIcon'></div>".
@@ -176,18 +176,25 @@ function caFormatTemplateChanges(array &$template) {
 		return;
 	}
 
-	// For containers, lazy-fetch changes from the template XML after sidebar render.
+	// Containers show the release notes of the image, and fall back to the
+	// changes in the template XML. Both are fetched after the sidebar renders.
 	$templateURL = "";
 	if ($template['ChangeLogPresent']) {
 		$templateURL = (string)($template['caTemplateURL'] ?: ($template['TemplateURL']??""));
 	}
+	$image = empty($template['Language']) ? trim((string)($template['Repository'] ?? "")) : "";
 
-	if (!$templateURL) return;
+	if (!$templateURL && $image === "") return;
 
-	$cacheKey = hash("sha256", $templateURL);
+	$project = (string)($template['Project'] ?? "");
+	$cacheKey = hash("sha256", "$templateURL|$image|$project");
 	$changesId = "ca_changes_" . $cacheKey;
-	$safeUrl = htmlspecialchars($templateURL . $changesCacheBust, ENT_QUOTES);
-	$template['display_changes'] = "<div id='{$changesId}' class='ca_template_changes {$changesId}' data-changes-id='{$changesId}' data-changes-url='{$safeUrl}' data-changes-repo='{$safeRepoName}' data-changes-loaded='0'>{$loadingChanges}</div>";
+	$safeUrl = $templateURL ? htmlspecialchars($templateURL . $changesCacheBust, ENT_QUOTES) : "";
+	$safeImage = htmlspecialchars($image, ENT_QUOTES);
+	$safeProject = htmlspecialchars($project, ENT_QUOTES);
+	// Without a change log in the template, stay hidden until notes are found.
+	$optional = $templateURL ? "" : " data-changes-optional='1'";
+	$template['display_changes'] = "<div id='{$changesId}' class='ca_template_changes {$changesId}' data-changes-id='{$changesId}' data-changes-url='{$safeUrl}' data-changes-image='{$safeImage}' data-changes-project='{$safeProject}' data-changes-repo='{$safeRepoName}' data-changes-loaded='0'{$optional}>{$loadingChanges}</div>";
 }
 
 /**
@@ -1601,11 +1608,12 @@ function caResolveAuthor(array $template, string $repoName): string {
 }
 
 /**
- * Build an inline ReadMe section placeholder for GitHub README links.
+ * Build an inline ReadMe section placeholder for documents hosted on GitHub.
  *
  * Parses the URL and only emits a section for github.com URLs that point at a repo root,
- * a README fragment, or a README / README.md file. GitHub blob links and direct HTTPS
- * raw.githubusercontent.com README links retain their exact branch and path. Content is fetched lazily client-side.
+ * a README fragment, or a file of any name. GitHub blob / raw links and direct HTTPS
+ * raw.githubusercontent.com links retain their exact branch and path. Files that are not text (PDF, pictures,
+ * archives) and other GitHub pages such as wikis get no section. Content is fetched lazily client-side.
  *
  * Without a `ReadMe` the section points at README.md in the root of the app's GitHub repository
  * (`PluginURL` for plugins, `Project` otherwise), unless it is already known to have none.
@@ -1642,11 +1650,17 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$hasReadmeFile = preg_match("/\/README(?:\.md)?$/i", $path);
 	$isRepoRootPath = (count($pathParts) === 2);
 
+	// Any file can be the ReadMe, unless its type cannot be shown as text.
+	$isTextFile = !preg_match("/\.(?:pdf|docx?|odt|rtf|xlsx?|pptx?|zip|7z|rar|t?gz|txz|xz|png|jpe?g|gif|webp|svg|ico|bmp|mp4|webm|mov)$/i", $path);
+
 	$isRawReadme = $host === "raw.githubusercontent.com"
 		&& strtolower($urlParts['scheme'] ?? "") === "https"
-		&& count($pathParts) >= 4 && $hasReadmeFile;
-	$isGithubReadme = in_array($host, ["github.com", "www.github.com"], true)
-		&& ($hasReadmeFragment || $hasReadmeFile || $isRepoRootPath);
+		&& count($pathParts) >= 4 && $isTextFile;
+	$isGithubHost = in_array($host, ["github.com", "www.github.com"], true);
+	$isGithubFile = $isGithubHost && in_array($pathParts[2] ?? "", ["blob", "raw"], true)
+		&& count($pathParts) >= 5 && $isTextFile;
+	$isGithubReadme = $isGithubHost
+		&& ($isGithubFile || $hasReadmeFragment || $hasReadmeFile || $isRepoRootPath);
 	if (!$isRawReadme && !$isGithubReadme) {
 		return "";
 	}
@@ -1672,8 +1686,6 @@ function caBuildReadmeSectionDiv(array $template): string {
 	}
 	$rawMainUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/main/README.md{$readmeCacheBust}";
 	$rawMasterUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/master/README.md{$readmeCacheBust}";
-	$isGithubFile = $isGithubReadme && ($pathParts[2] ?? "") === "blob"
-		&& count($pathParts) >= 5 && $hasReadmeFile;
 	if ($isRawReadme || $isGithubFile) {
 		// Explicit file links identify the intended branch; do not substitute another.
 		$rawMainUrl = $isRawReadme ? explode("#", $readmeUrl, 2)[0]
@@ -1692,7 +1704,14 @@ function caBuildReadmeSectionDiv(array $template): string {
 	// Stable cache key derived from the template-provided README URL (avoids re-trying main/master on repeat views).
 	$cacheKey = hash("sha256", $readmeUrl);
 	$readmeId = "ca_readme_" . $cacheKey;
-	$safeReadmeUrl = htmlspecialchars($readmeUrl, ENT_QUOTES);
+	// Link to the page where GitHub renders the file; a raw URL shows only its source.
+	$webUrl = $readmeUrl;
+	if ($isRawReadme || ($isGithubFile && $pathParts[2] === "raw")) {
+		$filePath = implode("/", array_slice($pathParts, $isRawReadme ? 2 : 3));
+		$filePath = preg_replace("#^refs/(?:heads|tags)/#", "", $filePath);
+		$webUrl = "https://github.com/{$org}/{$repo}/blob/{$filePath}" . ($fragment !== "" ? "#{$fragment}" : "");
+	}
+	$safeReadmeUrl = htmlspecialchars($webUrl, ENT_QUOTES);
 	$safeRawMainUrl = htmlspecialchars($rawMainUrl, ENT_QUOTES);
 	$safeRawMasterUrl = htmlspecialchars($rawMasterUrl, ENT_QUOTES);
 	$safeRepoName = htmlspecialchars((string)($template['RepoName'] ?? ""), ENT_QUOTES);
@@ -1703,7 +1722,7 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$loadingReadme =
 		"<div class='ca_center caLogoIcon'></div>".
 		"<div class='ca_center ca_italic'>".tr("Loading README...")."</div>";
-	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawMainUrl}' data-readme-url-fallback='{$safeRawMasterUrl}' data-readme-web-url='{$safeReadmeUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'{$autoAttribute}><div class='ReadmeSectionLabel ca_bold'><a class='popUpLink caViewReadme' href='#'>".tr("View ReadMe")."</a></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
+	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawMainUrl}' data-readme-url-fallback='{$safeRawMasterUrl}' data-readme-web-url='{$safeReadmeUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'{$autoAttribute}><div class='popupSectionHeader'><div class='popupSectionButtons'><a class='caButton caViewReadme' href='#'><span class='caLabelWide'>".tr("View ReadMe")."</span><span class='caLabelNarrow'>".tr("ReadMe")."</span></a></div><div class='popupSectionTitle'>".tr("ReadMe")."</div></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
 }
 
 /**
@@ -2244,24 +2263,4 @@ function caBuildSidebarFlag(array $template): string {
 	if (empty($badges)) return "";
 
 	return "<div class='sidebarFlagStack'>".implode("", $badges)."</div>";
-}
-
-/**
- * Find which GitHub repository a project page or raw file URL belongs to.
- *
- * @param  string $source Template URL
- * @return array{0:string,1:string}|null [owner, repository], or null for any other URL
- */
-function caGithubRepository(string $source): ?array {
-	$parts = parse_url(trim($source));
-	if (!is_array($parts) || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)) return null;
-	if (isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) return null;
-	$host = strtolower((string)($parts['host'] ?? ''));
-	if (!in_array($host, ['github.com', 'www.github.com', 'raw.githubusercontent.com', 'raw.github.com'], true)) return null;
-	$segments = explode('/', trim((string)($parts['path'] ?? ''), '/'));
-	if (count($segments) < 2) return null;
-	$owner = $segments[0];
-	$repo = preg_replace('/\.git$/i', '', $segments[1]);
-	if (!preg_match('/^[A-Za-z0-9-]{1,39}$/', $owner) || !preg_match('/^[A-Za-z0-9._-]{1,100}$/', $repo)) return null;
-	return [$owner, $repo];
 }

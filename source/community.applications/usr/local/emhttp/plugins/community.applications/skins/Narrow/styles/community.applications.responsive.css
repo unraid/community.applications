@@ -248,6 +248,22 @@ body:has(.ca_useWholeDisplayWindow) {
 		display: none;
 	}
 
+	/* Sidebar buttons: Show More / Show Less keep only their arrow, and
+	   View ReadMe becomes ReadMe. */
+	.caLabelWide {
+		display: none;
+	}
+	.caLabelNarrow {
+		display: inline;
+	}
+	/* Leaves room for the centered title beside them. */
+	.popupSectionButtons {
+		gap: 0.5rem;
+	}
+	.popupSectionButtons > .caButton {
+		padding: 0.65rem 0.6rem;
+	}
+
 	/* Credits action buttons: on narrow viewports the top bar has no room beside
 	   the close X, so hide the top-bar copy and show the in-body copy at the top
 	   of the credits content instead. */

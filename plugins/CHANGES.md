@@ -23,6 +23,13 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Added: Change logs for containers now come from the release notes of the project on GitHub, when it publishes any
+- Added: Show More and Show Less buttons on descriptions, READMEs and change logs, which stay in view while the section scrolls
+- Changed: The app and repository panels keep the name at the top while scrolling, and group details, media, requirements and charts into bordered sections
+- Changed: The app panel shows the container repository or plugin author under the name, and calls the maintainer's entry Template
+- Changed: A README link to any file on GitHub now shows in the app panel, whatever the file is called
+- Fixed: READMEs and change logs that can't be loaded no longer leave an empty section in the app panel
+
 - Added: Home page order setting to drag the Home rows into any order, which also reorders the menu under Home
 - Changed: Settings now has a Save button, and closes only with Save or Cancel
 - Changed: Default buttons in Settings are only available when something differs from the defaults

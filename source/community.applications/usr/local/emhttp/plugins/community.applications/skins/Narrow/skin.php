@@ -253,7 +253,7 @@ function displayPopup($template) {
 		$rawRequires    = (string)$template['Requires'];
 		$requiresJson   = (string)json_encode($rawRequires, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 		$requiresAttr   = htmlspecialchars($requiresJson, ENT_QUOTES);
-		$RequiresMessage = "<div class='additionalRequirementsHeader'>".tr("Additional Requirements")."$notMet</div><div class='additionalRequirements ca_requires_pending' data-requires='{$requiresAttr}'>".tr("Loading requirements...")."</div>";
+		$RequiresMessage = "<div class='popupRequirements'><div class='additionalRequirementsHeader'>".tr("Additional Requirements")."$notMet</div><div class='additionalRequirements ca_requires_pending' data-requires='{$requiresAttr}'>".tr("Loading requirements...")."</div></div>";
 	} else {
 		$RequiresMessage = "";
 	}
@@ -279,10 +279,10 @@ function displayPopup($template) {
 		$ModeratorComment = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Please update the OS to proceed"), $Name)."</span>";
 	}
 
-	/* Two separate sidebar blocks, same styling: ModeratorComment (curated /
-	   moderation-derived warnings) goes BEFORE the description; CAComment
+	/* Both go at the top of the Details section, same styling: ModeratorComment
+	   (curated / moderation-derived warnings) first, then CAComment
 	   (auto-generated security/config heads-up like privileged mode, custom
-	   network) goes AFTER. No "Note:" header, normal text size. */
+	   network). No "Note:" header, normal text size. */
 	$ModeratorCommentBlock = $ModeratorComment ? "<div class='modComment'>$ModeratorComment</div>" : "";
 	$CACommentBlock        = $CAComment        ? "<div class='modComment'>$CAComment</div>"        : "";
 
@@ -410,9 +410,6 @@ function displayPopup($template) {
 		}
 	}
 
-	if (! $Plugin && ! $LanguagePack) {
-		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Repository")."</td><td class='popupTableRight' style='white-space:nowrap;'>$Repository</td></tr>";
-	}
 	if ($stars) {
 		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("DockerHub Stars:")."</td><td class='popupTableRight'>$stars <span class='dockerHubStar'></span></td></tr>";
 	}
@@ -548,11 +545,19 @@ function displayPopup($template) {
 
 	$changeLogBlock = "";
 	if (isset($display_changes)) {
+		$changelogNote = $display_changelogMessage ? "<div class='changelogMessage'>$display_changelogMessage</div>" : "";
+		$commitsButton = "";
+		if (($GLOBALS['caSettings']['dev'] ?? null) === "yes" && !empty($template['Plugin']) && caGithubRepository((string)$template['PluginURL'])) {
+			$safePluginUrl = htmlspecialchars((string)$template['PluginURL'], ENT_QUOTES);
+			$commitsButton = "<a class='caButton caCommitsButton ca_devMode' href='#' data-plugin-url='{$safePluginUrl}'>".tr("Commits")."</a>";
+		}
 		$changeLogBlock = "
 			<div class='popupChangeLogBlock'>
-				<div class='changelogTitle'>".tr("Change Log")."</div>
-				<div class='changelogMessage'>$display_changelogMessage</div>
-				<div class='changelog popup_readmore'>$display_changes</div>
+				<div class='changelog popupDescription popup_readmore'>
+					<div class='popupSectionHeader'><div class='popupSectionButtons'>$commitsButton</div><div class='popupSectionTitle'>".tr("Change Log")."</div></div>
+					$changelogNote
+					$display_changes
+				</div>
 			</div>
 		";
 	}
@@ -660,7 +665,7 @@ function displayPopup($template) {
 
 	ob_start();
 	?>
-	<div class='popup'>
+	<div class='popup popupWithHeaderName'>
 		<div class='popupContent'>
 			<?php /* Per-app docker-disabled notice — sits above the icon/name
 			         block instead of as a page-level banner so it travels with
@@ -677,10 +682,14 @@ function displayPopup($template) {
 			<div class='ca_popupIconArea'>
 				<div class='popupIcon'><?= $display_icon ?></div>
 				<div class='popupInfo'>
-					<div class='popupName ellipsis'><?= caHtml((string)$Name) ?></div>
+					<?php /* Moved into the fixed top bar by caRelocatePopupActions(). */ ?>
+					<div class='popupName popupHeaderName ellipsis'><?= caHtml((string)$Name) ?></div>
 
-					<?php if (! $Language): ?>
-						<div class='popupAuthorMain'><?= caHtml((string)$Author) ?></div>
+					<?php /* Docker apps show their repository, which already names the author. */ ?>
+					<?php if (! $Language && ! $Plugin && $Repository !== ""): ?>
+						<div class='popupAuthorMain'><?= caHtml((string)$Repository) ?></div>
+					<?php elseif (! $Language && ! empty($Author)): ?>
+						<div class='popupAuthorMain'><?= tr("Author") ?>: <?= caHtml((string)$Author) ?></div>
 					<?php endif; ?>
 
 					<?php /* Support buttons stay in the popup body and scroll
@@ -732,7 +741,7 @@ function displayPopup($template) {
 					<?php endif; ?>
 
 					<?php if ($Repo): ?>
-						<div class='popupMaintainerLine'><?= tr("Maintainer") ?>: <?= $RepoName ?></div>
+						<div class='popupMaintainerLine'><?= tr("Template") ?>: <?= $RepoName ?></div>
 						<div class='caButton ca_repoSearchPopUp popupProfile' data-repository='<?= htmlentities($Repo, ENT_QUOTES) ?>'><?= tr("All Apps") ?></div>
 						<div class='caButton repoPopup' data-repository='<?= htmlentities($Repo, ENT_QUOTES) ?>'><?= tr("Profile") ?></div>
 						<div class='caButton ca_favouriteRepo <?= $favRepoClass ?>' data-repository='<?= htmlentities($Repo, ENT_QUOTES) ?>'><?= tr("Favourite") ?></div>
@@ -850,18 +859,20 @@ function displayPopup($template) {
 			</div>
 
 			<?= $liveStatsBlock ?>
-			<?= $ModeratorCommentBlock ?>
-			<div class='popupDescription popup_readmore'><?= $display_ovr ?></div>
-			<?= $CACommentBlock ?>
-			<?= $mediaBlock ?>
+			<div class='popupDescription popup_readmore'><div class='popupSectionHeader'><div class='popupSectionButtons'></div><div class='popupSectionTitle'><?= tr("Overview") ?></div></div><?= $display_ovr ?></div>
+			<div class='popupMediaSection'>
+				<?= $mediaBlock ?>
+				<?= $RecommendedBlock ?>
+			</div>
 			<?= $RequiresMessage ?>
 			<?= $readmeSection ?>
-			<?= $RecommendedBlock ?>
 			<?= $chartBlock ?>
 			<div>
 				<div class='popupInfoSection'>
 					<div class='popupInfoLeft'>
 						<div class='rightTitle'><?= tr("Details") ?></div>
+						<?= $ModeratorCommentBlock ?>
+						<?= $CACommentBlock ?>
 						<table class='popupTable contents'>
 							<?= implode("", $detailsRows) ?>
 						</table>
@@ -1398,7 +1409,7 @@ function getRepoDescriptionSkin($repository) {
 					{$repoIconMarkup}
 				</div>
 				<div class='popupInfo'>
-					<div class='popupName ellipsis'>$repository</div>
+					<div class='popupName popupHeaderName ellipsis'>$repository</div>
 					<div class='caButton ca_repoSearchPopUp popupProfile' data-repository='{$encodedRepository}'>$seeAllAppsLabel</div>
 					<div class='caButton ca_favouriteRepo $favRepoClass' data-repository='{$encodedRepository}'>$favouriteLabel</div>
 					{$repoUrlButton}
@@ -1407,7 +1418,7 @@ function getRepoDescriptionSkin($repository) {
 			</div>
 			<div class='popupRepoDescription'>$repoBio</div>
 			$donationSection
-			$mediaSection
+			<div class='popupMediaSection'>$mediaSection</div>
 		</div>
 		<div class='repoLinks'>
 			$linksSection
@@ -1415,7 +1426,7 @@ function getRepoDescriptionSkin($repository) {
 		</div>
 	";
 
-	$popup = "<div class='popup'>$popupContent</div>";
+	$popup = "<div class='popup popupWithHeaderName'>$popupContent</div>";
 
 	return ["description"=>$popup];
 }

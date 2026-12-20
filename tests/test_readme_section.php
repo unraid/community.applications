@@ -8,8 +8,8 @@ mkdir($cacheDir);
 register_shutdown_function(static function () use ($cacheDir) { array_map('unlink', glob($cacheDir.'/*')); rmdir($cacheDir); });
 define('CA_PATHS', ['community-templates-info' => $feed, 'templates-community' => $cacheDir]);
 $version = filemtime($feed);
-caTestLoadFunctions('include/helpers.php', ['caGithubReadmeCachePath']);
-caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caBuildReadmeSectionDiv', 'caGithubRepository']);
+caTestLoadFunctions('include/helpers.php', ['caGithubReadmeCachePath', 'caGithubRepository']);
+caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caBuildReadmeSectionDiv']);
 
 function readmeAttribute(string $html, string $name): string {
 	preg_match('/'.preg_quote($name, '/')."='([^']*)'/", $html, $match);
@@ -32,7 +32,7 @@ $url = 'https://raw.githubusercontent.com/team/project/dev/docs/README.md?x=1&y=
 $html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
 eq('query retained and fragment omitted from fetch', 'https://raw.githubusercontent.com/team/project/dev/docs/README.md?x=1&y=2&v='.$version, readmeAttribute($html, 'data-readme-url'));
 eq('ReadMe link opens in-app viewer', '#', readmeAttribute($html, 'href'));
-eq('original ReadMe URL retained for new-tab control', $url, readmeAttribute($html, 'data-readme-web-url'));
+eq('raw ReadMe URL opens as its GitHub page in a new tab', 'https://github.com/team/project/blob/dev/docs/README.md#intro', readmeAttribute($html, 'data-readme-web-url'));
 foreach (['https://github.com/team/project', 'https://github.com/team/project#readme'] as $url) {
 	$html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
 	eq('GitHub main retained', 'https://raw.githubusercontent.com/team/project/main/README.md?v='.$version, readmeAttribute($html, 'data-readme-url'));
@@ -52,9 +52,10 @@ foreach ([
  eq('GitHub ReadMe link opens in-app viewer', '#', readmeAttribute($html, 'href'));
  eq('original GitHub URL retained for new-tab control', $url, readmeAttribute($html, 'data-readme-web-url'));
 }
-foreach (['', 'https://example.com/team/project/main/README.md', 'https://raw.githubusercontent.com.evil.example/team/project/main/README.md', 'http://raw.githubusercontent.com/team/project/main/README.md', 'https://raw.githubusercontent.com/team/project/README.md', 'https://raw.githubusercontent.com/team/project/main/file.txt'] as $url) {
+foreach (['', 'https://example.com/team/project/main/README.md', 'https://raw.githubusercontent.com.evil.example/team/project/main/README.md', 'http://raw.githubusercontent.com/team/project/main/README.md', 'https://raw.githubusercontent.com/team/project/README.md'] as $url) {
 	eq('unsupported link stays external', '', caBuildReadmeSectionDiv(['ReadMe' => $url]));
 }
+eq('any file on GitHub is accepted', 'https://raw.githubusercontent.com/team/project/main/UNRAID.md?v='.$version, readmeAttribute(caBuildReadmeSectionDiv(['ReadMe' => 'https://raw.githubusercontent.com/team/project/main/UNRAID.md']), 'data-readme-url'));
 $url = "https://github.com/team/project/blob/main/README.md#' onmouseover='alert(1)<svg onload=alert(2)>";
 $html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
 $document = new DOMDocument();

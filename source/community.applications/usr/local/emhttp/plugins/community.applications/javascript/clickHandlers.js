@@ -607,6 +607,11 @@ function caInitializeClickHandlers() {
 		e.stopPropagation();
 		showReadme($(this).closest(".ReadmeSection"));
 	});
+	$("body").on("click", ".caCommitsButton", function(e) {
+		e.preventDefault();
+		e.stopPropagation();
+		caToggleCommits($(this));
+	});
 	$("body").on("click keydown", ".caCreditsInfo, .caReadmeButton, .caCreditsStatistics, .caCreditsChangeLog, .caCreditsDebugging", function(e) {
 		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
 		e.preventDefault();
