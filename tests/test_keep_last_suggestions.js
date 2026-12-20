@@ -51,6 +51,10 @@ for(const name of ['hideSortIcons','caLeaveDockerMode','caSyncSearchFilterCollap
 vm.runInContext(fn('caForgetSuggestions')+'\n'+fn('clearSearchBox'),ctx);
 type('ple');ctx.clearSearchBox();assert.equal(input.value,'');type('qqqq');assert.equal(shown(),'');
 
+/* A menu click during a search closes the strip with a blank box, so nothing reopens it. */
+type('ple');let atClose=null;input.addEventListener('awesomplete-close',()=>{atClose=input.value});
+ctx.caForgetSuggestions();assert.equal(A.opened,false);assert.equal(A.ul.children.length,0);assert.equal(atClose,'');
+
 /* The menu paths that blank the box without clearSearchBox forget them too. */
 const clicks=fs.readFileSync(root+'/javascript/clickHandlers.js','utf8');
 assert.equal((clicks.match(/\$\("#searchBox"\)\.val\(""\);\s+data\.committedSearchFilter = "";\s+caForgetSuggestions\(\);/g)||[]).length,2);

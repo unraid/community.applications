@@ -2325,11 +2325,17 @@ function openNewWindow(newURL,target='_self') {
 }
 
 /**
- * Empty both suggestion lists, so chips from a search that is over are not kept for the next one.
+ * Close and empty both suggestion lists, so chips from a search that is over are not kept for the next one.
+ * Blanks the inline box first: its awesomplete-close handler reopens the strip while a term is still in it.
  */
 function caForgetSuggestions() {
-	if (searchBoxAwesomplete) $(searchBoxAwesomplete.ul).empty();
-	if (inlineSearchAwesomplete) $(inlineSearchAwesomplete.ul).empty();
+	$("#caInlineSearchBox").val("");
+	$(".caInlineSearchClear").addClass("ca_hide");
+	[searchBoxAwesomplete, inlineSearchAwesomplete].forEach(function(instance) {
+		if (!instance) return;
+		instance.close();
+		$(instance.ul).empty();
+	});
 }
 
 /**
@@ -2364,12 +2370,6 @@ function clearSearchBox() {
 	   and the strip does not pop back open. Without this, clearing via the X or
 	   the Clear Search menu item left the suggestion chips on screen unless the
 	   search had been started from Home (that path unwinds through appStore). */
-	if (typeof inlineSearchAwesomplete !== "undefined" && inlineSearchAwesomplete) {
-		try { inlineSearchAwesomplete.close(); } catch (e) { /* no-op */ }
-	}
-	if (typeof searchBoxAwesomplete !== "undefined" && searchBoxAwesomplete) {
-		try { searchBoxAwesomplete.close(); } catch (e) { /* no-op */ }
-	}
 	caForgetSuggestions();
 	caSyncSearchFilterCollapsed();
 	caSyncHomeSearchSubtitle();
