@@ -1288,8 +1288,9 @@ function getPopupDescriptionSkin($appNumber) {
 
 	/* Running/Stopped badge state for the sidebar header (mirrors the card path
 	   in my_display_apps); null for plugins/languages/unmatched so caCollectBadges
-	   falls back to the plain INSTALLED badge. */
-	$template['Running'] = caTemplateContainerRunning($template, $info);
+	   falls back to the plain INSTALLED badge. $info is cached, so the live match
+	   decides whether the container still exists, as it does for the buttons. */
+	$template['Running'] = $selected === true ? caTemplateContainerRunning($template, $info) : null;
 
 	$template['display_ovr'] = caFormatOverview($template);
 
