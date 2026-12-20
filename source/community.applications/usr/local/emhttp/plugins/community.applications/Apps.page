@@ -2395,6 +2395,40 @@ function closeSidebar(keepIdentity=false,visible=false) {
 }
 
 /**
+ * Show the moderator and CA comments of the app in the sidebar, and only install once the user accepts them.
+ *
+ * @param {function} install Starts the install
+ */
+function caConfirmComments(install) {
+	var comments = $("#sidenavContent .modComment").map(function() {
+		var $comment = $(this).clone();
+		// Search links would act on the page behind the dialog.
+		$comment.find("a[onclick]").each(function() {
+			$(this).replaceWith($(this).contents());
+		});
+		return $.trim($comment.text()) ? $comment.html().replace(/^(\s*<br\s*\/?>)+/i, "") : null;
+	}).get();
+	if ( ! comments.length ) {
+		install();
+		return;
+	}
+	swal({
+		title: "<?tr("Please Note");?>",
+		text: comments.join("<br><br>"),
+		type: "warning",
+		showCancelButton: true,
+		showConfirmButton: true,
+		cancelButtonText: "<?tr("Cancel");?>",
+		confirmButtonText: "<?tr("OK");?>",
+		allowOutsideClick: true,
+		html: true
+	}, function(isConfirm) {
+		// The install can open a dialog of its own, which this one would hide while it fades out.
+		if ( isConfirm ) setTimeout(install, 350);
+	});
+}
+
+/**
  * Confirm no other plugin operation is running, check optional upgrade requirements, then {@link actuallyInstallPlugin}.
  *
  * @param {string} pluginURL URL or path passed to `checkPluginInProgress`
@@ -2899,7 +2933,7 @@ function pins() {
  * @param {boolean} [rename=false] Rename-vs-install mode for PHP
  */
 function displayTags(leadTemplate,rename=false) {
-	event.stopPropagation();
+	if ( window.event ) window.event.stopPropagation();
 	post({action:'displayTags',leadTemplate:leadTemplate,noSpinner:true,rename:rename},function(result) {
 		disableSearch();
 		swal({
@@ -4181,7 +4215,7 @@ function setFavourite(button) {
  * @param {string} [ports=''] JSON list of ports (string) used for conflict detection
  */
 function popupInstallXML(xml,type) {
-	event.stopPropagation();
+	if ( window.event ) window.event.stopPropagation();
 	saveState();
 	installXML(xml,type);
 }
@@ -5490,7 +5524,7 @@ function caRenderSidebarRequires() {
 			var normalized = raw
 				.replace(/&(?:amp;)?lt;br\s*\/?&(?:amp;)?gt;/gi, "\n")
 				.replace(/<br\s*\/?>/gi, "\n")
-				.replace(/(^|\n)br(?=(?:&(?:amp;)?nbsp;){8,})/gi, "$1")
+				.replace(/(?:^|\r?\n|\r)[ \t]*br(?=(?:&(?:amp;)?nbsp;){4,}|(?:&(?:amp;)?nbsp;|[ \t\r]|\\r)*(?:\n|$))/gi, "\n")
 				.replace(/&(?:amp;)?nbsp;|&#160;|&#xA0;/gi, " ")
 				.replace(/&#xD;|&#13;|\\r(?=[ \t]*(?:\n|$))|\r/gi, "")
 				.replace(/^[ \t]+/gm, "")

@@ -580,6 +580,16 @@ function displayPopup($template) {
 		$safeReadmeUrl = htmlspecialchars($template['ReadMe'], ENT_QUOTES);
 		$readmeButton = "<div class='caButton actionsPopup'><a href='{$safeReadmeUrl}' target='_blank' rel='noopener noreferrer'><span class='ca_fa-readme'> ".tr("Read Me First")."</span></a></div>";
 	}
+	/* Every kind of install first shows the comments above and asks to continue.
+	   Not for languages, where the comment is only the translation disclaimer. */
+	if (empty($Language) && ($ModeratorCommentBlock !== "" || $CACommentBlock !== "")) {
+		foreach ($actionsContext as &$context) {
+			if (($context['icon'] ?? "") === "ca_fa-install" && !empty($context['action'])) {
+				$context['action'] = "caConfirmComments(function(){".$context['action']."});";
+			}
+		}
+		unset($context);
+	}
 	$installFirstAction = null;
 	$actionsButtonItems = [];
 	if (count($actionsContext) === 1) {

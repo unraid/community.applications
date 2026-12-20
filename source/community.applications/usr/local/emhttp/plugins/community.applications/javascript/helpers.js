@@ -2318,9 +2318,13 @@ function caSanitizeRenderedHtml(rendered) {
 	   parser for the public-IP enforcement below. */
 	var clean = window.DOMPurify.sanitize(rendered, {
 		USE_PROFILES: { html: true },
+		/* This goes into the CA page itself. Release notes arrive as HTML, so a
+		   style sheet or form in them would otherwise act on the whole page. */
+		FORBID_TAGS: ["style", "picture", "map", "area", "form", "input", "button", "select", "textarea", "option", "optgroup", "datalist", "fieldset", "dialog"],
 		/* CA's click handlers are delegated by class and read data attributes,
-		   so nothing here may carry either, or an id that clashes with CA's. */
-		FORBID_ATTR: ["class", "id", "name", "style"],
+		   so nothing here may carry either, or an id that clashes with CA's.
+		   srcset and background load pictures that skip the checks below. */
+		FORBID_ATTR: ["class", "id", "name", "style", "srcset", "background", "autoplay", "popover"],
 		ALLOW_DATA_ATTR: false,
 		ALLOWED_URI_REGEXP: /^https?:\/\//i
 	});
@@ -2332,9 +2336,22 @@ function caSanitizeRenderedHtml(rendered) {
 		if (src) $(this).attr("src", src).addClass("caReadmeImage");
 		else $(this).remove();
 	});
+	/* Video and audio load by themselves too, so the same hosts only. */
+	$(body).find("[src]:not(img),[poster]").each(function() {
+		var $media = $(this);
+		["src", "poster"].forEach(function(name) {
+			if (!$media.attr(name)) return;
+			var url = caGithubImageUrl($media.attr(name));
+			if (url) $media.attr(name, url);
+			else $media.removeAttr(name);
+		});
+	});
+	$(body).find("video,audio").each(function() {
+		if (!$(this).attr("src") && !$(this).find("source[src]").length) $(this).remove();
+	});
 	/* Links and paragraphs that only held a removed picture, such as badges. */
 	$(body).find("a,p").each(function() {
-		if (!this.textContent.trim() && !$(this).find("img").length) $(this).remove();
+		if (!this.textContent.trim() && !$(this).find("img,video,audio").length) $(this).remove();
 	});
 	return body.innerHTML;
 }

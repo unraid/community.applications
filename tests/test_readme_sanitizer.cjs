@@ -82,6 +82,9 @@ test('supported rendering returns sanitizer output, not raw renderer output', ()
 	assert.equal(calls.sanitize[0].options.USE_PROFILES.html, true);
 	// CA's delegated click handlers match classes and read data attributes.
 	for (const name of ['class', 'id', 'name', 'style']) assert.ok(calls.sanitize[0].options.FORBID_ATTR.includes(name), name);
+	// Release notes are HTML, so these would restyle the page, pose as a login form or skip the picture checks.
+	for (const name of ['srcset', 'background', 'autoplay']) assert.ok(calls.sanitize[0].options.FORBID_ATTR.includes(name), name);
+	for (const name of ['style', 'form', 'input', 'button', 'picture']) assert.ok(calls.sanitize[0].options.FORBID_TAGS.includes(name), name);
 	assert.equal(calls.sanitize[0].options.ALLOW_DATA_ATTR, false);
 	assert.equal(calls.dom, 1);
 	assert.equal(calls.errors.length, 0);

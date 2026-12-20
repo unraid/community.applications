@@ -2495,6 +2495,40 @@ body,
 		width: calc(90% + 0.9rem);
 	}
 
+	/* Keep whatever the author wrote inside the panel. Wide tables and code
+	   scroll on their own. */
+	.changelog {
+		overflow-wrap: anywhere;
+	}
+	.ca_template_changes img,
+	.ca_template_changes video {
+		max-width: 100%;
+		height: auto;
+	}
+	.ca_template_changes audio {
+		max-width: 100%;
+	}
+	.ca_template_changes table {
+		display: block;
+		width: auto;
+		max-width: 100%;
+		overflow-x: auto;
+		overflow-wrap: break-word;
+	}
+	.ca_template_changes :is(th, td) {
+		white-space: normal;
+	}
+	.ca_template_changes pre {
+		box-sizing: border-box;
+		max-width: 100%;
+		overflow-x: auto;
+		white-space: pre;
+		overflow-wrap: normal;
+	}
+	.ca_template_changes :not(pre) > code {
+		white-space: normal;
+	}
+
 	/* Still looking for release notes, or there are none. */
 	.popupChangeLogBlock:has([data-changes-optional]) {
 		display: none;

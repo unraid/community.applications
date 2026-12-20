@@ -38,6 +38,11 @@ assert.equal(render('&lt;br&gt;&amp;nbsp;&amp;nbsp;First line\\r&lt;br&gt;&amp;n
 	'First line  \nSecond line', 'escaped layout markers render as clean lines');
 assert.equal(render('br&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;First line\\r\nbr&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Second line'),
 	'First line  \nSecond line', 'stray br text before indentation is removed');
+const baked = localAI.replace(/<br>/g, '\nbr');
+assert.equal(render(baked), expected, 'a saved copy with the angle brackets stripped has no br at the end');
+assert.equal(render('First line\nbr&nbsp;&nbsp;&nbsp;&nbsp;Second line\nbr'),
+	'First line  \nSecond line', 'br before a short indentation or alone on a line is removed');
+assert.equal(render('br0 must exist\nbridge mode'), 'br0 must exist  \nbridge mode', 'words starting with br are preserved');
 assert.equal(render('Store logs in C:\\reports before installation.'),
 	'Store logs in C:\\reports before installation.', 'literal paths keep their backslash');
 assert.equal(render('First line\\r'), 'First line', 'trailing feed padding is removed');
