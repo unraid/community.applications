@@ -1627,19 +1627,6 @@ try {
 } catch (err) { /* no-op */ }
 
 /**
- * HTML-attribute escape for sanitizer output. Single-quote-safe so it can be
- * dropped into `attr='...'` without worrying about the source string.
- */
-function caEscapeAttr(s) {
-	return String(s == null ? "" : s)
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
-}
-
-/**
  * Browser-side mirror of PHP's caIsPublicHttpUrl (include/helpers.php). Rejects
  * non-http(s) schemes, malformed URLs, and any host that resolves to loopback /
  * RFC1918 / link-local / CGNAT / IPv6 ULA / IPv6 link-local — plus the
@@ -1731,49 +1718,50 @@ function caIsPublicHttpUrlJs(url) {
 }
 
 /**
- * Convert CA's sidebar-search markup tokens — `//term&#92;` (literal `//`,
- * term, literal `&#92;` or `\` depending on whether marked passed the entity
- * through) — into clickable anchors that fire `doSidebarSearch(term)`. Port
- * of PHP `caApplySidebarSearchLinks` (skin_helpers.php), kept inline-onclick
- * to match the convention used by ModeratorComment / CAComment which still
- * emit server-side.
+ * Turn CA's search markup, `//term\\` in the template, into links that search
+ * for the term. Markdown leaves one of the two backslashes, or both when they
+ * were written as `&#92;`.
  *
- * Run this AFTER caSanitizeReadme — the constructed anchor is trusted markup
- * (the term is escaped, the JS arg is JSON-encoded then attribute-escaped) so
- * it doesn't need DOMPurify, and running before would mean DOMPurify strips
- * the onclick.
+ * Only looks at text, and never inside a link. Replacing in the HTML itself
+ * would also match the `//` of an address and break its tag open, which lets
+ * the text after it add attributes such as event handlers.
+ *
+ * Run this AFTER caSanitizeReadme, which would remove the onclick.
  *
  * @param {string} html
  * @returns {string}
  */
 function caApplySidebarSearchLinksJs(html) {
 	if (typeof html !== "string" || html === "") return html;
-	return html.replace(/\/\/(.*?)(?:&#92;|\\)/g, function(match, term) {
-		/* Sanity-check the captured term before building the anchor: empty
-		   matches and pathological lengths get left as literal text. The
-		   downstream JSON.stringify + caEscapeAttr makes XSS via term content
-		   impossible, but a real maintainer search hint is ~30 chars; 200 is
-		   generous. Control chars (incl. embedded newlines) become a confusing
-		   search filter, so reject them too — the literal pattern stays
-		   visible in the rendered text so a broken token is obvious. */
-		if (term === "" || term.length > 200) return match;
-		if (/[\x00-\x1f\x7f]/.test(term)) return match;
-		var safeText = caEscapeAttr(term);
-		/* JSON.stringify gives a valid JS string literal with surrounding
-		   double quotes; caEscapeAttr then makes the result safe inside the
-		   single-quoted onclick attribute. The browser decodes the HTML
-		   entities back to actual quote characters before handing the value
-		   to the JS engine, so doSidebarSearch sees the original term. */
-		var safeJsArg = caEscapeAttr(JSON.stringify(term));
-		/* Accessibility: an anchor with no href drops out of the tab order, so
-		   keyboard users couldn't reach this control. tabindex='0' restores
-		   tab focus and role='button' tells assistive tech what it is. The
-		   onkeydown handler fires on Enter (default for buttons) AND Space
-		   (which would otherwise scroll the page) — the `&quot;` entities
-		   decode to `"` once the browser parses the attribute, so the JS
-		   engine ends up seeing event.key === "Enter" / " ". */
-		return "<a style='cursor:pointer;' role='button' tabindex='0' onclick='doSidebarSearch(" + safeJsArg + ");' onkeydown='if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();doSidebarSearch(" + safeJsArg + ");}'>" + safeText + "</a>";
+	var doc = new DOMParser().parseFromString(html, "text/html");
+	$(doc.body).find("*").addBack().contents().filter(function() {
+		return this.nodeType === 3 && !$(this).closest("a").length;
+	}).each(function() {
+		var text = this.data;
+		var marker = /\/\/([^\\\x00-\x1f\x7f]{1,200})\\{1,2}/g;
+		var parts = [];
+		var end = 0;
+		var match;
+		while ((match = marker.exec(text)) !== null) {
+			/* The "//" of an address that did not become a link is not a marker. */
+			if (text.charAt(match.index - 1) === ":") {
+				marker.lastIndex = match.index + 2;
+				continue;
+			}
+			var search = "doSidebarSearch(" + JSON.stringify(match[1]) + ");";
+			parts.push(doc.createTextNode(text.slice(end, match.index)));
+			parts.push($(doc.createElement("a")).text(match[1]).attr({
+				style: "cursor:pointer;",
+				role: "button",
+				tabindex: "0",
+				onclick: search,
+				onkeydown: 'if(event.key==="Enter"||event.key===" "){event.preventDefault();' + search + '}'
+			})[0]);
+			end = marker.lastIndex;
+		}
+		if (end) $(this).before(parts, doc.createTextNode(text.slice(end))).remove();
 	});
+	return doc.body.innerHTML;
 }
 
 /**

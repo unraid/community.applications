@@ -26,6 +26,7 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 - Added: Installing from the app panel first shows any moderator or Community Applications comment about the app, and only continues when you press OK
 - Fixed: Pictures, tables, code and long text in change logs no longer run past the edge of the app panel
 - Fixed: Release notes can no longer add their own styling or forms to the Apps page, or load pictures and videos from outside GitHub
+- Fixed: The text of Additional Requirements can no longer run scripts through its search links
 - Fixed: Additional Requirements could show a stray "br" or run two lines together
 
 - Added: Reinstall button on previously installed containers, which installs straight from your saved settings
