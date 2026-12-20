@@ -37,5 +37,16 @@ badgeAssertContains('DOCKER OFFICIAL', $dockerOfficial, 'upstream Docker images 
 $stopped = caCollectBadges(['Installed' => true, 'Running' => false]);
 badgeAssertContains('stoppedCardBackground', $stopped, 'stopped containers have a distinct visual state');
 badgeAssertContains('STOPPED', $stopped, 'stopped containers expose their runtime state');
+badgeAssertNotContains('INSTALLED', $stopped, 'stopped replaces installed');
+
+$running = caCollectBadges(['Installed' => true, 'Running' => true]);
+badgeAssertContains('RUNNING', $running, 'running containers expose their runtime state');
+badgeAssertNotContains('INSTALLED', $running, 'running replaces installed');
+
+foreach ([['Plugin' => true], ['Language' => true], []] as $type) {
+	$installed = caCollectBadges($type + ['Installed' => true, 'Running' => null]);
+	badgeAssertContains('INSTALLED', $installed, 'apps without a container state read installed');
+	badgeAssertNotContains('RUNNING', $installed, 'apps without a container state never read running');
+}
 
 echo "card badge assertions passed\n";
