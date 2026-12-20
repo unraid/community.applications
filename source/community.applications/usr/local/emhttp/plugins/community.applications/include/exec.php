@@ -1564,15 +1564,6 @@ function get_content() {
 	if ( $mobileDevice ) {
 		$GLOBALS['caSettings']['maxPerPage'] = 6;
 	}
-	/* One-shot override from the "Show All Results" affordance on the
-	   display-count line: client sets searchLimitOverride=1 when the user
-	   asks to widen the current search, and we temporarily ignore the
-	   "Limit searches to name" setting for this request only. The cfg
-	   on disk is untouched. */
-	if ( filter_var(getPost("searchLimitOverride", false), FILTER_VALIDATE_BOOLEAN) ) {
-		$GLOBALS['caSettings']['searchLimitToName'] = "no";
-	}
-
 	$GLOBALS['caSettings']['startup'] = getPost("startupDisplay",false);
 	@unlink(CA_PATHS['repositoriesDisplayed']);
 	@unlink(CA_PATHS['dockerSearchActive']);
@@ -1650,6 +1641,14 @@ function get_content() {
 	}
 
 	changeMax(getPost("maxPerPage",$GLOBALS['caSettings']['maxPerPage']));
+
+	/* Replaces the "Limit searches to name" setting for this request only:
+	   "yes" from a sidebar search link, "no" from "Show All Results". Set it
+	   after changeMax(), which saves the settings. */
+	$limitOverride = getPost("searchLimitOverride","");
+	if ( in_array($limitOverride,["yes","no"],true) ) {
+		$GLOBALS['caSettings']['searchLimitToName'] = $limitOverride;
+	}
 
 	$displayApplications = [];
 	$display  = [];

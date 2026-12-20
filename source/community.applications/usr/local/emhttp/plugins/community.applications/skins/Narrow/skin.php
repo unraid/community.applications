@@ -23,17 +23,18 @@ require_once __DIR__.'/skin_helpers.php';
  * Build the "Settings limited the search results." note plus the "ALL RESULTS"
  * affordance shown beneath "No Matching Applications Found" when "Limit search
  * results" narrowed everything away. Returns "" when
- * the link shouldn't appear (no active search filter, setting off, or the
- * override is already in effect — get_content() applies any incoming
+ * the link shouldn't appear (no active search filter, or the search isn't
+ * limited — get_content() applies any incoming
  * searchLimitOverride to $GLOBALS BEFORE this runs, so checking
- * searchLimitToName === "yes" here implicitly means override-not-in-effect).
+ * searchLimitToName === "yes" covers both the setting and a search link).
+ * The note is left out when a link, not the settings, limited the search.
  */
 function caBuildSearchLimitHintHtml(): string {
 	$filter = trim((string)getPost("filter", ""));
 	if ($filter === "") return "";
 	if (($GLOBALS['caSettings']['searchLimitToName'] ?? "no") !== "yes") return "";
 	$all = tr("ALL RESULTS");
-	$note = tr("Settings limited the search results.");
+	$note = getPost("searchLimitOverride","") === "yes" ? "" : tr("Settings limited the search results.");
 	return "<div class='ca_searchLimitNote'>"
 		. "<div class='ca_searchLimitNoteText'>"
 		. htmlspecialchars($note, ENT_QUOTES, 'UTF-8')
@@ -267,6 +268,9 @@ function displayPopup($template) {
 	if ($Blacklist) {
 		$ModeratorComment .= "<br>".tr("This application template has been blacklisted.");
 	}
+	/* Ask about the comments before an install, but not for the translation
+	   disclaimer that every language gets below. */
+	$installComments = [$ModeratorComment, $CAComment];
 	if ($Language && $LanguagePack !== "en_US") {
 		if (validURL($disclaimLineLink)) {
 			$safeDisclaim = htmlspecialchars($disclaimLineLink, ENT_QUOTES);
@@ -277,6 +281,7 @@ function displayPopup($template) {
 	}
 	if ((! ($Compatible ?? false) || ($UninstallOnly ?? false)) && ($Featured ?? false)) {
 		$ModeratorComment = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Please update the OS to proceed"), $Name)."</span>";
+		$installComments[0] = $ModeratorComment;
 	}
 
 	/* Both go at the top of the Details section, same styling: ModeratorComment
@@ -579,6 +584,17 @@ function displayPopup($template) {
 	if ($readmeSection === "" && !empty($template['ReadMe']) && validURL($template['ReadMe'])) {
 		$safeReadmeUrl = htmlspecialchars($template['ReadMe'], ENT_QUOTES);
 		$readmeButton = "<div class='caButton actionsPopup'><a href='{$safeReadmeUrl}' target='_blank' rel='noopener noreferrer'><span class='ca_fa-readme'> ".tr("Read Me First")."</span></a></div>";
+	}
+	/* Every kind of install first shows the comments above and asks to continue.
+	   Edit on an app that is not installed is one too, and is marked as such. */
+	$installComments = array_values(array_filter($installComments));
+	if ($installComments) {
+		foreach ($actionsContext as &$context) {
+			if ((($context['icon'] ?? "") === "ca_fa-install" || !empty($context['install'])) && !empty($context['action'])) {
+				$context['action'] = "caConfirmComments([".implode(",", array_map('caJsArg', $installComments))."],function(){".$context['action']."});";
+			}
+		}
+		unset($context);
 	}
 	$installFirstAction = null;
 	$actionsButtonItems = [];

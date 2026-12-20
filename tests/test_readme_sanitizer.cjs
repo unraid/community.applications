@@ -82,9 +82,37 @@ test('supported rendering returns sanitizer output, not raw renderer output', ()
 	assert.equal(calls.sanitize[0].options.USE_PROFILES.html, true);
 	// CA's delegated click handlers match classes and read data attributes.
 	for (const name of ['class', 'id', 'name', 'style']) assert.ok(calls.sanitize[0].options.FORBID_ATTR.includes(name), name);
+	// Release notes are HTML, so these would restyle the page, pose as a login form or skip the picture checks.
+	for (const name of ['srcset', 'background', 'autoplay']) assert.ok(calls.sanitize[0].options.FORBID_ATTR.includes(name), name);
+	for (const name of ['style', 'form', 'input', 'button', 'picture']) assert.ok(calls.sanitize[0].options.FORBID_TAGS.includes(name), name);
 	assert.equal(calls.sanitize[0].options.ALLOW_DATA_ATTR, false);
 	assert.equal(calls.dom, 1);
 	assert.equal(calls.errors.length, 0);
+});
+
+test('video and audio only load from GitHub, and can be played', () => {
+	const ok = 'https://github.com/user-attachments/assets/1';
+	const media = [{ src: ok, poster: 'https://evil.test/p' }, { src: 'https://evil.test/v' }];
+	const removed = [];
+	const wrap = node => ({
+		attr(name, value) { if (value === undefined) return node[name]; node[name] = value; return this; },
+		removeAttr(name) { delete node[name]; return this; },
+		remove() { removed.push(node); },
+		find: selector => selector
+			? { length: 0, each(callback) { if (/poster|video/.test(selector)) media.forEach(item => callback.call(item)); } }
+			: null,
+	});
+	const context = {
+		window: harness().window,
+		caCheckReadmeUrls: html => ({ innerHTML: html }),
+		caGithubImageUrl: url => url.startsWith('https://github.com/') ? url : '',
+		$: wrap,
+	};
+	vm.runInNewContext(block[0], context);
+	context.caSanitizeRenderedHtml('<video></video>');
+	assert.deepEqual(media[0], { src: ok, controls: '' });
+	assert.deepEqual(removed, [media[1]]);
+	assert.equal(media[1].src, undefined);
 });
 
 test('successful empty sanitization is not reported as a rendering failure', () => {
