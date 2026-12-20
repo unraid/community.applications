@@ -11,7 +11,7 @@ assert.ok(toggle, 'caToggleCommits exists');
 
 // A panel small enough for caToggleCommits: one button, a title and the content.
 function panel({ changeLog = true } = {}) {
-	const state = { showing: false, posts: [], lists: [], hidden: false, label: 'Commits', title: 'Change Log', measured: 0 };
+	const state = { changeLog, showing: false, posts: [], lists: [], hidden: false, label: 'Commits', title: 'Change Log', measured: 0 };
 	const blank = () => {
 		const node = { length: 1, texts: [], text(v) { node.texts.push(v); return node; }, html() { assert.fail('commit data must be added as text'); } };
 		for (const name of ['append', 'appendTo', 'attr', 'empty', 'closest']) node[name] = () => node;
@@ -19,7 +19,7 @@ function panel({ changeLog = true } = {}) {
 	};
 	const content = { children(selector) {
 		if (selector) return state.lists[0] || { length: 0 };
-		return { length: (changeLog ? 1 : 0) + state.lists.length };
+		return { not: () => ({ length: state.changeLog ? 1 : 0 }) };
 	} };
 	const box = {
 		children: () => content,
@@ -70,6 +70,17 @@ test('without a change log there is no button back to an empty panel', () => {
 	const { state, click } = panel({ changeLog: false });
 	click();
 	assert.equal(state.hidden, true);
+});
+
+test('a change log that fails after switching back leaves no button to it', () => {
+	const { state, click } = panel();
+	click();
+	click();
+	assert.equal(state.hidden, false);
+	state.changeLog = false;
+	click();
+	assert.equal(state.hidden, true);
+	assert.equal(state.posts.length, 1);
 });
 
 test('an expanded section grows when pictures load late', () => {

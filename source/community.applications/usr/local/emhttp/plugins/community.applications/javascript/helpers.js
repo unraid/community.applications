@@ -2374,12 +2374,12 @@ function caToggleCommits($button) {
 	$box.toggleClass("caShowCommits", showing);
 	$button.text(showing ? tr("Change Log") : tr("Commits"));
 	$box.find("> .popupSectionHeader > .popupSectionTitle").text(showing ? tr("Commits") : tr("Change Log"));
+	/* Without a change log there is nothing to switch back to. */
+	if (showing && !$content.children().not(".caCommitList").length) $button.hide();
 	if ($list.length) {
 		show();
 		return;
 	}
-	/* Without a change log there is nothing to switch back to. */
-	if (!$content.children().length) $button.hide();
 
 	$list = $("<div class='caCommitList'></div>").text(tr("Loading commits...")).appendTo($content);
 	show();
