@@ -207,7 +207,7 @@ body:not(:has(#sidenavContent :is(.ca_settingsForm, .ca_statistics, .credits, .c
 /*
 /* Dim all page content except the visible sidebar and its children */
 /*body:has(.sidenavShow) > :not(.sidebar, .ca_modal_overlay, .ca_sweetalert_open, .dropdown-menu, #ca_fixed_scroll_root) {
-    opacity: 0.5;
+	opacity: 0.5;
 	transition: opacity 250ms ease-in-out;
 }*/
 
