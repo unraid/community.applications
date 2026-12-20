@@ -918,10 +918,7 @@ function caInitializeClickHandlers() {
 	});
 	$("body").on("click", ".popUpStat", function() { showStatistics(); });
 	/* Statistics view: wipe the CA temp tree, then show the reload countdown. */
-	$("body").on("click keydown", ".caClearCache", function(e) {
-		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
-		e.preventDefault();
-		e.stopPropagation();
+	$("body").on("click", ".caClearCache", function() {
 		post({ action: "clearTempForReload" }, function() { caShowReloadNoticeBanner(); });
 	});
 	$("body").on("click", ".similarSearch", function() {

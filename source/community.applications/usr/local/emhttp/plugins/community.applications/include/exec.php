@@ -980,6 +980,7 @@ function saveIgnoredRepos() {
  */
 function clearTempForReload() {
 	exec("rm -rf ".escapeshellarg(dirname(CA_PATHS['tempFiles'])));
+	@unlink(CA_PATHS['haveTemplates']);
 	postReturn(["ok" => true]);
 }
 
@@ -3812,6 +3813,9 @@ function enableActionCentre() {
 		postReturn(['status'=>"noaction"]);
 		return;
 	}
+	/* The feed may have been rebuilt while waiting. */
+	unset($GLOBALS['templates']);
+	getGlobals();
 	$displayed = previous_apps(true);
 
 	/*
