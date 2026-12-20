@@ -1,0 +1,173 @@
+<?php
+/**
+ * Does opening the CA home page, or clicking All Apps, exceed PHP's memory limit?
+ *
+ * Runs on an Unraid server, as root. scripts/run-tests.sh copies it there and runs it
+ * with the rest of the tests. GitHub runners cannot run it, so the name does not match
+ * the test_*.php pattern the workflow uses.
+ *
+ * Each step sends the real include/exec.php the same POST the browser sends, in its
+ * own PHP process, and records the peak memory PHP counts against memory_limit.
+ *
+ * Nothing live is changed. Steps run in a private mount namespace with an empty /tmp,
+ * a copy of the CA settings folder and no nginx socket. The real feed is downloaded.
+ *
+ *   --source=DIR   test the plugin in DIR instead of the installed one
+ *   --limit=512M   test this limit instead of the one exec.php sets
+ *
+ * Exit code: 0 = every step fits, 1 = a step failed or the test could not run.
+ */
+
+const PLUGIN_DIR  = "/usr/local/emhttp/plugins/community.applications";
+const EXEC_FILE   = PLUGIN_DIR."/include/exec.php";
+const CONFIG_DIR  = "/boot/config/plugins/community.applications";
+const SOCKET      = "/var/run/nginx.socket";
+const TEMP_FILES  = "/tmp/community.applications/tempFiles";
+const WORK        = "/tmp/ca_memory_test";
+const TAB_ID      = "memory-limit-test";
+const LIMIT_REGEX = "/ini_set\(\s*'memory_limit'\s*,\s*'([^']+)'\s*\)/";
+
+function stop(string $message, int $code = 1): never {
+	echo "$message\n";
+	exit($code);
+}
+
+function run(string $command): void {
+	exec("$command 2>&1", $output, $status);
+	if ( $status !== 0 ) stop("Setup failed: $command\n".implode("\n", $output));
+}
+
+function mb(int $bytes): string {
+	return number_format($bytes / 1048576, 1)." MB";
+}
+
+$options = getopt("", ["limit:", "source:", "inside"]);
+
+if ( ! is_file(EXEC_FILE) || ! is_file("/etc/unraid-version") ) stop("Needs an Unraid server with CA installed");
+if ( posix_geteuid() !== 0 ) stop("Must be run as root");
+
+$pluginSource = realpath($options['source'] ?? PLUGIN_DIR);
+if ( ! $pluginSource || ! is_file("$pluginSource/include/exec.php") ) stop("No plugin found in --source");
+$source = file_get_contents("$pluginSource/include/exec.php");
+if ( preg_match_all(LIMIT_REGEX, $source, $match) !== 1 ) stop("Expected exactly one memory_limit ini_set in exec.php");
+$shipped = $match[1][0];
+$limit   = $options['limit'] ?? $shipped;
+if ( ! preg_match('/^\d+[KMG]?$/i', $limit) ) stop("Invalid limit: $limit");
+$limitBytes = ini_parse_quantity($limit);
+
+if ( ! isset($options['inside']) ) {
+	passthru("unshare --mount --propagation private ".escapeshellarg(PHP_BINARY)." ".escapeshellarg(__FILE__)." --inside --source=".escapeshellarg($pluginSource)." --limit=".escapeshellarg($limit), $status);
+	exit($status);
+}
+
+################################################################################
+# Isolation. Every mount below is visible only in this namespace.              #
+################################################################################
+
+if ( readlink("/proc/self/ns/mnt") === readlink("/proc/1/ns/mnt") ) stop("Refusing to run outside a private mount namespace");
+
+// Before /tmp is covered, because the source may be in it.
+if ( $pluginSource !== PLUGIN_DIR ) run("mount --bind ".escapeshellarg($pluginSource)." ".PLUGIN_DIR);
+run("mount -t tmpfs tmpfs /tmp");
+mkdir(WORK);
+run("cp -r ".CONFIG_DIR." ".WORK."/config");
+run("mount --bind ".WORK."/config ".CONFIG_DIR);
+if ( file_exists(SOCKET) ) run("mount --bind /dev/null ".SOCKET);
+// exec.php sets its own limit, so changing the limit means changing exec.php.
+file_put_contents(WORK."/exec.php", $source);
+run("mount --bind ".WORK."/exec.php ".EXEC_FILE);
+
+file_put_contents(WORK."/prepend.php", <<<'PHP'
+<?php
+$_POST = json_decode(getenv('CA_TEST_POST'), true);
+$_SERVER['DOCUMENT_ROOT'] = '/usr/local/emhttp';
+register_shutdown_function(function () {
+	$peak  = memory_get_peak_usage(true);
+	$error = error_get_last();
+	$limit = ini_get('memory_limit');
+	ini_set('memory_limit', '-1');
+	$fatal = $error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true);
+	file_put_contents(getenv('CA_TEST_RESULT'), json_encode(['peak' => $peak, 'limit' => $limit, 'fatal' => $fatal ? $error['message'] : null]));
+});
+PHP);
+
+/** Send one POST to exec.php under the given limit. */
+function request(array $post, string $limit): array {
+	global $source;
+	file_put_contents(EXEC_FILE, preg_replace(LIMIT_REGEX, "ini_set('memory_limit','$limit')", $source));
+	@unlink(WORK."/result.json");
+	$command = [PHP_BINARY, "-d", "auto_prepend_file=".WORK."/prepend.php", EXEC_FILE];
+	$env     = array_merge(getenv(), ['CA_TEST_POST' => json_encode($post + ['tabId' => TAB_ID]), 'CA_TEST_RESULT' => WORK."/result.json"]);
+	$process = proc_open($command, [["file", "/dev/null", "r"], ["file", WORK."/output", "w"], ["file", WORK."/stderr", "w"]], $pipes, "/", $env);
+	if ( ! $process ) stop("Could not start PHP");
+	proc_close($process);
+	$result = json_decode((string)@file_get_contents(WORK."/result.json"), true);
+	if ( ! $result ) $result = ['peak' => 0, 'limit' => $limit, 'fatal' => "PHP died without a result: ".file_get_contents(WORK."/stderr")];
+	$result['response'] = json_decode((string)file_get_contents(WORK."/output"), true);
+	return $result;
+}
+
+################################################################################
+# Steps, in the order a browser sends them                                     #
+################################################################################
+
+$statusOk = fn($r) => ($r['status'] ?? "") === "ok";
+$cards    = fn($count) => fn($r) => count($r['display_data']['cards'] ?? []) >= $count;
+$isHome   = fn($r) => str_contains((string)($r['display'] ?? ""), "ca_homeTemplates");
+$any      = fn($r) => true;
+
+$home = ['action' => "get_content", 'maxPerPage' => 6, 'filter' => "", 'category' => "NONE", 'newApp' => "", 'startupDisplay' => "onlynew", 'maxHomeApps' => 6, 'mobileDevice' => "false"];
+$all  = ['category' => "", 'startupDisplay' => "false"] + $home;
+
+// name, POST, check that the step did its real work
+$steps = [
+	["Home: first visit, download feed",    ['action' => "force_update", 'forceFeedRefresh' => "false"], $statusOk],
+	["Home: refresh feed over old one",     ['action' => "force_update", 'forceFeedRefresh' => "true"], $statusOk],
+	["Home: show page",                     $home, $isHome],
+	["Home: background full feed",          ['action' => "hydrateFullFeed"], $statusOk],
+	["Home: category menu",                 ['action' => "get_categories"], $any],
+	["Home: search suggestions",            ['action' => "populateAutoComplete"], $any],
+	["Home: statistics",                    ['action' => "downloadStatistics"], $any],
+	["Home: later visit, feed unchanged",   ['action' => "force_update", 'forceFeedRefresh' => "false"], $statusOk],
+	["Home: show page again",               $home, $isHome],
+	["All Apps: click, 24 per page",        ['maxPerPage' => 24] + $all, $cards(24)],
+	["All Apps: scroll to page 2",          ['action' => "display_content", 'pageNumber' => 2, 'maxPerPage' => 24], $cards(24)],
+	["All Apps: click, 96 per page",        ['maxPerPage' => 96] + $all, $cards(96)],
+];
+
+echo "Plugin: $pluginSource\nexec.php sets $shipped. Testing against $limit.\n\n";
+printf("%-38s %10s %8s  %s\n", "Step", "Peak", "Of limit", "Result");
+
+$failed  = 0;
+$highest = ['peak' => 0, 'name' => ""];
+foreach ( $steps as [$name, $post, $check] ) {
+	$result = request($post, $limit);
+	$problem = "";
+	if ( str_contains((string)$result['fatal'], "Allowed memory size") ) {
+		// Repeat without a limit: shows what the step needs and lets later steps run.
+		$result  = request($post, "-1");
+		$problem = "OUT OF MEMORY (peak shown is without a limit)";
+		if ( $result['fatal'] ) $problem .= ", then: {$result['fatal']}";
+	} elseif ( $result['fatal'] ) {
+		$problem = "FATAL: {$result['fatal']}";
+	} elseif ( ini_parse_quantity($result['limit']) !== $limitBytes ) {
+		$problem = "LIMIT CHANGED to {$result['limit']} during the request";
+	} elseif ( ! $check($result['response']) ) {
+		$problem = "UNEXPECTED RESPONSE: ".substr((string)file_get_contents(WORK."/output"), 0, 200);
+	}
+	if ( $problem ) $failed++;
+	if ( $result['peak'] > $highest['peak'] ) $highest = ['peak' => $result['peak'], 'name' => $name];
+	printf("%-38s %10s %7d%%  %s\n", $name, mb($result['peak']), round($result['peak'] / $limitBytes * 100), $problem ?: "ok");
+}
+
+// Small feeds would make every number above meaningless.
+$templates = @unserialize((string)@file_get_contents(TEMP_FILES."/templates_new.json"), ['allowed_classes' => false]);
+$count = is_array($templates) ? count($templates) : 0;
+if ( $count < 1000 ) {
+	$failed++;
+	echo "\nFeed holds only $count templates, too few to be a real test\n";
+}
+
+echo "\nFeed: $count templates. Highest: ".mb($highest['peak'])." ({$highest['name']})\n";
+echo $failed ? "FAILED: $failed\n" : "PASSED: every step fits in $limit\n";
+exit($failed ? 1 : 0);

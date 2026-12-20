@@ -18,7 +18,7 @@
  * installs, pinning, moderation, etc.), and returns HTML/JSON for the frontend.
  */
 
-ini_set('memory_limit','256M');  // REQUIRED LINE
+ini_set('memory_limit','512M');  // REQUIRED LINE
 ini_set('display_errors', 'Off'); // All display errors wind up breaking CA
 if (false) {
 	// IDE-only hint for static analyzers; never executed at runtime.
