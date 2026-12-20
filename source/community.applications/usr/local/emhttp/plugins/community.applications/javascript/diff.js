@@ -361,6 +361,25 @@ function caShowDevSource(url, asPlugin) {
 }
 
 /**
+ * Address of the github.com page that shows a file in a repository.
+ *
+ * @param {string} url Raw, blob or github.com/.../raw/ address of the file
+ * @returns {string} Empty when the file has no such page, such as a release
+ *                   download or a file on another host
+ */
+function caGithubBlobUrl(url) {
+	var u;
+	try { u = new URL(url); } catch (e) { return ""; }
+	var file = null;
+	if (/^raw\.(githubusercontent|github)\.com$/.test(u.hostname)) {
+		file = u.pathname.match(/^\/([^\/]+\/[^\/]+)\/([^\/]+\/.+)$/);
+	} else if (/^(www\.)?github\.com$/.test(u.hostname)) {
+		file = u.pathname.match(/^\/([^\/]+\/[^\/]+)\/(?:raw|blob)\/([^\/]+\/.+)$/);
+	}
+	return file ? "https://github.com/" + file[1] + "/blob/" + file[2] : "";
+}
+
+/**
  * Build the modal body for caShowDevSource. Reuses .ca_diffWrap / .ca_diffSplit
  * / .ca_diffCol so styling, scrollbar behavior, and the overlay scroll
  * indicators all match the diff view. When `rightRowsHtml` is null/undefined,
@@ -373,13 +392,18 @@ function caShowDevSource(url, asPlugin) {
  *
  * @param {string}  leftRowsHtml   HTML for the left (or only) column's rows
  * @param {?string} rightRowsHtml  HTML for the right column's rows; null for single column
- * @param {string}  titleText      Plain text title (URL) — escaped internally
+ * @param {string}  titleText      Plain text title (URL) — escaped internally, followed
+ *                                 by a link to the file's GitHub page when it has one
  * @param {string} [leftLabel]     Pre-escaped HTML for the left header (two-col only)
  * @param {string} [rightLabel]    Pre-escaped HTML for the right header (two-col only)
  * @returns {string} HTML to inject into #caDiffContent
  */
 function caRenderDevSource(leftRowsHtml, rightRowsHtml, titleText, leftLabel, rightLabel) {
-	var titleHtml = titleText ? "<div class='ca_diffTitle'>" + caEscapeHtml(titleText) + "</div>" : "";
+	var blobUrl = caGithubBlobUrl(titleText);
+	var blobLink = blobUrl
+		? " <a class='popUpLink' href='" + caEscapeHtml(blobUrl) + "' target='_blank' rel='noopener noreferrer'>" + caEscapeHtml(tr("View on GitHub")) + "</a>"
+		: "";
+	var titleHtml = titleText ? "<div class='ca_diffTitle'>" + caEscapeHtml(titleText) + blobLink + "</div>" : "";
 	if (rightRowsHtml === null || rightRowsHtml === undefined) {
 		return "<div class='ca_diffWrap'>"
 			+ titleHtml
