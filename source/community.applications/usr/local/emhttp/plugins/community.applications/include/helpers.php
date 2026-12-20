@@ -541,7 +541,7 @@ function writeJsonFile($filename,$jsonArray) {
 		: serialize($jsonArray);
 	if ($data === false) {
 		debug("JSON Encode Error ($filename): ".json_last_error_msg());
-		return;
+		return false;
 	}
 	$result = ca_file_put_contents($filename, $data);
 	debug("Memory Usage:".round(memory_get_usage()/1048576,2)." MB");
@@ -557,6 +557,7 @@ function writeJsonFile($filename,$jsonArray) {
 			return $t1['Plugin']??false;
 		}))),JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
 	}
+	return $result !== false;
 }
 
 /**
@@ -3217,8 +3218,8 @@ function caCurlExecPublic(&$ch, array $options, string $url) {
 }
 
 /** Serialize feed writers; process exit releases flock even after fatal errors. */
-function caWithFeedLock(callable $work, float $waitSeconds = 60) {
-	$handle = @fopen(CA_PATHS['gettingTemplates'].'.lock', 'c');
+function caWithFeedLock(callable $work, float $waitSeconds = 60, string $lockPath = "") {
+	$handle = @fopen($lockPath ?: CA_PATHS['gettingTemplates'].'.lock', 'c');
 	if (!$handle) return false;
 	$deadline = microtime(true) + $waitSeconds;
 	try {

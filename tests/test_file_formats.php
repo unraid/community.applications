@@ -15,7 +15,7 @@ $sample=['hello'=>['world'=>123]]; $file="$dir/output";
 writeJsonFile($file,$sample); check(file_get_contents($file)===serialize($sample),'Serialized by default');
 $_POST=['fileFormat'=>'JSON']; saveSettings(); check(is_file(CA_PATHS['jsonFormat']),'JSON apply creates marker'); check(!isset($GLOBALS['savedCfg']['fileFormat']),'Format excluded from flash cfg');
 writeJsonFile($file,$sample); check(file_get_contents($file)===json_encode($sample,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES),'Admin JSON is pretty printed'); check(readJsonFile($file)===$sample,'JSON read round trip');
-$GLOBALS['caSettings']['dev']='no'; writeJsonFile($file,$sample); check(file_get_contents($file)===serialize($sample),'Non-admin ignores JSON marker');
+check(writeJsonFile($file,$sample)===true,'A saved file reports success'); check(writeJsonFile(dirname($file),$sample)===false,'A failed write reports failure'); $GLOBALS['caSettings']['dev']='no'; writeJsonFile($file,$sample); check(file_get_contents($file)===serialize($sample),'Non-admin ignores JSON marker');
 $_POST=['fileFormat'=>'Serialized']; saveSettings(); check(is_file(CA_PATHS['jsonFormat']),'Non-admin cannot change marker');
 $GLOBALS['caSettings']['dev']='yes'; saveSettings(); clearstatcache(); check(!is_file(CA_PATHS['jsonFormat']),'Serialized apply removes marker');
 writeJsonFile($file,$sample); check(readJsonFile($file)===$sample,'Serialized read round trip');

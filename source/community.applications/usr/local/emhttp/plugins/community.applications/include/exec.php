@@ -682,12 +682,26 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
  * HTTP response, so it's safe to call from createXML's synchronous
  * safety-net path as well as from the `hydrateFullFeed` action handler.
  */
-function hydrateFullFeedWork(): string {
-	$result = caWithFeedLock('hydrateFullFeedLocked');
+function hydrateFullFeedWork(float $waitSeconds = 60): string {
+	/* One time limit for every wait and download below. nginx drops a request after
+	   640 seconds, and the page treats a dropped request as a fatal error. */
+	$deadline = microtime(true) + 600;
+	$result = caWithFeedLock(function () use ($deadline) {
+		return hydrateFullFeedLocked($deadline);
+	}, $waitSeconds, CA_PATHS['fullFeedLock']);
 	return $result === false ? 'failed' : $result;
 }
 
-function hydrateFullFeedLocked(): string {
+/**
+ * Download the full feed, then publish it. Runs under the full feed lock.
+ *
+ * The feed lock is only taken to publish. Holding it for the download would make
+ * force_update, and so every newly opened CA tab, wait for the full feed.
+ *
+ * @param  float $deadline When to stop, as a microtime(true) value.
+ * @return string "already_fresh" | "ok" | "failed" | "refresh_required"
+ */
+function hydrateFullFeedLocked(float $deadline): string {
 	clearstatcache();
 	$devMode = ($GLOBALS['caSettings']['dev'] ?? null) === "yes";
 	/* tempFiles gets wiped on every DownloadApplicationFeed() entry, so the
@@ -701,34 +715,55 @@ function hydrateFullFeedLocked(): string {
 		return 'already_fresh';
 	}
 
-	$downloadURL = randomFile();
-	$ApplicationFeed = download_json(caFeedPath('application-feed'), $downloadURL, 600, false);
+	/* Another tab can refresh the small feed during the download. Try once more
+	   against the new one before asking for a reload. */
+	for ($attempt = 1; ; $attempt++) {
+		$startedWith = readJsonFile(CA_PATHS['lastUpdated-old']);
+		$secondsLeft = (int)($deadline - microtime(true));
+		if ($secondsLeft < 1) return 'failed';
+		/* No temp file: force_update can wipe tempFiles while this runs. */
+		$ApplicationFeed = download_json(caFeedPath('application-feed'), "", $secondsLeft, false);
+		if (!is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist'])
+			|| !isset($ApplicationFeed['last_updated_timestamp'])) {
+			return 'failed';
+		}
+		/* force_update can hold this lock for as long as its own download takes.
+		   Giving up early would throw away a finished download. */
+		$status = caWithFeedLock(function () use ($ApplicationFeed, $devMode) {
+			return publishFullFeed($ApplicationFeed, $devMode);
+		}, max(0, $deadline - microtime(true)));
+		if ($status === false) return 'failed';
+		$current = readJsonFile(CA_PATHS['lastUpdated-old']);
+		if ($status !== 'refresh_required' || $attempt > 1 || $deadline - microtime(true) < 1
+			|| !isset($current['last_updated_timestamp']) || $current == $startedWith) {
+			return $status;
+		}
+		unset($ApplicationFeed);
+	}
+}
+
+/**
+ * Write the full templates cache from a downloaded full feed. Runs under the feed lock.
+ *
+ * @param  array<string,mixed> $ApplicationFeed Decoded full feed.
+ * @param  bool                $devMode         Also keep the raw feed for the dev mode buttons.
+ * @return string "ok" | "failed" | "refresh_required" when the small feed is from another generation
+ */
+function publishFullFeed(array $ApplicationFeed, bool $devMode): string {
+	$generation = readJsonFile(CA_PATHS['lastUpdated-old']);
+	if (!isset($generation['last_updated_timestamp'])
+		|| (string)$generation['last_updated_timestamp'] !== (string)$ApplicationFeed['last_updated_timestamp']) {
+		return 'refresh_required';
+	}
+	/* Dev mode: keep the raw feed so the Diff/Plugin/Template modals don't
+	   have to re-download it. */
+	if ( $devMode ) {
+		writeJsonFile(CA_PATHS['rawAppFeed'], $ApplicationFeed);
+	}
+
 	$label = (($GLOBALS['caSettings']['useCloudflareCDN'] ?? "no") === "yes")
 		? "Cloudflare CDN (full)"
 		: "Primary Server (full)";
-	if (!is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist'])
-		|| !isset($ApplicationFeed['last_updated_timestamp'])) {
-		@unlink($downloadURL);
-		return 'failed';
-	}
-	$generation = readJsonFile(CA_PATHS['lastUpdated-old']);
-	if (!isset($generation['last_updated_timestamp'], $ApplicationFeed['last_updated_timestamp'])
-		|| (string)$generation['last_updated_timestamp'] !== (string)$ApplicationFeed['last_updated_timestamp']) {
-		@unlink($downloadURL);
-		return 'refresh_required';
-	}
-	/* Dev mode: stash the raw applicationFeed.json snapshot before
-	   deleting the per-request tempfile so the Diff/Plugin/Template
-	   modals don't have to re-download it. The slim-feed download in
-	   DownloadApplicationFeed() never produced this cache (it grabs
-	   the slimmed-down file), so the full-feed hydrate is the
-	   responsible writer in the slim-first path. */
-	if ( is_array($ApplicationFeed['applist'] ?? null) && ! empty($ApplicationFeed['applist']) && $devMode ) {
-		@copy($downloadURL, CA_PATHS['rawAppFeed']);
-	}
-	@unlink($downloadURL);
-
-
 	if ( ! processApplicationFeed($ApplicationFeed, $label) ) {
 		return 'failed';
 	}
@@ -740,8 +775,8 @@ function hydrateFullFeedLocked(): string {
 	   signal: that fired when writeGlobals wrote the small cache; the
 	   full-cache hydrate is silent so subscribers don't double-reload. */
 	moderateTemplates();
-	writeJsonFile(CA_PATHS['community-templates-info-full'], $GLOBALS['templates']);
-	return 'ok';
+	/* Installs wait for this file, so a failed write must not be reported as ready. */
+	return writeJsonFile(CA_PATHS['community-templates-info-full'], $GLOBALS['templates']) ? 'ok' : 'failed';
 }
 
 /**
@@ -751,7 +786,8 @@ function hydrateFullFeedLocked(): string {
  * "already_fresh" when the full cache is already on disk.
  */
 function hydrateFullFeed() {
-	$status = hydrateFullFeedWork();
+	/* Wait as long as a download may take: another tab may be running it. */
+	$status = hydrateFullFeedWork(600);
 	postReturn(['status' => $status, 'feedMismatch' => $status === 'refresh_required']);
 }
 
@@ -2867,14 +2903,24 @@ function verifyMultiInstall() {
  * (my-NAME.xml). No-op (empty list) when the "Adjust Ports" setting is off.
  * Also returns the names that already belong to a container, read from Docker
  * itself, because installing one of those would replace that container.
+ * Every batch asks here first, plugin-only ones too, so this is also where a batch
+ * is refused (feedPending) until the full feed has downloaded.
  * Calls postReturn().
  *
  * @return void
  */
 function checkMultiPortConflicts() {
 	global $DockerClient;
+	if ( ! is_file(CA_PATHS['community-templates-info-full']) ) {
+		postReturn(["feedPending"=>true]);
+		return;
+	}
 	$names = json_decode(getPost("templates", "[]"), true);
 	if ( ! is_array($names) ) $names = [];
+	if ( ! $names ) {
+		postReturn(["conflicts"=>[], "existing"=>[]]);
+		return;
+	}
 	$existing = array_values(array_intersect($names, array_column($DockerClient->getDockerContainers(), 'Name')));
 
 	$conflicting = [];
@@ -3448,6 +3494,10 @@ function convert_docker() {
 	$repo = trim((string)getPost("repo", ""));
 	if ($repo === "") {
 		postReturn(['error' => "convert_docker: missing repo"]);
+		return;
+	}
+	if ( ! is_file(CA_PATHS['community-templates-info-full']) ) {
+		postReturn(['feedPending' => true]);
 		return;
 	}
 

@@ -1706,6 +1706,47 @@ function caRefreshInstallLogStatus() {
 	});
 }
 
+var caFeedFailed = false;
+/**
+ * Ask for the full feed. If a sidebar is open with the "Unavailable until feed downloads"
+ * notice when it lands, swap in just the .popupStickyActions block from the server:
+ * no full sidebar reload, no spinner flicker, the buttons simply appear in place.
+ */
+function caHydrateFullFeed() {
+	return postNoSpin({action:'hydrateFullFeed'}, function(hydrateResult) {
+		caFeedFailed = !!hydrateResult && hydrateResult.status === 'failed';
+		if (caFeedFailed) {
+			$('.caFeedPending').text(tr('Application details could not be downloaded. Please reload the page and try again.'));
+			return;
+		}
+		if (!data.sidebarapppath) return;
+		if (!$('.popupActionsAreaInner .caFeedPending').length) return;
+		/* Snapshot the app identity we're about to fetch, so the
+		   callback can verify the same app is still in the sidebar
+		   when the response arrives. Without this, a fast user opening
+		   a different (also pending) sidebar between request and
+		   response would have the new sidebar's action row clobbered
+		   with the PREVIOUS app's buttons. */
+		var requestedAppName = data.sidebarappname;
+		var requestedAppPath = data.sidebarapppath;
+		postNoSpin({action:'getPopupDescription', appName: requestedAppName, appPath: requestedAppPath}, function(popResult) {
+			if (!popResult || !popResult.description) return;
+			/* Sidebar might have closed or navigated to a different app
+			   while the popup re-fetch was in flight — re-check both
+			   the pending notice AND that the open sidebar is still
+			   the same app we requested before touching the DOM. */
+			if (!$('.popupActionsAreaInner .caFeedPending').length) return;
+			if (data.sidebarappname !== requestedAppName || data.sidebarapppath !== requestedAppPath) return;
+			var $tmp = $('<div>').html(popResult.description);
+			var $newActions = $tmp.find('.popupStickyActions').first();
+			if ($newActions.length) {
+				$('.popupActionsAreaInner .popupStickyActions').replaceWith($newActions);
+				caSyncSidenavBottomPadding();
+			}
+		});
+	});
+}
+
 /**
  * Refresh templates and redraw the store: reset search UI, apply startup category from cookie or clicked button, POST `force_update` (or `force_update_skip`), then reload listing or restore an in-progress search.
  *
@@ -1767,45 +1808,8 @@ function updateContent(button,skipAppfeed=true) {
 		   port-conflict detection and createXML have Config available by
 		   the time the user clicks Install. Server short-circuits with
 		   `already_fresh` when the full cache is already on disk, so this
-		   is safe to call unconditionally.
-
-		   On completion, if a sidebar happens to be open and showing the
-		   "Unavailable until feed downloads" notice (the slim-only render
-		   from skin.php's full-cache guard), surgically swap just the
-		   .popupStickyActions block with the freshly-rendered version
-		   from the server — no full sidebar reload, no spinner flicker,
-		   just the buttons appearing in place. */
-		postNoSpin({action:'hydrateFullFeed'}, function(hydrateResult) {
-			if (hydrateResult && hydrateResult.status === 'failed') {
-				$('.caFeedPending').text(tr('Application details could not be downloaded. Please reload the page and try again.'));
-				return;
-			}
-			if (!data.sidebarapppath) return;
-			if (!$('.popupActionsAreaInner .caFeedPending').length) return;
-			/* Snapshot the app identity we're about to fetch, so the
-			   callback can verify the same app is still in the sidebar
-			   when the response arrives. Without this, a fast user opening
-			   a different (also pending) sidebar between request and
-			   response would have the new sidebar's action row clobbered
-			   with the PREVIOUS app's buttons. */
-			var requestedAppName = data.sidebarappname;
-			var requestedAppPath = data.sidebarapppath;
-			postNoSpin({action:'getPopupDescription', appName: requestedAppName, appPath: requestedAppPath}, function(popResult) {
-				if (!popResult || !popResult.description) return;
-				/* Sidebar might have closed or navigated to a different app
-				   while the popup re-fetch was in flight — re-check both
-				   the pending notice AND that the open sidebar is still
-				   the same app we requested before touching the DOM. */
-				if (!$('.popupActionsAreaInner .caFeedPending').length) return;
-				if (data.sidebarappname !== requestedAppName || data.sidebarapppath !== requestedAppPath) return;
-				var $tmp = $('<div>').html(popResult.description);
-				var $newActions = $tmp.find('.popupStickyActions').first();
-				if ($newActions.length) {
-					$('.popupActionsAreaInner .popupStickyActions').replaceWith($newActions);
-					caSyncSidenavBottomPadding();
-				}
-			});
-		});
+		   is safe to call unconditionally. */
+		caHydrateFullFeed();
 		getCategories(); /* now also re-applies count-based submenu gating */
 	});
 }
@@ -3216,6 +3220,25 @@ function installMulti() {
 	});
 }
 
+var caFeedRetrying = false;
+/** Explain that nothing installs until the full feed is here, and fetch it if no other request is. */
+function caShowFeedPending() {
+	swal({
+		title: "<?tr("Unavailable until feed downloads");?>",
+		text: caFeedFailed ? tr('Application details could not be downloaded. Please reload the page and try again.') : "<?tr("Please try again shortly. The installation was not started.");?>",
+		type: "info",
+		showConfirmButton: true,
+		allowOutsideClick: true
+	}, function() {
+		enableSearch();
+	});
+	if ( caFeedRetrying ) return;
+	caFeedRetrying = true;
+	caHydrateFullFeed().always(function() {
+		caFeedRetrying = false;
+	});
+}
+
 /**
  * Skip containers with port conflicts, then install the Docker part of a batch followed by its plugins.
  *
@@ -3244,15 +3267,15 @@ function caStartInstallBatch(batch) {
 		}
 	}
 
-	if ( ! batch.expected.docker.length ) {
-		proceed();
-		return;
-	}
 	function checked(res) {
 		caReinstallChecking = false;
+		if ( res && res.feedPending ) {
+			caShowFeedPending();
+			return;
+		}
 		if ( ! res || ! Array.isArray(res.conflicts) || ! Array.isArray(res.existing) ) {
 			swal({
-				title: "<?tr("Unable to verify port conflicts");?>",
+				title: batch.expected.docker.length ? "<?tr("Unable to verify port conflicts");?>" : "<?tr("Unable to install application");?>",
 				text: "<?tr("Please try again. The installation was not started.");?>",
 				type: "error",
 				showConfirmButton: true,
@@ -5990,6 +6013,10 @@ function dockerConvert(repo, descB64) {
 	   spinner covers the latency of the three API calls. */
 	saveState();
 	post({ action: 'convert_docker', repo: repo, description: descB64 }, function(result) {
+		if (result && result.feedPending) {
+			caShowFeedPending();
+			return;
+		}
 		myCloseAlert();
 		/* Gate the redirect on a usable response. Without this, a backend
 		   error (network blip on the Hub API path, malformed image config,
