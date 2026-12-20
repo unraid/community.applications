@@ -1060,6 +1060,31 @@ $(function(){
 	   (see setupActionCentre) so a CA plugin check kicked off here can't leave
 	   enableActionCentre blocking on an update that this same load started. */
 
+	/* When nothing matches what was typed, keep the last suggestions on screen
+	   so a misspelling does not wipe them out. Patched on the prototype before
+	   the instances are created because the constructor binds evaluate to typing.
+	   Dropping under the minimum length forgets the kept suggestions. */
+	var caAwesompleteEvaluate = Awesomplete.prototype.evaluate;
+	Awesomplete.prototype.evaluate = function() {
+		var self = this;
+		var value = this.input.value;
+		if (value.length < this.minChars) {
+			caAwesompleteEvaluate.call(this);
+			$(this.ul).empty();
+			return;
+		}
+		var hasMatch = (this._list || []).some(function(entry) {
+			return self.filter(entry, value);
+		});
+		if (hasMatch || !this.ul.children.length) {
+			caAwesompleteEvaluate.call(this);
+			return;
+		}
+		/* Drop any highlighted suggestion so Enter searches the typed text. */
+		this.goto(-1);
+		if (!this.opened) this.open();
+	};
+
 	function caSuggestionItem(text, input, index, extraClass) {
 		var label = String(text);
 		var li = document.createElement("li");
@@ -2327,9 +2352,11 @@ function clearSearchBox() {
 	   search had been started from Home (that path unwinds through appStore). */
 	if (typeof inlineSearchAwesomplete !== "undefined" && inlineSearchAwesomplete) {
 		try { inlineSearchAwesomplete.close(); } catch (e) { /* no-op */ }
+		$(inlineSearchAwesomplete.ul).empty();
 	}
 	if (typeof searchBoxAwesomplete !== "undefined" && searchBoxAwesomplete) {
 		try { searchBoxAwesomplete.close(); } catch (e) { /* no-op */ }
+		$(searchBoxAwesomplete.ul).empty();
 	}
 	caSyncSearchFilterCollapsed();
 	caSyncHomeSearchSubtitle();
