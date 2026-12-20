@@ -12,6 +12,8 @@ The script includes a memory test that needs an Unraid server, set through `UNRA
 
 Run the challenge (`/limetech-challenge`) after every push to a pull request. This covers the push that opens a new PR and every later commit pushed to it. A result from an earlier commit does not carry over.
 
+When a CodeRabbit comment is fixed, push the fix, reply in its thread with the commit that fixed it, and resolve the thread. Do this without being asked. Do not resolve a thread that is not fixed: reply with the reason and leave it open for the maintainer. Some findings are only in the review summary and have no thread. Answer those in a pull request comment.
+
 A pull request contains only the changes made for it. Do not mirror the live server's copy of the plugin into the branch unless the maintainer asks for it.
 
 ## JavaScript
