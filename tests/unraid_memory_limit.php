@@ -27,6 +27,7 @@ const SOCKET      = "/var/run/nginx.socket";
 const TEMP_FILES  = "/tmp/community.applications/tempFiles";
 const WORK        = "/tmp/ca_memory_test";
 const TAB_ID      = "memory-limit-test";
+const RETRY_LIMIT = "1G"; // caps the repeat after an out of memory error, to protect the server
 const LIMIT_REGEX = "/ini_set\(\s*'memory_limit'\s*,\s*'([^']+)'\s*\)/";
 
 function stop(string $message, int $code = 1): never {
@@ -167,9 +168,10 @@ foreach ( $steps as [$name, $post, $check] ) {
 	$result = request($post, $limit);
 	$problem = "";
 	if ( str_contains((string)$result['fatal'], "Allowed memory size") ) {
-		// Repeat without a limit: shows what the step needs and lets later steps run.
-		$result  = request($post, "-1");
-		$problem = "OUT OF MEMORY (peak shown is without a limit)";
+		// Repeat with more memory: shows what the step needs and lets later steps run.
+		$retry   = $limitBytes < ini_parse_quantity(RETRY_LIMIT) ? RETRY_LIMIT : $limit;
+		$result  = request($post, $retry);
+		$problem = "OUT OF MEMORY (peak shown is with a $retry limit)";
 		if ( $result['fatal'] ) $problem .= ", then: {$result['fatal']}";
 	} elseif ( $result['fatal'] ) {
 		$problem = "FATAL: {$result['fatal']}";

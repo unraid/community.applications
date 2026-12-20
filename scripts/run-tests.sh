@@ -4,6 +4,9 @@
 # The memory test sends this checkout's plugin source to the server and runs it in
 # a private mount namespace where the server's own files are read-only.
 #
+# That test runs this checkout's code as root on the server. Read-only mounts stop
+# accidental writes, not hostile code, so only run it on code you would install there.
+#
 # The server comes from UNRAID_HOST, or from a .unraid-host file in this checkout
 # or the main one (see install_pkg.sh). Without a server the run fails: a test that
 # did not run is not a pass.
@@ -76,6 +79,7 @@ memory_test() {
 		echo "FAIL  no Unraid server set. Set UNRAID_HOST=user@host or create .unraid-host"
 		return 1
 	fi
+	echo "Running this checkout's code as root on the Unraid server"
 	COPYFILE_DISABLE=1 tar --no-xattrs -cf - \
 		-C "$root/tests" unraid_memory_limit.php \
 		-C "$root/source/community.applications/usr/local/emhttp/plugins" community.applications |
