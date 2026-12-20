@@ -605,12 +605,13 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 				} elseif (!$template['Blacklist']) {
 					if ($template['InstallPath']) {
 						if (!$template['Blacklist']) {
-							$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Reinstall"),"action"=>"popupInstallXML('".addslashes($template['InstallPath'])."','user');"];
+							$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Reinstall"),"action"=>"reinstallDocker(".caJsArg((string)$template['Name']).");"];
+							$actionsContext[] = ["icon"=>"ca_fa-edit","text"=>tr("Edit"),"action"=>"popupInstallXML('".addslashes($template['InstallPath'])."','user');"];
 							if (($template['ID'] ?? false) !== false) {
 								if ($template['BranchID'] ?? false) {
-									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Install Default"),"action"=>"displayTags('{$template['ID']}',false);"];
+									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Default Install"),"action"=>"displayTags('{$template['ID']}',false);"];
 								} else {
-									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Install Default"),"action"=>"popupInstallXML('".addslashes($template['Path'])."','default');"];
+									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Default Install"),"action"=>"popupInstallXML('".addslashes($template['Path'])."','default');"];
 								}
 							}
 							$actionsContext[] = ["divider"=>true];
@@ -623,11 +624,12 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 							if (is_file($caPrevTemplate)) {
 								$caPrevXml = readXmlFile($caPrevTemplate, true);
 								if ($caPrevXml && ($caPrevXml['Repository'] ?? null) == $template['Repository']) {
-									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Reinstall"),"action"=>"popupInstallXML('".addslashes($caPrevTemplate)."','user');"];
+									$actionsContext[] = ["icon"=>"ca_fa-install","text"=>tr("Reinstall"),"action"=>"reinstallDocker(".caJsArg((string)$caPrevXml['Name']).");"];
+									$actionsContext[] = ["icon"=>"ca_fa-edit","text"=>tr("Edit"),"action"=>"popupInstallXML('".addslashes($caPrevTemplate)."','user');"];
 									$caHasPrev = true;
 								}
 							}
-							$caInstallLabel = $caHasPrev ? tr("Install Default") : tr("Install");
+							$caInstallLabel = $caHasPrev ? tr("Default Install") : tr("Install");
 							if ($template['Compatible'] || $GLOBALS['caSettings']['hideIncompatible'] !== "true") {
 								if (!$template['Deprecated'] || $GLOBALS['caSettings']['hideDeprecated'] !== "true") {
 									if (!isset($template['BranchID'])) {

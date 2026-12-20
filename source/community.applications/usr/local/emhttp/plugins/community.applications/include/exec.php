@@ -2830,6 +2830,8 @@ function verifyMultiInstall() {
 			return;
 		}
 	}
+	// The Docker task does not go through CA, so its cached container list is stale now.
+	if ($apps['docker']) caDropInfoCache();
 	// Do not use CA's cached container list or saved templates as install evidence.
 	$containers = $apps['docker'] ? $DockerClient->getDockerContainers() : [];
 	$installedDocker = array_column($containers, 'Name');

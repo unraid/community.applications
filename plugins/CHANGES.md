@@ -23,6 +23,13 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Added: Reinstall button on previously installed containers, which installs straight from your saved settings
+- Changed: The old Reinstall button on previously installed containers is now Edit, and Install Default is now Default Install
+- Changed: Installing a single plugin now closes its window when finished and checks that the plugin really installed
+- Changed: When a single plugin install or container reinstall fails, the app panel reopens and the Install Logs are shown
+- Fixed: Installs that end with an error are now saved to the Install Logs
+- Fixed: Starting an install while another is minimized no longer mixes up the two
+
 - Added: Clear Cache button at the bottom of the Statistics panel, which deletes CA's temporary files and reloads the page with a fresh application feed
 - Added: Change logs for containers now come from the release notes of the project on GitHub, when it publishes any
 - Added: Show More and Show Less buttons on descriptions, READMEs and change logs, which stay in view while the section scrolls

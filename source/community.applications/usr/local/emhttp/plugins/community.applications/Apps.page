@@ -1536,6 +1536,11 @@ if ( typeof openError === "function" ) {
 	openError = function(data) {
 		if ( data == "_ERROR_" ) {
 			restoreSweetAlertConfirm();
+			// A failed task can finish without _DONE_, so its log is saved here too.
+			if ( ! donePending ) {
+				donePending = true;
+				caSaveInstallLog();
+			}
 		}
 		return originalOpenError(data);
 	};
@@ -1587,6 +1592,19 @@ $(document).ajaxComplete(function(event, xhr, settings) {
 	}
 });
 
+/** Append the output of the task dialog on screen to the install log. */
+function caSaveInstallLog() {
+	postNoSpin({
+		action: "saveInstallLog",
+		contents: $("#swaltext").html() || ""
+	});
+}
+
+/** Open the Install Logs dialog. */
+function caShowInstallLogs() {
+	openChanges("showInstallLog", tr("Install Logs"), "", 1);
+}
+
 // Save each completed dialog first, then handle optional automatic dismissal.
 const originalOpenDone = openDone;
 var donePending = null;
@@ -1597,10 +1615,7 @@ openDone = function(data) {
 	}
 	donePending = true;
 
-	postNoSpin({
-		action: "saveInstallLog",
-		contents: $("#swaltext").html() || ""	
-	});
+	caSaveInstallLog();
 
 	var ret = originalOpenDone(data);
 	if ( $("body").hasClass("ca_done_override") ) {
@@ -2428,19 +2443,13 @@ function installPlugin(pluginURL,update=false,requires="") {
 }
 
 /**
- * Close sidebar, hide matching pending-action rows, pick post-install callback (`actionCentre` vs sidebar refresh), {@link ca_openPlugin}.
+ * Close sidebar, pick the post-install callback (`actionCentre` vs sidebar refresh), then update via {@link ca_openPlugin} or install via {@link installMultiPlugins}.
  *
- * @param {string} pluginURL Resolved install/update URL (proxied for new installs)
+ * @param {string} pluginURL Plugin URL to install, or plugin name to update
  * @param {boolean} [update=false]
  */
 function actuallyInstallPlugin(pluginURL,update=false) {
-	var type = update ? "update" : "install";
-	if ( ! update ) {
-		pluginURL = "<?=CA_PATHS['pluginProxy']?>" + pluginURL;
-	}
-	title = update ? "<?tr("Update Plugin");?>" : "<?tr("Install Plugin");?>";
 	closeSidebar(true);
-	hidePluginPending(pluginURL);
 
 	if ( $(".selectedMenu").data("category") == "action_centre" ) {
 		var postFunction = "actionCentre";
@@ -2453,7 +2462,41 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 		pluginURL = pluginURL.replace("&deprecated","");
 		pluginURL = pluginURL.replace("&incompatible","");
 	}
-	ca_openPlugin('plugin '+type+' '+pluginURL,title,'',postFunction);
+	if ( update ) {
+		hidePluginPending(pluginURL);
+		ca_openPlugin('plugin update '+pluginURL,"<?tr("Update Plugin");?>",'',postFunction);
+		return;
+	}
+	// A batch of one. The proxied URL counts the install, the plain one is what gets verified.
+	installMultiPlugins(caAddInstallBatch({
+		pluginArray: [[pluginURL.basename().replace(".plg",""),pluginURL]],
+		plugin: pluginURL,
+		pluginCount: 1,
+		expected: {docker: [], plugin: [pluginURL]},
+		command: "plugin install <?=CA_PATHS['pluginProxy']?>" + pluginURL,
+		title: "<?tr("Install Plugin");?>",
+		done: window[postFunction],
+		failed: function() { caInstallFailed(pluginURL); }
+	}));
+}
+
+/**
+ * After a single application fails to install: reopen its sidebar, then show the install log a second later.
+ * Nothing was installed, so the grid is not refreshed. A refresh would also close the log dialog.
+ *
+ * @param {string} [pluginURL] Plugin that failed, omitted for a container
+ */
+function caInstallFailed(pluginURL) {
+	var apppath = caSessGet("sidebarAppPath");
+	var showLogs = function() { setTimeout(caShowInstallLogs,1000); };
+
+	data.deprecated = false;
+	if ( pluginURL ) $(".actionsButton").filter(function() { return $(this).data("pluginurl") == pluginURL; }).show();
+	if ( $.trim(apppath) ) {
+		showSidebarApp(apppath,stripTags(caSessGet("sidebarAppName")),showLogs);
+	} else {
+		showLogs();
+	}
 }
 
 /**
@@ -3026,20 +3069,18 @@ function installMulti() {
 	var dockerCount = 0;
 	var selected = getSelectedApps();
 	var cookieWarning = "";
-	caMultiPluginInstall.pluginArray = new Array();
-	caMultiPluginInstall.plugin = "";
-	caMultiPluginInstall.pluginCount = 0;
+	var batch = {plugin: "", pluginCount: 0, pluginArray: new Array()};
 
 	$.each(selected.plugin,function(i,el) {
-		caMultiPluginInstall.pluginArray.push([el.basename().replace(".plg",""),el]);
-		caMultiPluginInstall.pluginCount += 1;
+		batch.pluginArray.push([el.basename().replace(".plg",""),el]);
+		batch.pluginCount += 1;
 	});
 // Sort them so that the install in the same order as if the system was booting.
 // NOTE: The sort drops the .plg from the order so that UD+ winds up installing after UD.  This differs from the boot sequence.
-	caMultiPluginInstall.pluginArray.sort(installSort);
-	if (caMultiPluginInstall.pluginCount) {
-		caMultiPluginInstall.pluginArray.forEach( function(value) {
-			caMultiPluginInstall.plugin += value[1] + "*";
+	batch.pluginArray.sort(installSort);
+	if (batch.pluginCount) {
+		batch.pluginArray.forEach( function(value) {
+			batch.plugin += value[1] + "*";
 		});
 	}
 
@@ -3047,18 +3088,19 @@ function installMulti() {
 		docker.push(el);
 		dockerCount += 1;
 	});
+	batch.expected = {docker: docker, plugin: selected.plugin.slice()};
 	disableSearch();
 
-	if ( (dockerCount + caMultiPluginInstall.pluginCount) > 1 ) {
+	if ( (dockerCount + batch.pluginCount) > 1 ) {
 		var buttonText = "<?tr("Yes, install them");?>";
 	} else {
 		var buttonText = "<?tr("Yes, install it");?>";
 	}
-	var text = sprintf("<?tr("Are you sure you want to install %s docker and %s plugin application(s)?")?>",dockerCount,caMultiPluginInstall.pluginCount);
+	var text = sprintf("<?tr("Are you sure you want to install %s docker and %s plugin application(s)?")?>",dockerCount,batch.pluginCount);
 	text = text.concat(dockerCount ? "<br><span class='ca_italic'><?tr("Docker applications will be installed utilizing the most recently saved template with no user input on your part");?></span>" : "");
 	text = text.concat(cookieWarning ? "<br><span class='caHighlight>"+cookieWarning+"</span>" : "");
 	swal({
-		title: dockerCount+caMultiPluginInstall.pluginCount > 1 ? tr("Install Applications") : tr("Install Application"),
+		title: dockerCount+batch.pluginCount > 1 ? tr("Install Applications") : tr("Install Application"),
 		text: text,
 		type: "info",
 		showCancelButton: true,
@@ -3074,103 +3116,154 @@ function installMulti() {
 			enableSearch();
 			return;
 		}
+		caStartInstallBatch(batch);
+	});
+}
 
-		function proceed() {
-			myCloseAlert();
-			if ( ! docker.length && ! caMultiPluginInstall.plugin.length ) {
-				enableSearch();
-				return;
-			}
-			caMultiPluginInstall.expected = {docker: docker.slice(), plugin: selected.plugin.slice()};
-			clearMultiInstall();
-
-			if ( docker.length ) {
-				overrideSweetAlertConfirm();
-				setTimeout(function(){
-					overrideSweetAlertConfirm();
-					ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",dockerCount)),'','installMultiPlugins');
-				},500);
-			} else {
-				installMultiPlugins();
-			}
+/**
+ * Skip containers with port conflicts, then install the Docker part of a batch followed by its plugins.
+ *
+ * @param {object} batch Install batch; `single` marks one started from the sidebar
+ */
+function caStartInstallBatch(batch) {
+	function proceed() {
+		var docker = batch.expected.docker;
+		myCloseAlert();
+		if ( ! docker.length && ! batch.plugin.length ) {
+			enableSearch();
+			return;
 		}
+		var batchId = caAddInstallBatch(batch);
+		if ( batch.single ) closeSidebar(true);
+		else clearMultiInstall();
 
+		if ( docker.length ) {
+			overrideSweetAlertConfirm();
+			setTimeout(function(){
+				overrideSweetAlertConfirm();
+				ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",docker.length)),batchId,'installMultiPlugins');
+			},500);
+		} else {
+			installMultiPlugins(batchId);
+		}
+	}
 
-		if ( ! docker.length ) {
+	if ( ! batch.expected.docker.length ) {
+		proceed();
+		return;
+	}
+	post({action:'checkMultiPortConflicts',templates:JSON.stringify(batch.expected.docker),noSpinner:true},function(res) {
+		if ( ! res || ! Array.isArray(res.conflicts) ) {
+			swal({
+				title: "<?tr("Unable to verify port conflicts");?>",
+				text: "<?tr("Please try again. The installation was not started.");?>",
+				type: "error",
+				showConfirmButton: true,
+				allowOutsideClick: true
+			}, function() {
+				enableSearch();
+			});
+			return;
+		}
+		var conflicts = res.conflicts;
+		if ( ! conflicts.length ) {
 			proceed();
 			return;
 		}
-		post({action:'checkMultiPortConflicts',templates:JSON.stringify(docker),noSpinner:true},function(res) {
-			if ( ! res || ! Array.isArray(res.conflicts) ) {
-				swal({
-					title: "<?tr("Unable to verify port conflicts");?>",
-					text: "<?tr("Please try again. The installation was not started.");?>",
-					type: "error",
-					showConfirmButton: true,
-					allowOutsideClick: true
-				}, function() {
-					enableSearch();
-				});
-				return;
-			}
-			var conflicts = res.conflicts;
-			if ( ! conflicts.length ) {
-				proceed();
-				return;
-			}
-			var skip = {};
-			var msg = "<?tr("The following were skipped due to port conflicts. To install each, click Install on the application card and then Reinstall from the sidebar:");?>";
-			conflicts.forEach(function(c){
-				var safeName = $("<div>").text(c.name || "").html();
-				skip[c.name] = true;
-				msg += "<br><strong>"+safeName+"</strong>";
-			});
-			docker = docker.filter(function(name){ return ! skip[name]; });
-			dockerCount = docker.length;
-			swal({
-				title: "<?tr("Port Conflicts");?>",
-				text: msg,
-				type: "warning",
-				html: true,
-				showConfirmButton: true,
-				allowOutsideClick: true
-			}, function(){
-				proceed();
-			});
+		var skip = {};
+		var msg = "<?tr("The following were skipped due to port conflicts. To install each, click Install on the application card and then Edit from the sidebar:");?>";
+		if ( batch.single ) msg = "<?tr("This application was not installed due to port conflicts. Click Edit to change its ports:");?>";
+		conflicts.forEach(function(c){
+			var safeName = $("<div>").text(c.name || "").html();
+			skip[c.name] = true;
+			msg += "<br><strong>"+safeName+"</strong>";
+		});
+		batch.expected.docker = batch.expected.docker.filter(function(name){ return ! skip[name]; });
+		swal({
+			title: "<?tr("Port Conflicts");?>",
+			text: msg,
+			type: "warning",
+			html: true,
+			showConfirmButton: true,
+			allowOutsideClick: true
+		}, function(){
+			proceed();
 		});
 	});
 }
-var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pending: false};
-var caMultiPluginInstall =  new Object();
-caMultiPluginInstall.plugin = "";
-caMultiPluginInstall.pluginCount = 0;
-caMultiPluginInstall.pluginArray = new Array();
 
-function installMultiPlugins() {
-	if (caMultiPluginInstall.pluginCount === 0) {
-		verifyMultiInstall();
+/**
+ * Reinstall a removed container from its saved template, without opening the template editor.
+ *
+ * @param {string} containerName Name in the saved template
+ */
+function reinstallDocker(containerName) {
+	// Only Docker name characters may enter the task command.
+	if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(containerName) || /[\r\n]/.test(containerName)) {
+		swal({title:"<?tr('Unable to install application');?>",text:"<?tr('Invalid container name');?>",type:'error'});
 		return;
 	}
-	caMultiPluginInstall.pluginArray.forEach(function(value) {
+	disableSearch();
+	caStartInstallBatch({
+		pluginArray: new Array(),
+		plugin: "",
+		pluginCount: 0,
+		expected: {docker: new Array(containerName), plugin: new Array()},
+		single: true,
+		done: OpenSidebarAndRefreshDisplay,
+		failed: caInstallFailed
+	});
+}
+var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pending: false};
+/* Installs in flight, by batch id. The id goes through the task as its plg value and
+   comes back to the completion callback, so overlapping installs stay separate. */
+var caInstallBatches = {};
+var caInstallBatchCount = 0;
+
+/** Remember an install until it has been verified, and return its batch id. */
+function caAddInstallBatch(batch) {
+	var id = "ca_install_" + (++caInstallBatchCount);
+	caInstallBatches[id] = batch;
+	return id;
+}
+
+/**
+ * Install the plugins of a batch, then verify all of it.
+ *
+ * @param {string} batchId Id from {@link caAddInstallBatch}
+ */
+function installMultiPlugins(batchId) {
+	var batch = caInstallBatches[batchId];
+	if (!batch) return;
+	if (batch.pluginCount === 0) {
+		verifyMultiInstall(batchId);
+		return;
+	}
+	batch.pluginArray.forEach(function(value) {
 			hidePluginPending(value[1]);
 	});
 	setTimeout(function() {
-		post({action:'saveMultiPluginPending',plugin:caMultiPluginInstall.plugin},function(data) {
+		post({action:'saveMultiPluginPending',plugin:batch.plugin},function(data) {
 			overrideSweetAlertConfirm();
-			ca_openPlugin('multiplugin install '+caMultiPluginInstall.plugin,tr('Install '+makePlural("Application",caMultiPluginInstall.pluginCount)),'','verifyMultiInstall');
+			ca_openPlugin(batch.command || 'multiplugin install '+batch.plugin,batch.title || tr('Install '+makePlural("Application",batch.pluginCount)),batchId,'verifyMultiInstall');
 			enableSearch();
 		},500);
 	});
 }
-/** Check the whole attempted batch once both installer queues have finished. */
-function verifyMultiInstall() {
-	var expected = caMultiPluginInstall.expected;
-	if (!expected) return;
-	caMultiPluginInstall.expected = null;
+/** Check the whole attempted batch once its installer queues have finished. */
+function verifyMultiInstall(batchId) {
+	var batch = caInstallBatches[batchId];
+	if (!batch) return;
+	delete caInstallBatches[batchId];
+	var expected = batch.expected;
+	function finish() {
+		if (batch.done) batch.done();
+		else previousApps();
+	}
 	function report(result) {
 		enableSearch();
 		if (result && Array.isArray(result.missing) && result.missing.length === 0) {
-			previousApps();
+			finish();
 			return;
 		}
 		var missing = result && Array.isArray(result.missing) ? result.missing : null;
@@ -3182,7 +3275,8 @@ function verifyMultiInstall() {
 			showConfirmButton: true,
 			allowOutsideClick: false
 		}, function() {
-			previousApps();
+			if (missing && batch.failed) batch.failed();
+			else finish();
 		});
 	}
 	post({action:'verifyMultiInstall',apps:JSON.stringify(expected),noSpinner:true},report).fail(function() {
@@ -4931,8 +5025,9 @@ function showAlternateView(content="") {
  *
  * @param {string} apppath Template path key
  * @param {string} appname Human-readable application name
+ * @param {Function} [onShown] Called once the sidebar is on screen
  */
-function showSidebarApp(apppath,appname) {
+function showSidebarApp(apppath,appname,onShown) {
 	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
 	/* Opening an app popup leaves the Credits view-stack, so its top-left back
 	   arrow goes back to the app (default), not Credits. */
@@ -5024,6 +5119,7 @@ function showSidebarApp(apppath,appname) {
 			});
 			caMountInlineVideoPreviews();
 			slideInSidebar();
+			if (onShown) onShown();
 
 			if (!data.caReadmoreTopLessBound) {
 				data.caReadmoreTopLessBound = true;
