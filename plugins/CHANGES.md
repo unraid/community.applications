@@ -23,6 +23,10 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: Installed containers now show a "Running" or "Stopped" badge instead of "Installed", on the card and in the app panel
+- Changed: When some apps in a multi-install fail, the Install Logs now open after the list refreshes
+- Fixed: Installing or removing apps from the Docker or Plugins list in Previous Apps no longer jumps to showing everything
+
 - Changed: Search suggestions stay on screen when what you type matches nothing, so a misspelling no longer clears them
 
 - Added: Installing from the app panel first shows any moderator or Community Applications comment about the app, and only continues when you press OK

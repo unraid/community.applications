@@ -29,7 +29,7 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
     restoreSweetAlertConfirm() {},
     overrideSweetAlertConfirm() {calls.push('overrideConfirm');},
     hidePluginPending(url) {calls.push(['hide', url]);},
-    refreshDisplay() {calls.push('refresh');}, previousApps() {calls.push('previousApps');}, actionCentre() {calls.push('actionCentre');},
+    refreshDisplay() {calls.push('refresh');}, previousApps(installed, dontClear, filter, callback) {calls.push('previousApps'); ctx.listed = {installed, filter, callback};}, actionCentre() {calls.push('actionCentre');},
     tr: text => text, sprintf: (text, ...values) => text.replace(/%s/g, () => values.shift()),
     makePlural: text => text,
     swal(options, callback) {alerts.push(options); confirm = callback;},
@@ -49,8 +49,8 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
   vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false;', ctx);
   ctx.window = ctx;
   $.trim = text => (text || '').trim();
-  for (const name of ['installMulti', 'caStartInstallBatch', 'installMultiPlugins', 'verifyMultiInstall',
-    'actuallyInstallPlugin', 'reinstallDocker', 'caInstallFailed']) {
+  for (const name of ['installMulti', 'caStartInstallBatch', 'installMultiPlugins', 'verifyMultiInstall', 'caPreviousAppsSection',
+    'deleteMulti', 'actuallyInstallPlugin', 'reinstallDocker', 'caInstallFailed']) {
     vm.runInContext(source(name), ctx);
   }
   // finish(n) runs the completion callback of the nth started task, as the webGUI does.
@@ -203,3 +203,25 @@ console.log('PASS: single plugin and container installs, failure logs, and port 
   assert.equal(h.tasks.length, 0, 'an existing container is never replaced');
 }
 console.log('PASS: double clicks, existing containers, and failed checks');
+
+for (const [category, section] of [['prev_docker', 'docker'], ['prev_plugins', 'plugins'], ['previous_apps', '']]) {
+  const selected = {plugin: ['https://example.test/one.plg'], docker: [], language: [], deletePaths: ['one']};
+  const installed = harness(selected, undefined, [], {category});
+  installed.ctx.installMulti(); installed.accept(); installed.finish();
+  assert.equal(installed.ctx.listed.installed, false);
+  assert.equal(installed.ctx.listed.filter, section, 'a bulk install stays on the open section');
+  assert.equal(installed.ctx.listed.callback, undefined, 'a successful install does not open the logs');
+
+  const failed = harness(selected, {missing: ['one.plg']}, [], {category});
+  failed.ctx.installMulti(); failed.accept(); failed.finish(); failed.accept();
+  assert.equal(failed.ctx.listed.filter, section);
+  assert.equal(failed.calls.includes('logs'), false, 'logs wait for the list, which closes dialogs');
+  failed.ctx.listed.callback();
+  assert.equal(failed.calls.at(-1), 'logs');
+
+  const removed = harness(selected, undefined, [], {category});
+  removed.ctx.mySpinner = () => {};
+  removed.ctx.deleteMulti(); removed.accept();
+  assert.equal(removed.ctx.listed.filter, section, 'a bulk remove stays on the open section');
+}
+console.log('PASS: Previous Apps section is kept and bulk failures open the logs after the list');
