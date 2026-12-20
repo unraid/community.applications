@@ -1,4 +1,4 @@
-// Required lint policy for PRs targeting next.
+// Lint policy for PRs targeting next, and for PRs stacked on a feature or fix branch.
 module.exports = function checkNextPrFiles(pr, files) {
   if (pr.changed_files !== files.length) {
     throw new Error('Could not inspect every changed PR file.');
@@ -11,7 +11,7 @@ module.exports = function checkNextPrFiles(pr, files) {
   if (pr.head.ref !== 'automation/next-package' ||
       pr.head.repo?.full_name.toLowerCase() !== repo ||
       pr.user.login !== 'github-actions[bot]') {
-    throw new Error('Only the generated package PR may change .plg files on next.');
+    throw new Error('Only the generated package PR into next may change .plg files.');
   }
 
   const manifest = 'source/community.applications/usr/local/emhttp/plugins/community.applications/ca.md5';

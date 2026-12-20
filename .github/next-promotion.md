@@ -4,6 +4,8 @@
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
 The `lint` and `test` jobs run on PRs into `next`, and on stacked PRs whose base
 is a `feat/**` or `fix/**` branch. They are only required to pass on `next`.
+GitHub reads the workflow from the PR's merge commit, so a stacked PR gets these
+jobs only once its base or head branch includes this trigger.
 A source PR merge opens or refreshes a generated package PR against `next`.
 The package PR merge then refreshes the draft `next` → `beta` promotion PR.
 A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
@@ -80,7 +82,8 @@ an exact-remote-SHA lease, so concurrent edits cannot be overwritten silently.
 The PR's required `lint` and `test` checks must pass before a maintainer merges
 it. Nothing merges automatically.
 
-The required `lint` check rejects `.plg` changes in ordinary PRs to `next`.
+The required `lint` check rejects `.plg` changes in ordinary PRs to `next`, and
+in stacked PRs so the problem shows before they reach `next`.
 Only the same-repository `automation/next-package` PR opened by
 `github-actions[bot]` may change a `.plg`; that PR must contain exactly one
 new TXZ, the modified main installer, and optionally the modified `ca.md5`.
