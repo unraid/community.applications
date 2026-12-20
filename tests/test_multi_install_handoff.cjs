@@ -21,7 +21,7 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
   const ctx = vm.createContext({
     $, ca_done_override: false,
     getSelectedApps: () => selected,
-    cookiesEnabled: () => true, caSessSet() {}, caSessGet(key) {return key === 'sidebarAppPath' ? ctx.sidebar : 'App';}, sidebar, stripTags: text => text, data: {},
+    cookiesEnabled: () => true, caSessSet() {}, caSessGet(key) {return key === 'sidebarAppPath' ? sidebar : 'App';}, stripTags: text => text, data: {},
     closeSidebar() {calls.push('closeSidebar');}, OpenSidebarAndRefreshDisplay() {calls.push('sidebarRefresh');},
     showSidebarApp(path, name, onShown) {calls.push(['sidebar', path]); onShown();}, caShowInstallLogs() {calls.push('logs');}, caSessRemove() {}, saveState() {},
     installSort: () => 0,
@@ -45,11 +45,11 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
     ca_openPlugin(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['plugin', command, callback]);},
   });
   vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); };", ctx);
-  vm.runInContext('var caInstallBatches = {}; var caInstallBatchCount = 0; var caCheckingInstall = false;', ctx);
+  vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false;', ctx);
   ctx.window = ctx;
   $.trim = text => (text || '').trim();
-  for (const name of ['installMulti', 'caStartInstallBatch', 'caAddInstallBatch', 'installMultiPlugins', 'verifyMultiInstall',
-    'actuallyInstallPlugin', 'reinstallDocker', 'caInstallFailed', 'caShowFailedInstallLog']) {
+  for (const name of ['installMulti', 'caStartInstallBatch', 'installMultiPlugins', 'verifyMultiInstall',
+    'actuallyInstallPlugin', 'reinstallDocker', 'caInstallFailed']) {
     vm.runInContext(source(name), ctx);
   }
   // finish(n) runs the completion callback of the nth started task, as the webGUI does.
@@ -175,16 +175,7 @@ for (const name of ['a b', 'a;b', 'a*b', '-a', 'a\n', '']) {
   h.ctx.reinstallDocker(name);
   assert.equal(h.calls.length, 0, 'invalid names never reach a command');
 }
-{
-  const h = harness({plugin: [url], docker: ['container'], language: []});
-  h.ctx.installMulti(); h.accept();
-  h.ctx.actuallyInstallPlugin('https://example.test/two.plg');
-  h.finish(0); h.finish(1); h.finish(2);
-  assert.deepEqual(h.calls.filter(c => c[0] === 'plugin').map(c => c[1]),
-    ['plugin install https://proxy.test/https://example.test/two.plg', 'multiplugin install ' + url + '*']);
-  assert.deepEqual(verifyRequests(h), [{docker: [], plugin: ['https://example.test/two.plg']}, {docker: ['container'], plugin: [url]}]);
-}
-console.log('PASS: single plugin and container installs, failure logs, port conflicts, and overlapping installs');
+console.log('PASS: single plugin and container installs, failure logs, and port conflicts');
 
 {
   const h = harness(none(), undefined, [], {hold: true});
@@ -209,12 +200,10 @@ console.log('PASS: single plugin and container installs, failure logs, port conf
   assert.equal(h.tasks.length, 0, 'an existing container is never replaced');
 }
 {
-  const h = harness(none(), {missing: ['app']}, [], {sidebar: '/app/A'});
-  h.ctx.actuallyInstallPlugin(url);
-  h.ctx.sidebar = '/app/B';
-  h.ctx.taskList = [{id: 'task1', plg: h.tasks[0][1]}];
-  h.ctx.foregroundTask = id => h.calls.push(['task', id]);
-  h.finish(); h.accept();
-  assert.deepEqual(h.calls.slice(-2), [['sidebar', '/app/A'], ['task', 'task1']], 'a minimized failure shows its own app and output');
+  const h = harness({plugin: [], docker: ['multi'], language: []}, undefined, [], {hold: true});
+  h.ctx.reinstallDocker('container');
+  h.ctx.installMulti(); h.accept();
+  h.held[1]();
+  assert.equal(h.tasks.length, 1, 'a pending reinstall check does not swallow a multi-install');
 }
-console.log('PASS: double clicks, existing containers, failed checks, and minimized failures');
+console.log('PASS: double clicks, existing containers, and failed checks');
