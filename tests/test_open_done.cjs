@@ -6,8 +6,8 @@ const vm = require('node:vm');
 
 const page = fs.readFileSync(path.join(__dirname,
   '../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
-const start = page.indexOf('const originalOpenDone = openDone;');
-const code = page.slice(start, page.indexOf('\n/**', start));
+const start = page.indexOf('/** Append the output of the task dialog');
+const code = page.slice(start, page.indexOf('\n/**', page.indexOf('const originalOpenDone = openDone;')));
 
 let dialog = {innerHTML: '<b>Docker done</b>'};
 let auto = true;
@@ -65,3 +65,18 @@ timers.shift()();
 assert.equal(confirms, 2, 'The timer must not confirm a dialog that replaced the finished task');
 assert.equal(restores, 3);
 console.log('PASS: each Done dialog saves once; automatic dialogs confirm after three seconds unless replaced');
+
+// A failed task may end with _ERROR_ alone, or with _DONE_ followed by _ERROR_.
+const errorStart = page.indexOf('if ( typeof openError === "function" )');
+assert.ok(errorStart > 0);
+context.openError = () => true;
+vm.runInContext(page.slice(errorStart, page.indexOf('\n}\n', errorStart) + 3), context);
+posts.length = 0;
+for (const order of [['_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_', '_DONE_']]) {
+  context.donePending = null;
+  auto = false;
+  dialog = {innerHTML: order.join()};
+  for (const message of order) { context.openDone(message); context.openError(message); }
+  assert.deepEqual(posts.splice(0), [order.join()], order.join() + ' saves the log exactly once');
+}
+console.log('PASS: a failed task saves its log once');

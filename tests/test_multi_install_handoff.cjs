@@ -8,23 +8,25 @@ const page = fs.readFileSync(path.join(__dirname,
   '../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
 function source(name) {
   const match = page.match(new RegExp('^function ' + name + '\\([^]*?^}', 'm'));
-  if (!match && ['installMultiPlugins', 'verifyMultiInstall'].includes(name)) return '';
   assert.ok(match, `${name} must exist`);
-  return match[0].replace(/<\?tr\(["']([^"']*)["']\);?\?>/g, '$1');
+  return match[0].replace(/<\?tr\(["']([^"']*)["']\);?\?>/g, '$1').replace("<?=CA_PATHS['pluginProxy']?>", 'https://proxy.test/');
 }
-function harness(selected, verification = {missing: []}, conflicts = []) {
-  const calls = [];
+function harness(selected, verification = {missing: []}, conflicts = [], {category = '', sidebar = '/sidebar/path', existing = [], hold = false, checkFails = false} = {}) {
+  const calls = [], tasks = [], held = [];
   let confirm;
   const alerts = [];
   const requests = [];
-  const $ = () => ({css() {return this;}, text(value) {return {html() {return value;}};}});
+  const $ = () => ({css() {return this;}, data() {return category;}, filter() {return this;}, show() {return this;}, text(value) {return {html() {return value;}};}});
   $.each = (items, fn) => items.forEach((item, i) => fn(i, item));
   const ctx = vm.createContext({
     $, ca_done_override: false,
     getSelectedApps: () => selected,
-    cookiesEnabled: () => true, caSessSet() {}, caSessGet() {return '';}, caSessRemove() {}, saveState() {},
+    cookiesEnabled: () => true, caSessSet() {}, caSessGet(key) {return key === 'sidebarAppPath' ? sidebar : 'App';}, stripTags: text => text, data: {},
+    closeSidebar() {calls.push('closeSidebar');}, OpenSidebarAndRefreshDisplay() {calls.push('sidebarRefresh');},
+    showSidebarApp(path, name, onShown) {calls.push(['sidebar', path]); onShown();}, caShowInstallLogs() {calls.push('logs');}, caSessRemove() {}, saveState() {},
     installSort: () => 0,
     disableSearch() {}, enableSearch() {}, myCloseAlert() {}, clearMultiInstall() {calls.push('clear');},
+    restoreSweetAlertConfirm() {},
     overrideSweetAlertConfirm() {calls.push('overrideConfirm');},
     hidePluginPending(url) {calls.push(['hide', url]);},
     refreshDisplay() {calls.push('refresh');}, previousApps() {calls.push('previousApps');}, actionCentre() {calls.push('actionCentre');},
@@ -35,19 +37,25 @@ function harness(selected, verification = {missing: []}, conflicts = []) {
     post(options, callback) {
       calls.push(['post', options.action]);
       requests.push(options);
-      if (verification !== 'network' || options.action !== 'verifyMultiInstall') callback(options.action === 'checkMultiPortConflicts' ? {conflicts} : options.action === 'verifyMultiInstall' ? verification : {saved: true});
+      if (options.action === 'checkMultiPortConflicts' && checkFails) return {fail(fn) {fn();}};
+      if (options.action === 'checkMultiPortConflicts' && hold) {held.push(() => callback({conflicts, existing})); return {fail() {}};}
+      if (verification !== 'network' || options.action !== 'verifyMultiInstall') callback(options.action === 'checkMultiPortConflicts' ? {conflicts, existing} : options.action === 'verifyMultiInstall' ? verification : {saved: true});
       return {fail(fn) {if (verification === 'network' && options.action === 'verifyMultiInstall') fn();}};
     },
-    ca_openDocker(command, title, plugin, callback) {calls.push(['docker', command, callback]);},
-    ca_openPlugin(command, title, plugin, callback) {calls.push(['plugin', command, callback]);},
+    ca_openDocker(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['docker', command, callback]);},
+    ca_openPlugin(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['plugin', command, callback]);},
   });
   vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); };", ctx);
-  vm.runInContext('var caMultiPluginInstall = {plugin: "", pluginCount: 0, pluginArray: []};', ctx);
-  for (const name of ['installMulti', 'installMultiPlugins', 'verifyMultiInstall']) {
-    const code = source(name);
-    if (code) vm.runInContext(code, ctx);
+  vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false;', ctx);
+  ctx.window = ctx;
+  $.trim = text => (text || '').trim();
+  for (const name of ['installMulti', 'caStartInstallBatch', 'installMultiPlugins', 'verifyMultiInstall',
+    'actuallyInstallPlugin', 'reinstallDocker', 'caInstallFailed']) {
+    vm.runInContext(source(name), ctx);
   }
-  return {ctx, calls, alerts, requests, accept() {assert.ok(confirm); confirm(true);}};
+  // finish(n) runs the completion callback of the nth started task, as the webGUI does.
+  const finish = (n = tasks.length - 1) => ctx[tasks[n][0]](tasks[n][1]);
+  return {ctx, calls, alerts, requests, tasks, held, finish, accept() {assert.ok(confirm); confirm(true);}};
 }
 
 {
@@ -55,7 +63,7 @@ function harness(selected, verification = {missing: []}, conflicts = []) {
   h.ctx.installMulti(); h.accept();
   assert.equal(h.calls.find(c => Array.isArray(c) && c[0] === 'docker')[2], 'installMultiPlugins');
   assert.equal(h.calls.some(c => Array.isArray(c) && c[0] === 'plugin'), false);
-  h.ctx.installMultiPlugins();
+  h.finish();
   assert.deepEqual(h.calls.filter(c => Array.isArray(c) && c[0] === 'post').map(c => c[1]),
     ['checkMultiPortConflicts', 'saveMultiPluginPending']);
   assert.deepEqual(h.calls.find(c => Array.isArray(c) && c[0] === 'plugin'),
@@ -63,7 +71,7 @@ function harness(selected, verification = {missing: []}, conflicts = []) {
 }
 {
   const h = harness({plugin: [], docker: ['container'], language: []});
-  h.ctx.installMulti(); h.accept(); h.ctx.installMultiPlugins();
+  h.ctx.installMulti(); h.accept(); h.finish();
   assert.ok(h.calls.includes('previousApps'), 'Docker-only install returns to Previous Apps without empty plugin install');
   assert.equal(h.calls.some(c => Array.isArray(c) && c[0] === 'plugin'), false);
 }
@@ -78,9 +86,9 @@ console.log('PASS: Docker and plugin bulk install handoffs without reload');
 
 {
   const h = harness({plugin: ['https://example.test/one.plg'], docker: ['container'], language: []}, {missing: ['container', '<test>.plg']});
-  h.ctx.installMulti(); h.accept(); h.ctx.installMultiPlugins();
+  h.ctx.installMulti(); h.accept(); h.finish();
   assert.equal(h.requests.some(r => r.action === 'verifyMultiInstall'), false, 'wait for plugins');
-  h.ctx.verifyMultiInstall();
+  h.finish();
   const request = h.requests.find(r => r.action === 'verifyMultiInstall');
   assert.deepEqual(JSON.parse(request.apps), {docker: ['container'], plugin: ['https://example.test/one.plg']});
   const alert = h.alerts.at(-1);
@@ -90,18 +98,18 @@ console.log('PASS: Docker and plugin bulk install handoffs without reload');
   assert.equal(h.calls.includes('previousApps'), false, 'refresh cannot dismiss warning');
   h.accept();
   assert.ok(h.calls.includes('previousApps'));
-  h.ctx.verifyMultiInstall();
+  h.finish();
   assert.equal(h.requests.filter(r => r.action === 'verifyMultiInstall').length, 1);
 }
 {
   const h = harness({plugin: [], docker: ['skip', 'install'], language: []}, {missing: []}, [{name: 'skip'}]);
-  h.ctx.installMulti(); h.accept(); h.accept(); h.ctx.installMultiPlugins();
+  h.ctx.installMulti(); h.accept(); h.accept(); h.finish();
   assert.deepEqual(JSON.parse(h.requests.find(r => r.action === 'verifyMultiInstall').apps).docker, ['install']);
   assert.ok(h.calls.includes('previousApps'));
 }
 {
   const h = harness({plugin: ['https://example.test/one.plg'], docker: [], language: []}, {});
-  h.ctx.installMulti(); h.accept(); h.ctx.verifyMultiInstall();
+  h.ctx.installMulti(); h.accept(); h.finish();
   assert.match(h.alerts.at(-1).title, /Unable to verify/);
   assert.match(h.alerts.at(-1).text, /Install Logs/);
 }
@@ -109,7 +117,89 @@ console.log('PASS: final verification, missing-app warning, skipped apps, and in
 
 {
   const h = harness({plugin: [], docker: ['container'], language: []}, 'network');
-  h.ctx.installMulti(); h.accept(); h.ctx.installMultiPlugins();
+  h.ctx.installMulti(); h.accept(); h.finish();
   assert.match(h.alerts.at(-1).title, /Unable to verify/);
   assert.match(h.alerts.at(-1).text, /Install Logs/);
 }
+
+const none = () => ({plugin: [], docker: [], language: []});
+const url = 'https://example.test/one.plg';
+const verifyRequests = h => h.requests.filter(r => r.action === 'verifyMultiInstall').map(r => JSON.parse(r.apps));
+{
+  const h = harness(none());
+  h.ctx.actuallyInstallPlugin(url + '&deprecated&incompatible');
+  assert.deepEqual(h.calls.find(c => c[0] === 'plugin'), ['plugin', 'plugin install https://proxy.test/' + url, 'verifyMultiInstall']);
+  assert.ok(h.calls.includes('overrideConfirm'), 'single installs dismiss themselves');
+  h.finish();
+  assert.deepEqual(verifyRequests(h), [{docker: [], plugin: [url]}]);
+  assert.ok(h.calls.includes('sidebarRefresh'));
+  assert.equal(h.calls.includes('previousApps') || h.calls.includes('clear'), false);
+}
+{
+  const h = harness(none(), undefined, [], {category: 'action_centre'});
+  h.ctx.actuallyInstallPlugin(url); h.finish();
+  assert.ok(h.calls.includes('actionCentre'));
+}
+{
+  const h = harness(none());
+  h.ctx.actuallyInstallPlugin('one.plg', true);
+  assert.deepEqual(h.calls.find(c => c[0] === 'plugin'), ['plugin', 'plugin update one.plg', 'OpenSidebarAndRefreshDisplay']);
+  assert.equal(h.calls.includes('overrideConfirm'), false);
+}
+for (const sidebar of ['/sidebar/path', '']) {
+  for (const start of [h => h.ctx.actuallyInstallPlugin(url), h => h.ctx.reinstallDocker('container')]) {
+    const h = harness(none(), {missing: ['app']}, [], {sidebar});
+    start(h); h.finish();
+    assert.equal(h.calls.includes('logs'), false, 'logs wait for the warning to be closed');
+    h.accept();
+    assert.deepEqual(h.calls.slice(sidebar ? -2 : -1), sidebar ? [['sidebar', sidebar], 'logs'] : ['logs']);
+    assert.equal(h.calls.includes('sidebarRefresh'), false, 'a refresh would close the log dialog');
+  }
+}
+{
+  const h = harness(none());
+  h.ctx.reinstallDocker('container');
+  assert.equal(h.alerts.length, 1, 'no confirmation');
+  assert.equal(h.alerts[0].showConfirmButton, false, 'the port check blocks the page');
+  assert.equal(h.alerts[0].allowOutsideClick, false);
+  assert.deepEqual(h.calls.find(c => c[0] === 'docker'), ['docker', 'update_container container ca_docker_run_override', 'installMultiPlugins']);
+  h.finish();
+  assert.deepEqual(verifyRequests(h), [{docker: ['container'], plugin: []}]);
+  assert.ok(h.calls.includes('sidebarRefresh'));
+}
+{
+  const h = harness(none(), undefined, [{name: 'container'}]);
+  h.ctx.reinstallDocker('container'); h.accept();
+  assert.match(h.alerts.at(-1).text, /Click Edit/);
+  assert.equal(h.calls.some(c => c[0] === 'docker') || h.calls.includes('closeSidebar'), false, 'a port conflict leaves the sidebar open');
+}
+for (const name of ['a b', 'a;b', 'a*b', '-a', 'a\n', '']) {
+  const h = harness(none());
+  h.ctx.reinstallDocker(name);
+  assert.equal(h.calls.length, 0, 'invalid names never reach a command');
+}
+console.log('PASS: single plugin and container installs, failure logs, and port conflicts');
+
+{
+  const h = harness(none(), undefined, [], {hold: true});
+  h.ctx.reinstallDocker('container'); h.ctx.reinstallDocker('container');
+  h.held.forEach(answer => answer());
+  assert.equal(h.tasks.length, 1, 'a double click starts one task');
+  h.ctx.reinstallDocker('container'); h.held[1]();
+  assert.equal(h.tasks.length, 2, 'a later click works again');
+}
+{
+  const h = harness(none(), undefined, [], {checkFails: true});
+  h.ctx.reinstallDocker('container');
+  assert.match(h.alerts.at(-1).title, /Unable to verify port conflicts/);
+  h.ctx.reinstallDocker('container');
+  assert.equal(h.alerts.length, 4, 'a failed check does not block the next click');
+  assert.equal(h.tasks.length, 0);
+}
+{
+  const h = harness(none(), undefined, [], {existing: ['container']});
+  h.ctx.reinstallDocker('container'); h.accept();
+  assert.match(h.alerts.at(-1).text, /already exists: container/);
+  assert.equal(h.tasks.length, 0, 'an existing container is never replaced');
+}
+console.log('PASS: double clicks, existing containers, and failed checks');

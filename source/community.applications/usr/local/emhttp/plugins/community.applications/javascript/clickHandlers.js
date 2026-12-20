@@ -24,7 +24,7 @@ function caInitializeClickHandlers() {
 	$("body").on("click", ".caInstallLogs", function(e) {
 		e.preventDefault();
 		e.stopPropagation();
-		openChanges("showInstallLog", tr("Install Logs"), "", 1);
+		caShowInstallLogs();
 	});
 	/* Action buttons (.caButton) carry the action's onclick on their inner
 	   <span>, but the wrapper holds the padding and the icon — so clicks on the

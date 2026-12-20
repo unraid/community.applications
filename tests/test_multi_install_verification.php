@@ -10,6 +10,7 @@ function ca_plugin($field, $path) {
     return basename($path) === 'installed.plg' ? 'https://example.test/installed.plg'
         : 'https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/127/community.applications.plg';
 }
+function caDropInfoCache() { $GLOBALS['cacheDrops'] = ($GLOBALS['cacheDrops'] ?? 0) + 1; }
 function postReturn($result) { $GLOBALS['result'] = $result; }
 $DockerClient = new class {
     public $calls = 0;
@@ -25,9 +26,11 @@ function check($apps, $expected) {
 }
 check(['docker'=>['running','stopped','missing','missing'], 'plugin'=>['https://example.test/installed.plg','https://example.test/missing.plg']], ['missing'=>['missing','missing.plg']]);
 check(['docker'=>['running','stopped'], 'plugin'=>['https://example.test/installed.plg']], ['missing'=>[]]);
+if ($cacheDrops !== 2) throw new \RuntimeException('Docker batches must drop the cached container list');
 $calls = $DockerClient->calls;
 check(['docker'=>[], 'plugin'=>['https://example.test/missing.plg']], ['missing'=>['missing.plg']]);
 if ($DockerClient->calls !== $calls) throw new \RuntimeException('Plugin-only batch queried Docker');
+if ($cacheDrops !== 2) throw new \RuntimeException('Plugin-only batch dropped the container cache');
 check(['docker'=>[[]], 'plugin'=>[]], ['error'=>'Invalid application name']);
 check(['docker'=>'running', 'plugin'=>[]], ['error'=>'Invalid application list']);
 $_POST['apps'] = [];

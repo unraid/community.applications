@@ -7,8 +7,8 @@ const root = path.join(__dirname, '../source/community.applications/usr/local/em
 const helpers = fs.readFileSync(path.join(root, 'javascript/helpers.js'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'Apps.page'), 'utf8');
 const postCode = helpers.slice(helpers.indexOf('function postNoSpin('), helpers.indexOf('function overrideSweetAlertConfirm('));
-const start = page.indexOf('const originalOpenDone = openDone;');
-const doneCode = page.slice(start, page.indexOf('\n/**', start));
+const start = page.indexOf('/** Append the output of the task dialog');
+const doneCode = page.slice(start, page.indexOf('\n/**', page.indexOf('const originalOpenDone = openDone;')));
 for (const outcome of ['success', 'failure', 'feed-reset', 'pending', 'replaced']) {
   const successCallbacks = [], failureCallbacks = [], events = [], timers = [];
   let requests = 0, payload, hidden = false;
