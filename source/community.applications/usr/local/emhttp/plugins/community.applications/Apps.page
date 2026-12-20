@@ -1063,26 +1063,32 @@ $(function(){
 	/* When nothing matches what was typed, keep the last suggestions on screen
 	   so a misspelling does not wipe them out. Patched on the prototype before
 	   the instances are created because the constructor binds evaluate to typing.
-	   Dropping under the minimum length forgets the kept suggestions. */
+	   Only typing, or a repeat check of the same term, keeps them. A term put in
+	   the box by code starts over, as does dropping under the minimum length. */
 	var caAwesompleteEvaluate = Awesomplete.prototype.evaluate;
-	Awesomplete.prototype.evaluate = function() {
+	Awesomplete.prototype.evaluate = function(event) {
 		var self = this;
 		var value = this.input.value;
-		if (value.length < this.minChars) {
-			caAwesompleteEvaluate.call(this);
+		var term = $.trim(value);
+		var keep = (event && event.type === "input") || term === this.caLastTerm;
+		this.caLastTerm = term;
+		if (term.length < this.minChars) {
+			this.close({ reason: "nomatches" });
 			$(this.ul).empty();
+			this.status.textContent = "No results found";
 			return;
 		}
 		var hasMatch = (this._list || []).some(function(entry) {
 			return self.filter(entry, value);
 		});
-		if (hasMatch || !this.ul.children.length) {
+		if (hasMatch || !keep || !this.ul.children.length) {
 			caAwesompleteEvaluate.call(this);
 			return;
 		}
 		/* Drop any highlighted suggestion so Enter searches the typed text. */
 		this.goto(-1);
 		if (!this.opened) this.open();
+		this.status.textContent = "No results found";
 	};
 
 	function caSuggestionItem(text, input, index, extraClass) {
@@ -2319,6 +2325,14 @@ function openNewWindow(newURL,target='_self') {
 }
 
 /**
+ * Empty both suggestion lists, so chips from a search that is over are not kept for the next one.
+ */
+function caForgetSuggestions() {
+	if (searchBoxAwesomplete) $(searchBoxAwesomplete.ul).empty();
+	if (inlineSearchAwesomplete) $(inlineSearchAwesomplete.ul).empty();
+}
+
+/**
  * Clear `#searchBox`, re-enable all category rows, reset search/docker flags, and sync collapsed search / Home menu labels.
  */
 function clearSearchBox() {
@@ -2352,12 +2366,11 @@ function clearSearchBox() {
 	   search had been started from Home (that path unwinds through appStore). */
 	if (typeof inlineSearchAwesomplete !== "undefined" && inlineSearchAwesomplete) {
 		try { inlineSearchAwesomplete.close(); } catch (e) { /* no-op */ }
-		$(inlineSearchAwesomplete.ul).empty();
 	}
 	if (typeof searchBoxAwesomplete !== "undefined" && searchBoxAwesomplete) {
 		try { searchBoxAwesomplete.close(); } catch (e) { /* no-op */ }
-		$(searchBoxAwesomplete.ul).empty();
 	}
+	caForgetSuggestions();
 	caSyncSearchFilterCollapsed();
 	caSyncHomeSearchSubtitle();
 	if (typeof caSyncHomeMenuLabel === "function") caSyncHomeMenuLabel();
