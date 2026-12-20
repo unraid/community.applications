@@ -23,6 +23,9 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: The Details heading in the app panel is now centered, along with any moderator or Community Applications comment under it
+- Added: In developer mode, the Template and Plugin windows now link to the file's page on GitHub, next to its address, when the file is in a GitHub repository
+
 - Changed: Installed containers now show a "Running" or "Stopped" badge instead of "Installed", on the card and in the app panel
 - Changed: When some apps in a multi-install fail, the Install Logs now open after the list refreshes
 - Fixed: Installing or removing apps from the Docker or Plugins list in Previous Apps no longer jumps to showing everything
