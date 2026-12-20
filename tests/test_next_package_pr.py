@@ -127,6 +127,19 @@ fi
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.body.read_text(), f'Older description.\n\n{self.prs.read_text()}\n')
 
+    def test_publishes_without_a_list_and_keeps_an_existing_one(self):
+        listed = self.prs.read_text()
+        self.prs.unlink()
+        self.generate('')
+        created = self.publish()
+        self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+        self.assertIn('could not be built', self.body.read_text())
+        self.assertEqual(self.body.read_text().count('ca-next-package:start'), 1)
+        self.body.write_text(listed)
+        updated = self.publish(MOCK_PR_NUMBER='42')
+        self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
+        self.assertEqual(self.body.read_text(), listed)
+
     def test_unchanged_generated_files_are_a_noop(self):
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

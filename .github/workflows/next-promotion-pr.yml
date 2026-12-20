@@ -208,6 +208,8 @@ jobs:
         run: bash scripts/refresh-next-archive.sh
       - name: List the pull requests in this package
         if: steps.reconcile.outputs.package_sha != ''
+        # The list is only descriptive, so a failure here must not stop the package.
+        continue-on-error: true
         uses: actions/github-script@v9
         env:
           CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}

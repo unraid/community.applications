@@ -5,7 +5,7 @@ cd "$(git rev-parse --show-toplevel)"
 : "${CA_NEXT_MERGE_SHA:?Expected the merge commit that triggered package generation}"
 : "${CA_NEXT_BASE_SHA:?Expected the checked-out next head before package generation}"
 : "${GITHUB_REPOSITORY:?Expected owner/repository}"
-: "${CA_NEXT_PRS_FILE:?Expected the generated list of included pull requests}"
+: "${CA_NEXT_PRS_FILE:?Expected the path for the list of included pull requests}"
 branch='automation/next-package'
 
 if [[ ! "$CA_NEXT_MERGE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
@@ -75,6 +75,10 @@ existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --base next --head "$branch" 
 body="$(mktemp)"
 updated="$(mktemp)"
 trap 'rm -f "$body" "$updated"' EXIT
+if [[ -n "$existing" && ! -s "$CA_NEXT_PRS_FILE" ]]; then
+  echo "Updated package PR #$existing, but not its list: the list could not be built."
+  exit 0
+fi
 if [[ -n "$existing" ]]; then
   # Replace only the generated list; keep anything a maintainer added to the description.
   gh api "repos/$GITHUB_REPOSITORY/pulls/$existing" --jq '.body // ""' > "$body"
@@ -83,11 +87,16 @@ if [[ -n "$existing" ]]; then
   echo "Updated package PR #$existing."
   exit 0
 fi
+if [[ -s "$CA_NEXT_PRS_FILE" ]]; then
+  included="$(cat "$CA_NEXT_PRS_FILE")"
+else
+  # The next successful run replaces this section with the list.
+  included="<!-- ca-next-package:start -->
+Update the next package to \`${CA_NEXT_BASE_SHA:0:7}\`. The list of included pull requests could not be built.
+<!-- ca-next-package:end -->"
+fi
 cat > "$body" <<BODY
-## Summary
-Update the \`next\` package with the pull requests merged since the last one.
-
-$(cat "$CA_NEXT_PRS_FILE")
+$included
 
 ## Generated files
 This PR contains only the refreshed \`ca.md5\` (when needed), one TXZ archive, and \`plugins/community.applications.plg\`. The source change is already on \`next\`.
