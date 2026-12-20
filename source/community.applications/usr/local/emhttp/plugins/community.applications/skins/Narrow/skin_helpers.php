@@ -2116,7 +2116,7 @@ function caNormalizeOverview(array $template, string $name): string {
  * container suits their layout (`.cardFlagStack` for cards,
  * `.sidebarFlagStack` for the sidebar).
  *
- * Priority order: UpdateAvailable, Installed, (Blacklist OR Deprecated),
+ * Priority order: UpdateAvailable, Running/Stopped/Installed, (Blacklist OR Deprecated),
  * caTemplateExists, Incompatible, (LTOfficial OR Official), Beta, Trusted.
  * Supersession pairs (`OR`) emit at most one badge each — Blacklist hides
  * Deprecated, LTOfficial hides Official (LT-branded variant trumps plain).
@@ -2132,15 +2132,22 @@ function caCollectBadges(array $template): array {
 		$badges[] = "<div class='betaCardBackground'><div class='installedCardText ca_center' title='".tr("An update is available for this application")."'>".tr("UPDATE AVAILABLE")."</div></div>";
 	}
 
-	if ((!empty($template['Installed']) || !empty($template['Uninstall'])) && empty($template['actionCentre'])) {
-		$badges[] = "<div class='installedCardBackground'><div class='installedCardText ca_center'>".tr("INSTALLED")."</div></div>";
-		/* "Stopped" badge alongside INSTALLED, with the SAME styling
-		   (installedCardBackground / installedCardText), only when an installed
-		   docker container isn't running. Running containers and plugins get no
-		   extra badge; languages add nothing. $template['Running'] is set in the
-		   card + sidebar render paths (false = installed but stopped). */
-		if (empty($template['Plugin']) && empty($template['Language']) && isset($template['Running']) && !$template['Running']) {
-			$badges[] = "<div class='stoppedCardBackground'><div class='installedCardText ca_center' title='".tr("This installed container is stopped")."'>".tr("STOPPED")."</div></div>";
+	/* A matched container counts as installed even without a saved template,
+	   which is the only thing the sidebar sets Installed from. */
+	if ((!empty($template['Installed']) || !empty($template['Uninstall']) || isset($template['Running'])) && empty($template['actionCentre'])) {
+		/* A docker container shows its state, RUNNING or STOPPED, in place of
+		   INSTALLED. Plugins, languages and unmatched containers read INSTALLED.
+		   $template['Running'] is set in the card + sidebar render paths
+		   (true = running, false = installed but stopped, null = not a container). */
+		$isContainer = empty($template['Plugin']) && empty($template['Language']);
+		if ($isContainer && isset($template['Running'])) {
+			if ($template['Running']) {
+				$badges[] = "<div class='installedCardBackground'><div class='installedCardText ca_center'>".tr("RUNNING")."</div></div>";
+			} else {
+				$badges[] = "<div class='stoppedCardBackground'><div class='installedCardText ca_center' title='".tr("This installed container is stopped")."'>".tr("STOPPED")."</div></div>";
+			}
+		} else {
+			$badges[] = "<div class='installedCardBackground'><div class='installedCardText ca_center'>".tr("INSTALLED")."</div></div>";
 		}
 	}
 
@@ -2199,11 +2206,12 @@ function caCollectBadges(array $template): array {
 }
 
 /**
- * Runtime running-state for the Running/Stopped badge that rides alongside
- * INSTALLED. Returns true (running) / false (installed but stopped) for the
+ * Runtime running-state for the RUNNING / STOPPED badge that replaces
+ * INSTALLED on docker containers.
+ * Returns true (running) / false (installed but stopped) for the
  * docker container a template resolves to, or null when the template isn't a
  * matched container (plugin / language / no matching container) so the caller
- * leaves $template['Running'] unset and caCollectBadges skips the badge.
+ * leaves $template['Running'] null and caCollectBadges shows INSTALLED.
  *
  * @param  array<string,mixed>             $template
  * @param  array<int,array<string,mixed>>  $info     Docker container info.

@@ -293,7 +293,6 @@ data.searchFlag = false;
 data.searchActive = false; // Sets whether changepage re-sorts the displayed templates.
 data.searchLimitOverride = ""; // Replaces the searchLimitToName setting for the current search only: "yes" from a sidebar search link, "no" from Show All Results, empty to follow the setting.
 data.searchEpoch = 0; // Per-search token. Bumped on each doSearch and on any clearSearchBox; live-search callbacks compare their captured value against the current and bail out if the user has moved on.
-data.previousAppsSection = ""; // The section the user is on within previous apps
 data.searchInProgress = false;
 data.deprecated = false; // Only set by reinstalling a deprecated plugin
 data.loggedOut = false; // flag to prevent a second alert from popping up if you wind up being logged out due to a fatal error
@@ -2105,7 +2104,7 @@ function doSearch(button,newSearch,limitToName) {
  * @param {string} [buttonClass] Legacy class hint
  * @param {boolean|string} [previousApps] Truthy enables “load everything” mode for multi-select lists
  */
-function changeSortOrder(button,buttonClass,previousApps) {
+function changeSortOrder(button,buttonClass,previousApps,callback) {
 	var pageNumber = data.currentpage;
 	var selected = data.selected;
 	var startup = false;
@@ -2142,6 +2141,7 @@ function changeSortOrder(button,buttonClass,previousApps) {
 		   scroll. Skip the Previous Apps caller, which bulk-loads every card and
 		   manages its own scroll. */
 		if ( ! previousApps ) scrollToTop();
+		if ( callback ) callback();
 	});
 }
 
@@ -2612,8 +2612,9 @@ function OpenSidebarAndRefreshDisplay() {
  * @param {boolean|string} installed `true` installed only, `false` previous list, `"action"` action-centre mode
  * @param {boolean} [dontClear=false] Keep prior multi-select state when true
  * @param {string} [filter=''] Server filter for previous-apps section
+ * @param {Function} [callback] Called once the list is on screen
  */
-function previousApps(installed,dontClear=false,filter="") {
+function previousApps(installed,dontClear=false,filter="",callback) {
 	clearCategory();
 	setPageOne();
 	caLeaveDockerMode();
@@ -2638,12 +2639,23 @@ function previousApps(installed,dontClear=false,filter="") {
 		$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
 		post({action:"defaultSortOrder"},function(data) {
 			$("#defaultSort").addClass("enabledIcon");
-			getPrevApps(installed,filter,dontClear);
+			getPrevApps(installed,filter,dontClear,callback);
 			enableMultiInstall();
 		});
 	} else {
-		getPrevApps(installed,filter,dontClear);
+		getPrevApps(installed,filter,dontClear,callback);
 	}
+}
+
+/**
+ * Section of Previous Apps the user is on. Read from the menu because a
+ * restored page brings back the selected menu item only.
+ *
+ * @returns {string} "docker", "plugins", or "" for All and any other view
+ */
+function caPreviousAppsSection() {
+	var category = $(".selectedMenu").data("category");
+	return category == "prev_docker" ? "docker" : category == "prev_plugins" ? "plugins" : "";
 }
 
 /**
@@ -2681,8 +2693,9 @@ function actionCentre() {
  * @param {boolean|string} installed Mode flag (see {@link previousApps})
  * @param {string} filter Passed through to PHP
  * @param {boolean} dontClear When false, clears multi-select for previous/action views
+ * @param {Function} [callback] Called once the list is on screen
  */
-function getPrevApps(installed,filter,dontClear) {
+function getPrevApps(installed,filter,dontClear,callback) {
 	data.maxPerPage = getMaxPerPage();
 	post({action:'previous_apps',installed:installed,filter:filter,maxPerPage:data.maxPerPage},function(result) {
 		if ( installed == true ) {
@@ -2709,7 +2722,7 @@ function getPrevApps(installed,filter,dontClear) {
 				break;
 		}
 	// $(".category").html(msg);
-		changeSortOrder(null,null,"true");
+		changeSortOrder(null,null,"true",callback);
 		enableMultiInstall();
 	});
 }
@@ -2739,17 +2752,18 @@ function removeApp(application, humanName) {
 			enableMultiInstall(); // update the count
 			post({action:'remove_application',application:application}, function(result) {
 				enableSearch();
+				var section = caPreviousAppsSection();
 				$(".caMenuItem").removeClass("selectedMenu");
 				/* Parent + auto "All" sub share data-category — prefer the All sub
 				   so only it gets selectedMenu (parent is peek-only). Reveal the
 				   sub wrapper so the active selection is actually visible. */
-				var $matched = $(".caMenuItem[data-category='previous_apps']");
+				var $matched = $(".caMenuItem[data-category='" + (section ? "prev_" + section : "previous_apps") + "']");
 				if ($matched.filter(".caCategoryAll").length) {
 					$matched = $matched.filter(".caCategoryAll");
 					$matched.closest(".subCategory").show();
 				}
 				$matched.addClass("selectedMenu");
-				previousApps(false,true,data.previousAppsSection);
+				previousApps(false,true,section);
 				caRefreshInstalledMenuStates();
 			});
 		} else {
@@ -3044,7 +3058,8 @@ function deleteMulti() {
 				clearMultiInstall();
 				enableSearch();
 				mySpinner();
-				previousApps(false,true);
+				previousApps(false,true,caPreviousAppsSection());
+				caRefreshInstalledMenuStates();
 			});
 		} else {
 			enableSearch();
@@ -3352,9 +3367,13 @@ function verifyMultiInstall() {
 	caInstallBatch = null;
 	restoreSweetAlertConfirm();
 	var expected = batch.expected;
-	function finish() {
-		if (batch.done) batch.done();
-		else previousApps();
+	function finish(callback) {
+		if (batch.done) {
+			batch.done();
+			return;
+		}
+		previousApps(false, false, caPreviousAppsSection(), callback);
+		caRefreshInstalledMenuStates();
 	}
 	function report(result) {
 		enableSearch();
@@ -3372,7 +3391,9 @@ function verifyMultiInstall() {
 			allowOutsideClick: false
 		}, function() {
 			if (missing && batch.single) caInstallFailed();
-			else finish();
+			/* Some of the batch may have installed, so the list is refreshed first.
+			   The refresh closes any open dialog, so the logs open after it. */
+			else finish(missing ? function() { setTimeout(caShowInstallLogs,1000); } : undefined);
 		});
 	}
 	post({action:'verifyMultiInstall',apps:JSON.stringify(expected),noSpinner:true},report).fail(function() {

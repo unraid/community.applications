@@ -1151,7 +1151,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 				$template['Installed'] = true;
 			}
 			/* Running/Stopped badge state for the container (null when unmatched,
-			   so caCollectBadges shows nothing extra). */
+			   so caCollectBadges goes by Installed alone). */
 			$template['Running'] = caTemplateContainerRunning($template, $dockerContext['info']);
 		} else {
 			$pluginName = basename($template['PluginURL']);
@@ -1288,8 +1288,9 @@ function getPopupDescriptionSkin($appNumber) {
 
 	/* Running/Stopped badge state for the sidebar header (mirrors the card path
 	   in my_display_apps); null for plugins/languages/unmatched so caCollectBadges
-	   skips it. Plugins get their always-"Running" badge from the Plugin flag. */
-	$template['Running'] = caTemplateContainerRunning($template, $info);
+	   falls back to the plain INSTALLED badge. $info is cached, so the live match
+	   decides whether the container still exists, as it does for the buttons. */
+	$template['Running'] = $selected === true ? caTemplateContainerRunning($template, $info) : null;
 
 	$template['display_ovr'] = caFormatOverview($template);
 
