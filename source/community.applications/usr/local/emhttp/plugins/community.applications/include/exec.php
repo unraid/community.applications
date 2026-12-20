@@ -295,6 +295,12 @@ switch ($_POST['action']) {
 		   repeat opens are a disk hit. */
 		caFetchSidebarSource();
 		break;
+	case 'caFetchContainerReleases':
+		caFetchContainerReleases();
+		break;
+	case 'caFetchPluginCommits':
+		caFetchPluginCommits();
+		break;
 	case 'createXML':
 		createXML();
 		break;
@@ -2703,6 +2709,54 @@ function caFetchSidebarSource() {
 		return;
 	}
 	postReturn(["ok"=>true, "content"=>$content]);
+}
+
+/**
+ * Sidebar change log of a container: the release notes of its image.
+ *
+ * Inputs (POST): repository and project, both as in the template.
+ *
+ * Response: { ok: true, source: "owner/repo", releases: [{title, url, date, html}] }
+ *           { ok: false }
+ *
+ * @return void
+ */
+function caFetchContainerReleases() {
+	$repository = trim((string)getPost("repository", ""));
+	$project    = trim((string)getPost("project", ""));
+	$found = $repository === "" ? null : caContainerReleases($repository, $project);
+	if (!$found) {
+		postReturn(["ok"=>false]);
+		return;
+	}
+	$releases = array_map(static function ($release) {
+		$release['date'] = $release['time'] ? tr(date("M j, Y", $release['time']), 0) : "";
+		return $release;
+	}, $found['releases']);
+	postReturn(["ok"=>true, "source"=>$found['source'], "releases"=>$releases]);
+}
+
+/**
+ * Commits button in a plugin's change log. Dev mode only.
+ *
+ * Inputs (POST): url, the plugin's PluginURL.
+ *
+ * Response: { ok: true, source: "owner/repo", url, commits: [{title, body, author, url, date}] }
+ *           { ok: false }
+ *
+ * @return void
+ */
+function caFetchPluginCommits() {
+	$found = ($GLOBALS['caSettings']['dev'] ?? null) === "yes" ? caPluginCommits((string)getPost("url", "")) : null;
+	if (!$found) {
+		postReturn(["ok"=>false]);
+		return;
+	}
+	$commits = array_map(static function ($commit) {
+		$commit['date'] = $commit['time'] ? tr(date("M j, Y", $commit['time']), 0) : "";
+		return $commit;
+	}, $found['commits']);
+	postReturn(["ok"=>true, "source"=>$found['source'], "url"=>$found['url'], "commits"=>$commits]);
 }
 
 /**

@@ -23,7 +23,7 @@ const publicUrl = vm.runInNewContext(`(${functionSource('caIsPublicHttpUrlJs')})
 });
 const githubImage = vm.runInNewContext(`(${functionSource('caGithubImageUrl')})`, { URL });
 const checkSource = functionSource('caCheckReadmeUrls');
-const sanitizerSource = functionSource('caSanitizeReadme');
+const sanitizerSource = functionSource('caSanitizeReadme') + '\n' + functionSource('caSanitizeRenderedHtml');
 
 function sanitizerHarness({ marked, purify, nodes = [] }) {
 	const container = { innerHTML: '' };
@@ -333,11 +333,10 @@ test('a README served by the fallback resolves against the fallback URL', async 
 	assert.equal(calls.sourceUrl, fallback);
 });
 
-test('failed sidebar preview keeps View ReadMe available for source navigation', async () => {
+test('a README that cannot be downloaded hides the README section', async () => {
 	const { calls } = await loadReadme(false, { fetchFails: true });
 	assert.equal(calls.posts.length, 1);
-	assert.equal(calls.hidden, false);
-	assert.equal(calls.bodyEmptied, true);
+	assert.equal(calls.hidden, true);
 	assert.deepEqual(calls.html, []);
 });
 

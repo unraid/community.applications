@@ -6,8 +6,9 @@ const { test } = require('node:test');
 
 const source = fs.readFileSync(path.join(__dirname,
 	'../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/helpers.js'), 'utf8');
-const block = source.match(/function caSanitizeReadme\(rawMarkdown(?:, sourceUrl)?\) \{[\s\S]*?\n\}/);
-assert.ok(block, 'README sanitizer exists');
+const functions = ['caSanitizeReadme', 'caSanitizeRenderedHtml'].map(name => source.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`)));
+assert.ok(functions.every(Boolean), 'README sanitizer exists');
+const block = [functions.join('\n')];
 
 // Exercise the production control flow with benign text. These doubles do not
 // validate marked, DOMPurify, or the browser's DOM implementation.
