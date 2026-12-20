@@ -23,6 +23,7 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: Raised the memory limit so a growing application feed does not stop Community Applications from loading it
 - Changed: The Details heading in the app panel is now centered, along with any moderator or Community Applications comment under it
 - Added: In developer mode, the Template and Plugin windows now link to the file's page on GitHub, next to its address, when the file is in a GitHub repository
 
