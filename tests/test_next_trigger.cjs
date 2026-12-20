@@ -7,7 +7,7 @@ const reconcile = require('../scripts/reconcile-next-action.cjs');
 test('trigger works from next without a default-branch workflow', () => {
   const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/next-promotion-pr.yml'), 'utf8');
   assert.match(yaml, /^  push:\n    branches: \[next\]/m);
-  assert.match(yaml, /^  pull_request:\n(?:    #.*\n)*    branches: \[next, 'feat\/\*\*', 'fix\/\*\*'\]\n    types: \[opened, synchronize, reopened, edited\]/m);
+  assert.match(yaml, /^  pull_request:\n(?:    #.*\n)*    branches-ignore: \[beta, master\]\n    types: \[opened, synchronize, reopened, edited\]/m);
   for (const job of ['lint', 'test']) {
     assert.match(yaml, new RegExp(`^  ${job}:\\n    if: github\\.event_name == 'pull_request' && github\\.event\\.action != 'closed'\\n`, 'm'));
   }

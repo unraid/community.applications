@@ -1,4 +1,4 @@
-// Lint policy for PRs targeting next, and for PRs stacked on a feature or fix branch.
+// Lint policy for PRs targeting next, and for PRs stacked on another branch.
 module.exports = function checkNextPrFiles(pr, files) {
   if (pr.changed_files !== files.length) {
     throw new Error('Could not inspect every changed PR file.');

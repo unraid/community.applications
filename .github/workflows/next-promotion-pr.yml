@@ -2,8 +2,9 @@ name: Maintain next to beta promotion PR
 
 on:
   pull_request:
-    # Stacked PRs target another feature or fix branch before they reach next.
-    branches: [next, 'feat/**', 'fix/**']
+    # Covers next and any branch a stacked PR targets. Promotion PRs contain .plg
+    # changes, which lint rejects, so beta and master stay out.
+    branches-ignore: [beta, master]
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [next]
