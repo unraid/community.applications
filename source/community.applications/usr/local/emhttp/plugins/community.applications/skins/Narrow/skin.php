@@ -1151,7 +1151,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 				$template['Installed'] = true;
 			}
 			/* Running/Stopped badge state for the container (null when unmatched,
-			   so caCollectBadges shows nothing extra). */
+			   so caCollectBadges goes by Installed alone). */
 			$template['Running'] = caTemplateContainerRunning($template, $dockerContext['info']);
 		} else {
 			$pluginName = basename($template['PluginURL']);

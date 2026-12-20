@@ -741,13 +741,13 @@ function caInitializeClickHandlers() {
 		var section = $(this).attr("data-category");
 		showSortIcons();
 		switch (section) {
-			case "installed_apps": data.previousAppsSection = ""; previousApps(true); break;
-			case "inst_docker": data.previousAppsSection = "docker"; previousApps(true, false, "docker"); break;
-			case "inst_plugins": data.previousAppsSection = "plugins"; previousApps(true, false, "plugins"); break;
-			case "previous_apps": data.previousAppsSection = ""; previousApps(false, true); break;
-			case "prev_docker": data.previousAppsSection = "docker"; previousApps(false, true, "docker"); break;
-			case "prev_plugins": data.previousAppsSection = "plugins"; previousApps(false, true, "plugins"); break;
-			case "action_centre": data.previousAppsSection = ""; actionCentre(); break;
+			case "installed_apps": previousApps(true); break;
+			case "inst_docker": previousApps(true, false, "docker"); break;
+			case "inst_plugins": previousApps(true, false, "plugins"); break;
+			case "previous_apps": previousApps(false, true); break;
+			case "prev_docker": previousApps(false, true, "docker"); break;
+			case "prev_plugins": previousApps(false, true, "plugins"); break;
+			case "action_centre": actionCentre(); break;
 			case "pinned_apps": pinnedApps(); break;
 		}
 	});

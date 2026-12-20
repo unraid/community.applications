@@ -43,6 +43,11 @@ $running = caCollectBadges(['Installed' => true, 'Running' => true]);
 badgeAssertContains('RUNNING', $running, 'running containers expose their runtime state');
 badgeAssertNotContains('INSTALLED', $running, 'running replaces installed');
 
+$noTemplate = caCollectBadges(['Running' => true]);
+badgeAssertContains('RUNNING', $noTemplate, 'a matched container without a saved template still gets its badge');
+$notInstalled = caCollectBadges(['Running' => null]);
+badgeAssertNotContains('INSTALLED', $notInstalled, 'an app that is not installed gets no badge');
+
 foreach ([['Plugin' => true], ['Language' => true], []] as $type) {
 	$installed = caCollectBadges($type + ['Installed' => true, 'Running' => null]);
 	badgeAssertContains('INSTALLED', $installed, 'apps without a container state read installed');

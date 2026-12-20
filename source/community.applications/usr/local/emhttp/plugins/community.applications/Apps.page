@@ -293,7 +293,6 @@ data.searchFlag = false;
 data.searchActive = false; // Sets whether changepage re-sorts the displayed templates.
 data.searchLimitOverride = ""; // Replaces the searchLimitToName setting for the current search only: "yes" from a sidebar search link, "no" from Show All Results, empty to follow the setting.
 data.searchEpoch = 0; // Per-search token. Bumped on each doSearch and on any clearSearchBox; live-search callbacks compare their captured value against the current and bail out if the user has moved on.
-data.previousAppsSection = ""; // The section the user is on within previous apps
 data.searchInProgress = false;
 data.deprecated = false; // Only set by reinstalling a deprecated plugin
 data.loggedOut = false; // flag to prevent a second alert from popping up if you wind up being logged out due to a fatal error
@@ -3060,6 +3059,7 @@ function deleteMulti() {
 				enableSearch();
 				mySpinner();
 				previousApps(false,true,caPreviousAppsSection());
+				caRefreshInstalledMenuStates();
 			});
 		} else {
 			enableSearch();
@@ -3373,6 +3373,7 @@ function verifyMultiInstall() {
 			return;
 		}
 		previousApps(false, false, caPreviousAppsSection(), callback);
+		caRefreshInstalledMenuStates();
 	}
 	function report(result) {
 		enableSearch();

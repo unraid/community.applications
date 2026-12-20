@@ -26,7 +26,7 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
     showSidebarApp(path, name, onShown) {calls.push(['sidebar', path]); onShown();}, caShowInstallLogs() {calls.push('logs');}, caSessRemove() {}, saveState() {},
     installSort: () => 0,
     disableSearch() {}, enableSearch() {}, myCloseAlert() {}, clearMultiInstall() {calls.push('clear');},
-    restoreSweetAlertConfirm() {},
+    restoreSweetAlertConfirm() {}, caRefreshInstalledMenuStates() {calls.push('menuStates');},
     overrideSweetAlertConfirm() {calls.push('overrideConfirm');},
     hidePluginPending(url) {calls.push(['hide', url]);},
     refreshDisplay() {calls.push('refresh');}, previousApps(installed, dontClear, filter, callback) {calls.push('previousApps'); ctx.listed = {installed, filter, callback};}, actionCentre() {calls.push('actionCentre');},
@@ -210,6 +210,7 @@ for (const [category, section] of [['prev_docker', 'docker'], ['prev_plugins', '
   installed.ctx.installMulti(); installed.accept(); installed.finish();
   assert.equal(installed.ctx.listed.installed, false);
   assert.equal(installed.ctx.listed.filter, section, 'a bulk install stays on the open section');
+  assert.ok(installed.calls.includes('menuStates'), 'a bulk install updates the disabled submenu items');
   assert.equal(installed.ctx.listed.callback, undefined, 'a successful install does not open the logs');
 
   const failed = harness(selected, {missing: ['one.plg']}, [], {category});
@@ -223,5 +224,6 @@ for (const [category, section] of [['prev_docker', 'docker'], ['prev_plugins', '
   removed.ctx.mySpinner = () => {};
   removed.ctx.deleteMulti(); removed.accept();
   assert.equal(removed.ctx.listed.filter, section, 'a bulk remove stays on the open section');
+  assert.ok(removed.calls.includes('menuStates'), 'a bulk remove updates the disabled submenu items');
 }
 console.log('PASS: Previous Apps section is kept and bulk failures open the logs after the list');

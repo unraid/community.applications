@@ -2132,7 +2132,9 @@ function caCollectBadges(array $template): array {
 		$badges[] = "<div class='betaCardBackground'><div class='installedCardText ca_center' title='".tr("An update is available for this application")."'>".tr("UPDATE AVAILABLE")."</div></div>";
 	}
 
-	if ((!empty($template['Installed']) || !empty($template['Uninstall'])) && empty($template['actionCentre'])) {
+	/* A matched container counts as installed even without a saved template,
+	   which is the only thing the sidebar sets Installed from. */
+	if ((!empty($template['Installed']) || !empty($template['Uninstall']) || isset($template['Running'])) && empty($template['actionCentre'])) {
 		/* A docker container shows its state, RUNNING or STOPPED, in place of
 		   INSTALLED. Plugins, languages and unmatched containers read INSTALLED.
 		   $template['Running'] is set in the card + sidebar render paths
