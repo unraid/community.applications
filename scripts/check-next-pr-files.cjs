@@ -8,7 +8,7 @@ module.exports = function checkNextPrFiles(pr, files) {
   if (!plugins.length) return;
 
   const repo = pr.base.repo.full_name.toLowerCase();
-  if (pr.head.ref !== 'automation/next-package' ||
+  if (pr.base.ref !== 'next' || pr.head.ref !== 'automation/next-package' ||
       pr.head.repo?.full_name.toLowerCase() !== repo ||
       pr.user.login !== 'github-actions[bot]') {
     throw new Error('Only the generated package PR into next may change .plg files.');
