@@ -57,6 +57,8 @@ for (const space of [' ', '&nbsp;', '&amp;nbsp;', '&#160;', '\u00a0']) {
 }
 assert.equal(render('First line\nbr &nbsp;&nbsp;&nbsp;&nbsp;Second line\nbr&nbsp;&nbsp;'),
 	'First line  \nSecond line', 'br is removed with a space before its indentation, or a short one at the end');
+assert.equal(render('Pelican Panel\rNeeds the config\r\nbr\tLast line\r'), 'Pelican Panel  \nNeeds the config  \nLast line', 'a carriage return on its own is a line break');
+assert.equal(render('Needs //MariaDB\\\\\r<br>and //Redis\\\\'), 'Needs //MariaDB\\\\  \nand //Redis\\\\', 'search links keep their end marker');
 assert.equal(render('br0 must exist\nbridge mode'), 'br0 must exist  \nbridge mode', 'words starting with br are preserved');
 assert.equal(render('Store logs in C:\\reports before installation.'),
 	'Store logs in C:\\reports before installation.', 'literal paths keep their backslash');
