@@ -42,14 +42,14 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
       if (verification !== 'network' || options.action !== 'verifyMultiInstall') callback(options.action === 'checkMultiPortConflicts' ? feedPending ? {feedPending} : {conflicts, existing} : options.action === 'verifyMultiInstall' ? verification : {saved: true});
       return {fail(fn) {if (verification === 'network' && options.action === 'verifyMultiInstall') fn();}};
     },
-    postNoSpin(options) {requests.push(options); return {always() {}};},
     ca_openDocker(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['docker', command, callback]);},
     ca_openPlugin(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['plugin', command, callback]);},
   });
   vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); };", ctx);
-  vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false; var caFeedRetrying = false;', ctx);
+  vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false; var caFeedRetrying = false; var caFeedFailed = false;', ctx);
   ctx.window = ctx;
   $.trim = text => (text || '').trim();
+  ctx.caHydrateFullFeed = () => {requests.push({action: 'hydrateFullFeed'}); return {always() {}};};
   for (const name of ['installMulti', 'caShowFeedPending', 'caStartInstallBatch', 'installMultiPlugins', 'verifyMultiInstall', 'caPreviousAppsSection',
     'deleteMulti', 'actuallyInstallPlugin', 'reinstallDocker', 'caInstallFailed']) {
     vm.runInContext(source(name), ctx);

@@ -50,7 +50,8 @@ function openTab(sandbox, tabId) {
 		record.response = sandbox.request(options);
 		const api = {
 			done(fn) { record.handled = record.response.then(fn).catch(error => tab.errors.push(error)); return api; },
-			fail() { return api; }, always() { return api; },
+			fail() { return api; },
+			always(fn) { record.response.then(() => fn(), () => fn()); return api; },
 		};
 		return api;
 	};
@@ -65,14 +66,14 @@ function openTab(sandbox, tabId) {
 		getContent() { tab.events.push('content'); }, updateDisplay(html) { tab.events.push('error page'); tab.errorPage = html; },
 		addBannerWarning() {}, getSelectedApps: () => tab.selected, installSort: () => 0, clearMultiInstall() {}, hidePluginPending() {},
 		overrideSweetAlertConfirm() {}, caStopLiveStats() {},
-		swal(options, confirm) { tab.alerts.push(options.title); if (typeof confirm === 'function') confirm(true); },
+		swal(options, confirm) { tab.alerts.push(options.title); tab.alertText = options.text; if (typeof confirm === 'function') confirm(true); },
 		setTimeout: fn => fn(),
 		ca_openDocker: launch('docker task'), ca_openPlugin: launch('plugin task'), openNewWindow: launch('template editor'),
 	});
 	ctx.window = ctx;
-	vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); }; var caInstallBatch = null; var caReinstallChecking = false; var caFeedRetrying = false;", ctx);
+	vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); }; var caInstallBatch = null; var caReinstallChecking = false; var caFeedRetrying = false; var caFeedFailed = false;", ctx);
 	for (const name of ['post', 'postNoSpin']) vm.runInContext(source(helpers, name), ctx);
-	for (const name of ['updateContent', 'installMulti', 'caShowFeedPending', 'caStartInstallBatch', 'installMultiPlugins', 'dockerConvert', 'installXML', 'popupInstallXML']) vm.runInContext(source(page, name), ctx);
+	for (const name of ['caHydrateFullFeed', 'updateContent', 'installMulti', 'caShowFeedPending', 'caStartInstallBatch', 'installMultiPlugins', 'dockerConvert', 'installXML', 'popupInstallXML']) vm.runInContext(source(page, name), ctx);
 	tab.ctx = ctx;
 	tab.request = options => sandbox.request({tabId, ...options});
 	/* Follow one page action through every request it chains, but not into ones the closed gate holds. */
@@ -270,7 +271,15 @@ async function refreshTest() {
 		const other = sandbox.request({action: 'hydrateFullFeed', tabId: 'othertab01'});
 		await check('the refresh finishes without waiting for the download', async () => assert.equal((await refresh).status, 'ok'));
 		assert.equal(hydrate.response.settled, false, 'The download ended early, so the overlap was not tested');
+		const release = await sandbox.holdFeedLock();
 		sandbox.openGate();
+		await check('the full feed is not saved while a refresh holds the feed lock', async () => {
+			/* A save that ignored the lock would land well within this time. */
+			await new Promise(resolve => setTimeout(resolve, 1000));
+			assert.equal(sandbox.fullFeedReady(), false);
+			assert.equal(hydrate.response.settled, false);
+		});
+		release();
 		await check('the running download still completes', async () => {
 			assert.equal((await hydrate.response).status, 'ok');
 			assert.ok(sandbox.fullFeedReady());
@@ -312,6 +321,19 @@ async function failureTest() {
 			await tab.settle(at);
 			assert.deepEqual(tab.installs, []);
 			assert.equal(tab.alerts.filter(title => title === 'Unavailable until feed downloads').length, 2);
+			assert.match(tab.alertText, /could not be downloaded/);
+		});
+		await Promise.all(tab.posts.map(post => post.handled));
+		sandbox.repairFullFeed();
+		await check('trying again after the feed recovers brings back the Install button', async () => {
+			Object.assign(tab.ctx.data, {sidebarappname: 'SampleDocker', sidebarapppath: appPath});
+			tab.sidebar = popup.description;
+			const at = tab.posts.length;
+			tab.ctx.dockerConvert('hubuser/hubapp', '');
+			for (let i = at; i < tab.posts.length; i++) await tab.posts[i].handled;
+			assert.ok(sandbox.fullFeedReady());
+			assert.match(tab.sidebar, /actionsInstall/);
+			assert.equal(tab.ctx.caFeedFailed, false);
 		});
 		for (const error of tab.errors) throw error;
 	} finally { await sandbox.destroy(); }

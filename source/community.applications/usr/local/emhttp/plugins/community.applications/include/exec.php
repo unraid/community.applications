@@ -683,7 +683,12 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
  * safety-net path as well as from the `hydrateFullFeed` action handler.
  */
 function hydrateFullFeedWork(float $waitSeconds = 60): string {
-	$result = caWithFeedLock('hydrateFullFeedLocked', $waitSeconds, CA_PATHS['fullFeedLock']);
+	/* One time limit for every wait and download below. nginx drops a request after
+	   640 seconds, and the page treats a dropped request as a fatal error. */
+	$deadline = microtime(true) + 600;
+	$result = caWithFeedLock(function () use ($deadline) {
+		return hydrateFullFeedLocked($deadline);
+	}, $waitSeconds, CA_PATHS['fullFeedLock']);
 	return $result === false ? 'failed' : $result;
 }
 
@@ -693,9 +698,10 @@ function hydrateFullFeedWork(float $waitSeconds = 60): string {
  * The feed lock is only taken to publish. Holding it for the download would make
  * force_update, and so every newly opened CA tab, wait for the full feed.
  *
+ * @param  float $deadline When to stop, as a microtime(true) value.
  * @return string "already_fresh" | "ok" | "failed" | "refresh_required"
  */
-function hydrateFullFeedLocked(): string {
+function hydrateFullFeedLocked(float $deadline): string {
 	clearstatcache();
 	$devMode = ($GLOBALS['caSettings']['dev'] ?? null) === "yes";
 	/* tempFiles gets wiped on every DownloadApplicationFeed() entry, so the
@@ -714,17 +720,20 @@ function hydrateFullFeedLocked(): string {
 	for ($attempt = 1; ; $attempt++) {
 		$startedWith = readJsonFile(CA_PATHS['lastUpdated-old']);
 		/* No temp file: force_update can wipe tempFiles while this runs. */
-		$ApplicationFeed = download_json(caFeedPath('application-feed'), "", 600, false);
+		$ApplicationFeed = download_json(caFeedPath('application-feed'), "", max(1, (int)($deadline - microtime(true))), false);
 		if (!is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist'])
 			|| !isset($ApplicationFeed['last_updated_timestamp'])) {
 			return 'failed';
 		}
+		/* force_update can hold this lock for as long as its own download takes.
+		   Giving up early would throw away a finished download. */
 		$status = caWithFeedLock(function () use ($ApplicationFeed, $devMode) {
 			return publishFullFeed($ApplicationFeed, $devMode);
-		});
+		}, max(30, $deadline - microtime(true)));
 		if ($status === false) return 'failed';
-		if ($status !== 'refresh_required' || $attempt > 1
-			|| readJsonFile(CA_PATHS['lastUpdated-old']) == $startedWith) {
+		$current = readJsonFile(CA_PATHS['lastUpdated-old']);
+		if ($status !== 'refresh_required' || $attempt > 1 || microtime(true) >= $deadline
+			|| !isset($current['last_updated_timestamp']) || $current == $startedWith) {
 			return $status;
 		}
 		unset($ApplicationFeed);
@@ -775,7 +784,7 @@ function publishFullFeed(array $ApplicationFeed, bool $devMode): string {
  * "already_fresh" when the full cache is already on disk.
  */
 function hydrateFullFeed() {
-	/* Wait as long as the download itself may take: another tab may be running it. */
+	/* Wait as long as a download may take: another tab may be running it. */
 	$status = hydrateFullFeedWork(600);
 	postReturn(['status' => $status, 'feedMismatch' => $status === 'refresh_required']);
 }

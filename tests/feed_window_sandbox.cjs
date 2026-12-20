@@ -174,6 +174,15 @@ function createSandbox() {
 		fullFeedRequested: () => has('gate/started'),
 		fullFeedReady: () => has('tmp/community.applications/tempFiles/templates_full.json'),
 		openGate() { fs.writeFileSync(at('gate/open'), ''); },
+		/** Hold the feed lock the way a force_update does. Resolves to a release function once it is held. */
+		async holdFeedLock() {
+			const child = spawn('php', ['-r', '$h = fopen($argv[1], "c"); flock($h, LOCK_EX); echo "held"; fgets(STDIN);', at('tmp/ca_gettingTemplates.lock')]);
+			running.add(child);
+			closed.push(new Promise(resolve => child.on('close', () => { running.delete(child); resolve(); })));
+			await new Promise(resolve => child.stdout.once('data', resolve));
+			return () => child.stdin.end();
+		},
+		repairFullFeed() { write('downloads/applicationFeed.json', feed(true)); },
 		breakFullFeed() { fs.writeFileSync(at('downloads/applicationFeed.json'), '{"applist":'); },
 		async destroy() {
 			for (const child of running) child.kill();
