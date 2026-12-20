@@ -20,5 +20,17 @@ clearTempForReload();
 clearstatcache();
 eq('cache tree is deleted',false,is_dir($tree));
 eq('cleared cache reports ok',true,$GLOBALS['response']['ok']);
+
+unlink(CA_PATHS['gettingTemplates']);
+mkdir($tree.'/tempFiles',0700,true);
+clearTempForReload();
+clearstatcache();
+eq('idle cache is deleted',false,is_dir($tree));
+
+unlink(CA_PATHS['haveTemplates']);
+mkdir($tree.'/tempFiles',0700,true);
+clearTempForReload();
+clearstatcache();
+eq('cache is deleted when neither flag exists',false,is_dir($tree));
 exec('rm -rf '.escapeshellarg($base));
 suite_done();

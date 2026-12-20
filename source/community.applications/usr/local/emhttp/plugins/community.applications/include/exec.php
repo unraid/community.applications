@@ -961,9 +961,9 @@ function saveIgnoredRepos() {
 		writeJsonFile(CA_PATHS['ignoredRepos'], $decoded);
 	}
 	/* The /tmp wipe that forces a feed rebuild is deferred to the
-	   clearTempForReload action — the client fires it only after the 10-second
-	   reload-notice banner elapses, so nothing destructive happens while the
-	   user is still on the page. Here we only persist the new ignore list. */
+	   clearTempForReload action — for this path the client fires it only after
+	   the 10-second reload-notice banner elapses, so nothing destructive happens
+	   while the user is still on the page. Here we only persist the new ignore list. */
 	postReturn(["ok" => true, "changed" => true, "count" => count($decoded), "restart" => true]);
 }
 
@@ -974,7 +974,9 @@ function saveIgnoredRepos() {
  *
  * Split out of saveIgnoredRepos() so the destructive wipe can be deferred to
  * the end of the client's reload-notice countdown rather than firing the moment
- * a repository is toggled.
+ * a repository is toggled. The Clear Cache button on the Statistics view calls
+ * it immediately, before its countdown. Does nothing while the feed is
+ * downloading.
  *
  * @return void
  */
