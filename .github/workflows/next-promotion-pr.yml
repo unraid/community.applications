@@ -206,12 +206,27 @@ jobs:
         env:
           CA_NEXT_MERGE_SHA: ${{ steps.reconcile.outputs.package_sha }}
         run: bash scripts/refresh-next-archive.sh
+      - name: List the pull requests in this package
+        if: steps.reconcile.outputs.package_sha != ''
+        # The list is only descriptive, so a failure here must not stop the package.
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}
+          CA_NEXT_PRS_FILE: ${{ runner.temp }}/next-package-prs.md
+        with:
+          script: |
+            const {describe} = require('./scripts/next-package-prs.cjs');
+            const section = await describe({github, context, baseSha: process.env.CA_NEXT_BASE_SHA});
+            require('node:fs').writeFileSync(process.env.CA_NEXT_PRS_FILE, section);
+            core.info(section);
       - name: Open or update the checked package PR
         if: steps.reconcile.outputs.package_sha != ''
         env:
           GH_TOKEN: ${{ github.token }}
           CA_NEXT_MERGE_SHA: ${{ steps.reconcile.outputs.package_sha }}
           CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}
+          CA_NEXT_PRS_FILE: ${{ runner.temp }}/next-package-prs.md
         run: bash scripts/open-next-package-pr.sh
       - name: Refresh the next to beta promotion PR
         # A completed package merge is promoted even if packaging a newer source merge fails.

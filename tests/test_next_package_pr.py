@@ -45,16 +45,30 @@ printf '%s\\n' "$*" >> "$GH_LOG"
 if [ "$1" = pr ] && [ "$2" = list ]; then
   printf '%s' "${MOCK_PR_NUMBER:-}"
 elif [ "$1" = pr ] && [ "$2" = create ]; then
+  while [ "$1" != --body-file ]; do shift; done
+  cp "$2" "$PR_BODY"
   echo 'https://github.com/unraid/community.applications/pull/999'
+elif [ "$1" = api ] && [ "$2" = --method ]; then
+  for arg in "$@"; do case "$arg" in body=@*) cp "${arg#body=@}" "$PR_BODY";; esac; done
+elif [ "$1" = api ]; then
+  cat "$PR_BODY"
 else
   exit 1
 fi
 ''')
         gh.chmod(0o755)
         self.log = self.root / 'gh.log'
+        self.body = self.root / 'body.md'
+        self.prs = self.root / 'prs.md'
+        self.list_prs(1)
         self.env = dict(os.environ, PATH=f'{mock_bin}:{os.environ["PATH"]}',
-                        GH_LOG=str(self.log), GITHUB_REPOSITORY='unraid/community.applications',
+                        GH_LOG=str(self.log), PR_BODY=str(self.body), CA_NEXT_PRS_FILE=str(self.prs),
+                        GITHUB_REPOSITORY='unraid/community.applications',
                         CA_NEXT_MERGE_SHA=self.base, CA_NEXT_BASE_SHA=self.base)
+
+    def list_prs(self, *numbers):
+        self.prs.write_text('\n'.join(['<!-- ca-next-package:start -->', *(f'- #{n}' for n in numbers),
+                                       '<!-- ca-next-package:end -->']))
 
     def generate(self, version):
         (self.work / 'archive').mkdir(exist_ok=True)
@@ -78,6 +92,10 @@ fi
                          git(self.work, 'rev-parse', 'HEAD'))
         self.assertIn('pr create ', self.log.read_text())
 
+        self.assertIn(self.prs.read_text(), self.body.read_text())
+        self.body.write_text(self.body.read_text() + '\nMaintainer note.\n')
+        self.list_prs(1, 2)
+
         # A later source merge replaces the bot branch; the first package PR stays open.
         git(self.work, 'reset', '--hard', self.base)
         (self.work / PAYLOAD / 'Apps.page').write_text('new source')
@@ -96,6 +114,33 @@ fi
         self.assertEqual(git(self.remote, 'rev-parse', 'refs/heads/automation/next-package'),
                          git(self.work, 'rev-parse', 'HEAD'))
         self.assertEqual(self.log.read_text().count('pr create '), 1)
+        body = self.body.read_text()
+        self.assertIn(self.prs.read_text(), body)
+        self.assertEqual(body.count('ca-next-package:start'), 1)
+        self.assertIn('Maintainer note.', body)
+        self.assertIn('## Generated files', body)
+
+    def test_adds_the_list_to_a_description_without_one(self):
+        self.generate('')
+        self.body.write_text('Older description.\n')
+        result = self.publish(MOCK_PR_NUMBER='42')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.body.read_text(), f'Older description.\n\n{self.prs.read_text()}\n')
+
+    def test_publishes_without_a_list_and_keeps_an_existing_one(self):
+        listed = self.prs.read_text()
+        self.prs.unlink()
+        self.generate('')
+        created = self.publish()
+        self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+        self.assertIn('could not be built', self.body.read_text())
+        self.assertIn('::warning::', created.stdout)
+        self.assertEqual(self.body.read_text().count('ca-next-package:start'), 1)
+        self.body.write_text(listed)
+        updated = self.publish(MOCK_PR_NUMBER='42')
+        self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
+        self.assertEqual(self.body.read_text(), listed)
+        self.assertIn('::warning::', updated.stdout)
 
     def test_unchanged_generated_files_are_a_noop(self):
         result = self.publish()

@@ -5,6 +5,7 @@ cd "$(git rev-parse --show-toplevel)"
 : "${CA_NEXT_MERGE_SHA:?Expected the merge commit that triggered package generation}"
 : "${CA_NEXT_BASE_SHA:?Expected the checked-out next head before package generation}"
 : "${GITHUB_REPOSITORY:?Expected owner/repository}"
+: "${CA_NEXT_PRS_FILE:?Expected the path for the list of included pull requests}"
 branch='automation/next-package'
 
 if [[ ! "$CA_NEXT_MERGE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
@@ -71,15 +72,34 @@ else
 fi
 
 existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --base next --head "$branch" --state open --json number --jq '.[0].number // empty')"
+body="$(mktemp)"
+updated="$(mktemp)"
+trap 'rm -f "$body" "$updated"' EXIT
+if [[ ! -s "$CA_NEXT_PRS_FILE" ]]; then
+  echo '::warning::The list of included pull requests could not be built, so the package PR may not show every PR.'
+fi
+if [[ -n "$existing" && ! -s "$CA_NEXT_PRS_FILE" ]]; then
+  echo "Updated package PR #$existing, but not its list."
+  exit 0
+fi
 if [[ -n "$existing" ]]; then
+  # Replace only the generated list; keep anything a maintainer added to the description.
+  gh api "repos/$GITHUB_REPOSITORY/pulls/$existing" --jq '.body // ""' > "$body"
+  node "$(dirname "${BASH_SOURCE[0]}")/next-package-prs.cjs" "$body" "$CA_NEXT_PRS_FILE" > "$updated"
+  gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$existing" -F "body=@$updated" --silent
   echo "Updated package PR #$existing."
   exit 0
 fi
-body="$(mktemp)"
-trap 'rm -f "$body"' EXIT
+if [[ -s "$CA_NEXT_PRS_FILE" ]]; then
+  included="$(cat "$CA_NEXT_PRS_FILE")"
+else
+  # The next successful run replaces this section with the list.
+  included="<!-- ca-next-package:start -->
+Update the next package to \`${CA_NEXT_BASE_SHA:0:7}\`. The list of included pull requests could not be built.
+<!-- ca-next-package:end -->"
+fi
 cat > "$body" <<BODY
-## Summary
-Update the next package after merge \`${CA_NEXT_MERGE_SHA:0:7}\`.
+$included
 
 ## Generated files
 This PR contains only the refreshed \`ca.md5\` (when needed), one TXZ archive, and \`plugins/community.applications.plg\`. The source change is already on \`next\`.
