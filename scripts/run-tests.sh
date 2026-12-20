@@ -2,7 +2,7 @@
 # Run every test: PHP, JavaScript, Python, and the memory test on an Unraid server.
 #
 # The memory test sends this checkout's plugin source to the server and runs it in
-# a private mount namespace. It does not change the plugin installed there.
+# a private mount namespace where the server's own files are read-only.
 #
 # The server comes from UNRAID_HOST, or from a .unraid-host file in this checkout
 # or the main one (see install_pkg.sh). Without a server the run fails: a test that
@@ -76,13 +76,13 @@ memory_test() {
 		echo "FAIL  no Unraid server set. Set UNRAID_HOST=user@host or create .unraid-host"
 		return 1
 	fi
-	COPYFILE_DISABLE=1 tar -cf - \
+	COPYFILE_DISABLE=1 tar --no-xattrs -cf - \
 		-C "$root/tests" unraid_memory_limit.php \
 		-C "$root/source/community.applications/usr/local/emhttp/plugins" community.applications |
 		ssh -o BatchMode=yes -o ConnectTimeout=15 "$host" '
 			dir="$(mktemp -d)" || exit 1
 			trap "rm -rf \"$dir\"" EXIT
-			tar -xf - -C "$dir" 2>/dev/null || exit 1
+			tar -xf - -C "$dir" || { echo "FAIL  could not unpack the plugin on the server"; exit 1; }
 			php "$dir/unraid_memory_limit.php" --source="$dir/community.applications"'
 }
 
