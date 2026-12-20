@@ -65,7 +65,10 @@ for (const address of ['https://h.io/o/r/main/my_app.xml', 'https://h.io/_templa
 	assert.deepEqual(render([text(guarded)]), [['Needs ', link('URL:' + address), ' first']], 'also inside code');
 }
 assert.equal(context.caProtectSearchMarkers('//**Redis**\\\\ and //_my_app_&#92;&#92;'), '//Redis\\\\ and //_my_app_&#92;&#92;', 'only whole bold terms change');
+assert.equal(context.caProtectSearchMarkers('//**URL:https://h.io/x.xml**\\\\'),
+	context.caProtectSearchMarkers('//URL:https://h.io/x.xml\\\\'), 'a bold address is the same as a plain one');
 for (const other of [
+	'See //URL:https://h.io/x.xml',
 	'[cdn](//cdn.io/x) [site](https://y.io/z) path C:\\\\',
 	'See http://a.io//b and https://y.io/z then C:\\dir',
 	'Share //tower/media, docs https://y.io/z , my\\_app',

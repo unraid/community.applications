@@ -1730,12 +1730,12 @@ function caIsPublicHttpUrlJs(url) {
  */
 function caProtectSearchMarkers(markdown) {
 	return markdown
+		.replace(/(^|[^:])\/\/\*\*([^*\\\r\n]{1,200})\*\*(?=\\|&#92;)/g, "$1//$2")
 		.replace(/(^|[^:])\/\/(URL:[^\\\s]{1,196}?)(?=\\|&#92;)/gi, function(match, before, term) {
 			return before + "//" + term.replace(/[:._*~`@]/g, function(character) {
 				return "&#" + character.charCodeAt(0) + ";";
 			});
-		})
-		.replace(/(^|[^:])\/\/\*\*([^*\\\r\n]{1,200})\*\*(?=\\|&#92;)/g, "$1//$2");
+		});
 }
 
 /**

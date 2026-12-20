@@ -80,6 +80,7 @@ assert.doesNotMatch(shown({ searchLimitOverride: 'yes', committedSearchFilter: '
 
 const body = name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
 assert.match(body('getContent'), /searchLimitOverride:data\.searchLimitOverride\}/, 'a category inside the search keeps the limit');
+assert.match(body('caShowInApps'), /data\.searchLimitOverride = "";/, 'one app shown by address is not a limited search');
 assert.match(body('saveState'), /state\.searchLimit\s*=\s*data\.searchLimitOverride;/);
 assert.match(body('restoreState'), /data\.searchLimitOverride = s\.searchLimit \|\| "";/);
 
