@@ -1087,6 +1087,7 @@ $(function(){
 		}
 		/* Drop any highlighted suggestion so Enter searches the typed text. */
 		this.goto(-1);
+		this.input.removeAttribute("aria-activedescendant");
 		if (!this.opened) this.open();
 		this.status.textContent = "No results found";
 	};
@@ -2254,12 +2255,16 @@ function caMaybeArmFeedCheck() {
  */
 function populateAutoComplete(after) {
 	postNoSpin({action:'populateAutoComplete'},function(result) {
+		/* Assigning a list re-evaluates a focused box. Forget the last term so
+		   chips from the old list are not kept for the new one. */
+		searchBoxAwesomplete.caLastTerm = null;
 		searchBoxAwesomplete.list = result.autocomplete;
 		searchBoxAwesomplete.maxItems = 20;
 		searchBoxAwesomplete.minChars = 3;
 		/* Same list feeds the desktop inline strip; keep its display caps
 		   wider since it lays out as a horizontal scroller. */
 		if (inlineSearchAwesomplete) {
+			inlineSearchAwesomplete.caLastTerm = null;
 			inlineSearchAwesomplete.list = result.autocomplete;
 			inlineSearchAwesomplete.maxItems = 100;
 			inlineSearchAwesomplete.minChars = 2;

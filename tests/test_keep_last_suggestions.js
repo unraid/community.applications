@@ -36,12 +36,29 @@ type('j');assert.equal(shown(),'');type('zzz');assert.equal(shown(),'');
 /* Nothing matched is announced, not the suggestion that was highlighted. */
 type('ple');A.goto(1);type('plez');assert.equal(A.status.textContent,'No results found');
 
+/* The input stops pointing at the suggestion that was highlighted. */
+type('ple');A.goto(1);assert.ok(input.hasAttribute('aria-activedescendant'));type('plez');assert.equal(input.hasAttribute('aria-activedescendant'),false);
+
 /* Spaces alone count as an empty box. */
 type('ple');type('   ');assert.equal(shown(),'');
 
 /* A term put in the box by code does not inherit the previous suggestions. */
 type('ple');A.close();input.value='zzz';A.evaluate();assert.equal(shown(),'');
 type('ple');input.value='zzz';A.evaluate();assert.equal(shown(),'');
+
+/* A new suggestion list loaded while the box has focus does not keep chips from the old one. */
+const populate=src.match(/^function populateAutoComplete\(after\) \{\n[\s\S]*?\n\}/m);assert.ok(populate,'populateAutoComplete exists');
+for(const other of ['inlineSearchAwesomplete','searchBoxAwesomplete']){
+ const idle={close(){}};
+ Object.assign(ctx,{searchBoxAwesomplete:idle,inlineSearchAwesomplete:idle,awesompleteSearch(){},postNoSpin:(d,cb)=>cb({autocomplete:['Plex','Plexamp','Jellyfin']})});
+ ctx[other]=A;vm.runInContext(populate[0],ctx);ctx.populateAutoComplete();
+ type('plex');type('plexz');assert.equal(shown(),'Plex,Plexamp');
+ let closedByList=null;const list=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(A),'list').set;
+ Object.defineProperty(A,'list',{configurable:true,set(v){list.call(A,v);closedByList=!A.opened}});
+ document.activeElement=input;ctx.postNoSpin=(d,cb)=>cb({autocomplete:['Sonarr']});ctx.populateAutoComplete();
+ document.activeElement=null;delete A.list;assert.equal(closedByList,true,other);
+ A.list=['Plex','Plexamp','Jellyfin'];A.minChars=2;
+}
 
 /* Clearing the search forgets the suggestions, even when the next term is pasted whole. */
 const fn=name=>{const m=src.match(new RegExp('^function '+name+'\\(\\) \\{\\n[\\s\\S]*?\\n\\}','m'));assert.ok(m,name+' exists');return m[0]};
