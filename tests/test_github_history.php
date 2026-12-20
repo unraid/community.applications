@@ -48,6 +48,9 @@ foreach ([
 	'https://github.com/b/raw/raw/dev/a.plg' => $api('b/raw', 'dev'),
 	'https://github.com/b/release/releases/latest/download/a.plg' => $api('b/release'),
 	'https://raw.githubusercontent.com/b/odd/..%2f..%2fx/a.plg' => $api('b/odd'),
+	'https://raw.githubusercontent.com/b/space/next/My%20Plugin/a.plg' => $api('b/space', 'next'),
+	'https://github.com/b/double/raw/main/davfs2//a.plg' => $api('b/double', 'main'),
+	'https://raw.githubusercontent.com/b/dots/next/../x/a.plg' => $api('b/dots', 'next'),
 ] as $url => $expected) {
 	[, $asked] = requestsFor(static fn() => caPluginCommits($url));
 	eq("first request for $url", $expected, $asked[0] ?? null);

@@ -3461,8 +3461,9 @@ function caPluginCommits(string $pluginURL): ?array {
 	if (($ref[0] ?? "") === "refs") $ref = array_slice($ref, 2);
 	// A branch name can contain slashes, so only GitHub knows where it ends and the folder starts.
 	$folder = implode("/", array_slice($ref, 0, -1));
-	if (!preg_match('#^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$#D', $folder)) $folder = "";
 	$branch = explode("/", $folder)[0];
+	if (!preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*$/D', $branch)) $branch = "";
+	if (!preg_match('#^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$#D', $folder)) $folder = $branch;
 
 	$cachePath = CA_PATHS['templates-community'] . "/commit-history-" . hash("sha256", strtolower($source) . "|$folder") . ".json";
 	if (is_file($cachePath)) {
