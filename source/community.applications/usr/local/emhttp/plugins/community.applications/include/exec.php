@@ -979,8 +979,12 @@ function saveIgnoredRepos() {
  * @return void
  */
 function clearTempForReload() {
+	/* Feed is currently downloading, leave everything alone. */
+	if ( is_file(CA_PATHS['gettingTemplates']) && ! is_file(CA_PATHS['haveTemplates']) ) {
+		postReturn(["ok" => false]);
+		return;
+	}
 	exec("rm -rf ".escapeshellarg(dirname(CA_PATHS['tempFiles'])));
-	@unlink(CA_PATHS['haveTemplates']);
 	postReturn(["ok" => true]);
 }
 
@@ -3813,9 +3817,6 @@ function enableActionCentre() {
 		postReturn(['status'=>"noaction"]);
 		return;
 	}
-	/* The feed may have been rebuilt while waiting. */
-	unset($GLOBALS['templates']);
-	getGlobals();
 	$displayed = previous_apps(true);
 
 	/*
