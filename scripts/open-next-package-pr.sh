@@ -75,8 +75,11 @@ existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --base next --head "$branch" 
 body="$(mktemp)"
 updated="$(mktemp)"
 trap 'rm -f "$body" "$updated"' EXIT
+if [[ ! -s "$CA_NEXT_PRS_FILE" ]]; then
+  echo '::warning::The list of included pull requests could not be built, so the package PR may not show every PR.'
+fi
 if [[ -n "$existing" && ! -s "$CA_NEXT_PRS_FILE" ]]; then
-  echo "Updated package PR #$existing, but not its list: the list could not be built."
+  echo "Updated package PR #$existing, but not its list."
   exit 0
 fi
 if [[ -n "$existing" ]]; then

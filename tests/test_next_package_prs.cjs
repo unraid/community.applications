@@ -82,5 +82,8 @@ test('the workflow lists PRs up to the packaged head, before publishing, without
   const step = yaml.split('      - name: List the pull requests in this package')[1].split('      - name: ')[0];
   assert.match(step, /continue-on-error: true/);
   assert.match(step, /CA_NEXT_BASE_SHA: \$\{\{ steps\.current\.outputs\.base_sha \}\}/);
+  const paths = [...yaml.matchAll(/CA_NEXT_PRS_FILE: (.+)/g)].map(match => match[1]);
+  assert.equal(paths.length, 2);
+  assert.equal(paths[0], paths[1]);
   assert.ok(yaml.indexOf('List the pull requests in this package') < yaml.indexOf('run: bash scripts/open-next-package-pr.sh'));
 });

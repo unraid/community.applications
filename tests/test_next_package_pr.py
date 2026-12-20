@@ -134,11 +134,13 @@ fi
         created = self.publish()
         self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
         self.assertIn('could not be built', self.body.read_text())
+        self.assertIn('::warning::', created.stdout)
         self.assertEqual(self.body.read_text().count('ca-next-package:start'), 1)
         self.body.write_text(listed)
         updated = self.publish(MOCK_PR_NUMBER='42')
         self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
         self.assertEqual(self.body.read_text(), listed)
+        self.assertIn('::warning::', updated.stdout)
 
     def test_unchanged_generated_files_are_a_noop(self):
         result = self.publish()
