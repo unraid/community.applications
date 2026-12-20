@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Changed: Search suggestions stay on screen when what you type matches nothing, so a misspelling no longer clears them
+
 - Added: Installing from the app panel first shows any moderator or Community Applications comment about the app, and only continues when you press OK
 - Added: A search link in Additional Requirements can open one exact app with //URL:template address\\
 - Changed: Search links in an app's requirements and comments now only match app and author names, with ALL RESULTS available to search everything

@@ -643,6 +643,7 @@ function caInitializeClickHandlers() {
 		if (!data.searchFlag) {
 			$("#searchBox").val("");
 			data.committedSearchFilter = "";
+			caForgetSuggestions();
 			caSyncSearchFilterCollapsed();
 			caSyncHomeSearchSubtitle();
 		}
@@ -777,6 +778,7 @@ function caInitializeClickHandlers() {
 		}
 		$("#searchBox").val("");
 		data.committedSearchFilter = "";
+		caForgetSuggestions();
 		caSyncSearchFilterCollapsed();
 		caSyncHomeSearchSubtitle();
 		scrollToTop();
