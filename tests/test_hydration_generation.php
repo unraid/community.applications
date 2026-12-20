@@ -6,7 +6,7 @@ define('CA_PATHS',['community-templates-info-full'=>$dir.'/full','lastUpdated-ol
 function caWithFeedLock($work, $waitSeconds = 60) {$GLOBALS['publishWait']=$waitSeconds;return $work();}
 function caFeedPath($key) {return 'fixture';}
 function download_json(...$args) {
- $GLOBALS['downloads']++;$GLOBALS['downloadTimeout']=$args[2];
+ usleep((int)($GLOBALS['downloadSeconds']*1000000));$GLOBALS['downloads']++;$GLOBALS['downloadTimeout']=$args[2];
  if ($GLOBALS['generationDuringDownload']) $GLOBALS['generation']=$GLOBALS['generationDuringDownload'];
  return $GLOBALS['feed'];
 }
@@ -16,8 +16,8 @@ function processApplicationFeed(...$args) {
  return true;
 }
 function moderateTemplates() {}
-function writeJsonFile(...$args) {}
-$templates=[];$generation=1;$downloads=0;$generationDuringDownload=0;$mayPublish=false;
+function writeJsonFile(...$args) {return $GLOBALS['canWrite'];}
+$templates=[];$canWrite=true;$downloadSeconds=0;$generation=1;$downloads=0;$generationDuringDownload=0;$mayPublish=false;
 function hydrateFullFeedWork($waitSeconds = 60) {$GLOBALS['hydrateWait']=$waitSeconds;return 'refresh_required';}
 function postReturn($result) {$GLOBALS['response']=$result;}
 function tr($text) {return $text;}
@@ -37,12 +37,17 @@ try {
  if (hydrateFullFeedLocked(microtime(true)+600) !== 'refresh_required' || $downloads!==2) throw new RuntimeException('A feed refreshed underneath must be retried once only');
  $generation=1;$generationDuringDownload=2;$mayPublish=true;
  if (hydrateFullFeedLocked(microtime(true)+600) !== 'ok') throw new RuntimeException('A download matching the refreshed feed must publish');
+ $canWrite=false;
+ if (hydrateFullFeedLocked(microtime(true)+600) !== 'failed') throw new RuntimeException('A cache that was not written must not be reported as ready');
+ $canWrite=true;
  $generation=1;$downloads=0;$mayPublish=false;$feed['last_updated_timestamp']=9;
  $generationDuringDownload='wiped';
  if (hydrateFullFeedLocked(microtime(true)+600) !== 'refresh_required' || $downloads!==1) throw new RuntimeException('A cleared cache leaves nothing to match, so it must not download again');
  if ($hydrateWait!==600 || $publishWait<590 || $publishWait>600) throw new RuntimeException('Both waits must outlast another tab\'s download');
  $generation=1;$generationDuringDownload=3;$downloads=0;
- hydrateFullFeedLocked(microtime(true)-1);
- if ($downloads!==1 || $downloadTimeout!==1 || $publishWait!==30) throw new RuntimeException('A request out of time must not wait or download past the web server limit');
+ if (hydrateFullFeedLocked(microtime(true)-1) !== 'failed' || $downloads!==0) throw new RuntimeException('A request out of time must not download');
+ $downloadSeconds=0.6;
+ hydrateFullFeedLocked(microtime(true)+1.5);
+ if ($downloads!==1 || $downloadTimeout!==1 || $publishWait>0.9) throw new RuntimeException('A late download must not wait or retry past the limit');
  echo "PASS: mismatch prevents publication and requests reload for Install and background hydration\n";
 } finally {rmdir($dir);}

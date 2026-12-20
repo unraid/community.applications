@@ -719,8 +719,10 @@ function hydrateFullFeedLocked(float $deadline): string {
 	   against the new one before asking for a reload. */
 	for ($attempt = 1; ; $attempt++) {
 		$startedWith = readJsonFile(CA_PATHS['lastUpdated-old']);
+		$secondsLeft = (int)($deadline - microtime(true));
+		if ($secondsLeft < 1) return 'failed';
 		/* No temp file: force_update can wipe tempFiles while this runs. */
-		$ApplicationFeed = download_json(caFeedPath('application-feed'), "", max(1, (int)($deadline - microtime(true))), false);
+		$ApplicationFeed = download_json(caFeedPath('application-feed'), "", $secondsLeft, false);
 		if (!is_array($ApplicationFeed['applist'] ?? null) || empty($ApplicationFeed['applist'])
 			|| !isset($ApplicationFeed['last_updated_timestamp'])) {
 			return 'failed';
@@ -729,10 +731,10 @@ function hydrateFullFeedLocked(float $deadline): string {
 		   Giving up early would throw away a finished download. */
 		$status = caWithFeedLock(function () use ($ApplicationFeed, $devMode) {
 			return publishFullFeed($ApplicationFeed, $devMode);
-		}, max(30, $deadline - microtime(true)));
+		}, max(0, $deadline - microtime(true)));
 		if ($status === false) return 'failed';
 		$current = readJsonFile(CA_PATHS['lastUpdated-old']);
-		if ($status !== 'refresh_required' || $attempt > 1 || microtime(true) >= $deadline
+		if ($status !== 'refresh_required' || $attempt > 1 || $deadline - microtime(true) < 1
 			|| !isset($current['last_updated_timestamp']) || $current == $startedWith) {
 			return $status;
 		}
@@ -773,8 +775,8 @@ function publishFullFeed(array $ApplicationFeed, bool $devMode): string {
 	   signal: that fired when writeGlobals wrote the small cache; the
 	   full-cache hydrate is silent so subscribers don't double-reload. */
 	moderateTemplates();
-	writeJsonFile(CA_PATHS['community-templates-info-full'], $GLOBALS['templates']);
-	return 'ok';
+	/* Installs wait for this file, so a failed write must not be reported as ready. */
+	return writeJsonFile(CA_PATHS['community-templates-info-full'], $GLOBALS['templates']) ? 'ok' : 'failed';
 }
 
 /**

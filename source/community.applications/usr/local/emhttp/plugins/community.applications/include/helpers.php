@@ -541,7 +541,7 @@ function writeJsonFile($filename,$jsonArray) {
 		: serialize($jsonArray);
 	if ($data === false) {
 		debug("JSON Encode Error ($filename): ".json_last_error_msg());
-		return;
+		return false;
 	}
 	$result = ca_file_put_contents($filename, $data);
 	debug("Memory Usage:".round(memory_get_usage()/1048576,2)." MB");
@@ -557,6 +557,7 @@ function writeJsonFile($filename,$jsonArray) {
 			return $t1['Plugin']??false;
 		}))),JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
 	}
+	return $result !== false;
 }
 
 /**
