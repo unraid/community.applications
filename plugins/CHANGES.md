@@ -23,6 +23,7 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Added: Clear Cache button at the bottom of the Statistics panel, which deletes CA's temporary files and reloads the page with a fresh application feed
 - Added: Change logs for containers now come from the release notes of the project on GitHub, when it publishes any
 - Added: Show More and Show Less buttons on descriptions, READMEs and change logs, which stay in view while the section scrolls
 - Changed: The app and repository panels keep the name at the top while scrolling, and group details, media, requirements and charts into bordered sections

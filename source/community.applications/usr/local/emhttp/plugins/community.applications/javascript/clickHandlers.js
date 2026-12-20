@@ -917,6 +917,12 @@ function caInitializeClickHandlers() {
 		closeSidebar();
 	});
 	$("body").on("click", ".popUpStat", function() { showStatistics(); });
+	/* Statistics view: wipe the CA temp tree, then show the reload countdown. */
+	$("body").on("click", ".caClearCache", function() {
+		post({ action: "clearTempForReload" }, function(result) {
+			if (result.ok) caShowReloadNoticeBanner();
+		});
+	});
 	$("body").on("click", ".similarSearch", function() {
 		var term = String($(this).data("search") || "");
 		/* Reflect the term in the visible search input so the user sees what's
