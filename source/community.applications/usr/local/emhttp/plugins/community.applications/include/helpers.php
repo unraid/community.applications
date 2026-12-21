@@ -2660,18 +2660,12 @@ function caRemoveNetworkWarning(array $template): array {
 /**
  * Put the custom network warning into CAComment for display when CustNet is true.
  *
- * Saved copies of a template can still hold the warning text, so that is removed
- * first to keep it from showing twice.
- *
  * @param  array<string,mixed> $template
  * @return array<string,mixed>
  */
 function caAddNetworkWarning(array $template): array {
-	$template = caRemoveNetworkWarning($template);
-	if ( filter_var($template['CustNet'] ?? false,FILTER_VALIDATE_BOOLEAN) ) {
-		$comment = rtrim((string)($template['CAComment'] ?? "")," .");
-		$template['CAComment'] = ($comment ? "$comment. " : "").tr(caNetworkWarning());
-	}
+	if ( $template['CustNet'] ?? false )
+		$template['CAComment'] = trim(rtrim((string)($template['CAComment'] ?? ""))." ".tr(caNetworkWarning()));
 	return $template;
 }
 
