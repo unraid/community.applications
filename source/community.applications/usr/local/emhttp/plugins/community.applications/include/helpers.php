@@ -2664,8 +2664,13 @@ function caRemoveNetworkWarning(array $template): array {
  * @return array<string,mixed>
  */
 function caAddNetworkWarning(array $template): array {
-	if ( $template['CustNet'] ?? false )
-		$template['CAComment'] = trim(rtrim((string)($template['CAComment'] ?? ""))." ".tr(caNetworkWarning()));
+	if ( $template['CustNet'] ?? false ) {
+		$comment = rtrim((string)($template['CAComment'] ?? ""));
+		/* Translated comments can come without their final period */
+		if ( $comment !== "" && ! preg_match('/[.!?。！？>]$/u',$comment) )
+			$comment .= ".";
+		$template['CAComment'] = ltrim("$comment ".tr(caNetworkWarning()));
+	}
 	return $template;
 }
 

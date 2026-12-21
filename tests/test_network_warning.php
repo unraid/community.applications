@@ -14,6 +14,7 @@ eq("Spaces without a period go too", "Other note", caRemoveNetworkWarning(['CACo
 foreach (["Other note.", "Really?", "Wait..."] as $note) {
 	eq("'$note' is kept as written in front", "$note $network", caAddNetworkWarning(['CustNet'=>true, 'CAComment'=>"$note  "])['CAComment']);
 }
+eq("A period is added when the comment has none", "No period. $network", caAddNetworkWarning(['CustNet'=>true, 'CAComment'=>"No period  "])['CAComment']);
 eq("A template without the warning is unchanged", ['CAComment'=>'Other note.  '], caAddNetworkWarning(['CAComment'=>'Other note.  ']));
 
 $skin = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin.php');
