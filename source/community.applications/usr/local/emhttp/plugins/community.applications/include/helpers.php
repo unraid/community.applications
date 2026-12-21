@@ -2630,6 +2630,52 @@ function getYoutubeThumbnail($url) {
 
 
 /**
+ * The custom network warning the feed puts in CAComment.
+ *
+ * @return string
+ */
+function caNetworkWarning(): string {
+	return "This template is set up to use a custom network. You may have to adjust the network or IP address etc to match your system";
+}
+
+/**
+ * Take the custom network warning out of CAComment and set CustNet to true instead.
+ *
+ * @param  array<string,mixed> $template
+ * @return array<string,mixed>
+ */
+function caRemoveNetworkWarning(array $template): array {
+	$comment = $template['CAComment'] ?? null;
+	if ( ! is_string($comment) || $comment === "" )
+		return $template;
+
+	$comment = preg_replace('/'.preg_quote(caNetworkWarning(),'/').'(\s*\.)?\s*/',"",$comment,-1,$found);
+	if ( $found ) {
+		$template['CustNet'] = true;
+		$template['CAComment'] = trim($comment);
+	}
+	return $template;
+}
+
+/**
+ * Put the custom network warning into CAComment for display when CustNet is true.
+ *
+ * Saved copies of a template can still hold the warning text, so that is removed
+ * first to keep it from showing twice.
+ *
+ * @param  array<string,mixed> $template
+ * @return array<string,mixed>
+ */
+function caAddNetworkWarning(array $template): array {
+	$template = caRemoveNetworkWarning($template);
+	if ( filter_var($template['CustNet'] ?? false,FILTER_VALIDATE_BOOLEAN) ) {
+		$comment = rtrim((string)($template['CAComment'] ?? "")," .");
+		$template['CAComment'] = ($comment ? "$comment. " : "").tr(caNetworkWarning());
+	}
+	return $template;
+}
+
+/**
  * Fill missing-but-expected keys on a template row with null (for PHP 8 strict array access).
  *
  * Reads from a static $requiredVars list so the cost is paid once per process.

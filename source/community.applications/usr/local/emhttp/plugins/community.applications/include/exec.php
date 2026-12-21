@@ -513,6 +513,7 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 		$o['SortName']      = preg_replace('/\s+/',' ',$o['SortName']);
 		$o['random']        = rand();
 
+		$o = caRemoveNetworkWarning($o);
 		if ( $o['CAComment'] ?? null) {
 				$tmpComment = explode("&zwj;",$o['CAComment']);  // non printable delimiter character
 				$o['CAComment'] = "";

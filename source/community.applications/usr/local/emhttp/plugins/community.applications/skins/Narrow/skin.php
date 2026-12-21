@@ -1321,6 +1321,7 @@ function getPopupDescriptionSkin($appNumber) {
 	}
 
 	$template['ModeratorComment'] = caApplySidebarSearchLinks($template['ModeratorComment']);
+	$template = caAddNetworkWarning($template);
 	$template['CAComment'] = caApplySidebarSearchLinks($template['CAComment']);
 	/* Requires is no longer server-rendered — emitted raw + JSON-encoded into
 	   the popup HTML (above) and processed client-side by caRenderSidebarRequires. */
