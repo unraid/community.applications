@@ -19,6 +19,9 @@ $skin = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/l
 if (!preg_match('/^\tif \(\$Plugin && isset\(\$installedVersion\)\) \{.*?^\t\}$/ms', $skin, $versionRows)) {
 	throw new RuntimeException('Missing version rows in displayPopup');
 }
+if (!preg_match('/^\tif \(\$Plugin && ! isset\(\$installedVersion\)\) \{.*?^\t\}$/ms', $skin, $currentRow)) {
+	throw new RuntimeException('Missing current version row in displayPopup');
+}
 eval(str_replace('/tmp/plugins/', "$staging/", $match[0]));
 
 /* The version the details table offers as an upgrade, or null without that row. */
@@ -51,6 +54,10 @@ try {
 	[$Plugin, $UpdateAvailable, $pluginVersion, $detailsRows] = [true, false, '2026.12.21', []];
 	eval($versionRows[0]);
 	ok('markup in the installed version is escaped', strpos(implode('', $detailsRows), '2026.12.21&lt;b&gt;<') !== false);
+	unset($installedVersion);
+	[$pluginVersion, $detailsRows] = ['2026.12.21<b>', []];
+	eval($currentRow[0]);
+	ok('markup in the current version is escaped', strpos(implode('', $detailsRows), '2026.12.21&lt;b&gt;<') !== false);
 } finally {
 	@unlink("$staging/example.plg");
 	rmdir($staging);
