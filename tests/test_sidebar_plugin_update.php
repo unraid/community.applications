@@ -15,8 +15,20 @@ $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr
 if (!preg_match('/^function caBuildActionsContext\(.*?^\t?\}$/ms', $source, $match)) {
 	throw new RuntimeException('Missing production function: caBuildActionsContext');
 }
+$skin = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin.php');
+if (!preg_match('/^\tif \(\$Plugin && isset\(\$installedVersion\)\) \{.*?^\t\}$/ms', $skin, $versionRows)) {
+	throw new RuntimeException('Missing version rows in displayPopup');
+}
 eval(str_replace('/tmp/plugins/', "$staging/", $match[0]));
 
+/* The version the details table offers as an upgrade, or null without that row. */
+function upgradeRow(array $template): ?string {
+	global $versionRows;
+	$detailsRows = [];
+	extract($template);
+	eval($versionRows[0]);
+	return preg_match('~Upgrade Version</td><td[^>]*>([^<]*)<~', implode('', $detailsRows), $row) ? $row[1] : null;
+}
 function sidebarUpdate(string $installed, string $feed, ?string $staged): array {
 	global $staging;
 	$GLOBALS['installed'] = $installed;
@@ -25,13 +37,13 @@ function sidebarUpdate(string $installed, string $feed, ?string $staged): array 
 	$template = ['Plugin'=>true, 'Language'=>false, 'NoInstall'=>false, 'Name'=>'Example', 'pluginVersion'=>$feed];
 	$actions = caBuildActionsContext($template, [], [], null, null, 'example.plg');
 	@unlink("$staging/example.plg");
-	return [$template['UpdateAvailable'], in_array('Update', array_column($actions, 'text'), true), $template['pluginVersion']];
+	return [$template['UpdateAvailable'], in_array('Update', array_column($actions, 'text'), true), upgradeRow($template)];
 }
 try {
-	eq('feed behind the installed version', [false, false, '2026.12.20'], sidebarUpdate('2026.12.21', '2026.12.20', null));
-	eq('feed behind, staged copy same as installed', [false, false, '2026.12.21'], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.21'));
-	eq('everything on the same version', [false, false, '2026.12.21'], sidebarUpdate('2026.12.21', '2026.12.21', '2026.12.21'));
-	eq('feed and staged copy both older', [false, false, '2026.12.20'], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.19'));
+	eq('feed behind the installed version', [false, false, null], sidebarUpdate('2026.12.21', '2026.12.20', null));
+	eq('feed behind, staged copy same as installed', [false, false, null], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.21'));
+	eq('everything on the same version', [false, false, null], sidebarUpdate('2026.12.21', '2026.12.21', '2026.12.21'));
+	eq('feed and staged copy both older', [false, false, null], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.19'));
 	eq('feed newer', [true, true, '2026.12.22'], sidebarUpdate('2026.12.21', '2026.12.22', null));
 	eq('staged copy newer than a stale feed', [true, true, '2026.12.21a'], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.21a'));
 } finally {

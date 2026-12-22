@@ -648,8 +648,10 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 				$template['Installed'] = true;
 				$template['installedVersion'] = ca_plugin("version","/var/log/plugins/$pluginName");
 				/* The feed can lag behind a release, so only a strictly newer version is
-				   an update. Update installs the /tmp/plugins copy, never the feed
-				   version, so it cannot roll back. Matches caProcessPluginTemplate. */
+				   an update. An older feed version is not a rollback offer: Update
+				   installs the /tmp/plugins copy, not the feed version. Compare with
+				   strcmp, as the plugin manager does, so 2026.12.21a is newer than
+				   2026.12.21. */
 				$tmpPluginVersion = is_file("/tmp/plugins/$pluginName") ? ca_plugin("version","/tmp/plugins/$pluginName") : false;
 				if ($tmpPluginVersion && strcmp((string)$template['pluginVersion'], $tmpPluginVersion) < 0) {
 					$template['pluginVersion'] = $tmpPluginVersion;
