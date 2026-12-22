@@ -424,7 +424,7 @@ function displayPopup($template) {
 	}
 	if ($Plugin && isset($installedVersion)) {
 		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Installed Version")."</td><td class='popupTableRight'>$installedVersion</td></tr>";
-		if ($installedVersion != $pluginVersion) {
+		if ($UpdateAvailable) {
 			$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Upgrade Version")."</td><td class='popupTableRight'>$pluginVersion</td></tr>";
 		}
 	}

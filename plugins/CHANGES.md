@@ -32,6 +32,7 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 - Fixed: Installing or removing apps from the Docker or Plugins list in Previous Apps no longer jumps to showing everything
 - Fixed: Previous Apps and Docker Hub results can no longer be installed before the application feed has finished downloading
 - Fixed: Opening Apps in a second tab no longer waits for the application feed to finish downloading in the first
+- Fixed: The app panel no longer shows an update for a plugin when the application feed lists an older version than the one installed
 
 - Changed: Search suggestions stay on screen when what you type matches nothing, so a misspelling no longer clears them
 
