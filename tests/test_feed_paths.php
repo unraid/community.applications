@@ -15,7 +15,7 @@ function check($v,$s) {if (!$v) throw new Exception($s); echo "PASS: $s\n";}
 function runFeed($entries) {processApplicationFeed(['applist'=>$entries,'categories'=>[], 'repositories'=>[], 'blacklisted'=>[], 'deprecated'=>[]], 'test'); return array_values($GLOBALS['templates']);}
 require_once __DIR__.'/load_functions.php';
 caTestLoadFunctions('include/exec.php', ['processApplicationFeed']);
-caTestLoadFunctions('include/helpers.php', ['alphaNumeric', 'getAuthor']);
+caTestLoadFunctions('include/helpers.php', ['alphaNumeric', 'getAuthor', 'caNetworkWarning', 'caRemoveNetworkWarning']);
 $fixture = [
  ['Name'=>'weechat','Repo'=>'Example','Repository'=>'weechat/weechat:latest','Deprecated'=>true],
  ['Name'=>'weechat','Repo'=>'Example','Repository'=>'weechat/weechat:latest','Deprecated'=>false],
@@ -32,4 +32,7 @@ $branched=$fixture[0]; $branched['Overview']='Example';
 $branched['Branch']=[['Tag'=>'preview','Path'=>'feed-supplied.xml','ID'=>900,'Displayable'=>true,'RepoName'=>'override']];
 $branches=runFeed([$branched]);
 check($branches[1]['Path']===$dir.'/1.xml' && $branches[1]['ID']===1 && $branches[1]['Displayable']===false && $branches[1]['RepoName']==='Example', 'Branch metadata cannot replace generated fields');
+$warned=$fixture[0]; $warned['CAComment']=caNetworkWarning();
+$out=runFeed([$warned]);
+check($out[0]['CAComment']==='' && $out[0]['CustNet']===true, 'Feed processing takes the custom network warning out of CAComment');
 unlink($assigned[0]);rmdir(dirname($assigned[0]));rmdir($dir);
