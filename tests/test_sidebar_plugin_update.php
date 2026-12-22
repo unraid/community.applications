@@ -46,6 +46,11 @@ try {
 	eq('feed and staged copy both older', [false, false, null], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.19'));
 	eq('feed newer', [true, true, '2026.12.22'], sidebarUpdate('2026.12.21', '2026.12.22', null));
 	eq('staged copy newer than a stale feed', [true, true, '2026.12.21a'], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.21a'));
+	eq('markup in a staged version is escaped', [true, true, '2026.12.22&lt;b&gt;'], sidebarUpdate('2026.12.21', '2026.12.20', '2026.12.22<b>'));
+	$installedVersion = '2026.12.21<b>';
+	[$Plugin, $UpdateAvailable, $pluginVersion, $detailsRows] = [true, false, '2026.12.21', []];
+	eval($versionRows[0]);
+	ok('markup in the installed version is escaped', strpos(implode('', $detailsRows), '2026.12.21&lt;b&gt;<') !== false);
 } finally {
 	@unlink("$staging/example.plg");
 	rmdir($staging);
