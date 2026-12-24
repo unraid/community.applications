@@ -1693,24 +1693,23 @@ function caBuildReadmeSectionDiv(array $template): string {
 		$mtime = @filemtime(CA_PATHS['community-templates-info']);
 		$readmeCacheBust = $mtime ? ("?v=" . (int)$mtime) : "";
 	}
-	$rawMainUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/main/README.md{$readmeCacheBust}";
-	$rawMasterUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/master/README.md{$readmeCacheBust}";
+	// HEAD is the default branch, whatever its name. Guessing main or master can find an abandoned branch.
+	$branch = ($pathParts[2] ?? "") === "tree" && count($pathParts) === 4 ? $pathParts[3] : "HEAD";
+	$rawUrl = "https://raw.githubusercontent.com/{$org}/{$repo}/{$branch}/README.md{$readmeCacheBust}";
 	if ($isRawReadme || $isGithubFile) {
 		// Explicit file links identify the intended branch; do not substitute another.
-		$rawMainUrl = $isRawReadme ? explode("#", $readmeUrl, 2)[0]
+		$rawUrl = $isRawReadme ? explode("#", $readmeUrl, 2)[0]
 			: "https://raw.githubusercontent.com/{$org}/{$repo}/".implode("/", array_slice($pathParts, 3))
 				.(isset($urlParts["query"]) ? "?".$urlParts["query"] : "");
-		$rawMainUrl .= isset($urlParts['query']) ? str_replace("?", "&", $readmeCacheBust) : $readmeCacheBust;
-		$rawMasterUrl = "";
+		$rawUrl .= isset($urlParts['query']) ? str_replace("?", "&", $readmeCacheBust) : $readmeCacheBust;
 	}
 	$autoAttribute = "";
 	if ($autoUrl !== "") {
-		$rawMainUrl = $autoUrl;
-		$rawMasterUrl = "";
+		$rawUrl = $autoUrl;
 		// Tells the client to drop the whole section when there is no README.
 		$autoAttribute = " data-readme-auto='1'";
 	}
-	// Stable cache key derived from the template-provided README URL (avoids re-trying main/master on repeat views).
+	// Stable cache key derived from the template-provided README URL.
 	$cacheKey = hash("sha256", $readmeUrl);
 	$readmeId = "ca_readme_" . $cacheKey;
 	// Link to the page where GitHub renders the file; a raw URL shows only its source.
@@ -1721,8 +1720,7 @@ function caBuildReadmeSectionDiv(array $template): string {
 		$webUrl = "https://github.com/{$org}/{$repo}/blob/{$filePath}" . ($fragment !== "" ? "#{$fragment}" : "");
 	}
 	$safeReadmeUrl = htmlspecialchars($webUrl, ENT_QUOTES);
-	$safeRawMainUrl = htmlspecialchars($rawMainUrl, ENT_QUOTES);
-	$safeRawMasterUrl = htmlspecialchars($rawMasterUrl, ENT_QUOTES);
+	$safeRawUrl = htmlspecialchars($rawUrl, ENT_QUOTES);
 	$safeRepoName = htmlspecialchars((string)($template['RepoName'] ?? ""), ENT_QUOTES);
 	$safeAppName = htmlspecialchars((string)($template['Name'] ?? ""), ENT_QUOTES);
 	/* Loading placeholder rendered inside .ca_readme_body. JS replaces the
@@ -1731,7 +1729,7 @@ function caBuildReadmeSectionDiv(array $template): string {
 	$loadingReadme =
 		"<div class='ca_center caLogoIcon'></div>".
 		"<div class='ca_center ca_italic'>".tr("Loading README...")."</div>";
-	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawMainUrl}' data-readme-url-fallback='{$safeRawMasterUrl}' data-readme-web-url='{$safeReadmeUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'{$autoAttribute}><div class='popupSectionHeader'><div class='popupSectionButtons'><a class='caButton caViewReadme' href='#'><span class='caLabelWide'>".tr("View ReadMe")."</span><span class='caLabelNarrow'>".tr("ReadMe")."</span></a></div><div class='popupSectionTitle'>".tr("ReadMe")."</div></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
+	return "<div id='{$readmeId}' class='ReadmeSection popupDescription popup_readmore {$readmeId}' data-readme-id='{$readmeId}' data-readme-url='{$safeRawUrl}' data-readme-web-url='{$safeReadmeUrl}' data-readme-repo='{$safeRepoName}' data-readme-app='{$safeAppName}'{$autoAttribute}><div class='popupSectionHeader'><div class='popupSectionButtons'><a class='caButton caViewReadme' href='#'><span class='caLabelWide'>".tr("View ReadMe")."</span><span class='caLabelNarrow'>".tr("ReadMe")."</span></a></div><div class='popupSectionTitle'>".tr("ReadMe")."</div></div><div class='ca_readme_body'>{$loadingReadme}</div></div>";
 }
 
 /**

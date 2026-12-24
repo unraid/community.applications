@@ -3917,7 +3917,7 @@ function showReadme($source) {
 		/* Build a fresh placeholder from the app's source attributes. The shared
 		   loader re-fetches it, then shows it in a sandboxed iframe. */
 		var $section = $content.find(".ReadmeSection");
-		["data-readme-url", "data-readme-url-fallback", "data-readme-web-url", "data-readme-repo", "data-readme-app"].forEach(function(name) {
+		["data-readme-url", "data-readme-web-url", "data-readme-repo", "data-readme-app"].forEach(function(name) {
 			$section.attr(name, $source.attr(name) || "");
 		});
 		$section.removeAttr("id").removeAttr("data-readme-id");
@@ -5317,9 +5317,6 @@ function showSidebarApp(apppath,appname,onShown) {
  *      templates-community as `{RepoName}-README.md`, so repeat opens (and
  *      concurrent tabs) reuse one copy. Cache lives until the next appfeed
  *      refresh, same window the old browser HTTP cache was valid for.
- *
- * Falls through to the existing `data-readme-url-fallback` (master branch
- * variant) on first-call failure.
  */
 function caLoadSidebarReadmeSections($scope) {
 	var $root = $scope || $("#sidenavContent");
@@ -5333,7 +5330,6 @@ function caLoadSidebarReadmeSections($scope) {
 		$section.data("readmeLoading", true);
 		var readmeId = $section.attr("data-readme-id") || $section.attr("id") || "";
 		var url = $section.attr("data-readme-url") || "";
-		var fallback = $section.attr("data-readme-url-fallback") || "";
 		var repoName = $section.attr("data-readme-repo") || "";
 		var appName = $section.attr("data-readme-app") || "";
 
@@ -5396,13 +5392,7 @@ function caLoadSidebarReadmeSections($scope) {
 			return $current;
 		}
 
-		var sourceUrl = url;
 		fetchText(url)
-			.catch(function() {
-				if (!fallback) return Promise.reject();
-				sourceUrl = fallback;
-				return fetchText(fallback);
-			})
 			.then(function(text) {
 				var $current = locateCurrent();
 				if (!$current) return;
@@ -5411,11 +5401,11 @@ function caLoadSidebarReadmeSections($scope) {
 				if ($scope) {
 					$current.data("readmeLoaded", true);
 					$current.data("readmeLoading", false);
-					if (!caShowReadmeFrame($current, text, sourceUrl)) paint($current, "");
+					if (!caShowReadmeFrame($current, text, url)) paint($current, "");
 					return;
 				}
-				var html = caSanitizeReadme(text, sourceUrl);
-				paint($current, html, !html.trim() && !!caCleanReadmeForFrame(text, sourceUrl));
+				var html = caSanitizeReadme(text, url);
+				paint($current, html, !html.trim() && !!caCleanReadmeForFrame(text, url));
 				/* Pictures add height after Show More measured the section. Check
 				   again as they arrive, until it has been collapsed once. */
 				$current.find(".ca_readme_body img").on("load", function() {
