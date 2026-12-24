@@ -23,6 +23,9 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Removed: The Moderation Entries row and the Primary Server / Backup Server links on the Statistics screen
+- Fixed: The Template Errors list on the Statistics screen could run out of memory and fail to finish loading
+
 - Fixed: Opening a spotlight app no longer logs a PHP warning when its recommendation isn't available in your language
 
 - Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray no longer shows on the Apps page

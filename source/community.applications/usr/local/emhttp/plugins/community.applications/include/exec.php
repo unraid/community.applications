@@ -1735,8 +1735,6 @@ function statistics() {
   else
     $statistics = readJsonFile($caPaths['statistics']);
 
-  download_json($caPaths['moderationURL'],$caPaths['moderation']);
-  $statistics['totalModeration'] = count(readJsonFile($caPaths['moderation']));
   $repositories = readJsonFile($caPaths['repositoryList']);
   $templates = &$GLOBALS['templates'];
   pluginDupe();
@@ -1784,7 +1782,7 @@ function statistics() {
     $appFeedTime = readJsonFile($caPaths['lastUpdated-old']);
 
   $updateTime = tr(date("F",$appFeedTime['last_updated_timestamp']),0).date(" d, Y @ g:i a",$appFeedTime['last_updated_timestamp']);
-  $defaultArray = ['caFixed' => 0,'totalApplications' => 0, 'repository' => 0, 'docker' => 0, 'plugin' => 0, 'invalidXML' => 0, 'blacklist' => 0, 'totalIncompatible' =>0, 'totalDeprecated' => 0, 'totalModeration' => 0, 'private' => 0, 'NoSupport' => 0];
+  $defaultArray = ['caFixed' => 0,'totalApplications' => 0, 'repository' => 0, 'docker' => 0, 'plugin' => 0, 'invalidXML' => 0, 'blacklist' => 0, 'totalIncompatible' =>0, 'totalDeprecated' => 0, 'private' => 0, 'NoSupport' => 0];
   $statistics = array_merge($defaultArray,$statistics);
 
   foreach ($statistics as &$stat) {
@@ -1908,19 +1906,6 @@ function statistics() {
             {$statistics['totalDeprecated']}
           </td>
         </tr>
-        <tr>
-          <td class='ca_table'>
-            <a class='popUpLink' onclick='event.stopPropagation();showModeration(&quot;Moderation&quot;,&quot;".tr("Moderation Entries")."&quot;);' style='cursor:pointer'>".tr("Moderation Entries")."</a>
-          </td>
-          <td class='ca_stat'>
-            {$statistics['totalModeration']}+
-          </td>
-        </tr>
-        <tr>
-        <td class='ca_table'>
-          <a class='popUpLink' href='{$caPaths['application-feed']}' target='_blank'>".tr("Primary Server")."</a> / <a class='popUpLink' href='{$caPaths['application-feedBackup']}' target='_blank'> ".tr("Backup Server")."</a>
-        </td>
-      </tr>
     </table>
   <div class='ca_center'>
     <a class='popUpLink' href='https://forums.unraid.net/topic/87144-ca-application-policies/' target='_blank'>".tr("Application Policy")."</a>
