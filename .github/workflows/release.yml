@@ -63,6 +63,8 @@ jobs:
       - name: Update the release branch
         id: branch
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           branch=refs/heads/automation/release
@@ -75,6 +77,7 @@ jobs:
               echo 'Beta has nothing new for master.'
               exit 0
             fi
+            bash scripts/redraft-release-pr.sh automation/release
             # The lease refuses to overwrite an edit pushed meanwhile; the next attempt includes it.
             seen="$(git rev-parse -q --verify refs/remotes/origin/automation/release || true)"
             if git push "--force-with-lease=$branch:$seen" origin "HEAD:$branch"; then
@@ -109,6 +112,8 @@ jobs:
       - name: Build the package
         id: package
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           archive="$(python3 scripts/release.py package)"
@@ -117,6 +122,7 @@ jobs:
             exit 0
           fi
           git commit -qm "build: package $(basename "$archive")"
+          bash scripts/redraft-release-pr.sh automation/package
           git push --force origin HEAD:refs/heads/automation/package
           echo 'ready=true' >> "$GITHUB_OUTPUT"
       - name: Open or update the package PR

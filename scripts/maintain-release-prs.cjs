@@ -24,10 +24,6 @@ async function upsert({github, context, core, head, title, intro, content}) {
 		core.info(`Created PR #${data.number} from ${head}.`);
 		return;
 	}
-	// New content needs a new look, also when the PR was already marked ready.
-	if (!pr.draft) {
-		await github.graphql('mutation($id: ID!) {convertPullRequestToDraft(input: {pullRequestId: $id}) {pullRequest {isDraft}}}', {id: pr.node_id});
-	}
 	await github.rest.pulls.update({...repo, pull_number: pr.number, title, body: replaceSection(pr.body, section)});
 	core.info(`Updated PR #${pr.number} from ${head}.`);
 }
@@ -56,12 +52,12 @@ function listed(pr) {
 	return `- #${pr.number}: ${title}`;
 }
 
-const CHECKS = 'If the `promote-from-beta` check has not started, approve its run or close and reopen this PR; GitHub holds checks on PRs opened by automation.';
+const CHECKS = 'Marking this PR ready for review also starts the `promote-from-beta` check. If it has not started, approve its run or close and reopen this PR; GitHub holds checks on PRs opened by automation.';
 
 async function releasePr(args) {
 	const prs = await pending(args);
 	await upsert({...args, head: 'automation/release', title: 'chore: release beta to master',
-		intro: `## Summary\n\nEverything on beta that is not on master yet. Every merge into beta updates this PR and returns it to draft. Mark it ready for review when you want to release.\n\nEdit the release notes in \`plugins/CHANGES.md\` on this branch. Later merges keep your edits and only add lines. Merging this PR opens a second one with the TXZ and installer. If a package PR is already open, merge that first; otherwise lines you reword here may be released twice.\n\n${CHECKS}`,
+		intro: `## Summary\n\nEverything on beta that is not on master yet. Every merge into beta updates this PR and returns it to draft, so its new content gets a look. Mark it ready for review when you want to release.\n\nEdit the release notes in \`plugins/CHANGES.md\` on this branch. Later merges keep your edits and only add lines. Merging this PR opens a second one with the TXZ and installer. If a package PR is already open, merge that first; otherwise lines you reword here may be released twice.\n\n${CHECKS}`,
 		content: `## Pull requests merged into beta since master (${prs.length})\n\n${prs.map(listed).join('\n') || 'None found.'}`});
 }
 

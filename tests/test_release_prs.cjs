@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 const {releasePr, packagePr, replaceSection} = require('../scripts/maintain-release-prs.cjs');
 
 const installer = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ca-release-')), 'ca.plg');
@@ -12,10 +13,6 @@ test.after(() => fs.rmSync(path.dirname(installer), {recursive: true}));
 function fixture({open = {}, commits = [], closed = []} = {}) {
 	const calls = [];
 	const github = {
-		async graphql(query, {id}) {
-			assert.match(query, /convertPullRequestToDraft/);
-			calls.push({type: 'draft', id});
-		},
 		async paginate(fn, args) { return (await fn(args)).data; },
 		rest: {
 			repos: {async compareCommitsWithBasehead({page, basehead}) {
@@ -61,13 +58,38 @@ test('refreshes only its own section of an open PR', async () => {
 	assert.throws(() => replaceSection('<!-- ca-release:start -->', 'x'), /malformed/);
 });
 
-test('returns a PR to draft when it changes after being marked ready', async () => {
-	const open = {'example:automation/release': {number: 60, node_id: 'R', draft: false}, 'example:automation/package': {number: 61, node_id: 'P', draft: false}};
-	const f = fixture({open});
-	await releasePr(f);
-	await packagePr({...f, installer});
-	assert.deepEqual(f.calls.map(call => call.type), ['draft', 'update', 'draft', 'update']);
-	assert.deepEqual([f.calls[0].id, f.calls[2].id], ['R', 'P']);
+test('returns a ready PR to draft before new content is pushed', () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-draft-'));
+	try {
+		const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args]);
+		const commit = text => {
+			fs.writeFileSync(path.join(dir, 'file'), text);
+			git('add', 'file');
+			git('commit', '-q', '--allow-empty', '-m', text);
+		};
+		git('init', '-q');
+		commit('old');
+		git('update-ref', 'refs/remotes/origin/automation/release', 'HEAD');
+		// Answers "gh pr list" from $PRS through the script's own filter, and logs everything else.
+		fs.writeFileSync(path.join(dir, 'gh'), '#!/bin/bash\nif [[ "$2" == list ]]; then\n\t[[ -n "$PRS" ]] || exit 1\n\tjq -r "${@: -1}" <<< "$PRS"\nelse\n\techo "$*" >> "$LOG"\nfi\n', {mode: 0o755});
+		const log = path.join(dir, 'log');
+		const run = (prs, branch = 'automation/release') => {
+			fs.writeFileSync(log, '');
+			execFileSync('bash', [path.resolve(__dirname, '../scripts/redraft-release-pr.sh'), branch], {cwd: dir, stdio: 'pipe',
+				env: {...process.env, PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: 'o/r', LOG: log, PRS: prs && JSON.stringify(prs)}});
+			return fs.readFileSync(log, 'utf8');
+		};
+		const pr = (number, isDraft = false, isCrossRepository = false) => ({number, isDraft, isCrossRepository});
+		commit('old');
+		assert.equal(run([pr(1)]), '', 'the same content keeps the PR ready');
+		commit('new');
+		assert.equal(run([pr(1), pr(2, true), pr(3, false, true)]), 'pr ready 1 --repo o/r --undo\n');
+		assert.equal(run([]), '');
+		assert.equal(run([], 'automation/package'), '', 'a branch that does not exist yet');
+		assert.throws(() => run(''), 'a failed lookup must stop the push');
+	} finally {
+		fs.rmSync(dir, {recursive: true});
+	}
 });
 
 test('opens the package PR with its version and change log', async () => {
