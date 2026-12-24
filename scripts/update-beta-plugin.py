@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Build the beta package and write its version, md5 and change log into the installer.
 
-Everything comes from git: merge commits give the pull requests, and the lines each one
-added to plugins/CHANGES.md give its wording. A pull request without a line there is
-described by its title. To reword one later, add a line to CHANGES.md ending in (#123).
-Rebased commits do not name their pull request, so each is described by its own subject,
-even when another commit of the same pull request added a line to CHANGES.md.
+The change log lists the titles of the pull requests merged into beta, in plain English. It is
+a draft to edit: edits made on the open package PR, or on beta after it merges, are kept, and
+later packages only add what was merged since. Rebased commits do not name their pull request,
+so each is described by its own subject.
 """
 from pathlib import Path
 import argparse
@@ -19,7 +18,6 @@ archive_builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_builder)
 
 INSTALLER = 'plugins/community.applications.plg'
-NOTES = 'plugins/CHANGES.md'
 CHECKSUMS = f'{archive_builder.SOURCE / archive_builder.PLUGIN}/ca.md5'
 MARKER = re.compile(r'<!-- beta-merge: ([0-9a-f]{40}) -->\n')
 VERSION = re.compile(r'(<!ENTITY version\s+")([^"]+)(">)')
@@ -31,18 +29,14 @@ ENTRY = re.compile(r'###(\S+)\n(.*?)(?=^###|^</CHANGES>)', re.S | re.M)
 CARRIERS = re.compile(r'/(next|beta|automation/\S+)$')
 KINDS = {'feat': 'Added', 'fix': 'Fixed', 'build': 'Chore', 'chore': 'Chore', 'ci': 'Chore',
 	'docs': 'Chore', 'style': 'Chore', 'test': 'Chore'}
-REWORDS = re.compile(r'\((#\d+(?:,\s*#\d+)*)\)$')
 git = archive_builder.git
 
 
-def plain(text, numbers=()):
-	"""Drop links and the given PR numbers, and escape for a Markdown view inside XML."""
+def plain(text):
+	"""Drop links and PR numbers, and escape for a Markdown view inside XML."""
 	text = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', text)
 	text = re.sub(r'\s*\((?:(?:[\w.-]+/[\w.-]+)?#\d+(?:,\s*)?)+\)', '', text)
 	text = re.sub(r'<?https?://[^\s>)]+>?', '', text)
-	# Only known pull requests: "#1" and "#000" can be ordinary text.
-	text = re.sub(r'(?<![\w/&])(?:[\w.-]+/[\w.-]+)?#(\d+)\b',
-		lambda match: 'an earlier change' if match[1] in numbers else match[0], text)
 	text = re.sub(r'\s+', ' ', text.replace('`', '')).strip()
 	for _ in range(2):
 		text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
@@ -54,11 +48,6 @@ def from_title(title):
 	match = re.match(r'(\w+)(?:\([^)]*\))?!?:\s*(.+)', title)
 	kind, text = (KINDS.get(match[1].lower(), 'Changed'), match[2]) if match else ('Changed', title)
 	return f'{kind}: {text[:1].upper()}{text[1:]}'
-
-
-def items(text):
-	"""The bullets in a Markdown list, with wrapped lines joined."""
-	return [re.sub(r'\s+', ' ', item).strip() for item in re.findall(r'^- (.*(?:\n[ \t]+\S.*)*)', text, re.M)]
 
 
 def merged(root, base, head):
@@ -83,29 +72,42 @@ def merged(root, base, head):
 
 
 def bullets(root, base, head):
-	"""Plain-English lines for every change to what the package does."""
-	notes = items((root / NOTES).read_text())
-	reworded = {number for note in notes for group in REWORDS.findall(note) for number in re.findall(r'\d+', group)}
-	changes = merged(root, base, head)
-	numbers = {number for _, number, _ in changes if number}
-	found = []
-	for commit, number, title in changes:
-		before = items(git(root, 'show', f'{commit}^1:{NOTES}'))
-		added = [note for note in items(git(root, 'show', f'{commit}:{NOTES}')) if note not in before]
-		if added:
-			# A line a later pull request rewrote or removed is no longer accurate.
-			found += [plain(note, numbers) for note in added if note in notes]
-		elif number not in reworded and git(root, 'diff', '--name-only', f'{commit}^1', commit, '--',
-				str(archive_builder.SOURCE), f':!{CHECKSUMS}'):
-			found.append(plain(from_title(title), numbers))
-	return found
+	"""A plain-English line for every merged change to what the package does."""
+	return ['- ' + plain(from_title(title)) for commit, _, title in merged(root, base, head)
+		if git(root, 'diff', '--name-only', f'{commit}^1', commit, '--',
+			str(archive_builder.SOURCE), f':!{CHECKSUMS}')]
+
+
+def exists(root, ref):
+	return subprocess.run(['git', '-C', str(root), 'rev-parse', '-q', '--verify', ref],
+		stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def ancestor(root, older, newer):
+	return exists(root, older + '^{commit}') and subprocess.run(
+		['git', '-C', str(root), 'merge-base', '--is-ancestor', older, newer]).returncode == 0
+
+
+def draft(root, text, waiting, head, released_version):
+	"""Return the unreleased entry's text and the commit it covers, preferring the open package PR."""
+	candidates = [text]
+	if exists(root, waiting):
+		candidates.append(git(root, 'show', f'{waiting}:{INSTALLER}').replace('\r\n', '\n'))
+	found, covered = '', None
+	for candidate in candidates:
+		marker, entry = MARKER.search(candidate), ENTRY.search(candidate)
+		if marker and ancestor(root, marker[1], head) and marker[1] != covered and (
+				not covered or ancestor(root, covered, marker[1])):
+			covered = marker[1]
+			found = entry[2].strip('\n') if entry and entry[1] > released_version else ''
+	return found, covered
 
 
 def unused_name(root, archive, others):
 	"""next builds the same dated names, so step past any name it already uses."""
 	taken = set()
 	for ref in others:
-		if subprocess.run(['git', '-C', str(root), 'rev-parse', '-q', '--verify', ref], stdout=subprocess.DEVNULL).returncode == 0:
+		if exists(root, ref):
 			taken.update(git(root, 'ls-tree', '--name-only', f'{ref}:archive').splitlines())
 	if archive.name not in taken:
 		return archive
@@ -124,7 +126,8 @@ def substitute(pattern, value, text):
 	return text
 
 
-def update(root, head='HEAD', released='origin/master', others=('origin/next', 'origin/automation/next-package'), build_day=None):
+def update(root, head='HEAD', released='origin/master', waiting='origin/automation/beta-package',
+		others=('origin/next', 'origin/automation/next-package'), build_day=None):
 	"""Return the new package's path, or None when the installer already describes the source."""
 	installer = root / INSTALLER
 	text = installer.read_bytes().decode().replace('\r\n', '\n')
@@ -142,18 +145,17 @@ def update(root, head='HEAD', released='origin/master', others=('origin/next', '
 	if version <= released_version:
 		raise ValueError(f'Package {version} is not newer than the released {released_version}')
 
-	marker = MARKER.search(text)
+	head = git(root, 'rev-parse', '--verify', f'{head}^{{commit}}')
+	written, covered = draft(root, text, waiting, head, released_version)
+	marked = MARKER.search(text)
 	text = MARKER.sub('', text)
 	entry = ENTRY.search(text)
-	lines = []
-	if marker and entry[1] > released_version:
-		# Not released yet: keep its lines, including any edits, and move them to the new date.
-		lines = items(entry[2])
+	if marked and entry[1] > released_version:
+		# Not released yet, so it moves to the new date.
 		text = text[:entry.start()] + text[entry.end():]
-	head = git(root, 'rev-parse', '--verify', f'{head}^{{commit}}')
-	lines += bullets(root, marker[1] if marker else released, head)
-	lines = list(dict.fromkeys(lines)) or ['Chore: Internal maintenance']
-	block = f'###{version}\n' + ''.join(f'- {line}\n' for line in lines) + '\n'
+	lines = written.split('\n') if written else []
+	lines += [line for line in dict.fromkeys(bullets(root, covered or released, head)) if line not in lines]
+	block = f'###{version}\n' + '\n'.join(lines or ['- Chore: Internal maintenance']) + '\n\n'
 	if text.count(CHANGES) != 1:
 		raise ValueError('Expected exactly one change log')
 	text = text.replace(CHANGES, f'<!-- beta-merge: {head} -->\n{CHANGES}{block}')

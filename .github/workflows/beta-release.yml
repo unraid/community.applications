@@ -75,7 +75,10 @@ jobs:
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "build: package $(basename "$archive")"
           # Beta only accepts pull requests, so publish the package on its own branch.
-          git push --force origin HEAD:refs/heads/automation/beta-package
+          # The lease stops this run from overwriting change log edits pushed since it started.
+          branch=refs/heads/automation/beta-package
+          seen="$(git rev-parse -q --verify refs/remotes/origin/automation/beta-package || true)"
+          git push "--force-with-lease=$branch:$seen" origin "HEAD:$branch"
           echo 'packaged=true' >> "$GITHUB_OUTPUT"
       - name: Open or update the package and promotion PRs
         uses: actions/github-script@v9

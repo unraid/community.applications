@@ -19,11 +19,11 @@ function replaceSection(body, section) {
 function release(installer) {
 	const text = installer.replace(/\r\n/g, '\n');
 	const version = text.match(/<!ENTITY version\s+"([^"]+)">/)?.[1];
-	const entry = text.match(/<CHANGES>\n###(\S+)\n([\s\S]*?)\n(?=\n|###|<\/CHANGES>)/);
+	const entry = text.match(/<CHANGES>\n###(\S+)\n([\s\S]*?)(?=\n###|\n<\/CHANGES>)/);
 	if (!version || !entry) throw new Error('Could not read the version and change log from the installer.');
 	if (entry[1] !== version) throw new Error(`The installer is ${version} but its newest change log entry is ${entry[1]}.`);
 	// The installer is XML and its text is already escaped for Markdown, so undo one level only.
-	const changes = entry[2].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/@/g, '&#64;');
+	const changes = entry[2].trim().replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/@/g, '&#64;');
 	return {version, changes};
 }
 
@@ -98,7 +98,7 @@ module.exports = async function maintain({github, context, core, packaged, insta
 	if (packaged) {
 		const number = await upsert({github, context, core, head: PACKAGE_BRANCH, base: 'beta',
 			title: 'build(beta): update package and installer', draft: false,
-			intro: '## Summary\n\nThe generated release package for beta: the TXZ, the installer that points to it, and refreshed checksums. The source is already on beta.\n\nTo change the wording below, merge this PR first, then edit the change log in `plugins/community.applications.plg` on beta. Later packages keep those edits. Edits made on this branch are lost the next time it is generated.',
+			intro: '## Summary\n\nThe generated release package for beta: the TXZ, the installer that points to it, and refreshed checksums. The source is already on beta.\n\nThe change log is a draft made from the titles of the merged PRs. Edit it in `plugins/community.applications.plg` on this branch, or on beta after merging. Later merges into beta keep your edits and only add new lines. If you edit it here, the copy below catches up on the next run.',
 			section: `${START}\n## Change log\n\n${log}\n${END}`});
 		status = `**Not ready to merge.** Merge package PR #${number} into beta first; it adds the TXZ and installer for ${version}.`;
 	}

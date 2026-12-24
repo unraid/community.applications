@@ -52,8 +52,6 @@ class BetaPluginTests(unittest.TestCase):
 		(self.root / 'archive/keep').touch()
 		(self.plugin / 'Apps.page').write_text('start\n')
 		(self.root / beta.INSTALLER).write_bytes(INSTALLER.replace('\n', '\r\n').encode())
-		self.notes = self.root / beta.NOTES
-		self.notes.write_text('## Unreleased\n\n- Added: Shipped long ago\n')
 		self.commit('base')
 		self.git('checkout', '-q', '-b', 'beta')
 
@@ -64,14 +62,12 @@ class BetaPluginTests(unittest.TestCase):
 		self.git('add', '-A')
 		self.git('commit', '-q', '-m', message)
 
-	def merge(self, number, title, source=None, notes=None, branch=None):
+	def merge(self, number, title, source=None, branch=None):
 		branch = branch or f'topic/{number}'
 		self.git('checkout', '-q', '-b', branch)
 		if source:
 			(self.plugin / 'Apps.page').write_text(source)
-		if notes is not None:
-			self.notes.write_text(notes)
-		self.git('add', '-A')
+			self.git('add', '-A')
 		self.git('commit', '-q', '--allow-empty', '-m', 'work')
 		self.git('checkout', '-q', 'beta')
 		self.git('merge', '-q', '--no-ff', '-m', f'Merge pull request #{number} from unraid/{branch}', '-m', title, branch)
@@ -81,7 +77,7 @@ class BetaPluginTests(unittest.TestCase):
 		subprocess.run(['python3', 'scripts/update-ca-md5.py'], cwd=self.root, check=True, stdout=subprocess.DEVNULL)
 		self.git('add', '-A')
 		self.git('commit', '-q', '--allow-empty', '-m', 'checksums')
-		options.setdefault('others', ())
+		options = {'others': (), 'waiting': 'none', **options}
 		return beta.update(self.root, head, 'master', build_day=date(2026, 1, day), **options)
 
 	def text(self):
@@ -91,8 +87,7 @@ class BetaPluginTests(unittest.TestCase):
 		return re.findall(r'^(?:###|- ).*$', self.text().split('<CHANGES>')[1].split('</CHANGES>')[0], re.M)
 
 	def test_writes_a_dated_plain_english_entry(self):
-		notes = self.notes.read_text() + '- Fixed: See [the guide](https://example.com/x) for `a & b` <c> (#7)\n'
-		self.merge(7, 'fix(apps): internal title', 'one', notes)
+		self.merge(7, 'fix(apps): see [the guide](https://example.com/x) for `a & b` <c> (#6)', 'one')
 		self.merge(8, 'feat(apps): show badges (beta)', 'two')
 		self.merge(9, 'ci: tooling only')
 		archive = self.package()
@@ -133,12 +128,6 @@ class BetaPluginTests(unittest.TestCase):
 		self.merge(8, 'fix: two', 'two')
 		self.package(day=3)
 		self.assertEqual(self.entries()[:4], ['###2026.01.03', '- Fixed: Two', '###2026.01.02', '- Fixed: One'])
-
-	def test_later_note_rewords_an_earlier_pull_request(self):
-		self.merge(7, 'perf: compute bound once', 'one')
-		self.merge(8, 'docs: wording', notes='- Changed: Faster searches (#7)\n')
-		self.package()
-		self.assertEqual(self.entries()[1:3], ['- Changed: Faster searches', '###2026.01.01'])
 
 	def test_promotion_from_next_lists_its_pull_requests_and_restores_master_urls(self):
 		self.git('checkout', '-q', '-b', 'next')
@@ -191,22 +180,6 @@ class BetaPluginTests(unittest.TestCase):
 		self.assertEqual(self.entries()[:3], ['###2026.01.02', '- Added: From next', '###2026.01.01'])
 		self.assertNotIn('/next/', self.text())
 
-	def test_mentioning_a_pull_request_does_not_hide_it(self):
-		self.merge(301, 'fix: keep search focus', 'one')
-		self.merge(302, 'fix: crash', 'two', '- Fixed: A crash introduced by #301\n')
-		self.package()
-		self.assertEqual(self.entries()[1:3], ['- Fixed: Keep search focus', '- Fixed: A crash introduced by an earlier change'])
-
-	def test_wrapped_notes_are_kept_whole(self):
-		self.merge(7, 'feat: x', 'one', '- Added: A long note\n  that wraps\n- Fixed: Another\n')
-		self.package()
-		self.assertEqual(self.entries()[1:3], ['- Added: A long note that wraps', '- Fixed: Another'])
-
-	def test_ordinary_numbers_after_a_hash_are_kept(self):
-		self.merge(7, 'fix: x', 'one', '- Fixed: Header is #000, and the #1 app shows\n')
-		self.package()
-		self.assertEqual(self.entries()[1], '- Fixed: Header is #000, and the #1 app shows')
-
 	def test_rebased_beta_change_survives_a_round_trip_through_next(self):
 		self.git('branch', 'next')
 		(self.plugin / 'Apps.page').write_text('one')
@@ -217,6 +190,31 @@ class BetaPluginTests(unittest.TestCase):
 		self.git('merge', '-q', '--no-ff', '-m', 'Merge pull request #311 from unraid/next', '-m', 'chore: promote', 'next')
 		self.package()
 		self.assertIn('- Fixed: Rebased beta fix', self.entries())
+
+	def test_edits_on_the_open_package_pr_survive_later_merges(self):
+		self.merge(7, 'fix: one', 'one')
+		self.merge(8, 'fix: one again', 'two')
+		self.git('checkout', '-q', '-b', 'waiting')
+		self.package()
+		path = self.root / beta.INSTALLER
+		path.write_bytes(path.read_bytes().replace(b'- Fixed: One\r\n- Fixed: One again', b'- Fixed: Concise\r\n  second line'))
+		self.commit('package and edits')
+		self.git('checkout', '-q', 'beta')
+		self.merge(9, 'feat: two', 'three')
+		self.package(day=3, waiting='waiting')
+		self.assertIn('<CHANGES>\n###2026.01.03\n- Fixed: Concise\n  second line\n- Added: Two\n\n###2026.01.01\n', self.text())
+
+	def test_a_leftover_package_branch_does_not_undo_edits_on_beta(self):
+		self.merge(7, 'fix: one', 'one')
+		self.package()
+		self.commit('package')
+		self.git('branch', 'waiting')
+		path = self.root / beta.INSTALLER
+		path.write_bytes(path.read_bytes().replace(b'Fixed: One', b'Fixed: Better'))
+		self.commit('edit')
+		self.merge(8, 'fix: two', 'two')
+		self.package(day=3, waiting='waiting')
+		self.assertEqual(self.entries()[:4], ['###2026.01.03', '- Fixed: Better', '- Fixed: Two', '###2026.01.01'])
 
 
 if __name__ == '__main__':
