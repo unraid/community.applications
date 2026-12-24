@@ -116,10 +116,12 @@ PHP);
 
 /** Send one POST to exec.php under the given limit. */
 function request(array $post, string $limit): array {
-	// Without the check for a higher limit, so that a lower one can be tested too.
-	file_put_contents(LIMIT_FILE, "<?php ini_set('memory_limit','$limit');");
+	global $source, $shipped;
+	// Any other limit is set without the check for a higher one, so that a lower one can be tested too.
+	file_put_contents(LIMIT_FILE, $limit === $shipped ? $source : "<?php ini_set('memory_limit','$limit');");
 	@unlink(WORK."/result.json");
-	$command = [PHP_BINARY, "-d", "auto_prepend_file=".WORK."/prepend.php", "-d", "error_log=".WORK."/php-errors", EXEC_FILE];
+	// Start low, so that the shipped file has to raise the limit whatever the server uses.
+	$command = [PHP_BINARY, "-d", "memory_limit=128M", "-d", "auto_prepend_file=".WORK."/prepend.php", "-d", "error_log=".WORK."/php-errors", EXEC_FILE];
 	$env     = array_merge(getenv(), ['CA_TEST_POST' => json_encode($post + ['tabId' => TAB_ID]), 'CA_TEST_RESULT' => WORK."/result.json"]);
 	$process = proc_open($command, [["file", "/dev/null", "r"], ["file", WORK."/output", "w"], ["file", WORK."/stderr", "w"]], $pipes, "/", $env);
 	if ( ! $process ) stop("Could not start PHP");

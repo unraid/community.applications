@@ -12,14 +12,16 @@ function run_with_limit(string $limit, string $code): string {
 }
 
 $file = 'include_once "$argv[1]/memory_limit.php"; echo ini_get("memory_limit");';
-foreach (["256M" => "512M", "262144K" => "512M", "268435456" => "512M", "512M" => "512M", "1G" => "1G", "1g" => "1g", "1073741824" => "1073741824", "-1" => "-1"] as $start => $expected) {
+foreach (["256M" => "512M", "262144K" => "512M", "268435456" => "512M", "511M" => "512M", "512M" => "512M", "1G" => "1G", "1g" => "1g", "1073741824" => "1073741824", "-1" => "-1"] as $start => $expected) {
 	eq("a memory limit of $start becomes $expected", $expected, run_with_limit((string)$start, $file));
 }
 
 // These need an Unraid server to run, so check that the limit comes before their other files.
 foreach (["exec.php", "helpers.php"] as $name) {
-	preg_match('/^\s*(?:include|require)(?:_once)?\b.*$/m', file_get_contents("$include/$name"), $first);
-	ok("$name loads memory_limit.php before anything else", str_contains($first[0] ?? "", "/memory_limit.php"), $first[0] ?? "no include found");
+	$source = file_get_contents("$include/$name");
+	preg_match('/^\h*(?:include|require)(?:_once)?\b.*$/m', $source, $first);
+	ok("$name loads memory_limit.php once, before anything else", str_starts_with($first[0] ?? "", 'include_once __DIR__ . "/memory_limit.php";'), $first[0] ?? "no include found");
+	ok("$name does not set a limit of its own", ! preg_match('/ini_set\s*\(\s*.memory_limit/', $source));
 }
 
 suite_done();
