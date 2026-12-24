@@ -14,15 +14,19 @@ function replaceSection(body, section) {
 	return body.slice(0, body.indexOf(START)) + section + body.slice(body.indexOf(END) + END.length);
 }
 
-async function upsert({github, context, core, head, title, intro, content}) {
+async function upsert({github, context, core, head, title, intro, content, draft = false}) {
 	const repo = context.repo;
 	const section = `${START}\n${content}\n${END}`;
 	const {data: open} = await github.rest.pulls.list({...repo, state: 'open', base: 'master', head: `${repo.owner}:${head}`, per_page: 100});
 	const pr = open[0];
 	if (!pr) {
-		const {data} = await github.rest.pulls.create({...repo, head, base: 'master', title, body: replaceSection(intro, section)});
+		const {data} = await github.rest.pulls.create({...repo, head, base: 'master', title, body: replaceSection(intro, section), draft});
 		core.info(`Created PR #${data.number} from ${head}.`);
 		return;
+	}
+	// New content needs a new look, also when the PR was already marked ready.
+	if (draft && !pr.draft) {
+		await github.graphql('mutation($id: ID!) {convertPullRequestToDraft(input: {pullRequestId: $id}) {pullRequest {isDraft}}}', {id: pr.node_id});
 	}
 	await github.rest.pulls.update({...repo, pull_number: pr.number, title, body: replaceSection(pr.body, section)});
 	core.info(`Updated PR #${pr.number} from ${head}.`);
@@ -56,8 +60,8 @@ const CHECKS = 'If the `promote-from-beta` check has not started, approve its ru
 
 async function releasePr(args) {
 	const prs = await pending(args);
-	await upsert({...args, head: 'automation/release', title: 'chore: release beta to master',
-		intro: `## Summary\n\nEverything on beta that is not on master yet. Every merge into beta updates this PR.\n\nEdit the release notes in \`plugins/CHANGES.md\` on this branch. Later merges keep your edits and only add lines. Merging this PR opens a second one with the TXZ and installer. If a package PR is already open, merge that first; otherwise lines you reword here may be released twice.\n\n${CHECKS}`,
+	await upsert({...args, head: 'automation/release', title: 'chore: release beta to master', draft: true,
+		intro: `## Summary\n\nEverything on beta that is not on master yet. Every merge into beta updates this PR and returns it to draft. Mark it ready for review when you want to release.\n\nEdit the release notes in \`plugins/CHANGES.md\` on this branch. Later merges keep your edits and only add lines. Merging this PR opens a second one with the TXZ and installer. If a package PR is already open, merge that first; otherwise lines you reword here may be released twice.\n\n${CHECKS}`,
 		content: `## Pull requests merged into beta since master (${prs.length})\n\n${prs.map(listed).join('\n') || 'None found.'}`});
 }
 

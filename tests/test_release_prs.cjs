@@ -12,6 +12,10 @@ test.after(() => fs.rmSync(path.dirname(installer), {recursive: true}));
 function fixture({open = {}, commits = [], closed = []} = {}) {
 	const calls = [];
 	const github = {
+		async graphql(query, {id}) {
+			assert.match(query, /convertPullRequestToDraft/);
+			calls.push({type: 'draft', id});
+		},
 		async paginate(fn, args) { return (await fn(args)).data; },
 		rest: {
 			repos: {async compareCommitsWithBasehead({page, basehead}) {
@@ -43,23 +47,33 @@ test('opens the release PR with every pull request merged since master, across p
 		pr(18, 'squash', 'next'),
 	]});
 	await releasePr(f);
-	assert.deepEqual([f.calls[0].head, f.calls[0].base], ['automation/release', 'master']);
+	assert.deepEqual([f.calls[0].head, f.calls[0].base, f.calls[0].draft], ['automation/release', 'master', true]);
 	assert.match(f.calls[0].body, /since master \(4\)\n\n- #11: fix: &lt;b> 11 &#64;x\n- #12: .*\n- #17: .*\n- #18: .*\n<!--/);
 });
 
 test('refreshes only its own section of an open PR', async () => {
-	const f = fixture({open: {'example:automation/release': {number: 60, body: 'My notes'}}});
+	const f = fixture({open: {'example:automation/release': {number: 60, body: 'My notes', draft: true}}});
 	await releasePr(f);
+	assert.equal(f.calls.length, 1);
 	assert.equal(f.calls[0].type, 'update');
 	assert.equal(f.calls[0].pull_number, 60);
 	assert.ok(f.calls[0].body.startsWith('My notes\n\n<!-- ca-release:start -->'));
 	assert.throws(() => replaceSection('<!-- ca-release:start -->', 'x'), /malformed/);
 });
 
+test('returns only the release PR to draft when it changes after being marked ready', async () => {
+	const open = {'example:automation/release': {number: 60, node_id: 'R', draft: false}, 'example:automation/package': {number: 61, node_id: 'P', draft: false}};
+	const f = fixture({open});
+	await releasePr(f);
+	await packagePr({...f, installer});
+	assert.deepEqual(f.calls.map(call => call.type), ['draft', 'update', 'update']);
+	assert.equal(f.calls[0].id, 'R');
+});
+
 test('opens the package PR with its version and change log', async () => {
 	const f = fixture();
 	await packagePr({...f, installer});
-	assert.deepEqual([f.calls[0].head, f.calls[0].title], ['automation/package', 'build: release 2026.01.02']);
+	assert.deepEqual([f.calls[0].head, f.calls[0].title, f.calls[0].draft], ['automation/package', 'build: release 2026.01.02', false]);
 	assert.match(f.calls[0].body, /## 2026\.01\.02\n\n- Fixed: One &#64;someone &lt;b&gt;\n- Added: Two\n/);
 	assert.doesNotMatch(f.calls[0].body, /Old/);
 });
