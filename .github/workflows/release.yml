@@ -69,7 +69,9 @@ jobs:
           for attempt in 1 2 3; do
             git fetch -q --prune origin
             git checkout -q -f --detach origin/beta
-            if [[ -z "$(python3 scripts/release.py release)" ]]; then
+            # Assigned first: inside [[ ]] a failure would look like an empty answer.
+            ready="$(python3 scripts/release.py release)"
+            if [[ -z "$ready" ]]; then
               echo 'Beta has nothing new for master.'
               exit 0
             fi

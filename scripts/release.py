@@ -16,6 +16,7 @@ import importlib.util
 import os
 import re
 import subprocess
+import xml.etree.ElementTree as ElementTree
 
 spec = importlib.util.spec_from_file_location('next_archive', Path(__file__).with_name('build-next-archive.py'))
 archive_builder = importlib.util.module_from_spec(spec)
@@ -193,31 +194,40 @@ def released_installer(root, ref, beta):
 	return show(root, git(root, 'merge-base', ref, beta), INSTALLER)
 
 
+def packaged(root, ref, beta, version, md5, entry):
+	"""The exact installer for a package: beta's scripts, this release's details, the earlier change log."""
+	current = show(root, ref, INSTALLER)
+	installer = installer_for(released_installer(root, ref, beta), current)
+	for pattern, value in ((VERSION, version), (MD5, md5), (CHANGES, entry + CHANGES.search(current)[2])):
+		installer = pattern.sub(lambda match: match[1] + value + match[3], installer)
+	return installer
+
+
+def digest(path):
+	return hashlib.md5(path.read_bytes()).hexdigest().encode()
+
+
 def package(root, beta='origin/beta', others=('origin/next', 'origin/automation/next-package'), build_day=None):
 	"""Return the new package's path, or None when the installer already has this source."""
 	current = show(root, 'HEAD', INSTALLER)
-	installer = installer_for(released_installer(root, 'HEAD', beta), current)
 	existing = set((root / 'archive').iterdir())
 	archive = archive_builder.build(root, build_day)
-	md5 = hashlib.md5(archive.read_bytes()).hexdigest().encode()
-	if MD5.search(current)[2] == md5:
-		if installer == current:
+	if MD5.search(current)[2] == digest(archive):
+		if installer_for(released_installer(root, 'HEAD', beta), current) == current:
 			return None
 		# Only the installer's scripts changed; servers need a new version to pick them up.
 		archive = archive_builder.build(root, build_day, force=True)
 	if archive not in existing:
 		archive = unused_name(root, archive, others)
 	version = ARCHIVE.fullmatch(f'archive/{archive.name}')[1].encode()
-	released = VERSION.search(installer)[2]
+	released = VERSION.search(current)[2]
 	if version <= released:
 		raise ValueError(f'Package {version.decode()} is not newer than {released.decode()}')
 	lines = notes(root, 'HEAD') or ['- Chore: Internal maintenance']
 	entry = '\n'.join([f'###{version.decode()}', *lines, '', ''])
 	# The installer is XML.
 	entry = entry.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\n', '\r\n').encode()
-	for pattern, value in ((VERSION, version), (MD5, md5), (CHANGES, entry + CHANGES.search(installer)[2])):
-		installer = pattern.sub(lambda match: match[1] + value + match[3], installer)
-	stage(root, INSTALLER, installer)
+	stage(root, INSTALLER, packaged(root, 'HEAD', beta, version, digest(archive), entry))
 	stage(root, NOTES, notes_file([]))
 	git(root, 'add', '--', f'archive/{archive.name}')
 	return archive
@@ -249,8 +259,7 @@ def check_package(root, beta='origin/beta', master='origin/master'):
 	if len(archives) != 1 or files.get(INSTALLER) != 'M' or set(files) - {INSTALLER, NOTES, archives[0]}:
 		raise ValueError('The package PR may only add one TXZ and change the installer and CHANGES.md: ' + ', '.join(files))
 	installer, before = show(root, 'HEAD', INSTALLER), show(root, master, INSTALLER)
-	if installer_for(installer, before) != installer_for(released_installer(root, master, beta), before):
-		raise ValueError("The installer may only differ from beta's in the version, md5 and change log")
+	version = ARCHIVE.fullmatch(archives[0])[1].encode()
 	log, earlier = CHANGES.search(installer)[2], CHANGES.search(before)[2]
 	if not log.endswith(earlier):
 		raise ValueError('The package PR must keep the earlier change log entries')
@@ -258,12 +267,14 @@ def check_package(root, beta='origin/beta', master='origin/master'):
 	# Raw markup here could add commands that every server runs, or break the installer.
 	if re.search(rb'[<>]|&(?!(?:amp|lt|gt|quot|apos);)', entry):
 		raise ValueError('Write & as &amp;, < as &lt; and > as &gt; in the new change log entry')
-	if not entry.startswith(b'###' + VERSION.search(installer)[2]):
+	if entry.split(b'\n')[0].strip() != b'###' + version:
 		raise ValueError('The new change log entry must start with the package version')
-	data = (root / archives[0]).read_bytes()
-	if MD5.search(installer)[2].decode() != hashlib.md5(data).hexdigest() or (
-			VERSION.search(installer)[2].decode() != ARCHIVE.fullmatch(archives[0])[1]):
-		raise ValueError('The installer does not match the package')
+	if installer != packaged(root, master, beta, version, digest(root / archives[0]), entry):
+		raise ValueError('Outside its new change log entry, the installer must be exactly as generated for this package')
+	try:
+		ElementTree.fromstring(installer)
+	except ElementTree.ParseError as error:
+		raise ValueError(f'The installer is not valid XML: {error}')
 	if notes(root, 'HEAD'):
 		raise ValueError('The package PR must empty CHANGES.md')
 	# An unchanged payload makes the builder return the newest existing package.

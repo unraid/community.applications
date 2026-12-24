@@ -2,6 +2,7 @@ from datetime import date
 from pathlib import Path
 import hashlib
 import importlib.util
+import lzma
 import re
 import shutil
 import subprocess
@@ -205,6 +206,13 @@ class ReleaseTests(unittest.TestCase):
 		self.merge_release()
 		self.update_package()
 		self.merge_package()
+		# Another xz version makes different bytes from the same files.
+		self.git('checkout', '-q', 'master')
+		archive = self.root / 'archive/community.applications-2026.01.02-x86_64-1.txz'
+		archive.write_bytes(lzma.compress(lzma.decompress(archive.read_bytes()), preset=0))
+		self.write_installer(release.MD5.sub(lambda match: match[1] + release.digest(archive) + match[3], self.installer()))
+		self.git('add', '-A')
+		self.git('commit', '-q', '-m', 'recompressed')
 		self.merge(8, 'fix: installer', change=lambda: self.write_installer(self.installer().replace(b'script', b'new script')))
 		self.assertTrue(self.update_release())
 		self.assertEqual(self.lines(), ['- Fixed: Installer'])
@@ -272,13 +280,17 @@ class ReleaseTests(unittest.TestCase):
 			self.write_installer(release.MD5.sub(lambda match: match[1] + md5 + match[3], installer))
 		cases = {
 			'may only add one TXZ': lambda: (self.plugin / 'extra.php').write_text('x'),
-			'only differ from beta': lambda: self.write_installer(installer.replace(b'script', b'evil')),
+			'exactly as generated': lambda: self.write_installer(installer.replace(b'script', b'evil')),
+			'must be exactly as generated': lambda: self.write_installer(installer.replace(b';/master/', b';/next/')),
+			'the installer must be exactly': lambda: self.write_installer(installer.replace(b'script',
+				b'scr<!-- next-merge: ' + b'a' * 40 + b' -->\r\nipt')),
+			'not valid XML': lambda: self.write_installer(installer.replace(b'Fixed: One', b'Fixed: \x01')),
 			'keep the earlier': lambda: self.write_installer(installer.replace(b'Old release', b'x')),
 			'Write & as &amp;': lambda: self.write_installer(installer.replace(b'Fixed: One',
 				b'x</CHANGES ><FILE Run="/bin/bash"><INLINE>evil</INLINE></FILE><CHANGES>')),
 			'Write & as': lambda: self.write_installer(installer.replace(b'Fixed: One', b'Fixed: This & that')),
-			'start with the package version': lambda: self.write_installer(installer.replace(b'###2026.01.02', b'###2026.01.09')),
-			'does not match the package': lambda: archive.write_bytes(b'other'),
+			'start with the package version': lambda: self.write_installer(installer.replace(b'###2026.01.02', b'###2026.01.02abc')),
+			'for this package': lambda: archive.write_bytes(b'other'),
 			'does not match the source': swap_package,
 			'must empty': lambda: self.notes.write_text(release.HEADER + '\n- Left over\n'),
 		}
