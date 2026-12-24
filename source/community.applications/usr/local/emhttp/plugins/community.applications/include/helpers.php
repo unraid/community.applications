@@ -9,6 +9,21 @@
 #                                      #
 ########################################
 
+######################################################################
+# Raise the memory limit to 512M.  A higher limit, or none, is kept  #
+######################################################################
+function raiseMemoryLimit() {
+	$limit = trim(ini_get('memory_limit'));
+	$units = ['K' => 1024, 'M' => 1024 ** 2, 'G' => 1024 ** 3];
+	$bytes = (int)$limit * ($units[strtoupper(substr($limit,-1))] ?? 1);
+
+	// -1 means no limit
+	if ( $bytes >= 0 && $bytes < 512 * 1024 ** 2 ) {
+		ini_set('memory_limit','512M');
+	}
+}
+raiseMemoryLimit();
+
 ###############################################################
 # Populate $GLOBALS['templates'] if it's not already populated #
 ###############################################################
@@ -920,7 +935,11 @@ function debug($str) {
   global $caSettings, $caPaths;
 
   if ( ! is_file($caPaths['logging']) ) {
-    touch($caPaths['logging']);
+		// Without a log file, the ca_plugin call below would call debug again, forever
+		@mkdir(dirname($caPaths['logging']),0777,true);
+		@touch($caPaths['logging']);
+		if ( ! is_file($caPaths['logging']) ) return;
+
     $caVersion = ca_plugin("version","/var/log/plugins/community.applications.plg");
 
     debug("Community Applications Version: $caVersion");

@@ -23,8 +23,9 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
-- Removed: The Moderation Entries row and the Primary Server / Backup Server links on the Statistics screen
-- Fixed: The Template Errors list on the Statistics screen could run out of memory and fail to finish loading
+- Fixed: Background tasks no longer run out of memory when the CA log folder is missing, such as right after a reboot
+
+- Changed: CA's background scripts can now use up to 512MB of memory, the same as the Apps page
 
 - Fixed: Opening a spotlight app no longer logs a PHP warning when its recommendation isn't available in your language
 
