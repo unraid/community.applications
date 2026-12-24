@@ -934,6 +934,9 @@ function getAllInfo($force=false) {
 function debug($str) {
   global $caSettings, $caPaths;
 
+	// Nowhere to log when paths.php is not loaded
+	if ( empty($caPaths['logging']) ) return;
+
   if ( ! is_file($caPaths['logging']) ) {
 		// Without a log file, the ca_plugin call below would call debug again, forever
 		@mkdir(dirname($caPaths['logging']),0777,true);
