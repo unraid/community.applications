@@ -1,0 +1,36 @@
+name: Check protected files
+
+# Fails the "protected-files" status of every open PR that changes the actions or the scripts
+# they run. An admin can still merge such a PR with the bypass checkbox.
+# These events use the workflow from the default branch, so a PR cannot change its own check.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+  # PRs that automation opens or updates do not trigger the event above.
+  workflow_run:
+    workflows: [Maintain next to beta promotion PR, Maintain the release and package PRs]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+# Every run checks all open PRs, so a newer run can replace a waiting one.
+concurrency:
+  group: protected-files
+
+jobs:
+  check-protected-files:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # Never check out or run code from the PR here.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/github-script@v9
+        with:
+          script: await require('./scripts/check-protected-files.cjs')({github, context, core});
