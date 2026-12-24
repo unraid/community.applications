@@ -22,8 +22,8 @@
  * the normal error banner, so the page can never reload in a loop.
  *
  * The file is directly in /tmp because CA deletes /tmp/community.applications, and
- * because a reboot should clear it. Another CA build ignores it, so an update that
- * fixes the problem starts again with the normal limit.
+ * because a reboot should clear it. The installer deletes it, and another CA build
+ * ignores it, so an update that fixes the problem starts again with the normal limit.
  *
  * Uses nothing else from CA, because it has to work before anything else is loaded.
  */
