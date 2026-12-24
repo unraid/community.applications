@@ -1532,9 +1532,10 @@ function displayPopup($template) {
   }
 
   if ( $RecommendedReason) {
-    $RecommendedLanguage = $_SESSION['locale'] ?: "en_US";
-    if ( ! $RecommendedReason[$RecommendedLanguage] )
-      $RecommendedLanguage = "en_US";
+		$RecommendedLanguage = ($_SESSION['locale'] ?? "") ?: "en_US";
+		if ( empty($RecommendedReason[$RecommendedLanguage]) )
+			$RecommendedLanguage = "en_US";
+		$RecommendedReason[$RecommendedLanguage] = $RecommendedReason[$RecommendedLanguage] ?? "";
 
     preg_match_all("/\/\/(.*?)\\\\/m",$RecommendedReason[$RecommendedLanguage],$searchMatches);
     if ( count($searchMatches[1]) ) {
