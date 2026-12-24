@@ -1485,7 +1485,7 @@ function displayPopup($template) {
 
     if ( $actionsContext ) {
       if ( count($actionsContext) == 1 ) {
-        $card .= "<div class='caButton actionsPopup'><span onclick={$actionsContext[0]['action']}>".str_replace("ca_red","",$actionsContext[0]['text'])."</span></div>";
+        $card .= "<div class='caButton actionsPopup' onclick={$actionsContext[0]['action']}>".str_replace("ca_red","",$actionsContext[0]['text'])."</div>";
       } else {
         $card .= "
           <div class='caButton actionsPopup' id='actionsPopup'>".tr("Actions")."</div>
@@ -1494,7 +1494,7 @@ function displayPopup($template) {
     }
 
     if ( count($supportContext) == 1 )
-      $card .= "<div class='caButton supportPopup'><a href='{$supportContext[0]['link']}' target='_blank'><span class='{$supportContext[0]['icon']}'> {$supportContext[0]['text']}</span></a></div>";
+      $card .= "<a class='caButton supportPopup' href='{$supportContext[0]['link']}' target='_blank'><span class='{$supportContext[0]['icon']}'> {$supportContext[0]['text']}</span></a>";
     elseif ( count($supportContext) )
       $card.= "<div class='caButton supportPopup' id='supportPopup'><span class='ca_fa-support'> ".tr("Support")."</div>";
 
