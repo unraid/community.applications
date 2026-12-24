@@ -8,10 +8,11 @@ ded36f72268bd8df6705a691b0e2e845  ./include/_ide_stubs.php
 bfd072eb79339ba28a97b76e33efc355  ./include/diff.php
 363160ade58e4cf004c775421a6950bb  ./include/downloadlog.php
 c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
-9c7b3aa073aa63316c3e8e17035b47ed  ./include/exec.php
+5fbad958d6257107de1b314bf7105564  ./include/exec.php
 18c00ebcd40e66358784b3821ea8061a  ./include/force_update_helpers.php
 9beda32e0c70b37a910156ee0790dc82  ./include/get_content_helpers.php
-2baa28e78da0a7f6bfd12625d52b0e36  ./include/helpers.php
+3a82eeb930cd403121b00bb66d8ee2ce  ./include/helpers.php
+853b73bb0d40efc3d3a3535caa2a6d48  ./include/memory_limit.php
 5355392bb0be8e739a7db84697ef43a0  ./include/paths.php
 ee4482bfb3c0a7f6411af18fa8db4922  ./include/pinned_apps_helpers.php
 dccaa8f266e6c285fdb1303bada76dbf  ./include/plugin_identity.php
@@ -40,8 +41,8 @@ faed4d93441319ed1bdb6d62debb5a8e  ./scripts/pluginInstall.php
 27cf505789b711773561b198b2e4ecbe  ./scripts/updatePLG.sh
 af618110c0aee4eb41e2d1b425cde7da  ./scripts/updatePluginSupport.php
 f55c259adc2a08a7598afe4702b0643f  ./skins/Narrow/skin.html
-b0463b2074647a88f9e5e6d242f325c0  ./skins/Narrow/skin.php
-107decea04b12caf0af5b177ff8d22aa  ./skins/Narrow/skin_helpers.php
+77c8be8a1253e10dafab21242ffb22f5  ./skins/Narrow/skin.php
+8e3111e5ccfde08cdc8329b5aab95b7b  ./skins/Narrow/skin_helpers.php
 c45424d6b9e8ad9fe6b7aebda1f05878  ./skins/Narrow/styles/community.applications.colors.css
 f3bbbc60408265afafd33af54d13ddaa  ./skins/Narrow/styles/community.applications.css
 d7c7af3a322e152ef3a5fe97346db370  ./skins/Narrow/styles/community.applications.legacy-colors.css
