@@ -10,11 +10,10 @@ so release time is a straight copy-paste:
 - One bullet per change, user-facing wording.
 - Tag any 7.2+-only items explicitly (`7.2+:`).
 
-At release:
-
-1. Replace the `## Unreleased` heading with `###YYYY.MM.DD` (the plg's date format).
-2. Paste that block at the top of `<CHANGES>` in the .plg.
-3. Reset this file to a fresh empty `## Unreleased` section.
+At release, `.github/workflows/beta-release.yml` does the copying. After every merge into
+beta it builds the .txz and writes a dated entry into the .plg from the lines each PR added
+here, without links or PR numbers. A PR that changes the plugin but adds no line here is
+described by its title. To reword it, add a line here that ends in its number, like `(#123)`.
 
 This file lives in `plugins/` next to the .plg and is **not** included in
 the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`).
@@ -22,6 +21,19 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 ---
 
 ## Unreleased
+
+- Fixed: Missing application details, such as an author or branch description, no longer log PHP warnings (#156)
+- Fixed: App descriptions containing text like "<50 MB RAM" are no longer cut off (#166)
+- Fixed: Install windows close properly when finished, without dismissing another dialog by mistake (#171)
+- Changed: Viewing All Apps uses less memory (#173)
+- Fixed: An uninstalled Docker container now disappears from Installed Apps without reloading the page (#176)
+- Fixed: An invalid results per page setting now falls back to 12 (#177)
+- Changed: Faster lookups in large application lists (#179)
+- Fixed: Plugin install windows now show their Close button (#180)
+- Fixed: The Repositories view opens correctly from the home page, including for repositories with special characters in their names (#205)
+- Added: A "Try The Beta" menu item appears when a beta version of Community Applications is available (#228, #229)
+- Removed: Moderation Entries and the application feed links from the Statistics screen (#277)
+- Fixed: Template Errors on the Statistics screen no longer runs out of memory (#277)
 
 - Fixed: Background tasks no longer run out of memory when the CA log folder is missing, such as right after a reboot
 

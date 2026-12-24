@@ -1,0 +1,62 @@
+name: Package beta and maintain its PR to master
+
+on:
+  push:
+    branches: [beta]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Each run rebuilds everything from the current beta, so only the newest waiting run matters.
+concurrency:
+  group: beta-release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Execute only code already merged into beta, never a PR head.
+      - uses: actions/checkout@v7
+        with:
+          ref: beta
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Test the release scripts
+        run: |
+          python3 -m unittest tests/test_ca_md5.py tests/test_beta_plugin.py
+          node tests/test_beta_release.cjs
+      - name: Build the TXZ and update the installer
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          bash scripts/refresh-ca-md5.sh
+          archive="$(python3 scripts/update-beta-plugin.py --head "$head")"
+          if [[ -z "$archive" ]]; then
+            echo 'The installer already matches the current source; no package needed.'
+            exit 0
+          fi
+          git add -- "$archive" plugins/community.applications.plg
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "build: package $(basename "$archive")"
+          # Beta only accepts pull requests, so publish the package on its own branch.
+          git push --force origin HEAD:refs/heads/automation/beta-package
+          echo 'packaged=true' >> "$GITHUB_OUTPUT"
+      - name: Open or update the package and promotion PRs
+        uses: actions/github-script@v9
+        env:
+          PACKAGED: ${{ steps.package.outputs.packaged }}
+        with:
+          script: |
+            const maintain = require('./scripts/maintain-beta-release.cjs');
+            await maintain({github, context, core, packaged: process.env.PACKAGED === 'true'});
