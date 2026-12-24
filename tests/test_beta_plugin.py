@@ -216,6 +216,38 @@ class BetaPluginTests(unittest.TestCase):
 		self.package(day=3, waiting='waiting')
 		self.assertEqual(self.entries()[:4], ['###2026.01.03', '- Fixed: Better', '- Fixed: Two', '###2026.01.01'])
 
+	def edit(self, old, new):
+		path = self.root / beta.INSTALLER
+		self.assertIn(old.encode(), path.read_bytes())
+		path.write_bytes(path.read_bytes().replace(old.encode(), new.encode()))
+
+	def packaged_then_waiting(self):
+		self.merge(7, 'fix: one', 'one')
+		self.package()
+		self.commit('package')
+		self.merge(8, 'fix: two', 'two')
+		self.git('checkout', '-q', '-b', 'waiting')
+		self.package(day=3)
+		self.commit('newer package')
+		self.git('checkout', '-q', 'beta')
+
+	def test_edits_on_beta_win_while_a_newer_package_waits(self):
+		self.packaged_then_waiting()
+		self.edit('Fixed: One', 'Fixed: Owner edit')
+		self.commit('edit on beta')
+		self.package(day=4, waiting='waiting')
+		self.assertEqual(self.entries()[:4], ['###2026.01.04', '- Fixed: Owner edit', '- Fixed: Two', '###2026.01.01'])
+
+	def test_release_while_a_package_waits_does_not_repeat_lines(self):
+		self.packaged_then_waiting()
+		self.git('checkout', '-q', 'master')
+		self.git('merge', '-q', '--no-ff', '-m', 'release', 'beta')
+		self.git('checkout', '-q', 'beta')
+		self.merge(9, 'fix: three', 'three')
+		self.package(day=4, waiting='waiting')
+		self.assertEqual(self.entries()[:5],
+			['###2026.01.04', '- Fixed: Two', '- Fixed: Three', '###2026.01.02', '- Fixed: One'])
+
 
 if __name__ == '__main__':
 	unittest.main()

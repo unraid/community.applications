@@ -9,7 +9,7 @@ const installer = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ca-beta-')), 
 fs.writeFileSync(installer, '<!ENTITY version   "2026.01.02">\n<CHANGES>\n###2026.01.02\n- Fixed: One @someone &amp;lt;b&amp;gt;\n- Added: Two\n\n###2026.01.01\n- Old\n</CHANGES>\n'.replace(/\n/g, '\r\n'));
 test.after(() => fs.rmSync(path.dirname(installer), {recursive: true}));
 
-function fixture({open = {}, ahead = 1, behind = 0, commits = [], associated = {}} = {}) {
+function fixture({open = {}, ahead = 1, behind = 0, commits = [], closed = []} = {}) {
 	const calls = [];
 	const github = {
 		async paginate(fn, args) { return (await fn(args)).data; },
@@ -18,12 +18,11 @@ function fixture({open = {}, ahead = 1, behind = 0, commits = [], associated = {
 			repos: {
 				async compareCommitsWithBasehead({page}) {
 					return {data: {ahead_by: ahead, behind_by: behind, files: ahead ? [{}] : [],
-						commits: commits.slice((page - 1) * 100, page * 100).map(sha => ({sha}))}};
+						commits: commits.slice((page - 1) * 100, page * 100).map(sha => ({sha, parents: sha === 'squash' ? [1] : [1, 2]}))}};
 				},
-				async listPullRequestsAssociatedWithCommit({commit_sha}) { return {data: associated[commit_sha] || []}; },
 			},
 			pulls: {
-				async list({base}) { return {data: open[base] ? [open[base]] : []}; },
+				async list({base, state}) { return state === 'closed' ? {data: closed} : {data: open[base] ? [open[base]] : []}; },
 				async create(args) { calls.push({type: 'create', ...args}); return {data: {number: 50}}; },
 				async update(args) { calls.push({type: 'update', ...args}); },
 			},
@@ -88,12 +87,11 @@ test('lists every pull request merged since master, across pages', async () => {
 	const pr = (number, sha, ref = `fix/${number}`, extra = {}) => ({number, title: `fix: <b> ${number} @x`, merged_at: `2026-01-01T00:00:${number}Z`,
 		merge_commit_sha: sha, head: {ref, repo}, base: {ref: 'beta', repo}, ...extra});
 	const commits = Array.from({length: 101}, (_, index) => `c${index}`);
-	const f = fixture({commits, associated: {
-		c0: [pr(12, 'c0'), pr(13, 'elsewhere')],
-		c1: [pr(11, 'c1'), pr(14, 'c1', 'automation/beta-package'), pr(15, 'c1', 'next')],
-		c2: [pr(16, 'c2', 'fix/16', {merged_at: null})],
-		c100: [pr(17, 'c100', 'beta', {head: {ref: 'beta', repo: {full_name: 'fork/ca'}}})],
-	}});
+	const f = fixture({commits: [...commits, 'squash'], closed: [
+		pr(12, 'c0'), pr(13, 'elsewhere'), pr(11, 'c1'), pr(14, 'c1', 'automation/beta-package'), pr(15, 'c1', 'next'),
+		pr(16, 'c2', 'fix/16', {merged_at: null}), pr(17, 'c100', 'beta', {head: {ref: 'beta', repo: {full_name: 'fork/ca'}}}),
+		pr(18, 'squash', 'next'),
+	]});
 	await maintain({...f, packaged: false});
-	assert.match(f.calls[0].body, /since master \(3\)\n\n- #11: fix: &lt;b> 11 &#64;x\n- #12: .*\n- #17: .*\n<!--/);
+	assert.match(f.calls[0].body, /since master \(4\)\n\n- #11: fix: &lt;b> 11 &#64;x\n- #12: .*\n- #17: .*\n- #18: .*\n<!--/);
 });

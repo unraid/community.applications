@@ -62,26 +62,22 @@ async function upsert({github, context, core, head, base, title, intro, section,
 // Everything beta has that master does not, with the pull requests it came from, oldest first.
 async function pending({github, context}) {
 	const repo = context.repo;
-	const fullName = `${repo.owner}/${repo.repo}`;
-	const commits = new Set();
+	const commits = new Map();
 	let first;
 	for (let page = 1; ; page++) {
 		const {data} = await github.rest.repos.compareCommitsWithBasehead({...repo, basehead: 'master...beta', per_page: 100, page});
 		first = first || data;
-		data.commits.forEach(commit => commits.add(commit.sha));
+		data.commits.forEach(commit => commits.set(commit.sha, commit.parents.length));
 		if (data.commits.length < 100) break;
 	}
-	const found = new Map();
-	for (const sha of commits) {
-		const associated = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {...repo, commit_sha: sha, per_page: 100});
-		for (const pr of associated) {
-			const own = pr.head.repo?.full_name === fullName;
-			// Generated packages and promotions only carry other pull requests.
-			const carrier = own && (pr.head.ref.startsWith('automation/') || ['next', 'beta'].includes(pr.head.ref));
-			if (pr.merged_at && !carrier && pr.base.repo.full_name === fullName && commits.has(pr.merge_commit_sha)) found.set(pr.number, pr);
-		}
-	}
-	const prs = [...found.values()].sort((a, b) => a.merged_at.localeCompare(b.merged_at) || a.number - b.number);
+	const closed = await github.paginate(github.rest.pulls.list, {...repo, state: 'closed', per_page: 100});
+	const prs = closed.filter(pr => {
+		if (!pr.merged_at || !commits.has(pr.merge_commit_sha)) return false;
+		if (pr.head.repo?.full_name !== pr.base.repo.full_name) return true;
+		if (pr.head.ref.startsWith('automation/')) return false;
+		// A promotion's merge commit brings its own pull requests. Squashed or rebased, only it is left to list.
+		return !['next', 'beta'].includes(pr.head.ref) || commits.get(pr.merge_commit_sha) < 2;
+	}).sort((a, b) => a.merged_at.localeCompare(b.merged_at) || a.number - b.number);
 	return {hasChanges: first.ahead_by > 0 && first.files.length > 0, behind: first.behind_by, prs};
 }
 
@@ -98,7 +94,7 @@ module.exports = async function maintain({github, context, core, packaged, insta
 	if (packaged) {
 		const number = await upsert({github, context, core, head: PACKAGE_BRANCH, base: 'beta',
 			title: 'build(beta): update package and installer', draft: false,
-			intro: '## Summary\n\nThe generated release package for beta: the TXZ, the installer that points to it, and refreshed checksums. The source is already on beta.\n\nThe change log is a draft made from the titles of the merged PRs. Edit it in `plugins/community.applications.plg` on this branch, or on beta after merging. Later merges into beta keep your edits and only add new lines. If you edit it here, the copy below catches up on the next run.',
+			intro: '## Summary\n\nThe generated release package for beta: the TXZ, the installer that points to it, and refreshed checksums. The source is already on beta.\n\nThe change log is a draft made from the titles of the merged PRs. Edit it in `plugins/community.applications.plg` on this branch, or on beta after merging. Later merges into beta keep your edits to the newest entry and only add new lines. Edits to older entries belong on beta. If you edit it here, the copy below catches up on the next run.',
 			section: `${START}\n## Change log\n\n${log}\n${END}`});
 		status = `**Not ready to merge.** Merge package PR #${number} into beta first; it adds the TXZ and installer for ${version}.`;
 	}

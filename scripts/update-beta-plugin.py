@@ -89,18 +89,29 @@ def ancestor(root, older, newer):
 
 
 def draft(root, text, waiting, head, released_version):
-	"""Return the unreleased entry's text and the commit it covers, preferring the open package PR."""
-	candidates = [text]
-	if exists(root, waiting):
-		candidates.append(git(root, 'show', f'{waiting}:{INSTALLER}').replace('\r\n', '\n'))
-	found, covered = '', None
-	for candidate in candidates:
-		marker, entry = MARKER.search(candidate), ENTRY.search(candidate)
-		if marker and ancestor(root, marker[1], head) and marker[1] != covered and (
-				not covered or ancestor(root, covered, marker[1])):
-			covered = marker[1]
-			found = entry[2].strip('\n') if entry and entry[1] > released_version else ''
-	return found, covered
+	"""Return the unreleased entry's lines and the commit they cover, with any edits."""
+	def newest(installer):
+		entry = ENTRY.search(installer)
+		return entry[1], entry[2].strip('\n').split('\n')
+
+	version, current = newest(text)
+	marker = MARKER.search(text)
+	covered = marker[1] if marker and ancestor(root, marker[1], head) else None
+	unreleased = current if marker and version > released_version else []
+	if not exists(root, waiting):
+		return unreleased, covered
+	package = git(root, 'show', f'{waiting}:{INSTALLER}').replace('\r\n', '\n')
+	marker = MARKER.search(package)
+	if not marker or marker[1] == covered or not ancestor(root, marker[1], head) or (
+			covered and not ancestor(root, covered, marker[1])):
+		return unreleased, covered
+	# An open package PR started from beta's entry at its marker, and may have been edited since.
+	_, lines = newest(package)
+	_, start = newest(git(root, 'show', f'{marker[1]}:{INSTALLER}').replace('\r\n', '\n'))
+	if unreleased != start:
+		# Beta's entry was edited or released meanwhile, so take only what the package PR added.
+		lines = unreleased + [line for line in lines if line not in start and line not in unreleased]
+	return lines, marker[1]
 
 
 def unused_name(root, archive, others):
@@ -146,14 +157,13 @@ def update(root, head='HEAD', released='origin/master', waiting='origin/automati
 		raise ValueError(f'Package {version} is not newer than the released {released_version}')
 
 	head = git(root, 'rev-parse', '--verify', f'{head}^{{commit}}')
-	written, covered = draft(root, text, waiting, head, released_version)
+	lines, covered = draft(root, text, waiting, head, released_version)
 	marked = MARKER.search(text)
 	text = MARKER.sub('', text)
 	entry = ENTRY.search(text)
 	if marked and entry[1] > released_version:
 		# Not released yet, so it moves to the new date.
 		text = text[:entry.start()] + text[entry.end():]
-	lines = written.split('\n') if written else []
 	lines += [line for line in dict.fromkeys(bullets(root, covered or released, head)) if line not in lines]
 	block = f'###{version}\n' + '\n'.join(lines or ['- Chore: Internal maintenance']) + '\n\n'
 	if text.count(CHANGES) != 1:
