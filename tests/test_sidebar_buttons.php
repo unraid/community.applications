@@ -46,6 +46,6 @@ eq("the card support button keeps its text", "Support", trim($button->textConten
 
 // Donate is inside a longer string, so read it from the source.
 preg_match("~<div class='donateDiv'>.*</div>~", implode("", $skin), $donate);
-ok("the whole donate button is the link", str_starts_with($donate[0] ?? "", "<div class='donateDiv'><a class='caButton donate' href='\$DonateLink' target='_blank'>"), $donate[0] ?? "no donate button found");
+eq("the whole donate button is the link, once", "<div class='donateDiv'><a class='caButton donate' href='\$DonateLink' target='_blank'>\".tr(\"Donate\").\"</a></div>", $donate[0] ?? "");
 
 suite_done();
