@@ -68,13 +68,14 @@ jobs:
         run: |
           set -euo pipefail
           # Merging puts the release branch's own files in place, so keep beta's scripts to run.
+          mkdir -p "$RUNNER_TEMP/scripts"
           cp -R scripts/. "$RUNNER_TEMP/scripts"
           branch=refs/heads/automation/release
           for attempt in 1 2 3; do
             git fetch -q --prune origin
             git checkout -q -f --detach origin/beta
             # Assigned first: inside [[ ]] a failure would look like an empty answer.
-            ready="$(python3 scripts/release.py release)"
+            ready="$(python3 "$RUNNER_TEMP/scripts/release.py" release)"
             if [[ -z "$ready" ]]; then
               echo 'Beta has nothing new for master.'
               exit 0
