@@ -79,11 +79,54 @@ function caRequireSkin(): void {
 	require_once "$docroot/webGui/include/Markdown.php";
 }
 
+/**
+ * Load the settings, and the templates unless the action never reads them.
+ *
+ * Reading the templates cache takes most of the time and memory of a small request.
+ * List an action only when nothing it calls uses $GLOBALS['templates'] before setting
+ * it. force_update reloads the templates itself under the feed lock, and
+ * hydrateFullFeed builds its own. tests/test_skip_template_load.php checks the list.
+ *
+ * @param  string $action POST action
+ * @return void
+ */
+function caLoadGlobals(string $action): void {
+	$withoutTemplates = [
+		'areAppsPinned',
+		'defaultSortOrder',
+		'downloadStatistics',
+		'dropInfoCache',
+		'force_update',
+		'force_update_skip',
+		'getCaUpdateTasks',
+		'getFavourite',
+		'getInstallLogStatus',
+		'getSortOrder',
+		'hydrateFullFeed',
+		'onStartupScreen',
+		'registerTab',
+	];
+	if ( in_array($action, $withoutTemplates, true) ) {
+		getSettings();
+	} else {
+		getGlobals();
+	}
+}
+
+/* Normalise the action key up front. A missing key (direct GET) or a
+   bracketed, array-valued one would otherwise reach htmlspecialchars() in
+   the default case and throw a TypeError. Everything below can rely on a
+   plain string. */
+if ( ! is_scalar($_POST['action'] ?? null) ) {
+	$_POST['action'] = "";
+}
+$_POST['action'] = (string)$_POST['action'];
+
 ################################################################################
 # Set up any default settings (when not explicitely set by the settings module #
 ################################################################################
 
-getGlobals();
+caLoadGlobals($_POST['action']);
 
 // Feed URL selection is resolved at read-time via caFeedPath().
 
@@ -96,15 +139,6 @@ if ( !is_dir(CA_PATHS['templates-community']) ) {
 	@mkdir(CA_PATHS['templates-community'],0777,true);
 	@unlink(CA_PATHS['community-templates-info']);
 }
-
-/* Normalise the action key up front. A missing key (direct GET) or a
-   bracketed, array-valued one would otherwise reach htmlspecialchars() in
-   the default case and throw a TypeError. Everything below can rely on a
-   plain string. */
-if ( ! is_scalar($_POST['action'] ?? null) ) {
-	$_POST['action'] = "";
-}
-$_POST['action'] = (string)$_POST['action'];
 
 debug("POST CALLED ({$_POST['action']})\n".print_r($_POST,true));
 
