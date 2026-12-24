@@ -163,6 +163,45 @@ class BetaPluginTests(unittest.TestCase):
 		self.assertEqual(archive.name, 'community.applications-2026.01.02a-x86_64-1.txz')
 		self.assertIn('"2026.01.02a"', self.text())
 
+	def test_squash_at_the_head_without_a_body(self):
+		(self.plugin / 'Apps.page').write_text('one')
+		self.commit('fix(apps): stop a crash (#300)')
+		self.package()
+		self.assertEqual(self.entries()[1:3], ['- Fixed: Stop a crash', '###2026.01.01'])
+
+	def test_rebased_commits_are_listed_but_not_a_pull_requests_own_commits(self):
+		(self.plugin / 'Apps.page').write_text('one')
+		self.commit('fix(apps): rebased change')
+		self.merge(7, 'feat: merged change', 'two')
+		self.package()
+		self.assertEqual(self.entries()[1:4], ['- Fixed: Rebased change', '- Added: Merged change', '###2026.01.01'])
+
+	def test_package_already_built_on_next_gets_an_entry_and_master_urls(self):
+		self.git('checkout', '-q', '-b', 'next')
+		(self.plugin / 'Apps.page').write_text('from next')
+		self.commit('feat: from next (#20)')
+		archive = self.package()
+		text = INSTALLER.replace(';/master/', ';/next/').replace('0' * 32, hashlib.md5(archive.read_bytes()).hexdigest())
+		text = text.replace('version   "2026.01.01"', 'version   "2026.01.02"')
+		(self.root / beta.INSTALLER).write_bytes(text.replace('\n', '\r\n').encode())
+		self.commit('chore: package next')
+		self.git('checkout', '-q', 'beta')
+		self.git('merge', '-q', '--no-ff', '-m', 'Merge pull request #21 from unraid/next', '-m', 'chore: promote', 'next')
+		self.assertEqual(self.package(day=9), archive)
+		self.assertEqual(self.entries()[:3], ['###2026.01.02', '- Added: From next', '###2026.01.01'])
+		self.assertNotIn('/next/', self.text())
+
+	def test_mentioning_a_pull_request_does_not_hide_it(self):
+		self.merge(301, 'fix: keep search focus', 'one')
+		self.merge(302, 'fix: crash', 'two', '- Fixed: A crash introduced by #301\n')
+		self.package()
+		self.assertEqual(self.entries()[1:3], ['- Fixed: Keep search focus', '- Fixed: A crash introduced by an earlier change'])
+
+	def test_wrapped_notes_are_kept_whole(self):
+		self.merge(7, 'feat: x', 'one', '- Added: A long note\n  that wraps\n- Fixed: Another\n')
+		self.package()
+		self.assertEqual(self.entries()[1:3], ['- Added: A long note that wraps', '- Fixed: Another'])
+
 
 if __name__ == '__main__':
 	unittest.main()

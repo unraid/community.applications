@@ -1,6 +1,8 @@
 name: Package beta and maintain its PR to master
 
 on:
+  pull_request:
+    branches: [beta]
   push:
     branches: [beta]
   workflow_dispatch:
@@ -8,13 +10,28 @@ on:
 permissions:
   contents: read
 
-# Each run rebuilds everything from the current beta, so only the newest waiting run matters.
-concurrency:
-  group: beta-release
-
 jobs:
+  test-release-scripts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Test the release scripts
+        run: |
+          python3 -m unittest tests/test_ca_md5.py tests/test_beta_plugin.py
+          node tests/test_beta_release.cjs
+
   release:
-    if: github.ref == 'refs/heads/beta'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/beta'
+    # Each run rebuilds everything from the current beta, so only the newest waiting run matters.
+    concurrency:
+      group: beta-release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -26,13 +43,11 @@ jobs:
         with:
           ref: beta
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - name: Return the PR to master to draft while packaging
+        uses: actions/github-script@v9
         with:
-          node-version: '22'
-      - name: Test the release scripts
-        run: |
-          python3 -m unittest tests/test_ca_md5.py tests/test_beta_plugin.py
-          node tests/test_beta_release.cjs
+          script: |
+            await require('./scripts/maintain-beta-release.cjs').draft({github, context});
       - name: Build the TXZ and update the installer
         id: package
         shell: bash

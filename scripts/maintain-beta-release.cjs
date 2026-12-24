@@ -21,15 +21,33 @@ function release(installer) {
 	const version = text.match(/<!ENTITY version\s+"([^"]+)">/)?.[1];
 	const entry = text.match(/<CHANGES>\n###(\S+)\n([\s\S]*?)\n(?=\n|###|<\/CHANGES>)/);
 	if (!version || !entry) throw new Error('Could not read the version and change log from the installer.');
+	if (entry[1] !== version) throw new Error(`The installer is ${version} but its newest change log entry is ${entry[1]}.`);
 	// The installer is XML and its text is already escaped for Markdown, so undo one level only.
 	const changes = entry[2].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/@/g, '&#64;');
 	return {version, changes};
 }
 
+async function findPull(github, repo, head, base) {
+	const {data} = await github.rest.pulls.list({...repo, state: 'open', base, head: `${repo.owner}:${head}`, per_page: 100});
+	return data[0];
+}
+
+async function toDraft(github, pr) {
+	if (pr.draft) return;
+	await github.graphql(`mutation($id: ID!) {
+		convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
+	}`, {id: pr.node_id});
+}
+
+// Runs before packaging, so a failed run cannot leave the release looking ready.
+async function draft({github, context}) {
+	const pr = await findPull(github, context.repo, 'beta', 'master');
+	if (pr) await toDraft(github, pr);
+}
+
 async function upsert({github, context, core, head, base, title, intro, section, draft}) {
 	const repo = context.repo;
-	const {data: open} = await github.rest.pulls.list({...repo, state: 'open', base, head: `${repo.owner}:${head}`, per_page: 100});
-	const pr = open[0];
+	const pr = await findPull(github, repo, head, base);
 	if (!pr) {
 		const {data} = await github.rest.pulls.create({...repo, head, base, title, draft, body: replaceSection(intro, section)});
 		core.info(`Created PR #${data.number} (${head} to ${base}).`);
@@ -37,11 +55,6 @@ async function upsert({github, context, core, head, base, title, intro, section,
 	}
 	const body = replaceSection(pr.body, section);
 	if (body !== pr.body) await github.rest.pulls.update({...repo, pull_number: pr.number, body});
-	if (draft && !pr.draft) {
-		await github.graphql(`mutation($id: ID!) {
-			convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
-		}`, {id: pr.node_id});
-	}
 	core.info(`Updated PR #${pr.number} (${head} to ${base}).`);
 	return pr.number;
 }
@@ -50,7 +63,7 @@ async function upsert({github, context, core, head, base, title, intro, section,
 module.exports = async function maintain({github, context, core, packaged, installer = 'plugins/community.applications.plg'}) {
 	const {version, changes} = release(fs.readFileSync(installer, 'utf8'));
 	const log = `### ${version}\n${changes}`;
-	let status = `Package ${version} is included. This PR does not merge automatically.`;
+	let status = `Package ${version} is included. Mark this PR ready to release it; it does not merge automatically.`;
 	if (packaged) {
 		const number = await upsert({github, context, core, head: PACKAGE_BRANCH, base: 'beta',
 			title: 'build(beta): update package and installer', draft: false,
@@ -63,9 +76,13 @@ module.exports = async function maintain({github, context, core, packaged, insta
 		core.info('Beta has nothing new for master.');
 		return;
 	}
-	await upsert({github, context, core, head: 'beta', base: 'master', title: 'chore: promote beta to master', draft: packaged,
-		intro: '## Summary\n\nPromote beta to master.',
+	if (data.behind_by) {
+		status += `\n\n**Master has ${data.behind_by} commit(s) that beta does not.** Merge master into beta with a PR first; master only accepts an up-to-date beta.`;
+	}
+	await upsert({github, context, core, head: 'beta', base: 'master', title: 'chore: promote beta to master', draft: true,
+		intro: '## Summary\n\nPromote beta to master. If the `promote-from-beta` check has not started, approve its run or close and reopen this PR; GitHub holds checks on PRs opened by automation.',
 		section: `${START}\n## Release ${version}\n\n${status}\n\n${log}\n${END}`});
 };
 module.exports.replaceSection = replaceSection;
 module.exports.release = release;
+module.exports.draft = draft;
