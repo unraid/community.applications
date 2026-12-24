@@ -26,6 +26,7 @@ for (const outcome of ['success', 'failure', 'feed-reset', 'pending', 'replaced'
     restoreSweetAlertConfirm() {}, document: {getElementById() {return openDialog;}}, console: {error() {}},
     caDebug() {}, tr: text => text, caBlockViewportForReload() {},
     caShowFatalErrorBanner() {events.push('error-banner');},
+    caHandleMemoryRaised: () => false,
     caAppendFatalActionDetail() {}, caAppendPhpLogTail() {},
     openDone() {events.push('original'); return true;},
     setTimeout(fn, delay) {assert.equal(delay, 3000); timers.push(fn);},
