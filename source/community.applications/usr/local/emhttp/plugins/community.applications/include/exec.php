@@ -41,8 +41,10 @@ $caSettings['unRaidVersion'] = $unRaidSettings['version'];
 $caSettings['favourite']     = isset($caSettings['favourite']) ? str_replace("*","'",$caSettings['favourite']) : "";
 $caSettings['dynamixTheme']  = $dynamixSettings['theme'];
 
-$caSettings['maxPerPage']    = (integer)$caSettings['maxPerPage'] ?: 12; // Handle possible corruption on file
-if ( $caSettings['maxPerPage'] < 12 ) $caSettings['maxPerPage'] = 12;
+// Only the page sizes offered by the menu are valid, including INI string values.
+if ( ! in_array($caSettings['maxPerPage'] ?? null, [12, 24, 48, 96, "12", "24", "48", "96"], true) ) {
+  $caSettings['maxPerPage'] = 12;
+}
 
 if ( ! is_file($caPaths['warningAccepted']) )
   $caSettings['NoInstalls'] = true;
@@ -83,6 +85,9 @@ if ( ! $sortOrder ) {
 ############################################
 
 switch ($_POST['action']) {
+  case 'checkCABeta':
+    checkCABeta();
+    break;
   case 'get_content':
     get_content();
     break;
@@ -322,7 +327,7 @@ function DownloadApplicationFeed() {
     }
 
     if ( $o['PluginURL'] ?? null ) {
-      $o['Author']        = $o['PluginAuthor'];
+      $o['Author']        = $o['PluginAuthor'] ?? $o['Author'] ?? "";
       $o['Repository']    = $o['PluginURL'];
     }
 
@@ -395,7 +400,7 @@ function DownloadApplicationFeed() {
 
         $subBranch['Repository'] = $masterRepository[0].":". ($branch['Tag'] ?? ""); #This takes place before any xml elements are overwritten by additional entries in the branch, so you can actually change the repo the app draws from
         $subBranch['BranchName'] = $branch['Tag'] ?? "";
-        $subBranch['BranchDescription'] = $branch['TagDescription'] ? $branch['TagDescription'] : $branch['Tag'];
+        $subBranch['BranchDescription'] = ($branch['TagDescription'] ?? null) ? $branch['TagDescription'] : $branch['Tag'];
         $subBranch['Path'] = $caPaths['templates-community']."/".$i.".xml";
         $subBranch['Displayable'] = false;
         $subBranch['ID'] = $i;
@@ -716,20 +721,20 @@ function checkRandomApp($test) {
 ##############################################################
 # Gets the repositories that are listed on any given display #
 ##############################################################
-function displayRepositories() {
+function displayRepositories($useFullTemplates=false, $filter=false) {
   global $caPaths, $caSettings;
 
   getGlobals();
 
   $repositories = readJsonFile($caPaths['repositoryList']);
-  if ( is_file($caPaths['community-templates-allSearchResults']) ) {
+  if ( $filter && is_file($caPaths['community-templates-allSearchResults']) ) {
     $temp = readJsonFile($caPaths['community-templates-allSearchResults']);
     $templates = &$temp['community'];
   } else {
     $temp = readJsonFile($caPaths['community-templates-displayed']);
     $templates = &$temp['community'];
   }
-  if ( is_file($caPaths['startupDisplayed']) ) {
+  if ( $useFullTemplates && ! $filter ) {
     $templates = &$GLOBALS['templates'];
   }
   $templates = $templates ?: [];
@@ -738,7 +743,7 @@ function displayRepositories() {
   foreach ($templates as $template) {
     if ( $template['Blacklist'] ) continue;
     if ( $template['Deprecated'] && $caSettings['hideDeprecated'] == "true" ) continue;
-    if ( ! $template['Compatible'] && $caSettings['hideIncompatible'] == "true" ) continue;
+    if ( $caSettings['hideIncompatible'] == "true" && ! ($template['Compatible'] ?? versionCheck($template)) ) continue;
     $repoName = $template['RepoName'];
     if ( ! $repoName ) continue;
     if ( $repoName == $caSettings['favourite'] ) {
@@ -769,6 +774,8 @@ function displayRepositories() {
   if ( isset($fav) )
     array_unshift($allRepos,$fav);
   $file['community'] = $allRepos;
+  $file['filter'] = $filter;
+  $file['fullTemplates'] = $useFullTemplates;
   writeJsonFile($caPaths['repositoriesDisplayed'],$file);
 }
 
@@ -791,7 +798,7 @@ function get_content() {
   $maxHomeApps = getPost("maxHomeApps",12);
 
   $caSettings['startup'] = getPost("startupDisplay",false);
-  @unlink($caPaths['repositoriesDisplayed']);
+  if ( $category !== "repos" ) @unlink($caPaths['repositoriesDisplayed']);
   @unlink($caPaths['dockerSearchActive']);
 
   $noInstallComment = "";
@@ -820,8 +827,15 @@ function get_content() {
       $noInstallComment = tr("While highly not recommended to do, incompatible applications can be installed by enabling Display Incompatible Applications within CA's General Settings")."<br><br>";
       break;
     case "repos":
-      postReturn(displayRepositories());
-      break;
+      $cachedRepos = is_file($caPaths['repositoriesDisplayed']) ? readJsonFile($caPaths['repositoriesDisplayed']) : [];
+      if ( ! is_array($cachedRepos) ) $cachedRepos = [];
+      $fromHome = is_file($caPaths['startupDisplayed']) || ($cachedRepos['fullTemplates'] ?? false);
+      if ( is_file($caPaths['startupDisplayed']) || ! array_key_exists('filter',$cachedRepos) || $cachedRepos['filter'] !== $filter )
+        displayRepositories($fromHome,$filter);
+      @unlink($caPaths['startupDisplayed']);
+      $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false)."</div>";
+      postReturn($o);
+      return;
     case "":
       $category = false;
       break;
@@ -1130,7 +1144,7 @@ function get_content() {
     @unlink($caPaths['community-templates-allsearchResults']);
     @unlink($caPaths['community-templates-catSearchResults']);
   }
-  $o['display'] = "<div class='ca_templatesDisplay'>".display_apps()."</div>";
+  $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false,$filter ? null : $displayApplications)."</div>";
 
   postReturn($o);
 }
@@ -1591,7 +1605,7 @@ function updatePLGstatus() {
 # Uninstalls a docker #
 #######################
 function uninstall_docker() {
-  global $DockerClient;
+  global $DockerClient, $caPaths;
 
   $application = getPost("application","");
 
@@ -1609,6 +1623,9 @@ function uninstall_docker() {
   $DockerClient->removeContainer($containerName,$dockerRunning[$container]['Id']);
   $DockerClient->removeImage($dockerRunning[$container]['ImageId']);
   exec("/usr/bin/docker volume prune");
+
+  // The next installed-list request must read the current Docker fleet.
+  @unlink($caPaths['info']);
 
   postReturn(['status'=>"Uninstalled"]);
 }
@@ -1718,8 +1735,6 @@ function statistics() {
   else
     $statistics = readJsonFile($caPaths['statistics']);
 
-  download_json($caPaths['moderationURL'],$caPaths['moderation']);
-  $statistics['totalModeration'] = count(readJsonFile($caPaths['moderation']));
   $repositories = readJsonFile($caPaths['repositoryList']);
   $templates = &$GLOBALS['templates'];
   pluginDupe();
@@ -1767,7 +1782,7 @@ function statistics() {
     $appFeedTime = readJsonFile($caPaths['lastUpdated-old']);
 
   $updateTime = tr(date("F",$appFeedTime['last_updated_timestamp']),0).date(" d, Y @ g:i a",$appFeedTime['last_updated_timestamp']);
-  $defaultArray = ['caFixed' => 0,'totalApplications' => 0, 'repository' => 0, 'docker' => 0, 'plugin' => 0, 'invalidXML' => 0, 'blacklist' => 0, 'totalIncompatible' =>0, 'totalDeprecated' => 0, 'totalModeration' => 0, 'private' => 0, 'NoSupport' => 0];
+	$defaultArray = ['caFixed' => 0,'totalApplications' => 0, 'repository' => 0, 'docker' => 0, 'plugin' => 0, 'invalidXML' => 0, 'blacklist' => 0, 'totalIncompatible' =>0, 'totalDeprecated' => 0, 'private' => 0, 'NoSupport' => 0];
   $statistics = array_merge($defaultArray,$statistics);
 
   foreach ($statistics as &$stat) {
@@ -1891,25 +1906,26 @@ function statistics() {
             {$statistics['totalDeprecated']}
           </td>
         </tr>
-        <tr>
-          <td class='ca_table'>
-            <a class='popUpLink' onclick='event.stopPropagation();showModeration(&quot;Moderation&quot;,&quot;".tr("Moderation Entries")."&quot;);' style='cursor:pointer'>".tr("Moderation Entries")."</a>
-          </td>
-          <td class='ca_stat'>
-            {$statistics['totalModeration']}+
-          </td>
-        </tr>
-        <tr>
-        <td class='ca_table'>
-          <a class='popUpLink' href='{$caPaths['application-feed']}' target='_blank'>".tr("Primary Server")."</a> / <a class='popUpLink' href='{$caPaths['application-feedBackup']}' target='_blank'> ".tr("Backup Server")."</a>
-        </td>
-      </tr>
     </table>
   <div class='ca_center'>
     <a class='popUpLink' href='https://forums.unraid.net/topic/87144-ca-application-policies/' target='_blank'>".tr("Application Policy")."</a>
   </div>";
 
   postReturn(['statistics'=>$o]);
+}
+
+function checkCABeta() {
+  global $caPaths;
+
+  $templates = readJsonFile($caPaths['community-templates-info']);
+  $betaURL = 'https://raw.githubusercontent.com/unraid/community.applications/next/plugins/community.applications.plg';
+  foreach ( ($templates ?: []) as $template ) {
+    if ( ($template['PluginURL'] ?? '') === $betaURL ) {
+      postReturn(['available'=>true]);
+      return;
+    }
+  }
+  postReturn(['available'=>false]);
 }
 
 ####################################################
@@ -1951,8 +1967,9 @@ function populateAutoComplete() {
       if ( startsWith($autoComplete[$name],"activ ") )
         $autoComplete[$name] = str_replace("activ ","",$autoComplete[$name]);
 
-      if ( ! isset($autoComplete[strtolower($template['Author'])."'s Repository"]) && ! isset($autoComplete[strtolower($template['Author']."' Repository")])) {
-        $autoComplete[strtolower($template['Author'])] = $template['Author'];
+      $author = $template['Author'] ?? "";
+      if ( $author !== "" && ! isset($autoComplete[strtolower($author)."'s Repository"]) && ! isset($autoComplete[strtolower($author."' Repository")])) {
+        $autoComplete[strtolower($author)] = $author;
       }
 
       if ( $template['ExtraSearchTerms'] ) {
@@ -2043,7 +2060,7 @@ function getPopupDescription() {
 # Get the html for a repo popup #
 #################################
 function getRepoDescription() {
-  $repository = html_entity_decode(getPost("repository",""),ENT_QUOTES);
+  $repository = $_POST['repository'] ?? "";
   postReturn(getRepoDescriptionSkin($repository));
 }
 
@@ -2576,7 +2593,10 @@ function getLastUpdate($ID) {
 function changeMaxPerPage() {
   global $caPaths, $caSettings;
 
-  $max = getPost("max",24);
+  $max = getPost("max",12);
+  if ( ! in_array($max, [12, 24, 48, 96, "12", "24", "48", "96"], true) ) {
+    $max = 12;
+  }
   if ($caSettings['maxPerPage'] == $max) {
     postReturn(["status"=>"same"]);
   } else {

@@ -3,6 +3,8 @@ name: Require beta promotion
 on:
   pull_request:
     branches: [master]
+    # A person marking a draft release or package PR ready starts the check, which GitHub holds for automation.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -12,12 +14,30 @@ jobs:
     name: promote-from-beta
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - name: Verify promotion source
         env:
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
-          if [[ "$HEAD_REF" != "beta" ]]; then
-            echo "::error::Changes to master must be promoted from the beta branch."
+          set -euo pipefail
+          # Check with scripts already merged, not with the ones in this PR.
+          check() {
+            git worktree add -q --detach "$RUNNER_TEMP/trusted" "$1"
+            python3 "$RUNNER_TEMP/trusted/scripts/release.py" "$2" --root "$GITHUB_WORKSPACE"
+          }
+          if [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$HEAD_REF" == beta ]]; then
+            echo 'Verified beta -> master promotion.'
+          elif [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$AUTHOR" == 'github-actions[bot]' && "$HEAD_REF" == automation/release ]]; then
+            check origin/beta check-release
+          elif [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$AUTHOR" == 'github-actions[bot]' && "$HEAD_REF" == automation/package ]]; then
+            check origin/master check-package
+          else
+            echo '::error::Changes to master must come from beta, or from the generated release or package PR.'
             exit 1
           fi
-          echo "Verified beta -> master promotion."

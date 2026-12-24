@@ -9,10 +9,14 @@
 #                                      #
 ########################################
 
-function display_apps($pageNumber=1,$selectedApps=false,$startup=false) {
+function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$displayed=null) {
   global $caPaths;
 
-  if ( is_file($caPaths['repositoriesDisplayed']) ) {
+  // $displayed: the list the caller just wrote to community-templates-displayed.
+  // Re-reading that file while the caller still holds it doubles peak memory (#144).
+  if ( $displayed !== null ) {
+    $file = $displayed;
+  } else if ( is_file($caPaths['repositoriesDisplayed']) ) {
     $file = readJsonFile($caPaths['repositoriesDisplayed']);
     //$startup = true;
   } else {
@@ -404,7 +408,8 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false)
 
   if ( $count == 1 && ! isset($template['homeScreen']) && $pageNumber == 1 ) {
     if ( $template['RepositoryTemplate'] ) {
-      $displayHeader .= "<script>showRepoPopup('".htmlentities($template['RepoName'],ENT_QUOTES)."');</script>";
+      $repoArg = json_encode($template['RepoName'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+      $displayHeader .= "<script>showRepoPopup($repoArg);</script>";
     } else {
       if ($template['InstallPath'])
         $template['Path'] = $template['InstallPath'];
@@ -626,15 +631,7 @@ function getPopupDescriptionSkin($appNumber) {
     $ovr = $template['OriginalOverview'] ?: $template['Overview'];
   if ( ! isset($ovr) )
     $ovr = $template['OriginalDescription'] ?: $template['Description'];
-  $ovr = html_entity_decode($ovr);
-  $ovr = str_replace(["[","]"],["<",">"],$ovr);
-  $ovr = str_replace("\n","<br>",$ovr);
-  $ovr = str_replace("    ","&nbsp;&nbsp;&nbsp;&nbsp;",$ovr);
-  $ovr = trim($ovr);
-
-  $ovr = markdown(strip_tags($ovr,"<br>"));
-  $ovr = strip_tags($ovr,"<br>");
-  $template['display_ovr'] = $ovr;
+  $template['display_ovr'] = caDescriptionHtml($ovr, true);
 
   if ( $template['Plugin'] ) {
     $templateURL = $template['PluginURL'];
@@ -941,7 +938,7 @@ function getRepoDescriptionSkin($repository) {
 
     if ( $template['Blacklist'] ) continue;
     if ( $template['Deprecated'] && $caSettings['hideDeprecated'] !== "false" ) continue;
-    if ( ! $template['Compatible'] && $caSettings['hideIncompatible'] !== "false" ) continue;
+    if ( ! ($template['Compatible'] ?? versionCheck($template)) && $caSettings['hideIncompatible'] !== "false" ) continue;
 
     if ( $template['Registry'] ?? null ) {
       $totalDocker++;
@@ -1211,7 +1208,7 @@ function displayCard($template) {
   } else {
     $holderClass='repositoryCard';
     $cardClass = "ca_repoinfo";
-    $ID = str_replace(" ","",$RepoName);
+    $ID = bin2hex($RepoName);
     $supportContext = [];
     if ( $profile ?? false )
       $supportContext[] = ["icon"=>"ca_profile","link"=>$profile,"text"=>tr("Profile")];
@@ -1260,7 +1257,7 @@ function displayCard($template) {
     if ( $supportContext[0]['text'] == tr("Support Forum") ) {
       $supportContext[0]['text'] = tr("Support");
     }
-    $card .= "<div class='caButton supportButton'><span class='ca_href' data-href='{$supportContext[0]['link']}' data-target='_blank'>{$supportContext[0]['text']}</span></div>";
+    $card .= "<div class='caButton supportButton ca_href' data-href='{$supportContext[0]['link']}' data-target='_blank'>{$supportContext[0]['text']}</div>";
   }elseif (!empty($supportContext))
     $card .= "
       <div class='caButton supportButton supportButtonCardContext' id='support".preg_replace("/[^a-zA-Z0-9]+/", "",$Name)."$ID' data-context='".json_encode($supportContext)."'>".tr("Support")."</div>
@@ -1361,16 +1358,7 @@ function displayCard($template) {
   if ( ! $Overview )
     $Overview = tr("No description present");
 
-  $ovr = html_entity_decode($Overview);
-  $ovr = trim($ovr);
-  $ovr = str_replace(["[","]"],["<",">"],$ovr);
-  $ovr = str_replace("\n","<br>",$ovr);
-
-//	$ovr = str_replace("    ","&nbsp;&nbsp;&nbsp;&nbsp;",$ovr);
-  $ovr = markdown(strip_tags($ovr,"<br>"));
-
-  $ovr = str_replace("\n","<br>",$ovr);
-  $Overview = strip_tags(str_replace("<br>"," ",$ovr));
+  $Overview = caDescriptionHtml($Overview);
 
   if ( ($UninstallOnly ?? false) && ($Featured??null) && is_file("/var/log/plugins/".basename($PluginURL)) )
     $Overview = "<span class='featuredIncompatible'>".sprintf(tr("%s is incompatible with your OS version.  Either uninstall %s or update the OS"),$Name,$Name)."</span>&nbsp;&nbsp;$Overview";
@@ -1497,7 +1485,7 @@ function displayPopup($template) {
 
     if ( $actionsContext ) {
       if ( count($actionsContext) == 1 ) {
-        $card .= "<div class='caButton actionsPopup'><span onclick={$actionsContext[0]['action']}>".str_replace("ca_red","",$actionsContext[0]['text'])."</span></div>";
+        $card .= "<div class='caButton actionsPopup' onclick={$actionsContext[0]['action']}>".str_replace("ca_red","",$actionsContext[0]['text'])."</div>";
       } else {
         $card .= "
           <div class='caButton actionsPopup' id='actionsPopup'>".tr("Actions")."</div>
@@ -1506,7 +1494,7 @@ function displayPopup($template) {
     }
 
     if ( count($supportContext) == 1 )
-      $card .= "<div class='caButton supportPopup'><a href='{$supportContext[0]['link']}' target='_blank'><span class='{$supportContext[0]['icon']}'> {$supportContext[0]['text']}</span></a></div>";
+      $card .= "<a class='caButton supportPopup' href='{$supportContext[0]['link']}' target='_blank'><span class='{$supportContext[0]['icon']}'> {$supportContext[0]['text']}</span></a>";
     elseif ( count($supportContext) )
       $card.= "<div class='caButton supportPopup' id='supportPopup'><span class='ca_fa-support'> ".tr("Support")."</div>";
 
@@ -1544,9 +1532,10 @@ function displayPopup($template) {
   }
 
   if ( $RecommendedReason) {
-    $RecommendedLanguage = $_SESSION['locale'] ?: "en_US";
-    if ( ! $RecommendedReason[$RecommendedLanguage] )
-      $RecommendedLanguage = "en_US";
+		$RecommendedLanguage = ($_SESSION['locale'] ?? "") ?: "en_US";
+		if ( empty($RecommendedReason[$RecommendedLanguage]) )
+			$RecommendedLanguage = "en_US";
+		$RecommendedReason[$RecommendedLanguage] = $RecommendedReason[$RecommendedLanguage] ?? "";
 
     preg_match_all("/\/\/(.*?)\\\\/m",$RecommendedReason[$RecommendedLanguage],$searchMatches);
     if ( count($searchMatches[1]) ) {
@@ -1668,7 +1657,7 @@ function displayPopup($template) {
   if ( $DonateLink ) {
     $card .= "
       <div class='donateText'>$DonateText</div>
-      <div class='donateDiv'><span class='caButton donate'><a href='$DonateLink' target='_blank'>".tr("Donate")."</a></span></div>
+      <div class='donateDiv'><a class='caButton donate' href='$DonateLink' target='_blank'>".tr("Donate")."</a></div>
     ";
   }
 
