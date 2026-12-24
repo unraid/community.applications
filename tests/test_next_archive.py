@@ -30,14 +30,20 @@ class ArchiveTests(unittest.TestCase):
         git(self.root, 'init', '-b', 'next')
         git(self.root, 'config', 'user.name', 'Test')
         git(self.root, 'config', 'user.email', 'test@example.invalid')
+        git(self.root, 'commit', '--allow-empty', '-m', 'start')
         (self.root / 'scripts').mkdir()
-        for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py', 'update-next-plugin.py']:
+        for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py', 'update-next-plugin.py',
+                     'next-changelog.py', 'release.py']:
             shutil.copyfile(REPO / 'scripts' / name, self.root / 'scripts' / name)
         (self.root / 'plugins').mkdir()
         installer = (REPO / 'plugins/community.applications.plg').read_bytes()
         # Older than any date the tests build for.
         installer = re.sub(rb'(<!ENTITY version\s+")[^"]+', rb'\g<1>2026.01.01', installer)
+        # The real change log grows, so tests that count its entries need a fixed one.
+        installer = re.sub(rb'(<CHANGES>\r\n).*?(</CHANGES>)', rb'\1###2026.01.01\r\n- Changed: Old release\r\n\r\n\2',
+                           installer, flags=re.S)
         (self.root / 'plugins/community.applications.plg').write_bytes(installer)
+        (self.root / 'plugins/CHANGES.md').write_text('<!-- notes -->\n')
         self.plugin = self.root / archive.SOURCE / archive.PLUGIN
         self.plugin.mkdir(parents=True)
         (self.plugin / 'Apps.page').write_bytes(b'Application\x00\xff')
@@ -113,7 +119,7 @@ class ArchiveTests(unittest.TestCase):
         head = git(self.root, 'rev-parse', 'HEAD')
         changed = git(self.root, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD')
         self.assertTrue(changed.startswith('archive/community.applications-'))
-        self.assertEqual(len(changed.splitlines()), 2)
+        self.assertEqual(len(changed.splitlines()), 3)
         self.assertIn('plugins/community.applications.plg', changed.splitlines())
         self.assertEqual(git(self.root, 'diff', '--cached', '--name-only'), 'notes')
         self.assertEqual(git(remote, 'rev-parse', 'refs/heads/next'), base)

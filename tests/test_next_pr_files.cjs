@@ -22,6 +22,8 @@ test('ordinary PR cannot change any plugin installer', () => {
 test('generated bot PR can update only the package files', () => {
   const bot = {...pr, head: {repo, ref: 'automation/next-package'}, user: {login: 'github-actions[bot]'}, changed_files: 3};
   assert.doesNotThrow(() => check(bot, [manifest, archive, installer]));
+  assert.doesNotThrow(() => check({...bot, changed_files: 4}, [manifest, archive, installer,
+    {filename: 'plugins/CHANGES.md', status: 'modified'}]));
   assert.doesNotThrow(() => check({...bot, changed_files: 2}, [archive, installer]));
   assert.throws(() => check({...bot, changed_files: 4}, [manifest, archive, installer,
     {filename: 'source/example.php', status: 'modified'}]), /Unexpected file/);

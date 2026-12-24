@@ -77,6 +77,18 @@ source merge that triggered the generated PR. A retry of that merge reuses the
 current version when the payload is unchanged. Older archives remain untouched.
 The installer on `master` is unchanged.
 
+Each package gets its own entry at the top of the installer's change log. It is written
+from the titles of the PRs merged since the last package, in the same words as the release
+notes on `beta` (`scripts/release.py`), and skips merges that do not change what gets
+installed. While the package PR is open its installer holds the entry: a later merge adds
+its lines, moves the entry to the new version, and keeps edits made to it on the package
+PR. Keep the entry's `###` version line, or the entry is written again from the titles.
+Edits to earlier entries are not kept. Lines waiting in `plugins/CHANGES.md` on `next` go
+into the entry first, and the package PR empties that file.
+Reword a line on the package PR, not in that file, or the change can be listed twice. Keep
+`plugins/CHANGES.md` from `next` when syncing `master`, whose copy can hold release notes. A release to `master` leaves out the entries from
+`next`, which stay in the installer on `next` until someone removes them in a sync.
+
 The generated changes are pushed to `automation/next-package`, which is never
 a target of the `next` protection rule. The action creates a ready-for-review
 PR targeting `next`, or updates that same PR if another source merge arrives
@@ -87,9 +99,10 @@ squashed or rebased into `next`, which drops their merge commits. Each run rebui
 the list between `ca-next-package:start` and `ca-next-package:end` and keeps the
 rest of the description. If the list cannot be built, the package is still
 published and an existing list is left alone. Its publisher checks the diff against the triggering
-merge: only the optional `ca.md5` change, one new TXZ, and the installer may
-appear. An unexpected path fails before the bot branch is pushed. Updates use
-an exact-remote-SHA lease, so concurrent edits cannot be overwritten silently.
+merge: only the optional `ca.md5` change, one new TXZ, the installer, and
+`plugins/CHANGES.md` may appear. An unexpected path fails before the bot branch is pushed. Updates use
+a lease on the branch as it was when the job started, so an edit or a merge of
+the package PR during the run fails the job instead of being lost. Re-run the job then.
 The PR's `lint`, `test` and `memory` checks must pass before a maintainer merges
 it. Nothing merges automatically.
 
@@ -97,7 +110,8 @@ The required `lint` check rejects `.plg` changes in ordinary PRs to `next`, and
 in stacked PRs so the problem shows before they reach `next`.
 Only the same-repository `automation/next-package` PR opened by
 `github-actions[bot]` may change a `.plg`; that PR must contain exactly one
-new TXZ, the modified main installer, and optionally the modified `ca.md5`.
+new TXZ, the modified main installer, and optionally the modified `ca.md5` and
+`plugins/CHANGES.md`.
 The check reads every changed path from the PR file API and fails if the list
 is incomplete. Because this workflow runs from the PR merge commit, a PR that
 also changes the workflow or policy script can bypass this lint step. A `lint` pass
