@@ -2,24 +2,40 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const check = require('../scripts/check-protected-files.cjs');
 
-// prs: [{number, sha, files}], where files is a list of paths, file objects, or an Error.
-async function run(prs, current = {}) {
+// prs: [{number, sha, files, base, latest}], where files is a list of paths, file objects, or an Error.
+async function run(prs, current = {}, postError) {
 	const posted = {};
 	const failures = [];
 	const github = {
-		paginate: async (method, args) => method(args),
+		async paginate(method, args) {
+			assert.deepEqual([args.owner, args.repo], ['o', 'r']);
+			const all = [];
+			for (let page = 1; ; page++) {
+				const items = await method({...args, page});
+				all.push(...items);
+				if (items.length < args.per_page) return all;
+			}
+		},
 		rest: {
 			pulls: {
-				list: async () => prs.map(({number, sha}) => ({number, head: {sha}})),
-				listFiles: async ({pull_number}) => {
+				async list({state}) {
+					assert.equal(state, 'open');
+					return prs.map(({number, sha, base = 'next'}) => ({number, head: {sha}, base: {ref: base}}));
+				},
+				async get({pull_number}) {
+					const {sha, base = 'next', latest} = prs.find(pr => pr.number === pull_number);
+					return {data: {head: {sha}, base: {ref: base}, ...latest}};
+				},
+				listFiles: async ({pull_number, page, per_page}) => {
 					const {files} = prs.find(pr => pr.number === pull_number);
 					if (files instanceof Error) throw files;
-					return files.map(file => typeof file === 'string' ? {filename: file} : file);
+					return files.slice((page - 1) * per_page, page * per_page).map(file => typeof file === 'string' ? {filename: file} : file);
 				},
 			},
 			repos: {
 				getCombinedStatusForRef: async ({ref}) => ({data: {statuses: current[ref] ? [{context: 'protected-files', ...current[ref]}] : []}}),
 				createCommitStatus: async ({sha, context, state, description}) => {
+					if (postError) throw postError;
 					assert.equal(context, 'protected-files');
 					assert.ok(description.length <= 140);
 					posted[sha] = {state, description};
@@ -34,6 +50,7 @@ async function run(prs, current = {}) {
 
 test('changing, adding, moving or deleting a protected file fails', async () => {
 	const files = ['.github/workflows/a.yml', '.github/CODEOWNERS', 'scripts/a.sh', 'renovate.json', '.coderabbit.yaml',
+		'subprocess.py', 're/__init__.py', 'json.so',
 		{filename: 'docs/a.yml', previous_filename: '.github/workflows/a.yml'}, {filename: 'scripts/b.py', status: 'removed'}];
 	const {posted} = await run(files.map((file, i) => ({number: i, sha: `s${i}`, files: ['source/a.php', file]})));
 	for (const i of files.keys()) assert.equal(posted[`s${i}`].state, 'failure', JSON.stringify(files[i]));
@@ -41,7 +58,7 @@ test('changing, adding, moving or deleting a protected file fails', async () => 
 });
 
 test('other files pass, also when their names look alike', async () => {
-	const {posted, failures} = await run([{number: 1, sha: 'a', files: ['source/scripts/a.js', 'docs/.github/a', 'tests/renovate.json', 'plugins/a.plg']}]);
+	const {posted, failures} = await run([{number: 1, sha: 'a', files: ['source/scripts/a.js', 'docs/.github/a', 'tests/renovate.json', 'plugins/a.plg', 'tests/test_a.py', 'source/a/__init__.py']}]);
 	assert.equal(posted.a.state, 'success');
 	assert.deepEqual(failures, []);
 });
@@ -67,4 +84,25 @@ test('only a status that changed is posted again', async () => {
 	const {posted} = await run(prs);
 	assert.deepEqual((await run(prs, posted)).posted, {});
 	assert.equal((await run(prs, {a: {state: 'success', description: 'No protected files changed.'}})).posted.a.state, 'failure');
+});
+
+test('a protected file late in a long list is found', async () => {
+	const files = [...Array(250).fill('source/a.php'), '.github/a'];
+	assert.equal((await run([{number: 1, sha: 'a', files}])).posted.a.state, 'failure');
+});
+
+test('a PR into another branch can fail but never gets a pass to carry over', async () => {
+	assert.deepEqual((await run([{number: 1, sha: 'a', base: 'topic', files: ['source/a.php']}])).posted, {});
+	assert.equal((await run([{number: 1, sha: 'a', base: 'topic', files: ['.github/a']}])).posted.a.state, 'failure');
+});
+
+test('a PR that changes during the check gets no result', async () => {
+	for (const latest of [{head: {sha: 'b'}}, {base: {ref: 'beta'}}]) {
+		assert.deepEqual((await run([{number: 1, sha: 'a', files: ['source/a.php'], latest}])).posted, {});
+	}
+});
+
+test('failing to set a status fails the run', async () => {
+	const {failures} = await run([{number: 1, sha: 'a', files: ['source/a.php']}], {}, new Error('down'));
+	assert.equal(failures.length, 1);
 });

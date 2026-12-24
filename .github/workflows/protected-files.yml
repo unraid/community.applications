@@ -5,11 +5,14 @@ name: Check protected files
 # These events use the workflow from the default branch, so a PR cannot change its own check.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, closed]
   # PRs that automation opens or updates do not trigger the event above.
   workflow_run:
     workflows: [Maintain next to beta promotion PR, Maintain the release and package PRs]
     types: [completed]
+  # Catches anything the events above missed, such as a run that failed.
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,14 +20,14 @@ permissions:
   pull-requests: read
   statuses: write
 
-# Every run checks all open PRs, so a newer run can replace a waiting one.
-concurrency:
-  group: protected-files
-
 jobs:
   check-protected-files:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-latest
+    # Each run checks all open PRs, so a newer one can replace a waiting one. This is set on the
+    # job because a skipped run checks nothing and must not replace anything.
+    concurrency:
+      group: protected-files
     steps:
       # Never check out or run code from the PR here.
       - uses: actions/checkout@v7
@@ -33,4 +36,5 @@ jobs:
           persist-credentials: false
       - uses: actions/github-script@v9
         with:
+          retries: 3
           script: await require('./scripts/check-protected-files.cjs')({github, context, core});

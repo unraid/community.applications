@@ -1,6 +1,8 @@
 const STATUS = 'protected-files';
+const BRANCHES = ['master', 'beta', 'next'];
 // The actions, the scripts they run, and the settings of the bots that act on this repository.
-const PROTECTED = /^(\.github\/|scripts\/|renovate\.json$|\.coderabbit\.yaml$)/;
+// Python started in the top folder can load modules from there instead of its own.
+const PROTECTED = /^(\.github\/|scripts\/|renovate\.json$|\.coderabbit\.yaml$|([^/]+\/__init__)?[^/]*\.(py|pyc|so)$)/;
 // GitHub lists no more files than this for a PR.
 const FILE_LIMIT = 3000;
 
@@ -18,6 +20,7 @@ module.exports = async ({github, context, core}) => {
 	for (const [sha, group] of commits) {
 		const numbers = group.map(pr => `#${pr.number}`).join(', ');
 		let state, description;
+		let moved = false;
 		try {
 			const changed = new Set();
 			for (const pr of group) {
@@ -28,6 +31,17 @@ module.exports = async ({github, context, core}) => {
 						if (path && PROTECTED.test(path)) changed.add(path);
 					}
 				}
+				const {data: latest} = await github.rest.pulls.get({...repo, pull_number: pr.number});
+				moved ||= latest.head.sha !== sha || latest.base.ref !== pr.base.ref;
+			}
+			if (moved) {
+				core.info(`${numbers}: changed during the check; the run for that change decides.`);
+				continue;
+			}
+			// A pass here would still count after the PR is pointed at one of the main branches.
+			if (!changed.size && !group.some(pr => BRANCHES.includes(pr.base.ref))) {
+				core.info(`${numbers}: no protected files changed; not into a main branch.`);
+				continue;
 			}
 			state = changed.size ? 'failure' : 'success';
 			description = changed.size ? `Needs an admin: changes ${[...changed].join(', ')}` : 'No protected files changed.';
