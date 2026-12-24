@@ -10,11 +10,14 @@ import subprocess
 spec = importlib.util.spec_from_file_location('next_archive', Path(__file__).with_name('build-next-archive.py'))
 archive_builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_builder)
+spec = importlib.util.spec_from_file_location('next_changelog', Path(__file__).with_name('next-changelog.py'))
+changelog = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(changelog)
 MANIFEST = Path('plugins/community.applications.plg')
 MARKER = rb'<!-- next-merge: ([0-9a-f]{40}) -->'
 
 
-def render(root, archive, merge_sha=None):
+def render(root, archive, merge_sha=None, entry=b''):
     match = re.fullmatch(re.escape(archive_builder.NEXT) + r'(\d{4}\.\d{2}\.\d{2}[a-z]*)-x86_64-1\.txz', archive.name)
     if not match or archive.parent.resolve() != (root / 'archive').resolve():
         raise ValueError('Expected a dated next archive')
@@ -35,6 +38,9 @@ def render(root, archive, merge_sha=None):
     data, count = re.subn(source, b'https://raw.githubusercontent.com/&github;/next/archive/&name;-next-&version;-x86_64-1.txz', data)
     if count != 1:
         raise ValueError('Expected exactly one source archive URL')
+    data, count = re.subn(rb'<CHANGES>\r?\n', lambda m: m[0] + entry, data)
+    if count != 1:
+        raise ValueError('Expected exactly one change log')
     if merge_sha:
         if not re.fullmatch('[0-9a-f]{40}', merge_sha):
             raise ValueError('Expected a full merge commit SHA')
@@ -56,9 +62,16 @@ def update(root, merge_sha=None, build_day=None):
     covered = recorded and merge_sha and subprocess.run(
         ['git', '-C', str(root), 'merge-base', '--is-ancestor', merge_sha, recorded],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    if merge_sha and not covered:
+        merge_sha = changelog.newest_merge(root, recorded, merge_sha)
     archive = archive_builder.build(root, build_day, force=bool(merge_sha and not covered),
                                     prefix=archive_builder.NEXT, current=version[1].decode() if version else '')
-    render(root, archive, recorded if covered or not merge_sha else merge_sha)
+    entry = b''
+    if merge_sha and not covered:
+        built = archive.name.removeprefix(archive_builder.NEXT).removesuffix('-x86_64-1.txz')
+        entry = changelog.entry(root, built, recorded, merge_sha)
+        (root / changelog.release.NOTES).write_bytes(changelog.release.notes_file([]))
+    render(root, archive, recorded if covered or not merge_sha else merge_sha, entry)
     return archive
 
 

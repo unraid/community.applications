@@ -35,7 +35,8 @@ body {
 		top: 0;
 	}
 	.menuItems {
-		top: 15rem;
+		/* Same 1rem nudge as the Safari search bar. The shared top stays in charge. */
+		margin-top: 1rem;
 	}
 	iframe#progressFrame {
 		display: none;

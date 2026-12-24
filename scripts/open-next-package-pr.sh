@@ -39,13 +39,14 @@ if not changes:
 allowed = re.compile(rb'archive/community\.applications-next-\d{4}\.\d{2}\.\d{2}[a-z]*-x86_64-1\.txz$')
 manifest = b'source/community.applications/usr/local/emhttp/plugins/community.applications/ca.md5'
 installer = b'plugins/community.applications.plg'
+notes = b'plugins/CHANGES.md'
 archives = []
 seen = set()
 for status, name in changes:
     if name in seen:
         raise SystemExit('Duplicate generated path')
     seen.add(name)
-    if name == manifest or name == installer:
+    if name in (manifest, installer, notes):
         if status != b'M':
             raise SystemExit(f'Expected modified generated file: {name.decode()}')
     elif allowed.fullmatch(name):
@@ -59,16 +60,13 @@ if installer not in seen or len(archives) != 1:
 print('Generated PR paths: ' + ', '.join(name.decode() for _, name in changes))
 PY
 
-remote_sha="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
-if [[ -n "$remote_sha" ]]; then
-  git fetch --no-tags origin "refs/heads/$branch"
-  if git diff --quiet HEAD FETCH_HEAD; then
-    echo 'Generated package branch already has the current files.'
-  else
-    git push "--force-with-lease=refs/heads/$branch:$remote_sha" origin "HEAD:refs/heads/$branch"
-  fi
-else
-  git push origin "HEAD:refs/heads/$branch"
+# The lease is the commit the change log was built from, so an edit pushed since then is never lost.
+seen="$(git rev-parse -q --verify "refs/remotes/origin/$branch" || true)"
+if [[ -n "$seen" ]] && git diff --quiet HEAD "$seen"; then
+  echo 'Generated package branch already has the current files.'
+elif ! git push "--force-with-lease=refs/heads/$branch:$seen" origin "HEAD:refs/heads/$branch"; then
+  echo "::error::Could not update $branch. If it was edited or its PR was merged during this run, re-run the job." >&2
+  exit 1
 fi
 
 existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --base next --head "$branch" --state open --json number --jq '.[0].number // empty')"
@@ -102,7 +100,10 @@ cat > "$body" <<BODY
 $included
 
 ## Generated files
-This PR contains only the refreshed \`ca.md5\` (when needed), one TXZ archive, and \`plugins/community.applications.plg\`. The source change is already on \`next\`.
+This PR contains only the refreshed \`ca.md5\` (when needed), one TXZ archive, \`plugins/community.applications.plg\`, and an emptied \`plugins/CHANGES.md\` (when it held lines). The source change is already on \`next\`.
+
+## Change log
+The newest entry in \`plugins/community.applications.plg\` comes from \`plugins/CHANGES.md\` and the titles of the merged pull requests. You can edit its lines on this branch, but keep its \`###\` version line: later merges keep your edits and only add lines. That file is XML, so write & as \`&amp;\`. Avoid < and >, or write them as \`&amp;lt;\` and \`&amp;gt;\` so they show as text. Edits to earlier entries are not kept.
 
 ## Verification
 The next PR lint, test and memory checks must pass before this package update can merge. The package generator checked the checksum manifest and allowed file paths.
