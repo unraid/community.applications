@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.24-pr303-2b09ae4">
-<!ENTITY md5       "d9e7d1a3abb9cd1f1bc3836cae8217a0">
+<!ENTITY version   "2026.12.24-pr303-d8ef5a0">
+<!ENTITY md5       "565dc902012b20fde660af775419c2a4">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -14,6 +14,70 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.23
+- Fixed: Only offer a plugin update when the version is newer
+
+###2026.12.21
+- Chore: Automate testing and packaging, and tidy up the code
+
+###2026.12.20
+- Added: Keep the last search suggestions when nothing matches
+- Added: Show whether an installed container is running or stopped
+- Added: Link developer source windows to GitHub
+- Changed: Refresh the app panel
+- Fixed: Stay on the Docker or Plugins list in Previous Apps after installing or removing apps
+- Fixed: Block installs and stop tab stalls while the full feed downloads
+
+###2026.12.19
+- Added: Show a container's release notes from GitHub in the app panel
+- Added: Add a Clear Cache button to the Statistics panel
+- Added: Check that single and bulk installs really completed
+- Added: Reinstall a previous container straight from its saved settings; the old Reinstall button is now Edit
+- Changed: Search links in the app panel only match app and author names, with ALL RESULTS to search everything
+- Fixed: Confirm comments about an app before installing it from the app panel
+
+###2026.12.18
+- Added: Let users reorder the Home page rows
+- Added: Show the current letter or date while scrolling
+- Changed: Settings now has a Save button, and closes only with Save or Cancel
+
+###2026.12.16
+- Added: Open app READMEs in a popup, including the README from an app's GitHub repository
+- Fixed: Block ESC on open dialogs, close finished tasks reliably and hide the task tray on the Apps page
+- Fixed: Show the build date of the selected container tag
+
+###2026.12.13
+- Added: Scroll through the full list in each Home section
+- Added: Open the Community Applications ReadMe from Info
+- Added: Link to report beta issues above Home
+- Added: Show Docker uninstall progress in the task dialog
+- Changed: Improve gallery navigation, and follow the autoplay setting in gallery videos
+- Changed: Refine the app cards, and style dialogs to match
+- Fixed: Dismiss completed Community Applications update tasks
+- Fixed: Preserve search focus during results refresh
+- Fixed: Match search suggestions regardless of spaces
+- Fixed: Distinguish CA Next from stable installations
+- Fixed: Prevent errors from damaged caches, malformed feed data and unexpected requests
+- Fixed: Harden the handling of feed content, READMEs and downloads
+
+###2026.12.12
+- Fixed: Preserve names with spaces and quotes in uninstall and cards
+- Fixed: Keep bulk updates and uninstall dialogs in sync
+- Fixed: Stop banner flicker on empty searches
+- Fixed: Clean up the layout of Additional Requirements
+- Fixed: Remove the extra scrollbar at the bottom of the Apps page in Safari
+- Fixed: Show CA logo for missing repository icons
+
+###2026.12.11
+- Added: Keep install logs, and open them from an Install Logs button
+
+###2026.12.10
+- Fixed: Keep template paths and moderation separate for duplicate apps
+- Fixed: Refresh installed cards after Docker uninstall
+
+###2026.12.09
+- Fixed: Preserve angle brackets in descriptions
+
 ###2026.11.22
 - Changed: Raised the PHP memory limit to 512M to prevent out of memory errors
 
@@ -2486,7 +2550,7 @@ if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/c
 The 'source' file.
 -->
 <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/303/community.applications-2026.12.24-pr303-2b09ae4-x86_64-1.txz</URL>
+<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/303/community.applications-2026.12.24-pr303-d8ef5a0-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>
 </FILE>
 
