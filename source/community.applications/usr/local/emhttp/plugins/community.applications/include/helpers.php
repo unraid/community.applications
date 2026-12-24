@@ -19,6 +19,7 @@
  * used by exec.php, skins, and CLI scripts.
  */
 
+include_once __DIR__ . "/memory_limit.php";
 require_once __DIR__ . "/paths.php";
 require_once __DIR__ . "/plugin_identity.php";
 

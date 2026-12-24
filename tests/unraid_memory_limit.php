@@ -10,18 +10,19 @@
  * own PHP process, and records the peak memory PHP counts against memory_limit.
  *
  * Steps run in a private mount namespace where every disk and folder of the server is
- * read-only. Only an empty /tmp, a copy of the CA settings folder and a copy of exec.php
- * can be written. There is no nginx socket, so open browser tabs are not notified.
- * The real feed is downloaded.
+ * read-only. Only an empty /tmp, a copy of the CA settings folder and a copy of
+ * include/memory_limit.php can be written. There is no nginx socket, so open browser
+ * tabs are not notified. The real feed is downloaded.
  *
  *   --source=DIR   test the plugin in DIR instead of the installed one
- *   --limit=512M   test this limit instead of the one exec.php sets
+ *   --limit=512M   test this limit instead of the one memory_limit.php sets
  *
  * Exit code: 0 = every step fits, 1 = a step failed or the test could not run.
  */
 
 const PLUGIN_DIR  = "/usr/local/emhttp/plugins/community.applications";
 const EXEC_FILE   = PLUGIN_DIR."/include/exec.php";
+const LIMIT_FILE  = PLUGIN_DIR."/include/memory_limit.php";
 const CONFIG_DIR  = "/boot/config/plugins/community.applications";
 const SOCKET      = "/var/run/nginx.socket";
 const TEMP_FILES  = "/tmp/community.applications/tempFiles";
@@ -51,8 +52,9 @@ if ( posix_geteuid() !== 0 ) stop("Must be run as root");
 
 $pluginSource = realpath($options['source'] ?? PLUGIN_DIR);
 if ( ! $pluginSource || ! is_file("$pluginSource/include/exec.php") ) stop("No plugin found in --source");
-$source = file_get_contents("$pluginSource/include/exec.php");
-if ( preg_match_all(LIMIT_REGEX, $source, $match) !== 1 ) stop("Expected exactly one memory_limit ini_set in exec.php");
+if ( ! is_file("$pluginSource/include/memory_limit.php") ) stop("The plugin in --source has no include/memory_limit.php");
+$source = file_get_contents("$pluginSource/include/memory_limit.php");
+if ( preg_match_all(LIMIT_REGEX, $source, $match) !== 1 ) stop("Expected exactly one memory_limit ini_set in memory_limit.php");
 $shipped = $match[1][0];
 $limit   = $options['limit'] ?? $shipped;
 if ( ! preg_match('/^\d+[KMG]?$/i', $limit) ) stop("Invalid limit: $limit");
@@ -94,9 +96,9 @@ mkdir(WORK);
 run("cp -r ".CONFIG_DIR." ".WORK."/config");
 run("mount --bind ".WORK."/config ".CONFIG_DIR);
 if ( file_exists(SOCKET) ) run("mount --bind /dev/null ".SOCKET);
-// exec.php sets its own limit, so changing the limit means changing exec.php.
-file_put_contents(WORK."/exec.php", $source);
-run("mount --bind ".WORK."/exec.php ".EXEC_FILE);
+// CA sets its own limit, so changing the limit means changing the file that sets it.
+file_put_contents(WORK."/memory_limit.php", $source);
+run("mount --bind ".WORK."/memory_limit.php ".LIMIT_FILE);
 
 file_put_contents(WORK."/prepend.php", <<<'PHP'
 <?php
@@ -114,8 +116,8 @@ PHP);
 
 /** Send one POST to exec.php under the given limit. */
 function request(array $post, string $limit): array {
-	global $source;
-	file_put_contents(EXEC_FILE, preg_replace(LIMIT_REGEX, "ini_set('memory_limit','$limit')", $source));
+	// Without the check for a higher limit, so that a lower one can be tested too.
+	file_put_contents(LIMIT_FILE, "<?php ini_set('memory_limit','$limit');");
 	@unlink(WORK."/result.json");
 	$command = [PHP_BINARY, "-d", "auto_prepend_file=".WORK."/prepend.php", "-d", "error_log=".WORK."/php-errors", EXEC_FILE];
 	$env     = array_merge(getenv(), ['CA_TEST_POST' => json_encode($post + ['tabId' => TAB_ID]), 'CA_TEST_RESULT' => WORK."/result.json"]);
@@ -159,7 +161,7 @@ $steps = [
 	["All Apps: click, 150 per page",       ['maxPerPage' => 150] + $all, $cards(150)],
 ];
 
-echo "Plugin: $pluginSource\nexec.php sets $shipped. Testing against $limit.\n\n";
+echo "Plugin: $pluginSource\nmemory_limit.php sets $shipped. Testing against $limit.\n\n";
 printf("%-38s %10s %8s  %s\n", "Step", "Peak", "Of limit", "Result");
 
 $failed  = 0;
