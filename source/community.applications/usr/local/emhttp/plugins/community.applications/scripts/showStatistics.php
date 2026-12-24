@@ -9,7 +9,7 @@
 #                                      #
 ########################################
 
-ini_set('memory_limit','256M');  // REQUIRED LINE
+ini_set('memory_limit','512M');  // REQUIRED LINE
 
 $docroot = $docroot ?? $_SERVER['DOCUMENT_ROOT'] ?: "/usr/local/emhttp";
 
@@ -95,8 +95,8 @@ switch ($_GET['arg1']) {
     }
 
     $dupeList = readJsonFile($caPaths['pluginDupes']);
+		$templates = readJsonFile($caPaths['community-templates-info']);
     if ($dupeList) {
-      $templates = readJsonFile($caPaths['community-templates-info']);
       echo "<br><br><span class='ca_bold'></tt>".tr("The following plugins have duplicated filenames and are not able to be installed simultaneously:")."</span><br><br>";
       foreach (array_keys($dupeList) as $dupe) {
         echo "<span class='ca_bold'>$dupe</span><br>";
@@ -108,7 +108,6 @@ switch ($_GET['arg1']) {
         echo "<br>";
       }
     }
-    $templates = readJsonFile($caPaths['community-templates-info']);
     $dupeRepos = "";
     foreach ($templates as $template) {
       $template['Repository'] = str_replace(":latest","",$template['Repository']);
@@ -130,26 +129,6 @@ switch ($_GET['arg1']) {
       echo "<br><span class='ca_bold'></tt>".tr("The following docker applications refer to the same docker repository but may have subtle changes in the template to warrant this")."</span><br><br><tt>$dupeRepos";
     }
 
-    break;
-  case 'Moderation':
-    echo "<br><div class='ca_center'><strong>".tr("If any of these entries are incorrect then contact the moderators of CA to discuss")."</strong></div><br><br>";
-    $moderation = json_encode(readJsonFile($caPaths['moderation']),JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-    $repoComment = "";
-    foreach ($repositories as $repo) {
-      if ($repo['RepoComment']??false) {
-        $repoComment .= "<tr><td>{$repo['name']}</td><td>{$repo['RepoComment']}</td></tr>";
-      }
-    }
-    if ( $repoComment ) {
-      echo "<br><div class='ca_center'><strong>".tr("Global Repository Comments:")."</strong><br>".tr("(Applied to all applications)")."</div><br><br><tt><table>$repoComment</table><br><br>";
-    }
-    if ( ! $moderation ) {
-      echo "<br><br><div class='ca_center'><span class='ca_bold'>No moderation entries found</span></div>";
-    }
-    echo "</tt><div class='ca_center'><strong>".tr("Individual Application Moderation")."</strong></div><br><br>";
-    $moderation = str_replace(" ","&nbsp;",$moderation);
-    $moderation = str_replace("\n","<br>",$moderation);
-    echo "<tt>$moderation";
     break;
 }
 ?>
