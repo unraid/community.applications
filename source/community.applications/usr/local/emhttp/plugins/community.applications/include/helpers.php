@@ -9,6 +9,21 @@
 #                                      #
 ########################################
 
+######################################################################
+# Raise the memory limit to 512M.  A higher limit, or none, is kept  #
+######################################################################
+function raiseMemoryLimit() {
+	$limit = trim(ini_get('memory_limit'));
+	$units = ['K' => 1024, 'M' => 1024 ** 2, 'G' => 1024 ** 3];
+	$bytes = (int)$limit * ($units[strtoupper(substr($limit,-1))] ?? 1);
+
+	// -1 means no limit
+	if ( $bytes >= 0 && $bytes < 512 * 1024 ** 2 ) {
+		ini_set('memory_limit','512M');
+	}
+}
+raiseMemoryLimit();
+
 ###############################################################
 # Populate $GLOBALS['templates'] if it's not already populated #
 ###############################################################
@@ -383,7 +398,8 @@ function favouriteSort($a,$b) {
 function searchArray($array,$key,$value,$startingIndex=0) {
   $result = false;
   if (is_array($array) && count($array) ) {
-    for ($i = $startingIndex; $i <= max(array_keys($array)); $i++) {
+	$lastIndex = max(array_keys($array));
+    for ($i = $startingIndex; $i <= $lastIndex; $i++) {
       if ( ($array[$i][$key] ?? null) == $value ) {
         $result = $i;
         break;
@@ -501,12 +517,14 @@ function versionCheck($template) {
   if ( ($template['MaxVer']??null) && ( version_compare($template['MaxVer'],$caSettings['unRaidVersion']) < 0 ) ) return false;
   return true;
 }
-function removeXMLtags(&$template) {
+function removeXMLtags(&$template, $isTemplate = true) {
   foreach ($template as $key => &$element) {
     if ( is_array($element) ) {
-        removeXMLtags($element);
+        removeXMLtags($element, false);
     } else {
-      $tempElement = htmlspecialchars_decode($element??"");
+      // Description entities are text. Decode only at the final display boundary.
+      $isDescription = $isTemplate && in_array($key, ['Overview', 'Description', 'OriginalOverview', 'OriginalDescription', 'CardDescription'], true);
+      $tempElement = $isDescription ? caProtectDescriptionAngles($element ?? "") : htmlspecialchars_decode($element ?? "");
       $tempElement = str_replace("<br>","\n",$tempElement);
       if ( trim($tempElement) !== trim(strip_tags($tempElement)) ) {
         $tempElement = str_replace(["<",">"],["",""],$tempElement);
@@ -654,7 +672,7 @@ function checkInstalledPlugin($template) {
 # Returns a string with only alphanumeric characters only #
 ###########################################################
 function alphaNumeric($string) {
-  return preg_replace("/[^a-zA-Z0-9]+/", "", $string);
+  return preg_replace("/[^a-zA-Z0-9]+/", "", $string ?? "");
 }
 ##################################################################
 # mobile browser detection from http://detectmobilebrowsers.com/ #
@@ -667,7 +685,7 @@ function isMobile() {
 # Returns the author from the Repository entry #
 ################################################
 function getAuthor($template) {
-  if ( isset($template['PluginURL']) ) return $template['PluginAuthor'];
+  if ( isset($template['PluginURL']) ) return $template['PluginAuthor'] ?? $template['Author'] ?? "";
 
   if ( isset($template['Author']) ) return strip_tags($template['Author']);
   $template['Repository'] = str_replace(["lscr.io/","ghcr.io/","registry.hub.docker.com/","library/"],"",$template['Repository']);
@@ -731,11 +749,41 @@ function myStopContainer($id) {
 
   $DockerClient->stopContainer($id);
 }
+/** Preserve text angles that strip_tags() would mistake for unfinished tags. */
+function caProtectDescriptionAngles(string $text): string {
+  return preg_replace('/<(?!\/?[a-z][^<>]*>|!--[\s\S]*?-->)/i', '&lt;', $text);
+}
+
+/**
+ * Render description text safely. Never parse decoded entities as HTML.
+ * Only our own attribute-free line breaks may appear in the returned HTML.
+ */
+function caDescriptionHtml($description, $multiline = false) {
+  $text = is_string($description) ? $description : "";
+  // Preserve the existing legacy [br]/[b] and Markdown text conventions.
+  $text = str_replace(["[", "]"], ["<", ">"], $text);
+  $text = preg_replace('/<br\b[^>]*>/i', "\n", $text);
+  // strip_tags() also consumes unfinished "tags" such as "<50 MB RAM)...".
+  // Protect text angles before stripping markup; final output is still escaped.
+  $text = caProtectDescriptionAngles($text);
+  $text = strip_tags(markdown(strip_tags($text)));
+  $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+  $text = str_replace(["\r\n", "\r"], "\n", trim($text));
+  if (!$multiline) $text = str_replace("\n", " ", $text);
+  $html = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+  if ($multiline) {
+    $html = str_replace("    ", "&nbsp;&nbsp;&nbsp;&nbsp;", $html);
+    $html = str_replace("\n", "<br>", $html);
+  }
+  return $html;
+}
+
 #####################################
 # Fix Descriptions on previous apps #
 #####################################
 function fixDescription($Description) {
   if ( is_string($Description) ) {
+    $Description = caProtectDescriptionAngles($Description);
     $Description = preg_replace("#\[br\s*\]#i", "{}", $Description);
     $Description = preg_replace("#\[b[\\\]*\s*\]#i", "||", $Description);
     $Description = preg_replace('#\[([^\]]*)\]#', '<$1>', $Description);
@@ -743,8 +791,6 @@ function fixDescription($Description) {
     $Description = preg_replace("#<[^>]*>#i", '', $Description);
     $Description = preg_replace("#"."{}"."#i", '<br>', $Description);
     $Description = preg_replace("#"."\|\|"."#i", '<b>', $Description);
-    $Description = str_replace("&lt;","<",$Description);
-    $Description = str_replace("&gt;",">",$Description);
     $Description = strip_tags($Description);
     $Description = trim($Description);
   }
@@ -889,11 +935,15 @@ function debug($str) {
   global $caSettings, $caPaths;
 
   if ( ! is_file($caPaths['logging']) ) {
-    touch($caPaths['logging']);
+		// Without a log file, the ca_plugin call below would call debug again, forever
+		@mkdir(dirname($caPaths['logging']),0777,true);
+		@touch($caPaths['logging']);
+		if ( ! is_file($caPaths['logging']) ) return;
+
     $caVersion = ca_plugin("version","/var/log/plugins/community.applications.plg");
 
     debug("Community Applications Version: $caVersion");
-    debug("Unraid version: {$caSettings['unRaidVersion']}");
+    debug("Unraid version: ".($caSettings['unRaidVersion'] ?? $GLOBALS['var']['version'] ?? $GLOBALS['unRaidSettings']['version'] ?? "Unknown"));
     debug("MD5's: \n".shell_exec("cd /usr/local/emhttp/plugins/community.applications && md5sum -c ca.md5"));
     $lingo = $_SESSION['locale'] ?? "en_US";
     debug("Language: $lingo");

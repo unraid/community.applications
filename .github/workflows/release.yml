@@ -1,0 +1,127 @@
+name: Maintain the release and package PRs
+
+on:
+  push:
+    branches: [beta, master]
+  pull_request:
+    branches: [beta]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GIT_AUTHOR_NAME: github-actions[bot]
+  GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+  GIT_COMMITTER_NAME: github-actions[bot]
+  GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+
+jobs:
+  test-release-scripts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Select GNU checksum validator
+        run: |
+          # Ubuntu's default may be uutils, whose escaped-filename parser differs.
+          if command -v gnumd5sum >/dev/null; then
+            validator=gnumd5sum
+          else
+            validator=md5sum
+          fi
+          "$validator" --version | grep -F 'GNU coreutils'
+          echo "CA_MD5SUM=$validator" >> "$GITHUB_ENV"
+      - name: Test the release scripts
+        run: |
+          python3 -m unittest tests/test_ca_md5.py tests/test_release.py
+          node tests/test_release_prs.cjs
+
+  # Beta to master. Also runs for master, so an open release PR picks up a merged package.
+  release-pr:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    # Each run starts from the current branches, so only the newest waiting run matters.
+    concurrency:
+      group: release-pr
+    steps:
+      # Execute only code already merged into beta, never a PR head.
+      - uses: actions/checkout@v7
+        with:
+          ref: beta
+          fetch-depth: 0
+      - name: Update the release branch
+        id: branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=refs/heads/automation/release
+          for attempt in 1 2 3; do
+            git fetch -q --prune origin
+            git checkout -q -f --detach origin/beta
+            # Assigned first: inside [[ ]] a failure would look like an empty answer.
+            ready="$(python3 scripts/release.py release)"
+            if [[ -z "$ready" ]]; then
+              echo 'Beta has nothing new for master.'
+              exit 0
+            fi
+            # The lease refuses to overwrite an edit pushed meanwhile; the next attempt includes it.
+            seen="$(git rev-parse -q --verify refs/remotes/origin/automation/release || true)"
+            if git push "--force-with-lease=$branch:$seen" origin "HEAD:$branch"; then
+              break
+            elif [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+          done
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - name: Open or update the release PR
+        if: steps.branch.outputs.ready == 'true'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            await require('./scripts/maintain-release-prs.cjs').releasePr({github, context, core});
+
+  # The TXZ and installer. Once they are on master the source is packaged, so this stops by itself.
+  package-pr:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: package-pr
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Build the package
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(python3 scripts/release.py package)"
+          if [[ -z "$archive" ]]; then
+            echo 'The source on master is already packaged.'
+            exit 0
+          fi
+          git commit -qm "build: package $(basename "$archive")"
+          git push --force origin HEAD:refs/heads/automation/package
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - name: Open or update the package PR
+        if: steps.package.outputs.ready == 'true'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            await require('./scripts/maintain-release-prs.cjs').packagePr({github, context, core});
