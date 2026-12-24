@@ -39,7 +39,19 @@ checked.done(JSON.stringify({ updateAvailable: true, version: "2026.12.24b" }));
 assert.deepEqual(calls.splice(0), [".caInstallUpdate text Install Update", ".caInstallUpdate without ca_hide"]);
 
 const menu = read("skins/Narrow/skin.html");
-const item = `<li class='caMenuItem caInstallUpdate ca_hide' onclick="window.location.href='/Plugins';"></li>`;
-assert.ok(menu.includes(item), "Install Update is a menu item that opens the Plugins tab");
+const item = "<li class='caMenuItem caInstallUpdate ca_hide'></li>";
+assert.ok(menu.includes(item), "Install Update is a menu item");
 assert.ok(menu.indexOf(item) < menu.indexOf("class='startupButton"), "Install Update is above Home");
+
+// Clicking it opens the Plugins tab, and the menu handlers on body never select it
+let click;
+const location = {};
+let stopped = false;
+vm.runInNewContext(pick("javascript/clickHandlers.js", /^\t\$\("\.menuItems"\)\.on\("click", "\.caInstallUpdate"[\s\S]*?^\t\}\);/m), {
+	window: { location },
+	$: () => ({ on: (_event, _selector, handler) => { click = handler; } }),
+});
+click({ stopPropagation: () => { stopped = true; } });
+assert.equal(location.href, "/Plugins");
+assert.ok(stopped, "the click does not reach body");
 console.log("Install Update menu tests passed");

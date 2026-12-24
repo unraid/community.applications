@@ -215,7 +215,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 				<li class='caMenuLogo ca_center<?if (caIsAdmin()):?> caMenuLogoReload<?endif;?>' <?if (caIsAdmin()):?>role='button' tabindex='0' aria-label="<?tr('Reload page');?>" title="<?tr('Reload page');?>"<?else:?>aria-hidden="true"<?endif;?>><div class='caLogoIcon' aria-hidden='true'></div></li>
 				<li class='ca_center'><a href='https://github.com/unraid/community.applications/issues' target='_blank' rel='noopener noreferrer'>Beta CA - report issues</a></li>
 				<!-- Stands in for the update banner, which is hidden below 1024px. The update check in setupActionCentre() fills it in. -->
-				<li class='caMenuItem caInstallUpdate ca_hide' onclick="window.location.href='/Plugins';"></li>
+				<li class='caMenuItem caInstallUpdate ca_hide'></li>
 				<li class='startupButton caMenuItem onlyShowWithFeed' data-category='new'>
 					<span class='caHomeMenuLabel' data-home-label="<?tr('Home');?>" data-clear-label="<?tr('Clear Search');?>"><?tr("Home");?></span>
 					<div id='ca_homeSearchSubtitle' class='ca_homeSearchSubtitle ca_hide'></div>
