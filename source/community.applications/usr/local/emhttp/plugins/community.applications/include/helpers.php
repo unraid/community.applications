@@ -951,8 +951,6 @@ function last_str_replace($haystack, $needle, $replace) {
 function mySort($a, $b) {
 	global $sortOrder;
 
-	$a['trendDelta'] = $a['trendDelta'] ?? null;
-	$b['trendDelta'] = $b['trendDelta'] ?? null;
 	if ( $sortOrder['sortBy'] == "Name" )
 		$sortOrder['sortBy'] = "SortName";
 
