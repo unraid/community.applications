@@ -3921,7 +3921,7 @@ function showReadme($source) {
 	}
 	/* Match the gallery's top-right expand control. Keep this as a link so
 	   the page's external-link confirmation can handle the click. */
-	var webUrl = $content.find(".ReadmeSection").attr(isAppReadme ? "data-readme-web-url" : "data-readme-url") || "";
+	var webUrl = $content.find(".ReadmeSection").attr("data-readme-web-url") || "";
 	if (caIsPublicHttpUrlJs(webUrl)) {
 		$content.append($('<a class="caMfpFullSize caButton mfp-prevent-close caReadmeNewTab" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a>')
 			.attr("href", webUrl)
