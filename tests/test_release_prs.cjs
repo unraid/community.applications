@@ -61,19 +61,19 @@ test('refreshes only its own section of an open PR', async () => {
 	assert.throws(() => replaceSection('<!-- ca-release:start -->', 'x'), /malformed/);
 });
 
-test('returns only the release PR to draft when it changes after being marked ready', async () => {
+test('returns a PR to draft when it changes after being marked ready', async () => {
 	const open = {'example:automation/release': {number: 60, node_id: 'R', draft: false}, 'example:automation/package': {number: 61, node_id: 'P', draft: false}};
 	const f = fixture({open});
 	await releasePr(f);
 	await packagePr({...f, installer});
-	assert.deepEqual(f.calls.map(call => call.type), ['draft', 'update', 'update']);
-	assert.equal(f.calls[0].id, 'R');
+	assert.deepEqual(f.calls.map(call => call.type), ['draft', 'update', 'draft', 'update']);
+	assert.deepEqual([f.calls[0].id, f.calls[2].id], ['R', 'P']);
 });
 
 test('opens the package PR with its version and change log', async () => {
 	const f = fixture();
 	await packagePr({...f, installer});
-	assert.deepEqual([f.calls[0].head, f.calls[0].title, f.calls[0].draft], ['automation/package', 'build: release 2026.01.02', false]);
+	assert.deepEqual([f.calls[0].head, f.calls[0].title, f.calls[0].draft], ['automation/package', 'build: release 2026.01.02', true]);
 	assert.match(f.calls[0].body, /## 2026\.01\.02\n\n- Fixed: One &#64;someone &lt;b&gt;\n- Added: Two\n/);
 	assert.doesNotMatch(f.calls[0].body, /Old/);
 });
