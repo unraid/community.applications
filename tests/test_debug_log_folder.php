@@ -47,6 +47,11 @@ try {
 	$output = run_debug("$work/folder/ca_log.txt");
 	ok("debug returns when a folder is in place of the log file", str_ends_with($output, "finished"), substr($output, -300));
 
+	// Without paths.php there is nowhere to log, so debug() does nothing, and leaves error reporting on.
+	$code = 'require $argv[1]; debug("message"); echo error_reporting() . " finished";';
+	$command = [PHP_BINARY, "-d", "short_open_tag=1", "-d", "display_errors=1", "-d", "error_reporting=-1", "-r", $code, "$include/helpers.php"];
+	eq("debug returns without a PHP warning when paths.php is not loaded", "-1 finished", trim((string)shell_exec(implode(" ", array_map("escapeshellarg", $command)) . " 2>&1")));
+
 	// The limit is raised to 512M, and a higher one or none is kept.
 	foreach (["256M" => "512M", "262144K" => "512M", "268435456" => "512M", "512M" => "512M", "1G" => "1G", "1g" => "1g", "1073741824" => "1073741824", "-1" => "-1"] as $start => $expected) {
 		$code = 'require $argv[1]; echo ini_get("memory_limit");';
