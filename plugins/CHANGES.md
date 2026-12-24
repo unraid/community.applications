@@ -23,6 +23,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Fixed: Opening a spotlight app no longer logs a PHP warning when its recommendation isn't available in your language
+
 - Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray no longer shows on the Apps page
 
 - Changed: After installing plugins from multi-select, the Apps page reloads once the install window is closed, so the list shows what was installed
