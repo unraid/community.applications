@@ -59,6 +59,37 @@ async function upsert({github, context, core, head, base, title, intro, section,
 	return pr.number;
 }
 
+// Everything beta has that master does not, with the pull requests it came from, oldest first.
+async function pending({github, context}) {
+	const repo = context.repo;
+	const fullName = `${repo.owner}/${repo.repo}`;
+	const commits = new Set();
+	let first;
+	for (let page = 1; ; page++) {
+		const {data} = await github.rest.repos.compareCommitsWithBasehead({...repo, basehead: 'master...beta', per_page: 100, page});
+		first = first || data;
+		data.commits.forEach(commit => commits.add(commit.sha));
+		if (data.commits.length < 100) break;
+	}
+	const found = new Map();
+	for (const sha of commits) {
+		const associated = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {...repo, commit_sha: sha, per_page: 100});
+		for (const pr of associated) {
+			const own = pr.head.repo?.full_name === fullName;
+			// Generated packages and promotions only carry other pull requests.
+			const carrier = own && (pr.head.ref.startsWith('automation/') || ['next', 'beta'].includes(pr.head.ref));
+			if (pr.merged_at && !carrier && pr.base.repo.full_name === fullName && commits.has(pr.merge_commit_sha)) found.set(pr.number, pr);
+		}
+	}
+	const prs = [...found.values()].sort((a, b) => a.merged_at.localeCompare(b.merged_at) || a.number - b.number);
+	return {hasChanges: first.ahead_by > 0 && first.files.length > 0, behind: first.behind_by, prs};
+}
+
+function listed(pr) {
+	const title = pr.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@/g, '&#64;');
+	return `- #${pr.number}: ${title}`;
+}
+
 // packaged: this run generated a package, so beta itself does not contain it yet.
 module.exports = async function maintain({github, context, core, packaged, installer = 'plugins/community.applications.plg'}) {
 	const {version, changes} = release(fs.readFileSync(installer, 'utf8'));
@@ -71,18 +102,19 @@ module.exports = async function maintain({github, context, core, packaged, insta
 			section: `${START}\n## Change log\n\n${log}\n${END}`});
 		status = `**Not ready to merge.** Merge package PR #${number} into beta first; it adds the TXZ and installer for ${version}.`;
 	}
-	const {data} = await github.rest.repos.compareCommitsWithBasehead({...context.repo, basehead: 'master...beta', per_page: 1});
-	if (!data.ahead_by || !data.files.length) {
+	const {hasChanges, behind, prs} = await pending({github, context});
+	if (!hasChanges) {
 		core.info('Beta has nothing new for master.');
 		return;
 	}
-	if (data.behind_by) {
-		status += `\n\n**Master has ${data.behind_by} commit(s) that beta does not.** Merge master into beta with a PR first; master only accepts an up-to-date beta.`;
+	if (behind) {
+		status += `\n\n**Master has ${behind} commit(s) that beta does not.** Merge master into beta with a PR first; master only accepts an up-to-date beta.`;
 	}
 	await upsert({github, context, core, head: 'beta', base: 'master', title: 'chore: promote beta to master', draft: true,
 		intro: '## Summary\n\nPromote beta to master. If the `promote-from-beta` check has not started, approve its run or close and reopen this PR; GitHub holds checks on PRs opened by automation.',
-		section: `${START}\n## Release ${version}\n\n${status}\n\n${log}\n${END}`});
+		section: `${START}\n## Release ${version}\n\n${status}\n\n${log}\n\n## Pull requests merged into beta since master (${prs.length})\n\n${prs.map(listed).join('\n') || 'None found.'}\n${END}`});
 };
 module.exports.replaceSection = replaceSection;
 module.exports.release = release;
 module.exports.draft = draft;
+module.exports.pending = pending;

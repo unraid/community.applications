@@ -202,6 +202,22 @@ class BetaPluginTests(unittest.TestCase):
 		self.package()
 		self.assertEqual(self.entries()[1:3], ['- Added: A long note that wraps', '- Fixed: Another'])
 
+	def test_ordinary_numbers_after_a_hash_are_kept(self):
+		self.merge(7, 'fix: x', 'one', '- Fixed: Header is #000, and the #1 app shows\n')
+		self.package()
+		self.assertEqual(self.entries()[1], '- Fixed: Header is #000, and the #1 app shows')
+
+	def test_rebased_beta_change_survives_a_round_trip_through_next(self):
+		self.git('branch', 'next')
+		(self.plugin / 'Apps.page').write_text('one')
+		self.commit('fix(apps): rebased beta fix')
+		self.git('checkout', '-q', 'next')
+		self.git('merge', '-q', '--no-ff', '-m', 'Merge pull request #310 from unraid/sync/beta', '-m', 'chore: sync', 'beta')
+		self.git('checkout', '-q', 'beta')
+		self.git('merge', '-q', '--no-ff', '-m', 'Merge pull request #311 from unraid/next', '-m', 'chore: promote', 'next')
+		self.package()
+		self.assertIn('- Fixed: Rebased beta fix', self.entries())
+
 
 if __name__ == '__main__':
 	unittest.main()

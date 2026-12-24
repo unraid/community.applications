@@ -9,12 +9,19 @@ const installer = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ca-beta-')), 
 fs.writeFileSync(installer, '<!ENTITY version   "2026.01.02">\n<CHANGES>\n###2026.01.02\n- Fixed: One @someone &amp;lt;b&amp;gt;\n- Added: Two\n\n###2026.01.01\n- Old\n</CHANGES>\n'.replace(/\n/g, '\r\n'));
 test.after(() => fs.rmSync(path.dirname(installer), {recursive: true}));
 
-function fixture({open = {}, ahead = 1, behind = 0} = {}) {
+function fixture({open = {}, ahead = 1, behind = 0, commits = [], associated = {}} = {}) {
 	const calls = [];
 	const github = {
+		async paginate(fn, args) { return (await fn(args)).data; },
 		async graphql(query, args) { calls.push({type: 'draft', ...args}); },
 		rest: {
-			repos: {async compareCommitsWithBasehead() { return {data: {ahead_by: ahead, behind_by: behind, files: ahead ? [{}] : []}}; }},
+			repos: {
+				async compareCommitsWithBasehead({page}) {
+					return {data: {ahead_by: ahead, behind_by: behind, files: ahead ? [{}] : [],
+						commits: commits.slice((page - 1) * 100, page * 100).map(sha => ({sha}))}};
+				},
+				async listPullRequestsAssociatedWithCommit({commit_sha}) { return {data: associated[commit_sha] || []}; },
+			},
 			pulls: {
 				async list({base}) { return {data: open[base] ? [open[base]] : []}; },
 				async create(args) { calls.push({type: 'create', ...args}); return {data: {number: 50}}; },
@@ -74,4 +81,19 @@ test('says when beta must first take commits from master', async () => {
 test('refuses an installer whose change log is for another version', () => {
 	const text = fs.readFileSync(installer, 'utf8').replace('"2026.01.02"', '"2026.01.03"');
 	assert.throws(() => maintain.release(text), /newest change log entry is 2026\.01\.02/);
+});
+
+test('lists every pull request merged since master, across pages', async () => {
+	const repo = {full_name: 'example/ca'};
+	const pr = (number, sha, ref = `fix/${number}`, extra = {}) => ({number, title: `fix: <b> ${number} @x`, merged_at: `2026-01-01T00:00:${number}Z`,
+		merge_commit_sha: sha, head: {ref, repo}, base: {ref: 'beta', repo}, ...extra});
+	const commits = Array.from({length: 101}, (_, index) => `c${index}`);
+	const f = fixture({commits, associated: {
+		c0: [pr(12, 'c0'), pr(13, 'elsewhere')],
+		c1: [pr(11, 'c1'), pr(14, 'c1', 'automation/beta-package'), pr(15, 'c1', 'next')],
+		c2: [pr(16, 'c2', 'fix/16', {merged_at: null})],
+		c100: [pr(17, 'c100', 'beta', {head: {ref: 'beta', repo: {full_name: 'fork/ca'}}})],
+	}});
+	await maintain({...f, packaged: false});
+	assert.match(f.calls[0].body, /since master \(3\)\n\n- #11: fix: &lt;b> 11 &#64;x\n- #12: .*\n- #17: .*\n<!--/);
 });

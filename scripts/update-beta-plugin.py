@@ -4,7 +4,8 @@
 Everything comes from git: merge commits give the pull requests, and the lines each one
 added to plugins/CHANGES.md give its wording. A pull request without a line there is
 described by its title. To reword one later, add a line to CHANGES.md ending in (#123).
-Rebased commits do not name their pull request, so each is described by its own subject.
+Rebased commits do not name their pull request, so each is described by its own subject,
+even when another commit of the same pull request added a line to CHANGES.md.
 """
 from pathlib import Path
 import argparse
@@ -34,12 +35,14 @@ REWORDS = re.compile(r'\((#\d+(?:,\s*#\d+)*)\)$')
 git = archive_builder.git
 
 
-def plain(text):
-	"""Drop links and PR numbers, and escape for a Markdown view inside XML."""
+def plain(text, numbers=()):
+	"""Drop links and the given PR numbers, and escape for a Markdown view inside XML."""
 	text = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', text)
 	text = re.sub(r'\s*\((?:(?:[\w.-]+/[\w.-]+)?#\d+(?:,\s*)?)+\)', '', text)
 	text = re.sub(r'<?https?://[^\s>)]+>?', '', text)
-	text = re.sub(r'(?<![\w/&])(?:[\w.-]+/[\w.-]+)?#\d+\b', 'an earlier change', text)
+	# Only known pull requests: "#1" and "#000" can be ordinary text.
+	text = re.sub(r'(?<![\w/&])(?:[\w.-]+/[\w.-]+)?#(\d+)\b',
+		lambda match: 'an earlier change' if match[1] in numbers else match[0], text)
 	text = re.sub(r'\s+', ' ', text.replace('`', '')).strip()
 	for _ in range(2):
 		text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
@@ -59,7 +62,7 @@ def items(text):
 
 
 def merged(root, base, head):
-	"""Yield (commit, number, title) for each change merged since base, oldest first."""
+	"""List (commit, number, title) for each change merged since base, oldest first."""
 	# Not git(): it strips the output, and Python counts these separators as whitespace.
 	log = subprocess.check_output(['git', '-C', str(root), 'log', '--reverse', '--topo-order',
 		'--format=%H%x1f%P%x1f%s%x1f%b%x1e', f'{base}..{head}'], text=True)
@@ -74,7 +77,8 @@ def merged(root, base, head):
 				found.append((commit, merge[1], body.strip().split('\n')[0] or merge[2].split('/')[-1]))
 		elif ' ' not in parents:
 			found.append((commit, squash and squash[1], subject[:squash.start()] if squash else subject))
-	# Commits that arrived through a listed pull request are described by it.
+	# Commits that arrived through a listed pull request are described by it, unless beta had them first.
+	inside.difference_update(git(root, 'rev-list', '--first-parent', f'{base}..{head}').split())
 	return [change for change in found if change[0] not in inside or change[1]]
 
 
@@ -82,16 +86,18 @@ def bullets(root, base, head):
 	"""Plain-English lines for every change to what the package does."""
 	notes = items((root / NOTES).read_text())
 	reworded = {number for note in notes for group in REWORDS.findall(note) for number in re.findall(r'\d+', group)}
+	changes = merged(root, base, head)
+	numbers = {number for _, number, _ in changes if number}
 	found = []
-	for commit, number, title in merged(root, base, head):
+	for commit, number, title in changes:
 		before = items(git(root, 'show', f'{commit}^1:{NOTES}'))
 		added = [note for note in items(git(root, 'show', f'{commit}:{NOTES}')) if note not in before]
 		if added:
 			# A line a later pull request rewrote or removed is no longer accurate.
-			found += [plain(note) for note in added if note in notes]
+			found += [plain(note, numbers) for note in added if note in notes]
 		elif number not in reworded and git(root, 'diff', '--name-only', f'{commit}^1', commit, '--',
 				str(archive_builder.SOURCE), f':!{CHECKSUMS}'):
-			found.append(plain(from_title(title)))
+			found.append(plain(from_title(title), numbers))
 	return found
 
 
