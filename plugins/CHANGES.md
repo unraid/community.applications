@@ -16,3 +16,4 @@
 - Fixed: Stop debug() looping when the log folder is missing
 - Fixed: Remove moderation and feed links, fix out-of-memory error
 - Fixed: Make the whole Install, Support and Donate buttons clickable
+- Fixed: Stop PHP warnings when debug logging runs without the CA paths
