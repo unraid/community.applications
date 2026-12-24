@@ -2564,6 +2564,8 @@ rm -rf /tmp/community.applications/tempFiles
 mkdir -p /tmp/community.applications/tempFiles
 mkdir -p /boot/config/plugins/community.applications
 rm -rf /usr/local/emhttp/plugins/community.applications/CA.page
+# A new install starts with the normal memory limit, see include/memory_recovery.php
+rm -f /tmp/ca_memoryLimit.json /tmp/ca_memoryLimit*.log
 echo ""
 # Adjust icon depending on unRaid version
 echo "Adjusting icon for Unraid version"
