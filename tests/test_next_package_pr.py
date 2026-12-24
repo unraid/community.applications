@@ -72,7 +72,7 @@ fi
 
     def generate(self, version):
         (self.work / 'archive').mkdir(exist_ok=True)
-        archive = self.work / 'archive' / f'community.applications-2026.12.16{version}-x86_64-1.txz'
+        archive = self.work / 'archive' / f'community.applications-next-2026.12.16{version}-x86_64-1.txz'
         archive.write_bytes(version.encode() or b'package')
         (self.work / 'plugins/community.applications.plg').write_text(f'installer {version}')
         git(self.work, 'add', '.')

@@ -15,9 +15,9 @@ MARKER = rb'<!-- next-merge: ([0-9a-f]{40}) -->'
 
 
 def render(root, archive, merge_sha=None):
-    match = re.fullmatch(r'community\.applications-(\d{4}\.\d{2}\.\d{2}[a-z]*)-x86_64-1\.txz', archive.name)
+    match = re.fullmatch(re.escape(archive_builder.NEXT) + r'(\d{4}\.\d{2}\.\d{2}[a-z]*)-x86_64-1\.txz', archive.name)
     if not match or archive.parent.resolve() != (root / 'archive').resolve():
-        raise ValueError('Expected a dated repository archive')
+        raise ValueError('Expected a dated next archive')
     data = (root / 'plugins/community.applications.plg').read_bytes()
     data = re.sub(MARKER + rb'\r?\n', b'', data)
     replacements = [
@@ -29,11 +29,12 @@ def render(root, archive, merge_sha=None):
         data, count = re.subn(pattern, lambda m: m[1] + value + m[2], data)
         if count != 1:
             raise ValueError('Expected exactly one installer entity')
-    old = b'https://raw.githubusercontent.com/&github;/master/archive/&name;-&version;-x86_64-1.txz'
-    data = data.replace(old.replace(b'/master/', b'/next/'), old)
-    if data.count(old) != 1:
+    # Only the download has next's name. Servers save it under the usual name, because upgradepkg and
+    # removepkg read the package name from there and would treat a new one as a second package.
+    source = rb'https://raw\.githubusercontent\.com/&github;/(?:master|next)/archive/&name;-(?:next-)?&version;-x86_64-1\.txz'
+    data, count = re.subn(source, b'https://raw.githubusercontent.com/&github;/next/archive/&name;-next-&version;-x86_64-1.txz', data)
+    if count != 1:
         raise ValueError('Expected exactly one source archive URL')
-    data = data.replace(old, old.replace(b'/master/', b'/next/'))
     if merge_sha:
         if not re.fullmatch('[0-9a-f]{40}', merge_sha):
             raise ValueError('Expected a full merge commit SHA')
@@ -43,7 +44,9 @@ def render(root, archive, merge_sha=None):
 
 def update(root, merge_sha=None, build_day=None):
     previous = root / MANIFEST
-    marker = re.search(MARKER, previous.read_bytes()) if previous.exists() else None
+    installer = previous.read_bytes() if previous.exists() else b''
+    marker = re.search(MARKER, installer)
+    version = re.search(rb'<!ENTITY version\s+"([^"]+)">', installer)
     recorded = marker[1].decode() if marker else None
     if merge_sha:
         if not re.fullmatch('[0-9a-f]{40}', merge_sha):
@@ -53,7 +56,8 @@ def update(root, merge_sha=None, build_day=None):
     covered = recorded and merge_sha and subprocess.run(
         ['git', '-C', str(root), 'merge-base', '--is-ancestor', merge_sha, recorded],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-    archive = archive_builder.build(root, build_day, force=bool(merge_sha and not covered))
+    archive = archive_builder.build(root, build_day, force=bool(merge_sha and not covered),
+                                    prefix=archive_builder.NEXT, current=version[1].decode() if version else '')
     render(root, archive, recorded if covered or not merge_sha else merge_sha)
     return archive
 

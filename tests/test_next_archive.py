@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 from unittest import mock
 from datetime import date
 import importlib.util
@@ -33,7 +34,10 @@ class ArchiveTests(unittest.TestCase):
         for name in ['build-next-archive.py', 'create-reproducible-tar.py', 'update-ca-md5.py', 'update-next-plugin.py']:
             shutil.copyfile(REPO / 'scripts' / name, self.root / 'scripts' / name)
         (self.root / 'plugins').mkdir()
-        shutil.copyfile(REPO / 'plugins/community.applications.plg', self.root / 'plugins/community.applications.plg')
+        installer = (REPO / 'plugins/community.applications.plg').read_bytes()
+        # Older than any date the tests build for.
+        installer = re.sub(rb'(<!ENTITY version\s+")[^"]+', rb'\g<1>2026.01.01', installer)
+        (self.root / 'plugins/community.applications.plg').write_bytes(installer)
         self.plugin = self.root / archive.SOURCE / archive.PLUGIN
         self.plugin.mkdir(parents=True)
         (self.plugin / 'Apps.page').write_bytes(b'Application\x00\xff')

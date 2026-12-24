@@ -36,7 +36,7 @@ rows = subprocess.check_output(['git', 'diff', '--name-status', '-z', base, 'HEA
 changes = list(zip(rows[0::2], rows[1::2])) if rows[-1] == b'' else []
 if not changes:
     raise SystemExit('Generated package PR has no changes')
-allowed = re.compile(rb'archive/community\.applications-\d{4}\.\d{2}\.\d{2}[a-z]*-x86_64-1\.txz$')
+allowed = re.compile(rb'archive/community\.applications-next-\d{4}\.\d{2}\.\d{2}[a-z]*-x86_64-1\.txz$')
 manifest = b'source/community.applications/usr/local/emhttp/plugins/community.applications/ca.md5'
 installer = b'plugins/community.applications.plg'
 archives = []
