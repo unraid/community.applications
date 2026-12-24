@@ -35,6 +35,8 @@ ini_set('display_errors', 'Off');
 # of truth with errorlog.php); NOT paths.php, which only resolves after the full
 # exec.php bootstrap.
 require_once __DIR__ . "/ca_log_paths.php";
+# exec.php needs this file too. If it is damaged, the other logs must still download.
+try { @include_once __DIR__ . "/memory_recovery.php"; } catch (Throwable $e) {}
 $caInfo      = $CA_LOG_PATHS['caInfo'];
 $caLog       = $CA_LOG_PATHS['caLog'];
 $phpErrorLog = $CA_LOG_PATHS['phpError'];
@@ -50,9 +52,7 @@ $tmpZip = "/tmp/ca-logdl-$pid.zip";
 @mkdir($tmpDir, 0777, true);
 @unlink($tmpZip);
 
-# Loading the page renames ca_log.txt to .old, so after a crash and reload that one
-# holds the failed request.
-$files = array_filter([$caInfo, $caLog, "$caLog.old", $CA_LOG_PATHS['memory']], 'is_file');
+$files = array_merge(array_filter([$caInfo, $caLog], 'is_file'), function_exists('caMemoryLogFiles') ? caMemoryLogFiles() : []);
 
 $phpDest = "$tmpDir/phplog.txt";
 if ( @copy($phpErrorLog, $phpDest) ) {

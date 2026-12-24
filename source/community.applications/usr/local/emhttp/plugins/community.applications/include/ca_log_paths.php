@@ -25,6 +25,5 @@ $CA_LOG_PATHS = [
 	'phpError' => "/var/log/phplog",         // CA_PATHS['PHPErrorLog']
 	'caInfo'   => "/tmp/CA_logs/ca.txt",      // CA_PATHS['caInfo']
 	'caLog'    => "/tmp/CA_logs/ca_log.txt",  // CA_PATHS['logging']
-	'memory'   => "/tmp/ca_memoryLimit.json", // CA_MEMORY_OVERRIDE in memory_recovery.php
 ];
 ?>

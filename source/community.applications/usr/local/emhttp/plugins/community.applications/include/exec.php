@@ -57,7 +57,7 @@ require_once "$docroot/plugins/dynamix.plugin.manager/include/PluginHelpers.php"
    this ever misses (e.g. an OOM kill that skips shutdown handlers entirely). */
 register_shutdown_function(function () {
 	if ( empty($GLOBALS['caOwnsTemplateLock']) ) return;
-	$err = error_get_last();
+	$err = $GLOBALS['caFatalError'] ?? error_get_last();
 	if ( $err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true) ) {
 		@unlink(CA_PATHS['gettingTemplates']);
 	}
@@ -1249,7 +1249,8 @@ function downloadDebugging() {
 
 	caWriteDebugInfo();
 	@copy("/var/log/phplog", "/tmp/phplog.txt");
-	exec("zip -qlj ".escapeshellarg("$docroot/$file")." ".escapeshellarg(CA_PATHS['caInfo'])." ".escapeshellarg(CA_PATHS['logging'])." /tmp/phplog.txt".(is_file(CA_MEMORY_OVERRIDE) ? " ".escapeshellarg(CA_MEMORY_OVERRIDE) : ""));
+	$files = array_merge([CA_PATHS['caInfo'], CA_PATHS['logging'], "/tmp/phplog.txt"], caMemoryLogFiles());
+	exec("zip -qlj ".escapeshellarg("$docroot/$file")." ".implode(" ", array_map("escapeshellarg", $files)));
 	@unlink("/tmp/phplog.txt");
 
 	postReturn(["zip" => "/$file"]);
