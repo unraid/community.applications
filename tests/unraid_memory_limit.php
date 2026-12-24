@@ -121,6 +121,8 @@ function request(array $post, string $limit): array {
 	// Any other limit is set without the check for a higher one, so that a lower one can be tested too.
 	file_put_contents(LIMIT_FILE, $limit === $shipped ? $source : "<?php ini_set('memory_limit','$limit');");
 	@unlink(WORK."/result.json");
+	// CA raises its own limit after running out of memory. That must not help the next step pass.
+	@unlink("/tmp/ca_memoryLimit.json");
 	// Start low, so that the shipped file has to raise the limit whatever the server uses.
 	$command = [PHP_BINARY, "-d", "memory_limit=128M", "-d", "auto_prepend_file=".WORK."/prepend.php", "-d", "error_log=".WORK."/php-errors", EXEC_FILE];
 	$env     = array_merge(getenv(), ['CA_TEST_POST' => json_encode($post + ['tabId' => TAB_ID]), 'CA_TEST_RESULT' => WORK."/result.json"]);

@@ -50,7 +50,9 @@ $tmpZip = "/tmp/ca-logdl-$pid.zip";
 @mkdir($tmpDir, 0777, true);
 @unlink($tmpZip);
 
-$files = array_filter([$caInfo, $caLog], 'is_file');
+# Loading the page renames ca_log.txt to .old, so after a crash and reload that one
+# holds the failed request.
+$files = array_filter([$caInfo, $caLog, "$caLog.old", $CA_LOG_PATHS['memory']], 'is_file');
 
 $phpDest = "$tmpDir/phplog.txt";
 if ( @copy($phpErrorLog, $phpDest) ) {

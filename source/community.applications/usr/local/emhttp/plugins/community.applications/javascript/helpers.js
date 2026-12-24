@@ -808,6 +808,9 @@ function caShowFatalReloadBanner(message, _unusedDelay) {
  * the user chooses. Shows `message`, and the caller appends the failed action
  * and a PHP-log tail beneath it.
  *
+ * CA itself is hidden until the user picks Ignore, so nothing in it can be used.
+ * The rest of the Unraid page keeps working, so the viewport is not blocked.
+ *
  * @param {string} [message] Banner text (translated default when empty)
  */
 function caShowFatalErrorBanner(message) {
@@ -823,6 +826,8 @@ function caShowFatalErrorBanner(message) {
 		try {
 			if (typeof closeSidebar === "function") closeSidebar(true, true);
 		} catch(e) {}
+		/* An open dialog would sit on top of the banner or keep the page blocked. */
+		try { swal.close(); } catch(e) {}
 		var msg = (typeof message === "string" && message) ? message : tr("Something went wrong.");
 
 		var $banner = $(".ca_bottomBanner");
@@ -840,6 +845,9 @@ function caShowFatalErrorBanner(message) {
 			$(".ca_fatalDownloadBtn").off("click.caFatal").on("click.caFatal", caDownloadFatalLogs);
 			$buttons.removeClass("ca_hide");
 			$banner.removeClass("ca_hide");
+			/* The feed-update banner may have blocked the viewport already. */
+			$("#caViewportBlocker").addClass("ca_hide");
+			$("body").addClass("caFatalError");
 		} else {
 			/* Skin markup missing (shouldn't happen): fall back to a confirm. */
 			if (confirm(msg + "\n\n" + tr("Reload the page now?"))) window.location.reload();
@@ -854,7 +862,7 @@ function caShowFatalErrorBanner(message) {
 
 /**
  * Dismiss the fatal reload banner (the Ignore action): hide the banner and its
- * buttons, clear the appended message / PHP-log detail, unblock the viewport,
+ * buttons, clear the appended message / PHP-log detail, show CA again,
  * and clear the pending flag so a later failure can raise the banner again.
  */
 function caDismissFatalReloadBanner() {
@@ -862,7 +870,9 @@ function caDismissFatalReloadBanner() {
 		$(".ca_fatalReloadButtons").addClass("ca_hide");
 		$(".ca_fatalReloadBanner").addClass("ca_hide").empty();
 		$(".ca_bottomBanner").addClass("ca_hide");
+		$(".ca_pageGeometryChange").removeClass("ca_hide");
 		$("#caViewportBlocker").addClass("ca_hide").removeClass("caReloadBlur");
+		$("body").removeClass("caFatalError");
 		window.ca_fatalErrorActive = false;
 		window.ca_reloadPending = false;
 	} catch(e) {}
@@ -945,10 +955,12 @@ function caAppendPhpLogTail() {
  *
  * @param {function} [beforeReload] Optional pre-reload step; receives a `done` callback.
  * @param {number}   [delayMs]      Countdown in ms (default 10000).
+ * @param {string}   [message]      Translated text to show instead of the default. Not escaped.
  */
-function caShowReloadNoticeBanner(beforeReload, delayMs) {
+function caShowReloadNoticeBanner(beforeReload, delayMs, message) {
 	if (window.ca_reloadPending) return;
 	window.ca_reloadPending = true;
+	window.ca_reloadCountdown = true;
 	delayMs = (typeof delayMs === "number") ? delayMs : 10000;
 
 	try { if (typeof closeSidebar === "function") closeSidebar(true, true); } catch (e) {}
@@ -958,7 +970,7 @@ function caShowReloadNoticeBanner(beforeReload, delayMs) {
 	   .ca_bottomBanner toast at 10000 so the message stays crisp on top). */
 	$("#caViewportBlocker").addClass("caReloadBlur").removeClass("ca_hide");
 
-	var baseMsg = tr("Community Applications needs to reload for the changes to take effect");
+	var baseMsg = message || tr("Community Applications needs to reload for the changes to take effect");
 	var $banner = $(".ca_bottomBanner");
 	var $msg = $(".ca_fatalReloadBanner");
 	var secs = Math.ceil(delayMs / 1000);
@@ -985,12 +997,39 @@ function caShowReloadNoticeBanner(beforeReload, delayMs) {
 	};
 
 	setTimeout(function() {
+		window.ca_reloadCountdown = false;
 		clearInterval(tick);
 		if (typeof beforeReload === "function") {
 			try { beforeReload(doReload); return; } catch (e) { /* fall through */ }
 		}
 		doReload();
 	}, delayMs);
+}
+
+/**
+ * Reload after the server ran out of memory and saved a higher limit, which it does
+ * only a few times (see include/memory_recovery.php). The reloaded page shows a
+ * permanent warning. Used by post(), and by the ajaxError handler in Apps.page for
+ * requests that do not go through post().
+ *
+ * @param {object} xhr The failed request
+ * @returns {boolean} True when the page is reloading, so the failure needs no error banner
+ */
+function caHandleMemoryRaised(xhr) {
+	if (window.ca_memoryReload) return true;
+	if ( ! xhr || ! xhr.responseJSON || xhr.responseJSON.memoryRaised !== true) return false;
+	/* A countdown for a settings or repository change already ends in a reload, and
+	   may have work to do first. */
+	if (window.ca_reloadCountdown) return true;
+
+	window.ca_memoryReload = true;
+	try { swal.close(); } catch(e) {}
+	myCloseSpinner();
+	/* Another banner may be up already, and would stop this one from showing. */
+	caDismissFatalReloadBanner();
+	$("body").addClass("caMemoryReload");
+	caShowReloadNoticeBanner(null, 3000, tr("Community Applications ran out of memory"));
+	return true;
 }
 
 /**
@@ -1137,9 +1176,10 @@ function post(options,callback) {
 		   EXIT on the updating-applications popup — the failure is just the
 		   in-flight POST being aborted by the impending history.back() nav. */
 		if (data.quittingUpdate) return;
+		if (caHandleMemoryRaised(result)) return;
 		/* Failed POST (network glitch, or a stale csrf_token after the server
-		   was reset) leaves this tab unable to talk to the server. Show the
-		   error banner over the blocked viewport with explicit Ignore / Download
+		   was reset) leaves this tab unable to talk to the server. Hide CA and
+		   show the error banner with explicit Ignore / Download
 		   logs / Reload buttons (NOT the click-anywhere feed-update banner) so a
 		   stray click can't discard the page or the error detail we append. */
 		/* Only enrich on the error banner's FIRST show — gate on ca_fatalErrorActive
@@ -1147,7 +1187,6 @@ function post(options,callback) {
 		   real failure still gets its action / log lines, and repeated in-flight
 		   failures while the error banner is up don't stack duplicates. */
 		var caFirstShow = ! window.ca_fatalErrorActive;
-		caBlockViewportForReload();
 		caShowFatalErrorBanner(tr("Unfortunately something went wrong."));
 		if (caFirstShow) {
 			/* Name the failed action, then pull in the tail of /var/log/phplog,

@@ -118,7 +118,23 @@ $(function() {
 </div>
 
 <!-- Main Display Area -->
-<div class='ca_display_area'>
+<?
+$caMemoryWarning = caReadMemoryOverride();
+$caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemoryWarning['failures'] ?? [], "action"))));
+?>
+<div class='ca_display_area<?= $caMemoryWarning ? " caHasMemoryWarning" : "" ?>'>
+<? if ( $caMemoryWarning ): /* CA ran out of memory. No way to dismiss it on purpose: the raised limit only hides a problem that has to be fixed. */ ?>
+	<div class='caMemoryWarning' role='alert'>
+		<div class='caMemoryWarningText'>
+			<strong><?= sprintf(tr("Community Applications ran out of memory. Its limit was raised from %s to %s to keep it working.",true), caFormatMemoryLimit($caMemoryWarning['failures'][0]['limit']), caFormatMemoryLimit($caMemoryWarning['newLimit'])) ?></strong>
+			<?tr("This is only a temporary workaround. Please download the logs and report the problem.");?>
+			<? if ( $caMemoryActions ): ?>
+				<span class='caMemoryWarningAction'><?tr("Failed action");?>: <?= htmlspecialchars($caMemoryActions, ENT_QUOTES) ?></span>
+			<? endif; ?>
+		</div>
+		<button type='button' class='caMemoryWarningLogs'><?tr("Download logs");?></button>
+	</div>
+<? endif; ?>
 
 	<div class='mainArea menuAdjust'>
 

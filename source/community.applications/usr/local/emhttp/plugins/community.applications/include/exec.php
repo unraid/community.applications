@@ -19,6 +19,8 @@
  */
 
 include_once __DIR__ . "/memory_limit.php";  // REQUIRED LINE
+include_once __DIR__ . "/memory_recovery.php";
+register_shutdown_function("caRecoverFromOutOfMemory"); // Before the other files, because loading them uses memory too
 ini_set('display_errors', 'Off'); // All display errors wind up breaking CA
 if (false) {
 	// IDE-only hint for static analyzers; never executed at runtime.
@@ -1247,7 +1249,7 @@ function downloadDebugging() {
 
 	caWriteDebugInfo();
 	@copy("/var/log/phplog", "/tmp/phplog.txt");
-	exec("zip -qlj ".escapeshellarg("$docroot/$file")." ".escapeshellarg(CA_PATHS['caInfo'])." ".escapeshellarg(CA_PATHS['logging'])." /tmp/phplog.txt");
+	exec("zip -qlj ".escapeshellarg("$docroot/$file")." ".escapeshellarg(CA_PATHS['caInfo'])." ".escapeshellarg(CA_PATHS['logging'])." /tmp/phplog.txt".(is_file(CA_MEMORY_OVERRIDE) ? " ".escapeshellarg(CA_MEMORY_OVERRIDE) : ""));
 	@unlink("/tmp/phplog.txt");
 
 	postReturn(["zip" => "/$file"]);

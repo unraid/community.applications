@@ -1147,6 +1147,15 @@ body,
 		gap: 0.75rem;
 	}
 
+	/* CA is unusable until the fatal error banner is ignored. visibility keeps the
+	   layout and the scroll position for when it comes back. Dialogs are included
+	   because one can still open after the banner, when another request finishes. */
+	body.caFatalError :is(.mainArea, .menuItems, .searchAreaHolder, .sidebar, .ca_modal_overlay, #caDiffView, .mfp-bg, .mfp-wrap, .ca_back_to_top, .ca_move_to_end),
+	body.caFatalError :is(.mainArea, .menuItems, .searchAreaHolder, .sidebar, #caDiffView, .mfp-wrap) *,
+	body:is(.caFatalError, .caMemoryReload) :is(.sweet-overlay, .sweet-alert, .sweet-alert *) {
+		visibility: hidden !important;
+	}
+
 	/* Fatal-banner action row: explicit Ignore / Reload buttons replace the old
 	   click-anywhere-to-reload so a stray click can't discard the page. */
 	.ca_fatalReloadButtons {
@@ -1194,6 +1203,60 @@ body,
 		font-size: 1.15rem;
 		font-weight: 600;
 		color: color-mix(in srgb, var(--brand-orange) 80%, var(--ca-bottomBanner-text));
+	}
+
+	/* Permanent warning after CA raised its own memory limit. It has its own strip
+	   under the main area, which is made shorter, so that it covers nothing. */
+	body {
+		--caMemoryWarningHeight: 6rem;
+	}
+	body:has(.caMemoryWarning) :is(.ca_back_to_top, .ca_move_to_end) {
+		bottom: calc(24px + var(--caMemoryWarningHeight));
+	}
+	.ca_display_area.caHasMemoryWarning .mainArea {
+		height: calc(100% - var(--caMemoryWarningHeight));
+		bottom: calc(1rem + var(--caMemoryWarningHeight));
+	}
+	.caMemoryWarning {
+		position: absolute;
+		left: 18.5rem;
+		right: 0;
+		bottom: 0;
+		height: var(--caMemoryWarningHeight);
+		box-sizing: border-box;
+		padding: 0.5rem 1.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.5rem;
+		background: linear-gradient(145deg, var(--ca-bottomBanner-bg-from), var(--ca-bottomBanner-bg-to));
+		border-left: 0.5rem solid var(--brand-orange);
+		color: var(--ca-bottomBanner-text);
+		font-size: 1.3rem;
+		line-height: 1.4;
+	}
+	.caMemoryWarningText {
+		min-width: 0;
+		max-height: 100%;
+		overflow-y: auto;
+	}
+	.caMemoryWarningAction {
+		color: color-mix(in srgb, var(--brand-orange) 80%, var(--ca-bottomBanner-text));
+	}
+	.caMemoryWarningLogs {
+		flex: none;
+		margin: 0;
+		padding: 0.55rem 1.4rem;
+		font: inherit;
+		font-weight: 600;
+		border: 1px solid color-mix(in srgb, var(--ca-bottomBanner-text) 40%, transparent);
+		border-radius: 0.5rem;
+		background: transparent;
+		color: var(--ca-bottomBanner-text);
+		cursor: pointer;
+	}
+	.caMemoryWarningLogs:hover {
+		background: color-mix(in srgb, var(--ca-bottomBanner-text) 12%, transparent);
 	}
 
 	.ca_viewportBlocker {

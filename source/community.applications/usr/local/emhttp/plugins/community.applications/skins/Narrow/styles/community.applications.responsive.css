@@ -457,6 +457,12 @@ body:has(.ca_useWholeDisplayWindow) {
 		right: 0;
 		padding-left: 1rem;
 	}
+	body {
+		--caMemoryWarningHeight: 14rem;
+	}
+	.caMemoryWarning {
+		left: 0;
+	}
 
 	#templates_content {
 		margin-bottom: 0;
