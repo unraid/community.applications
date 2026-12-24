@@ -135,6 +135,7 @@ define("CA_PATHS",[
 	'fixedTemplates_txt'                  => "$tempFiles/caFixed.txt",
 	'invalidXML_txt'                      => "$tempFiles/invalidxml.txt",
 	'warningAccepted'                     => "$flashDrive/accepted",
+	'memoryWarningClosed'                 => "$tempFiles/memoryWarningClosed", /* the raised limit whose warning was closed. A feed update deletes it, so the warning returns */
 	'pluginDupes'                         => "$tempFiles/pluginDupes.json",
 	'pluginTempDownload'                  => "$tempFiles/pluginTempFile.plg",
 	'dockerManTemplates'                  => $dockerManPaths['templates-user'],

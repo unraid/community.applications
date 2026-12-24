@@ -124,10 +124,11 @@ $(function() {
 <!-- Main Display Area -->
 <?
 $caMemoryWarning = caReadMemoryOverride();
+if ( $caMemoryWarning && @file_get_contents(CA_PATHS['memoryWarningClosed']) === (string)$caMemoryWarning['newLimit'] ) $caMemoryWarning = null;
 $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemoryWarning['failures'] ?? [], "action"))));
 ?>
 <div class='ca_display_area<?= $caMemoryWarning ? " caHasMemoryWarning" : "" ?>'>
-<? if ( $caMemoryWarning ): /* CA ran out of memory. No way to dismiss it on purpose: the raised limit only hides a problem that has to be fixed. */ ?>
+<? if ( $caMemoryWarning ): /* CA ran out of memory. Closing it lasts until the next feed update, or until CA runs out of memory again. */ ?>
 	<div class='caMemoryWarning' role='alert'>
 		<div class='caMemoryWarningText'>
 			<strong><?= sprintf(tr("Community Applications ran out of memory. Its limit was raised from %s to %s to keep it working.",true), caFormatMemoryLimit($caMemoryWarning['failures'][0]['limit']), caFormatMemoryLimit($caMemoryWarning['newLimit'])) ?></strong>
@@ -136,7 +137,8 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 				<span class='caMemoryWarningAction'><?tr("Failed action");?>: <?= htmlspecialchars($caMemoryActions, ENT_QUOTES) ?></span>
 			<? endif; ?>
 		</div>
-		<button type='button' class='caMemoryWarningLogs'><?tr("Download logs");?></button>
+		<div class='caButton caMemoryWarningLogs'><?tr("Download logs");?></div>
+		<div class='caButton caMemoryWarningClose' data-limit='<?= $caMemoryWarning['newLimit'] ?>' title='<?tr("Close");?>' aria-label='<?tr("Close");?>'>&times;</div>
 	</div>
 <? endif; ?>
 
@@ -164,9 +166,9 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 	</div>
 	<div class='ca_fatalReloadBanner ca_hide'></div>
 	<div class='ca_fatalReloadButtons ca_hide'>
-		<button type='button' class='ca_fatalIgnoreBtn'><?tr("Ignore");?></button>
-		<button type='button' class='ca_fatalDownloadBtn'><?tr("Download logs");?></button>
-		<button type='button' class='ca_fatalReloadBtn'><?tr("Reload page");?></button>
+		<div class='caButton ca_fatalIgnoreBtn'><?tr("Ignore");?></div>
+		<div class='caButton ca_fatalDownloadBtn'><?tr("Download logs");?></div>
+		<div class='caButton ca_fatalReloadBtn'><?tr("Reload page");?></div>
 	</div>
 </div>
 <div id="caViewportBlocker" class="ca_viewportBlocker ca_hide" aria-hidden="true"></div>

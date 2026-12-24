@@ -16,7 +16,7 @@
  *
  * When exec.php hits the memory limit, the shutdown function below saves double that
  * limit, and the page reloads. memory_limit.php applies the saved limit to every later
- * request, and the page shows a permanent warning (see skin.html).
+ * request, and the page shows a warning (see skin.html).
  *
  * This happens at most CA_MEMORY_RAISES times. After that, running out of memory shows
  * the normal error banner, so the page can never reload in a loop.

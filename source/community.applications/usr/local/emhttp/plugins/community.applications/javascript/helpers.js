@@ -1047,7 +1047,7 @@ function caShowReloadNoticeBanner(beforeReload, delayMs, message) {
 /**
  * Reload after the server ran out of memory and saved a higher limit, which it does
  * only a few times (see include/memory_recovery.php). The reloaded page shows a
- * permanent warning. Used by post(), and by the ajaxError handler in Apps.page for
+ * warning. Used by post(), and by the ajaxError handler in Apps.page for
  * requests that do not go through post().
  *
  * @param {object} xhr The failed request
