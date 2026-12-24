@@ -1,0 +1,90 @@
+name: Tests
+
+# Runs every test on every pull request, whatever branch it targets.
+# Branch rules require the "test" and "memory" checks by name, so renaming a job
+# here blocks merging until the rules are changed too.
+on:
+  pull_request:
+    # edited covers a PR moved to another target branch.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, mbstring
+      # Use the appliance's Markdown parser, from the same webgui commit as tests/container/Dockerfile.
+      - uses: actions/checkout@v7
+        with:
+          repository: unraid/webgui
+          ref: 9c1f69f51c7bbe28a061e00196c8b0233aea45b2
+          path: webgui
+          persist-credentials: false
+          sparse-checkout: |
+            emhttp/plugins/dynamix/include/MarkdownInterface.php
+            emhttp/plugins/dynamix/include/Markdown.php
+            emhttp/plugins/dynamix/include/MarkdownExtra.php
+          sparse-checkout-cone-mode: false
+      - name: Install test-only Dynamix wrapper
+        run: cp tests/fixtures/dynamix/Wrappers.php webgui/emhttp/plugins/dynamix/include/Wrappers.php
+      - name: Select GNU checksum validator
+        run: |
+          # Ubuntu's default may be uutils, whose escaped-filename parser differs.
+          if command -v gnumd5sum >/dev/null; then
+            validator=gnumd5sum
+          else
+            validator=md5sum
+          fi
+          "$validator" --version | grep -F 'GNU coreutils'
+          echo "CA_MD5SUM=$validator" >> "$GITHUB_ENV"
+      - name: Run all PHP tests
+        shell: bash
+        env:
+          CA_TEST_DOCROOT: ${{ github.workspace }}/webgui/emhttp
+        run: |
+          set -euo pipefail
+          for test in tests/test_*.php; do
+            echo "::group::$test"
+            if [[ "$test" == tests/test_description_entities.php ]]; then
+              php -d short_open_tag=1 "$test" \
+                "$GITHUB_WORKSPACE/webgui/emhttp/plugins/dynamix/include" \
+                "$GITHUB_WORKSPACE/webgui/emhttp"
+            else
+              php -d short_open_tag=1 "$test"
+            fi
+            echo '::endgroup::'
+          done
+      - name: Run all JavaScript tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in tests/test_*.cjs tests/test_*.js; do
+            echo "::group::$test"
+            node "$test"
+            echo '::endgroup::'
+          done
+      - name: Run all Python tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+
+  memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the memory test in an Unraid-like container
+        run: ./scripts/run-memory-test-container.sh

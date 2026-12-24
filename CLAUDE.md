@@ -6,7 +6,7 @@ Run every test with `./scripts/run-tests.sh` after finishing a code change and a
 
 Every test must pass before pushing. Fix the cause of a failure. Do not skip, weaken or delete a test to get a pass. If a test could not run, for example because the Unraid server is unreachable, report it as not run and do not call the suite passed.
 
-The script includes a memory test that needs an Unraid server, set through `UNRAID_HOST` or `.unraid-host`. GitHub runs the other tests on pull requests to `next`, but it cannot run this one. New test files go in `tests/` and are named `test_*.php`, `test_*.cjs`, `test_*.js` or `test_*.py` so that both the script and GitHub pick them up.
+The script includes a memory test that needs an Unraid server, set through `UNRAID_HOST` or `.unraid-host`. GitHub runs every test on every pull request (`.github/workflows/tests.yml`). It runs the memory test in a container that stands in for Unraid (`scripts/run-memory-test-container.sh`), so still run it on the real server before pushing. New test files go in `tests/` and are named `test_*.php`, `test_*.cjs`, `test_*.js` or `test_*.py` so that both the script and GitHub pick them up.
 
 ## Pull requests
 
