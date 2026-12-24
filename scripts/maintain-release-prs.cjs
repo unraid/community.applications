@@ -57,7 +57,7 @@ const CHECKS = 'If the `promote-from-beta` check has not started, approve its ru
 async function releasePr(args) {
 	const prs = await pending(args);
 	await upsert({...args, head: 'automation/release', title: 'chore: release beta to master',
-		intro: `## Summary\n\nEverything on beta that is not on master yet. Every merge into beta updates this PR.\n\nEdit the release notes in \`plugins/CHANGES.md\` on this branch. Later merges keep your edits and only add lines. Merging this PR opens a second one with the TXZ and installer.\n\n${CHECKS}`,
+		intro: `## Summary\n\nEverything on beta that is not on master yet. Every merge into beta updates this PR.\n\nEdit the release notes in \`plugins/CHANGES.md\` on this branch. Later merges keep your edits and only add lines. Merging this PR opens a second one with the TXZ and installer. If a package PR is already open, merge that first; otherwise lines you reword here may be released twice.\n\n${CHECKS}`,
 		content: `## Pull requests merged into beta since master (${prs.length})\n\n${prs.map(listed).join('\n') || 'None found.'}`});
 }
 
@@ -68,7 +68,7 @@ async function packagePr({installer = 'plugins/community.applications.plg', ...a
 	if (!version || entry?.[1] !== version) throw new Error('The installer version and its newest change log entry differ.');
 	const changes = entry[2].trim().replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/@/g, '&#64;');
 	await upsert({...args, head: 'automation/package', title: `build: release ${version}`,
-		intro: `## Summary\n\nThe TXZ for the source now on master, the installer that points to it, and an emptied \`plugins/CHANGES.md\`. Merging this PR publishes the release and opens nothing further.\n\nYou can still edit the change log in \`plugins/community.applications.plg\` here, but merging another release PR first rebuilds this branch.\n\n${CHECKS}`,
+		intro: `## Summary\n\nThe TXZ for the source now on master, the installer that points to it, and an emptied \`plugins/CHANGES.md\`. Merging this PR publishes the release and opens nothing further.\n\nYou can still edit the newest change log entry in \`plugins/community.applications.plg\` here. That file is XML, so write & as \`&amp;\`, < as \`&lt;\` and > as \`&gt;\`. Note that merging another release PR first rebuilds this branch.\n\n${CHECKS}`,
 		content: `## ${version}\n\n${changes}`});
 }
 

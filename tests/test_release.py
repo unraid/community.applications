@@ -53,7 +53,7 @@ class ReleaseTests(unittest.TestCase):
 		(self.plugin / 'Apps.page').write_text('start\n')
 		(self.plugin / 'ca.md5').write_text('stale\n')
 		self.notes = self.root / release.NOTES
-		self.notes.write_text('# Old format\n\n- Added: Never released\n')
+		self.notes.write_text('# Community Applications — Pending Changes\n\n- Added: Never released\n')
 		self.write_installer(INSTALLER)
 		self.git('add', '-A')
 		self.git('commit', '-q', '-m', 'base')
@@ -97,10 +97,10 @@ class ReleaseTests(unittest.TestCase):
 		self.day += 1
 		self.git('checkout', '-q', 'master')
 		self.git('checkout', '-q', '-B', 'automation/package')
-		archive = release.package(self.root, build_day=date(2026, 1, self.day), **{'others': (), **options})
+		archive = release.package(self.root, build_day=date(2026, 1, self.day), **{'beta': 'beta', 'others': (), **options})
 		if archive:
 			self.git('commit', '-q', '-m', 'build: package')
-			release.check_package(self.root, 'master')
+			release.check_package(self.root, 'beta', 'master')
 		return archive
 
 	def merge_package(self):
@@ -192,10 +192,39 @@ class ReleaseTests(unittest.TestCase):
 		self.merge(21, 'chore: promote next to beta', branch='next')
 		self.update_release()
 		self.assertEqual(self.lines(), ['- Added: Squashed change'])
-		self.assertEqual(self.installer(), INSTALLER.replace(b'script', b'new script'))
+		self.assertEqual(self.installer(), INSTALLER)
 		self.assertEqual(self.git('ls-tree', '--name-only', 'HEAD:archive'), 'old.txz')
 		self.merge_release()
 		self.assertEqual(self.update_package(others=('next',)).name, 'community.applications-2026.01.02a-x86_64-1.txz')
+		self.assertIn(b'<INLINE>new script</INLINE>', self.installer())
+		self.assertNotIn(b'next', self.installer())
+
+	def test_script_only_change_still_gets_a_new_version(self):
+		self.merge(7, 'fix: one', 'one')
+		self.update_release()
+		self.merge_release()
+		self.update_package()
+		self.merge_package()
+		self.merge(8, 'fix: installer', change=lambda: self.write_installer(self.installer().replace(b'script', b'new script')))
+		self.assertTrue(self.update_release())
+		self.assertEqual(self.lines(), ['- Fixed: Installer'])
+		self.merge_release()
+		self.assertIn('2026.01.03', self.update_package().name)
+		self.assertIn(b'<INLINE>new script</INLINE>', self.installer())
+		self.merge_package()
+		self.assertIsNone(self.update_package())
+
+	def test_replacing_the_whole_notes_file_is_an_edit(self):
+		self.merge(7, 'fix: one', 'one')
+		self.update_release()
+		self.git('checkout', '-q', 'automation/release')
+		self.notes.write_text('- Fixed: Everything in one line\n')
+		self.git('commit', '-qam', 'rewrite')
+		release.check_release(self.root, 'beta', 'master')
+		self.merge(8, 'fix: two', 'two')
+		self.update_release()
+		self.assertEqual(self.lines(), ['- Fixed: Everything in one line', '- Fixed: Two'])
+		self.assertTrue(self.notes.read_text().startswith(release.HEADER))
 
 	def test_squashed_and_rebased_changes_are_listed_once(self):
 		self.git('checkout', '-q', 'beta')
@@ -220,7 +249,7 @@ class ReleaseTests(unittest.TestCase):
 		self.update_release()
 		good = self.git('rev-parse', 'automation/release')
 		for path, reason in ((release.PAYLOAD / 'extra.php', 'differ from beta'), (Path('archive/x.txz'), 'must not change packages'),
-				(Path(release.INSTALLER), 'does not follow'), (Path(release.NOTES), 'first line')):
+				(Path(release.INSTALLER), 'must not change the installer')):
 			with self.subTest(path=path):
 				self.git('checkout', '-q', '--detach', good)
 				(self.root / path).write_text('changed')
@@ -243,8 +272,12 @@ class ReleaseTests(unittest.TestCase):
 			self.write_installer(release.MD5.sub(lambda match: match[1] + md5 + match[3], installer))
 		cases = {
 			'may only add one TXZ': lambda: (self.plugin / 'extra.php').write_text('x'),
-			'only change the version': lambda: self.write_installer(installer.replace(b'script', b'evil')),
+			'only differ from beta': lambda: self.write_installer(installer.replace(b'script', b'evil')),
 			'keep the earlier': lambda: self.write_installer(installer.replace(b'Old release', b'x')),
+			'Write & as &amp;': lambda: self.write_installer(installer.replace(b'Fixed: One',
+				b'x</CHANGES ><FILE Run="/bin/bash"><INLINE>evil</INLINE></FILE><CHANGES>')),
+			'Write & as': lambda: self.write_installer(installer.replace(b'Fixed: One', b'Fixed: This & that')),
+			'start with the package version': lambda: self.write_installer(installer.replace(b'###2026.01.02', b'###2026.01.09')),
 			'does not match the package': lambda: archive.write_bytes(b'other'),
 			'does not match the source': swap_package,
 			'must empty': lambda: self.notes.write_text(release.HEADER + '\n- Left over\n'),
@@ -256,7 +289,7 @@ class ReleaseTests(unittest.TestCase):
 				self.git('add', '-A')
 				self.git('commit', '-q', '-m', 'sneak')
 				with self.assertRaisesRegex(ValueError, reason):
-					release.check_package(self.root, 'master')
+					release.check_package(self.root, 'beta', 'master')
 				self.git('clean', '-qfd')
 
 	def test_editing_the_change_log_on_the_package_pr_passes_the_check(self):
@@ -264,9 +297,9 @@ class ReleaseTests(unittest.TestCase):
 		self.update_release()
 		self.merge_release()
 		self.update_package()
-		self.write_installer(self.installer().replace(b'Fixed: One', b'Fixed: Better words'))
+		self.write_installer(self.installer().replace(b'Fixed: One', b'Fixed: Better &amp; shorter words'))
 		self.git('commit', '-q', '-m', 'edit')
-		release.check_package(self.root, 'master')
+		release.check_package(self.root, 'beta', 'master')
 
 
 if __name__ == '__main__':

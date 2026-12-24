@@ -4,9 +4,9 @@
 release        Merge beta into the release branch and add the titles of newly merged pull
                requests to plugins/CHANGES.md, in plain English. The branch only ever grows,
                so edits made to CHANGES.md on it are kept.
-package        On master: build the TXZ, move CHANGES.md into the installer's change log under
-               the package's date, and empty CHANGES.md.
-check-release  Fail unless HEAD is beta plus release files that follow from beta and master.
+package        On master: build the TXZ, take over beta's installer, move CHANGES.md into its
+               change log under the package's date, and empty CHANGES.md.
+check-release  Fail unless HEAD is beta with master's packages and installer, plus CHANGES.md.
 check-package  Fail unless HEAD only adds the package that master's source produces.
 """
 from pathlib import Path
@@ -87,17 +87,28 @@ def merged(root, base, head):
 	return [(commit, title) for commit, number, title in found if commit not in inside or number]
 
 
+def matters(root, commit):
+	"""Whether a commit changes the plugin or the installer's scripts, not only release details."""
+	files = git(root, 'diff', '--name-only', f'{commit}^1', commit, '--',
+		str(archive_builder.SOURCE), INSTALLER, f':!{CHECKSUMS}').splitlines()
+	if files != [INSTALLER]:
+		return bool(files)
+	before = show(root, f'{commit}^1', INSTALLER)
+	return installer_for(show(root, commit, INSTALLER), before) != installer_for(before, before)
+
+
 def bullets(root, base, head):
-	"""A plain-English line for every merged change to what the package does."""
-	return ['- ' + plain(from_title(title)) for commit, title in merged(root, base, head)
-		if git(root, 'diff', '--name-only', f'{commit}^1', commit, '--',
-			str(archive_builder.SOURCE), f':!{CHECKSUMS}')]
+	"""A plain-English line for every merged change to what gets installed."""
+	return ['- ' + plain(from_title(title)) for commit, title in merged(root, base, head) if matters(root, commit)]
 
 
 def notes(root, ref):
-	"""The lines waiting in CHANGES.md. A file without our header predates this and is ignored."""
+	"""The lines waiting in CHANGES.md. The hand-kept list it replaces is ignored."""
 	text = show(root, ref, NOTES).decode().replace('\r\n', '\n')
-	return text[len(HEADER):].strip('\n').split('\n') if text.startswith(HEADER) and text[len(HEADER):].strip() else []
+	if text.startswith('# Community Applications'):
+		return []
+	text = re.sub(r'<!--.*?-->', '', text, flags=re.S).strip('\n')
+	return text.split('\n') if text.strip() else []
 
 
 def notes_file(lines):
@@ -105,7 +116,7 @@ def notes_file(lines):
 
 
 def installer_for(beta, master):
-	"""Beta's installer with master's release details, so only real installer changes differ."""
+	"""Beta's installer with master's release details, so only changes to its scripts differ."""
 	for pattern in (VERSION, MD5, CHANGES):
 		value = pattern.search(master)[2]
 		beta, count = pattern.subn(lambda match: match[1] + value + match[3], beta)
@@ -136,8 +147,8 @@ def release(root, beta='origin/beta', master='origin/master', branch='origin/aut
 		# A package took these lines after this branch picked them up.
 		lines = [line for line in lines if line not in before]
 	lines += [line for line in dict.fromkeys(bullets(root, start, beta)) if line not in lines]
-	files = {NOTES: notes_file(lines),
-		INSTALLER: installer_for(show(root, beta, INSTALLER), show(root, master, INSTALLER))}
+	# Installer changes wait for the package PR, so they go live together with their TXZ.
+	files = {NOTES: notes_file(lines), INSTALLER: show(root, master, INSTALLER)}
 	git(root, 'checkout', '-q', '--detach', start)
 	for ref in (master, beta):
 		if ancestor(root, ref, 'HEAD'):
@@ -177,14 +188,23 @@ def unused_name(root, archive, others):
 	raise ValueError(f'No package name left for {day}')
 
 
-def package(root, others=('origin/next', 'origin/automation/next-package'), build_day=None):
+def released_installer(root, ref, beta):
+	"""Beta's installer as of the last beta commit that ref contains."""
+	return show(root, git(root, 'merge-base', ref, beta), INSTALLER)
+
+
+def package(root, beta='origin/beta', others=('origin/next', 'origin/automation/next-package'), build_day=None):
 	"""Return the new package's path, or None when the installer already has this source."""
-	installer = (root / INSTALLER).read_bytes()
+	current = show(root, 'HEAD', INSTALLER)
+	installer = installer_for(released_installer(root, 'HEAD', beta), current)
 	existing = set((root / 'archive').iterdir())
 	archive = archive_builder.build(root, build_day)
 	md5 = hashlib.md5(archive.read_bytes()).hexdigest().encode()
-	if MD5.search(installer)[2] == md5:
-		return None
+	if MD5.search(current)[2] == md5:
+		if installer == current:
+			return None
+		# Only the installer's scripts changed; servers need a new version to pick them up.
+		archive = archive_builder.build(root, build_day, force=True)
 	if archive not in existing:
 		archive = unused_name(root, archive, others)
 	version = ARCHIVE.fullmatch(f'archive/{archive.name}')[1].encode()
@@ -218,23 +238,28 @@ def check_release(root, beta='origin/beta', master='origin/master'):
 		raise ValueError('These files differ from beta: ' + ', '.join(extra))
 	if git(root, 'rev-parse', 'HEAD:archive') != git(root, 'rev-parse', f'{master}:archive'):
 		raise ValueError('The release PR must not change packages')
-	if show(root, 'HEAD', INSTALLER) != installer_for(show(root, source, INSTALLER), show(root, master, INSTALLER)):
-		raise ValueError('The installer does not follow from beta and master')
-	if not show(root, 'HEAD', NOTES).decode().replace('\r\n', '\n').startswith(HEADER):
-		raise ValueError(f'Keep the first line of {NOTES}')
+	if show(root, 'HEAD', INSTALLER) != show(root, master, INSTALLER):
+		raise ValueError('The release PR must not change the installer; that belongs in the package PR')
 	subprocess.run(['python3', str(Path(__file__).with_name('update-ca-md5.py')), str(root / PAYLOAD), '--check'], check=True)
 
 
-def check_package(root, master='origin/master'):
+def check_package(root, beta='origin/beta', master='origin/master'):
 	files = changed(root, master)
 	archives = [path for path, status in files.items() if status == 'A' and ARCHIVE.fullmatch(path)]
 	if len(archives) != 1 or files.get(INSTALLER) != 'M' or set(files) - {INSTALLER, NOTES, archives[0]}:
 		raise ValueError('The package PR may only add one TXZ and change the installer and CHANGES.md: ' + ', '.join(files))
 	installer, before = show(root, 'HEAD', INSTALLER), show(root, master, INSTALLER)
-	if installer_for(installer, before) != before:
-		raise ValueError('The package PR may only change the version, md5 and change log')
-	if not CHANGES.search(installer)[2].endswith(CHANGES.search(before)[2]):
+	if installer_for(installer, before) != installer_for(released_installer(root, master, beta), before):
+		raise ValueError("The installer may only differ from beta's in the version, md5 and change log")
+	log, earlier = CHANGES.search(installer)[2], CHANGES.search(before)[2]
+	if not log.endswith(earlier):
 		raise ValueError('The package PR must keep the earlier change log entries')
+	entry = log[:len(log) - len(earlier)]
+	# Raw markup here could add commands that every server runs, or break the installer.
+	if re.search(rb'[<>]|&(?!(?:amp|lt|gt|quot|apos);)', entry):
+		raise ValueError('Write & as &amp;, < as &lt; and > as &gt; in the new change log entry')
+	if not entry.startswith(b'###' + VERSION.search(installer)[2]):
+		raise ValueError('The new change log entry must start with the package version')
 	data = (root / archives[0]).read_bytes()
 	if MD5.search(installer)[2].decode() != hashlib.md5(data).hexdigest() or (
 			VERSION.search(installer)[2].decode() != ARCHIVE.fullmatch(archives[0])[1]):

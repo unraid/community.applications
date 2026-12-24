@@ -65,19 +65,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ready="$(python3 scripts/release.py release)"
-          if [[ -z "$ready" ]]; then
-            echo 'Beta has nothing new for master.'
-            exit 0
-          fi
           branch=refs/heads/automation/release
-          if git merge-base --is-ancestor refs/remotes/origin/automation/release HEAD 2>/dev/null; then
-            # Never forced: an edit pushed meanwhile makes this fail instead of being lost.
-            git push origin "HEAD:$branch"
-          else
+          for attempt in 1 2 3; do
+            git fetch -q --prune origin
+            git checkout -q -f --detach origin/beta
+            if [[ -z "$(python3 scripts/release.py release)" ]]; then
+              echo 'Beta has nothing new for master.'
+              exit 0
+            fi
+            # The lease refuses to overwrite an edit pushed meanwhile; the next attempt includes it.
             seen="$(git rev-parse -q --verify refs/remotes/origin/automation/release || true)"
-            git push "--force-with-lease=$branch:$seen" origin "HEAD:$branch"
-          fi
+            if git push "--force-with-lease=$branch:$seen" origin "HEAD:$branch"; then
+              break
+            elif [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+          done
           echo 'ready=true' >> "$GITHUB_OUTPUT"
       - name: Open or update the release PR
         if: steps.branch.outputs.ready == 'true'
