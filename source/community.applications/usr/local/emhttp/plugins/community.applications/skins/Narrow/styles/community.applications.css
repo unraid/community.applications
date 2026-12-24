@@ -2109,6 +2109,7 @@ body,
 		cursor: pointer;
 	}
 	#caDiffContent {
+		font-size: 2rem;
 		flex: 1 1 auto;
 		min-height: 0;
 		display: flex;
@@ -2134,7 +2135,6 @@ body,
 	.ca_diffTitle {
 		flex: 0 0 auto;
 		text-align: center;
-		font-size: 1.6rem;
 		font-weight: bold;
 		padding: 0.25rem 0 0.75rem;
 	}
@@ -2173,7 +2173,6 @@ body,
 		overflow: auto;
 		border: 1px solid var(--border-color);
 		font-family: ui-monospace, Menlo, Consolas, monospace;
-		font-size: 1.2rem;
 		line-height: 1.4;
 		text-align: left;
 	}

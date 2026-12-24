@@ -27,6 +27,8 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 - Changed: Background scripts now get the same memory limit as the Apps page, and a higher limit set on the server is kept
 - Changed: The Details heading in the app panel is now centered, along with any moderator or Community Applications comment under it
 - Added: In developer mode, the Template and Plugin windows now link to the file's page on GitHub, next to its address, when the file is in a GitHub repository
+- Fixed: The Open in new tab button on the Read Me opened from Info now goes to its page on GitHub instead of the raw file
+- Changed: In developer mode, the text in the Template, Plugin, Diff and CA windows is larger
 
 - Changed: Installed containers now show a "Running" or "Stopped" badge instead of "Installed", on the card and in the app panel
 - Changed: When some apps in a multi-install fail, the Install Logs now open after the list refreshes

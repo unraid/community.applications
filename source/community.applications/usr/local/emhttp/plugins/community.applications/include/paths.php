@@ -58,8 +58,9 @@ if (!empty($_POST['tabId']) && preg_match('/^[A-Za-z0-9_-]{8,64}$/', $_POST['tab
 }
 
 define("CA_PATHS",[
-	/* ReadMe modal: change this URL to load another Markdown walkthrough. */
+	/* ReadMe modal: to load another Markdown walkthrough, change both its raw URL and its GitHub page. */
 	'creditsReadmeURL'                    => "https://raw.githubusercontent.com/unraid/community.applications/next/README.md",
+	'creditsReadmeWebURL'                 => "https://github.com/unraid/community.applications/blob/next/README.md",
 	'tempFiles'                           => "/tmp/$CA/tempFiles",
 	'installLog'                          => "$tempFiles/installLog.txt",
 	'flashDrive'                          => "/boot/config/plugins/$CA",

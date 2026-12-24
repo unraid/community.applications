@@ -8,6 +8,9 @@ const source = fs.readFileSync(path.join(__dirname,
 	'../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
 const block = source.match(/function showReadme\([^)]*\) \{[\s\S]*?\n\}/);
 assert.ok(block, 'README popup function exists');
+const plugin = path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications');
+const paths = fs.readFileSync(path.join(plugin, 'include/paths.php'), 'utf8');
+const placeholder = fs.readFileSync(path.join(plugin, 'skins/Narrow/skin.html'), 'utf8').match(/<section class='ReadmeSection' id='caReadmeContent'.*/)[0];
 const clickSource = fs.readFileSync(path.join(__dirname,
 	'../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/clickHandlers.js'), 'utf8');
 
@@ -18,7 +21,11 @@ function openReadme(sourceAttrs, viaSidebar = false) {
 	let startHandler;
 	let sidebarClick;
 	const sidebarLink = {};
-	const sectionAttrs = { 'data-readme-url': 'https://raw.githubusercontent.com/unraid/community.applications/next/README.md' };
+	// The Info placeholder's own attributes, as skin.html and paths.php set them.
+	const sectionAttrs = {};
+	for (const [, name, key] of placeholder.matchAll(/(data-readme-(?:web-)?url)='<\?=htmlspecialchars\(CA_PATHS\["(\w+)"\]/g)) {
+		sectionAttrs[name] = paths.match(new RegExp(`'${key}'\\s*=> "([^"]+)"`))[1];
+	}
 	const body = { text(value) { calls.loading = value; return this; } };
 	const section = {
 		attr(name, value) {
@@ -118,6 +125,14 @@ test('sidebar View ReadMe click opens through the shared loader and offers its o
 	result.calls.afterClose();
 	assert.equal(result.calls.credits, 0);
 	assert.equal(result.calls.clickCleanup, true);
+});
+
+test('Info walkthrough loads the raw README but links to its GitHub page', () => {
+	const { calls, sectionAttrs } = openReadme();
+	assert.equal(calls.loaded.length, 1);
+	assert.equal(sectionAttrs['data-readme-url'], 'https://raw.githubusercontent.com/unraid/community.applications/next/README.md');
+	assert.equal(calls.links.length, 1);
+	assert.equal(calls.links[0].attrs.href, 'https://github.com/unraid/community.applications/blob/next/README.md');
 });
 
 test('README links bubble, outside presses close, and selection drags stay open', () => {
