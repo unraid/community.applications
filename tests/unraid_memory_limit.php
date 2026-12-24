@@ -3,8 +3,9 @@
  * Does opening the CA home page, or clicking All Apps, exceed PHP's memory limit?
  *
  * Runs on an Unraid server, as root. scripts/run-tests.sh copies it there and runs it
- * with the rest of the tests. GitHub runners cannot run it, so the name does not match
- * the test_*.php pattern the workflow uses.
+ * with the rest of the tests. GitHub runs it in a container that stands in for a server,
+ * see scripts/run-memory-test-container.sh. It cannot run directly on a GitHub runner, so
+ * the name does not match the test_*.php pattern the workflow uses.
  *
  * Each step sends the real include/exec.php the same POST the browser sends, in its
  * own PHP process, and records the peak memory PHP counts against memory_limit.

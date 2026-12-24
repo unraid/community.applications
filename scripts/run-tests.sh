@@ -44,7 +44,7 @@ run_test() {
 php_tests() {
 	local status=0 include="$work/webgui/emhttp/plugins/dynamix/include" ref file test
 	# Same pinned webgui files as the GitHub workflow.
-	ref="$(sed -n '/repository: unraid\/webgui/{n;s/.*ref: *//p;}' .github/workflows/next-promotion-pr.yml)"
+	ref="$(sed -n '/repository: unraid\/webgui/{n;s/.*ref: *//p;}' .github/workflows/tests.yml)"
 	mkdir -p "$include"
 	for file in MarkdownInterface Markdown MarkdownExtra; do
 		curl -fsS --retry 2 -o "$include/$file.php" \

@@ -8,9 +8,7 @@ test('trigger works from next without a default-branch workflow', () => {
   const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/next-promotion-pr.yml'), 'utf8');
   assert.match(yaml, /^  push:\n    branches: \[next\]/m);
   assert.match(yaml, /^  pull_request:\n(?:    #.*\n)*    branches-ignore: \[beta, master\]\n    types: \[opened, synchronize, reopened, edited\]/m);
-  for (const job of ['lint', 'test']) {
-    assert.match(yaml, new RegExp(`^  ${job}:\\n    if: github\\.event_name == 'pull_request' && github\\.event\\.action != 'closed'\\n`, 'm'));
-  }
+  assert.match(yaml, /^  lint:\n    if: github\.event_name == 'pull_request' && github\.event\.action != 'closed'\n/m);
   assert.match(yaml, /^  eligible:\n    if: >-\n      github\.event_name == 'workflow_dispatch' \|\|\n      github\.event_name == 'push'\n    runs-on/m);
   assert.doesNotMatch(yaml, /^  pull_request_target:/m);
   assert.match(yaml, /  maintain:\n    needs: eligible\n    if: needs\.eligible\.outputs\.action != 'none'/);
@@ -18,6 +16,17 @@ test('trigger works from next without a default-branch workflow', () => {
   assert.doesNotMatch(eligible, /concurrency:/);
   assert.match(yaml, /      cancel-in-progress: false\n(?:      #.*\n)*      queue: max\n/);
   assert.match(yaml, /!cancelled\(\) && steps\.reconcile\.outputs\.promote == 'true'/);
+});
+
+test('every pull request runs the required test and memory checks, whatever its target', () => {
+  const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/tests.yml'), 'utf8');
+  // No branch or path filter: it would leave a required check waiting forever.
+  assert.match(yaml, /^on:\n  pull_request:\n(?:    #.*\n)*    types: \[opened, synchronize, reopened, edited\]\n\npermissions:\n  contents: read\n/m);
+  // Both jobs use the same Unraid web files.
+  const dockerfile = fs.readFileSync(path.join(__dirname, 'container/Dockerfile'), 'utf8');
+  assert.equal(yaml.match(/repository: unraid\/webgui\n +ref: (\w+)/)[1], dockerfile.match(/WEBGUI_COMMIT=(\w+)/)[1]);
+  for (const job of ['test', 'memory']) assert.match(yaml, new RegExp(`^  ${job}:\\n    runs-on:`, 'm'));
+  assert.doesNotMatch(yaml, /continue-on-error|^    (if|name):/m);
 });
 
 const context = {eventName: 'push', ref: 'refs/heads/next', sha: 'merge-sha', payload: {}, repo: {owner: 'unraid', repo: 'community.applications'}};

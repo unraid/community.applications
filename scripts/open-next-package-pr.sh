@@ -105,7 +105,7 @@ $included
 This PR contains only the refreshed \`ca.md5\` (when needed), one TXZ archive, and \`plugins/community.applications.plg\`. The source change is already on \`next\`.
 
 ## Verification
-The next PR lint and test checks must pass before this package update can merge. The package generator checked the checksum manifest and allowed file paths.
+The next PR lint, test and memory checks must pass before this package update can merge. The package generator checked the checksum manifest and allowed file paths.
 
 ## Risk
 Review the generated archive and installer together. The PR does not merge automatically.

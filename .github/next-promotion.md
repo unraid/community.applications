@@ -2,10 +2,11 @@
 
 `next-promotion-pr.yml` runs maintenance only after a PR merges into `next`
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
-The `lint` and `test` jobs run on PRs into any branch except `beta` and `master`,
-so stacked PRs are checked too. They are only required to pass on `next`.
-GitHub reads the workflow from the PR's merge commit, so a stacked PR gets these
-jobs only once its base or head branch includes this trigger.
+The `lint` job runs on PRs into any branch except `beta` and `master`, so stacked
+PRs are checked too. `tests.yml` runs the `test` and `memory` jobs on every PR,
+whatever branch it targets. Repository rules decide which checks a branch requires.
+GitHub reads the workflows from the PR's merge commit, so a PR gets these jobs
+only once its base or head branch includes them.
 A source PR merge opens or refreshes a generated package PR against `next`.
 The package PR merge then refreshes the draft `next` → `beta` promotion PR.
 A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
@@ -85,7 +86,7 @@ published and an existing list is left alone. Its publisher checks the diff agai
 merge: only the optional `ca.md5` change, one new TXZ, and the installer may
 appear. An unexpected path fails before the bot branch is pushed. Updates use
 an exact-remote-SHA lease, so concurrent edits cannot be overwritten silently.
-The PR's required `lint` and `test` checks must pass before a maintainer merges
+The PR's `lint`, `test` and `memory` checks must pass before a maintainer merges
 it. Nothing merges automatically.
 
 The required `lint` check rejects `.plg` changes in ordinary PRs to `next`, and
@@ -127,7 +128,7 @@ CI selects GNU `md5sum` (named `gnumd5sum` on newer Ubuntu runners) to verify
 compatibility with the appliance reader, including escaped filenames. It checks
 the validator version rather than silently substituting an incompatible tool.
 
-Validation: the `next` PR workflow runs every PHP, JavaScript, and Python test,
+Validation: `tests.yml` runs every PHP, JavaScript, and Python test,
 including `test_next_trigger.cjs`, `test_next_package_pr.py`,
 `test_ca_md5.py`, `test_next_archive.py`, and `test_next_plugin.py`.
 Regenerate locally with `python3 scripts/update-ca-md5.py`; validate without
