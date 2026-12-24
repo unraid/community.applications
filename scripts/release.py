@@ -31,6 +31,7 @@ HEADER = '<!-- Release notes. The release PR to master fills this in from merged
 ARCHIVE = re.compile(r'archive/community\.applications-(\d{4}\.\d{2}\.\d{2}[a-z]*)-x86_64-1\.txz')
 VERSION = re.compile(rb'(<!ENTITY version\s+")([^"]+)(">)')
 MD5 = re.compile(rb'(<!ENTITY md5\s+")([^"]+)(">)')
+DOWNLOAD = b'<URL>https://raw.githubusercontent.com/&github;/master/archive/&name;-&version;-x86_64-1.txz</URL>'
 CHANGES = re.compile(rb'(<CHANGES>\r?\n)(.*?)(</CHANGES>)', re.S)
 # These branches carry other pull requests, which are listed themselves.
 CARRIERS = re.compile(r'/(next|beta|automation/\S+)$')
@@ -123,7 +124,8 @@ def installer_for(beta, master):
 		beta, count = pattern.subn(lambda match: match[1] + value + match[3], beta)
 		if count != 1:
 			raise ValueError('Expected exactly one version, md5 and change log in the installer')
-	# next points at its own branch and records its own merges.
+	# next points at its own branch and package names, and records its own merges.
+	beta = beta.replace(b'&github;/next/archive/&name;-next-', b'&github;/master/archive/&name;-')
 	beta = beta.replace(b'&github;/next/', b'&github;/master/')
 	return re.sub(rb'<!-- next-merge: [0-9a-f]{40} -->\r?\n', b'', beta)
 
@@ -173,22 +175,6 @@ def release(root, beta='origin/beta', master='origin/master', branch='origin/aut
 	return bool(git(root, 'diff', '--name-only', master, 'HEAD'))
 
 
-def unused_name(root, archive, others):
-	"""next builds the same dated names, so step past any name it already uses."""
-	taken = set()
-	for ref in others:
-		if exists(root, ref):
-			taken.update(git(root, 'ls-tree', '--name-only', f'{ref}:archive').splitlines())
-	if archive.name not in taken:
-		return archive
-	day, suffix = re.search(r'-(\d{4}\.\d{2}\.\d{2})([a-z]*)-', archive.name).groups()
-	for number in range(archive_builder.revision_number(suffix) + 1, 27):
-		name = f'community.applications-{day}{archive_builder.revision_suffix(number)}-x86_64-1.txz'
-		if name not in taken and not (archive.parent / name).exists():
-			return archive.rename(archive.with_name(name))
-	raise ValueError(f'No package name left for {day}')
-
-
 def released_installer(root, ref, beta):
 	"""Beta's installer as of the last beta commit that ref contains."""
 	return show(root, git(root, 'merge-base', ref, beta), INSTALLER)
@@ -200,6 +186,8 @@ def packaged(root, ref, beta, version, md5, entry):
 	installer = installer_for(released_installer(root, ref, beta), current)
 	for pattern, value in ((VERSION, version), (MD5, md5), (CHANGES, entry + CHANGES.search(current)[2])):
 		installer = pattern.sub(lambda match: match[1] + value + match[3], installer)
+	if installer.count(DOWNLOAD) != 1:
+		raise ValueError('Expected the installer to download the package from master once')
 	return installer
 
 
@@ -207,18 +195,19 @@ def digest(path):
 	return hashlib.md5(path.read_bytes()).hexdigest().encode()
 
 
-def package(root, beta='origin/beta', others=('origin/next', 'origin/automation/next-package'), build_day=None):
-	"""Return the new package's path, or None when the installer already has this source."""
+def package(root, beta='origin/beta', build_day=None):
+	"""Return the new package's path, or None when the installer already has this source.
+
+	The version gets a letter only when master already has a release from that day. Packages on next
+	do not count, because next is versioned on its own.
+	"""
 	current = show(root, 'HEAD', INSTALLER)
-	existing = set((root / 'archive').iterdir())
 	archive = archive_builder.build(root, build_day)
 	if MD5.search(current)[2] == digest(archive):
 		if installer_for(released_installer(root, 'HEAD', beta), current) == current:
 			return None
 		# Only the installer's scripts changed; servers need a new version to pick them up.
 		archive = archive_builder.build(root, build_day, force=True)
-	if archive not in existing:
-		archive = unused_name(root, archive, others)
 	version = ARCHIVE.fullmatch(f'archive/{archive.name}')[1].encode()
 	released = VERSION.search(current)[2]
 	if version <= released:

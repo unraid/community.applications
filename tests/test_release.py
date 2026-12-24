@@ -98,7 +98,7 @@ class ReleaseTests(unittest.TestCase):
 		self.day += 1
 		self.git('checkout', '-q', 'master')
 		self.git('checkout', '-q', '-B', 'automation/package')
-		archive = release.package(self.root, build_day=date(2026, 1, self.day), **{'beta': 'beta', 'others': (), **options})
+		archive = release.package(self.root, build_day=date(2026, 1, self.day), **{'beta': 'beta', **options})
 		if archive:
 			self.git('commit', '-q', '-m', 'build: package')
 			release.check_package(self.root, 'beta', 'master')
@@ -182,23 +182,43 @@ class ReleaseTests(unittest.TestCase):
 		self.update_package()
 		self.assertEqual(self.entries()[:4], ['###2026.01.03', '- Fixed: One', '- Fixed: Two', '###2026.01.01'])
 
+	def test_second_release_on_the_same_day_gets_a_letter(self):
+		for number, version in ((7, '2026.01.02'), (8, '2026.01.02a')):
+			self.day = 1
+			self.merge(number, f'fix: change {number}', str(number))
+			self.update_release()
+			self.merge_release()
+			self.assertEqual(self.update_package().name, f'community.applications-{version}-x86_64-1.txz')
+			self.merge_package()
+
 	def test_promotion_from_next_keeps_script_changes_but_not_its_releases(self):
 		self.git('checkout', '-q', '-b', 'next', 'beta')
 		(self.plugin / 'Apps.page').write_text('from next')
-		(self.root / 'archive/community.applications-2026.01.02-x86_64-1.txz').write_bytes(b'next')
-		self.write_installer(INSTALLER.replace(b';/master/', b';/next/').replace(b'"2026.01.01"', b'"2026.01.02"')
+		(self.root / 'archive/community.applications-next-2026.01.02-x86_64-1.txz').write_bytes(b'next')
+		(self.root / 'archive/community.applications-2026.01.02-x86_64-1.txz').write_bytes(b'old name on next')
+		self.write_installer(INSTALLER.replace(b';/master/archive/&name;-', b';/next/archive/&name;-next-').replace(b';/master/', b';/next/').replace(b'"2026.01.01"', b'"2026.01.02"')
 			.replace(b'<PLUGIN ', b'<!-- next-merge: ' + b'a' * 40 + b' -->\r\n<PLUGIN ').replace(b'script', b'new script'))
 		self.git('add', '-A')
 		self.git('commit', '-q', '-m', 'feat: squashed change (#20)')
+		for ref in ('next', 'automation/next-package'):
+			self.git('update-ref', f'refs/remotes/origin/{ref}', 'next')
 		self.merge(21, 'chore: promote next to beta', branch='next')
 		self.update_release()
 		self.assertEqual(self.lines(), ['- Added: Squashed change'])
 		self.assertEqual(self.installer(), INSTALLER)
 		self.assertEqual(self.git('ls-tree', '--name-only', 'HEAD:archive'), 'old.txz')
 		self.merge_release()
-		self.assertEqual(self.update_package(others=('next',)).name, 'community.applications-2026.01.02a-x86_64-1.txz')
+		# next already has a package with this version; only releases on master count.
+		self.assertEqual(self.update_package().name, 'community.applications-2026.01.02-x86_64-1.txz')
 		self.assertIn(b'<INLINE>new script</INLINE>', self.installer())
 		self.assertNotIn(b'next', self.installer())
+
+	def test_unknown_download_address_stops_the_package(self):
+		self.merge(7, 'fix: one', 'one', change=lambda: self.write_installer(INSTALLER.replace(b'/master/archive/', b'/next/archive/other-')))
+		self.update_release()
+		self.merge_release()
+		with self.assertRaisesRegex(ValueError, 'download the package from master'):
+			self.update_package()
 
 	def test_script_only_change_still_gets_a_new_version(self):
 		self.merge(7, 'fix: one', 'one')
