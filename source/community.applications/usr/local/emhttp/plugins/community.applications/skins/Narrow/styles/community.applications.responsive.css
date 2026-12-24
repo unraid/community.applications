@@ -55,7 +55,7 @@ body {
 	/* Layout measurements consumed by the shared `.ca_display_area` /
 	   `.menuItems` calc in main CSS:
 	     - `--ca-header-image-height` — vertical space the OS header
-	       strip reserves. Taller below 640px, where the header wraps.
+	       strip reserves. 0 below 1024px, where the header is hidden.
 	     - `--ca-menu-height` — height of the CA top-bar / menu row.
 	       4rem default; doubles to 8rem on `<768px` for the nav-top
 	       layout where the toolbar wraps to two rows. Sidebar layout
@@ -168,10 +168,19 @@ body {
 		box-shadow: none !important;
 	}
 }
-@media (max-width: 639.98px) {
+/* Below 1024px the Unraid header is hidden to leave more room for the apps. The Unraid
+   banner is hidden too, since it would cover the tabs that take the header's place. */
+@media (max-width: 1023.98px) {
+	#header,
+	.upgrade_notice {
+		display: none !important;
+	}
+	/* The banner is where Unraid offers the CA update, so the menu offers it instead. */
+	.caInstallUpdate {
+		display: list-item;
+	}
 	:root {
-		/* The OS header puts its details on a second row here (106px tall). */
-		--ca-header-image-height: 110px;
+		--ca-header-image-height: 0px;
 	}
 }
 @media (max-width: 767px) {
@@ -348,9 +357,6 @@ body {
 	}
 	.Theme--sidebar:not(:has(.menuItems.menuShowing)) #menu {
 		display: none;
-	}
-	.upgrade_notice {
-		position: absolute;
 	}
 	.mobileMenu {
 		/* Fixed, not absolute: the menu it wraps (.menuItems) is position:fixed,

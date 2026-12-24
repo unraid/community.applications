@@ -290,6 +290,7 @@ class PreviousAppsHelpers {
 			$template['InstallPath'] = $xmlfile;
 			$template['UnknownCompatible'] = true;
 			$template['Removable'] = true;
+			$template['ID'] = false; // Replaced below when the app is still in the feed
 
 			$isRunning = false;
 			foreach ($info as $installedDocker) {

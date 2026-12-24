@@ -6102,7 +6102,10 @@ function setupActionCentre() {
 				name:"Community Applications",
 				debug:false,
 				priority:true
-			},function() {});
+			},function(result) {
+				if ( JSON.parse(result).updateAvailable )
+					$(".caInstallUpdate").text(tr("Install Update")).removeClass("ca_hide");
+			});
 		}
 	});
 }

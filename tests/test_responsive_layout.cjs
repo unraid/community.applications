@@ -43,7 +43,11 @@ function $(target) {
 	return {
 		outerHeight: () => all[0].offsetHeight,
 		hasClass: (name) => all.some((element) => element.classList.contains(name)),
-		css: chain((element, name, value) => element.style.setProperty(name, value)),
+		css: (name, ...value) => {
+			if (!value.length) return getComputedStyle(all[0])[name];
+			all.forEach((element) => element.style.setProperty(name, value[0]));
+			return $(target);
+		},
 		addClass: chain((element, name) => element.classList.add(name)),
 		removeClass: chain((element, name) => element.classList.remove(name)),
 		scrollTop: chain((element, top) => { element.scrollTop = top; }),
@@ -110,6 +114,7 @@ async function checks(html) {
 				const middle = (selector) => { const r = box(selector); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
 				const on = (x, y, selector) => !!doc.elementFromPoint(x, y)?.closest(selector);
 				const phone = width <= 767;
+				const headerHidden = width < 1024;
 				const [theme, tall] = layout.split(" ");
 				const sidebar = theme === "sidebar";
 				let state = "page";
@@ -136,14 +141,18 @@ async function checks(html) {
 					refits = 0;
 					root.classList.add(part);
 					frame.contentWindow.reportResizes();
-					check((refits > 0) === (part === "tallHeader" || !sidebar), `wrong card refit after ${part}`);
+					check((refits > 0) === (part === "tallHeader" ? !headerHidden : !sidebar), `wrong card refit after ${part}`);
 				}
 				for (const button of doc.querySelectorAll(".dockerSearch, .templateSearch")) button.classList.remove("ca_hide");
 				get("#sortByButton").innerHTML = "<span class='caBtnLabel'>Sort</span>";
 
 				// The Unraid header and menu.
 				const chromeBottom = sidebar ? box("#header").bottom : Math.max(box("#header").bottom, box("#menu").bottom);
-				check(style("#header").display !== "none", "the Unraid header is hidden");
+				check((style("#header").display === "none") === headerHidden, `the Unraid header is ${headerHidden ? "shown" : "hidden"}`);
+				check((style(".upgrade_notice").display === "none") === headerHidden, `the Unraid banner is ${headerHidden ? "shown" : "hidden"}`);
+				check(style(".caInstallUpdate").display === "none", "Install Update shows without an update");
+				get(".caInstallUpdate").classList.remove("ca_hide");
+				check((style(".caInstallUpdate").display !== "none") === headerHidden, `Install Update is ${headerHidden ? "hidden" : "shown"}`);
 				check(box(".searchArea").top >= chromeBottom - 1, "the search row is under the Unraid header or tabs");
 				check(box(".searchArea").top <= chromeBottom + 15, "there is a big gap above the search row");
 				if (sidebar && !phone) {
@@ -234,6 +243,14 @@ async function checks(html) {
 				for (const y of [5, height / 2, height - 5]) check(on(5, y, ".ca_modal_overlay"), `the blur does not cover the page at ${y}px`);
 				get(".sidenav").classList.replace("sidenavShow", "sidenavHide");
 				check(style("#footer").visibility === "visible", "the Unraid footer does not come back");
+
+				if (width === 1024) {
+					state = "window made narrower";
+					frame.style.width = "1023px";
+					frame.contentWindow.caSyncUnraidHeaderHeight();
+					check(style("#header").display === "none", "the Unraid header is shown");
+					near(box(".searchArea").top, sidebar ? 0 : box("#menu").bottom, 15, "the space of the hidden Unraid header is still reserved");
+				}
 				frame.remove();
 			}
 		}
