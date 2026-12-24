@@ -67,6 +67,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Merging puts the release branch's own files in place, so keep beta's scripts to run.
+          cp -R scripts/. "$RUNNER_TEMP/scripts"
           branch=refs/heads/automation/release
           for attempt in 1 2 3; do
             git fetch -q --prune origin
@@ -77,7 +79,7 @@ jobs:
               echo 'Beta has nothing new for master.'
               exit 0
             fi
-            bash scripts/redraft-release-pr.sh automation/release
+            bash "$RUNNER_TEMP/scripts/redraft-release-pr.sh" automation/release
             # The lease refuses to overwrite an edit pushed meanwhile; the next attempt includes it.
             seen="$(git rev-parse -q --verify refs/remotes/origin/automation/release || true)"
             if git push "--force-with-lease=$branch:$seen" origin "HEAD:$branch"; then
@@ -92,7 +94,7 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            await require('./scripts/maintain-release-prs.cjs').releasePr({github, context, core});
+            await require(`${process.env.RUNNER_TEMP}/scripts/maintain-release-prs.cjs`).releasePr({github, context, core});
 
   # The TXZ and installer. Once they are on master the source is packaged, so this stops by itself.
   package-pr:
