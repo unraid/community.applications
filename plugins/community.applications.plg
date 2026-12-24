@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.11.22">
-<!ENTITY md5       "368c54fc2dba25ab4bca564b655d5b22">
+<!ENTITY version   "2026.12.24">
+<!ENTITY md5       "66f7f99a5a63f092754689537e31cd34">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -13,6 +13,24 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.24
+- Fixed: Properly support 7.4.x dialogs
+- Fixed: Guard missing application metadata and logging version
+- Fixed: Preserve entities and safely render angle brackets
+- Fixed: Coordinate automatic completion dialog dismissal
+- Fixed: Refresh installed Docker state after uninstall
+- Changed: Render all-apps view from memory instead of re-reading displayed.json
+- Fixed: Validate configured page sizes
+- Changed: Compute searchArray upper bound once
+- Added: Offer beta installation from the feed
+- Fixed: Wait for refreshed feed before offering beta
+- Fixed: Block ESC on open dialogs and hide the task tray on the Apps page
+- Fixed: Stop PHP warnings when a spotlight has no translation
+- Fixed: Stop debug() looping when the log folder is missing
+- Fixed: Remove moderation and feed links, fix out-of-memory error
+- Fixed: Make the whole Install, Support and Donate buttons clickable
+- Fixed: Stop PHP warnings when debug logging runs without the CA paths
+
 ###2026.11.22
 - Changed: Raised the PHP memory limit to 512M to prevent out of memory errors
 
