@@ -2,9 +2,10 @@
 
 `next-promotion-pr.yml` runs maintenance only after a PR merges into `next`
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
-The `lint` job runs on PRs into any branch except `beta` and `master`, so stacked
-PRs are checked too. `tests.yml` runs the `test` and `memory` jobs on every PR,
-whatever branch it targets. Repository rules decide which checks a branch requires.
+`tests.yml` runs the `lint`, `test` and `memory` jobs on every PR, whatever branch it
+targets. On PRs into `beta` and `master`, `lint` skips only its rule against `.plg`
+changes, because promotions and releases change the installers.
+Repository rules decide which checks a branch requires.
 GitHub reads the workflows from the PR's merge commit, so a PR gets these jobs
 only once its base or head branch includes them.
 A source PR merge opens or refreshes a generated package PR against `next`.
@@ -96,7 +97,9 @@ Only the same-repository `automation/next-package` PR opened by
 new TXZ, the modified main installer, and optionally the modified `ca.md5`.
 The check reads every changed path from the PR file API and fails if the list
 is incomplete. Because this workflow runs from the PR merge commit, a PR that
-also changes the workflow or policy script can bypass this lint step. A trusted
+also changes the workflow or policy script can bypass this lint step. A `lint` pass
+from a PR into `beta` or `master` can also count for the same commit in a PR into `next`,
+although it skipped this rule. A trusted
 policy check would need a workflow sourced outside the PR branch.
 
 A source merge also returns an open promotion PR to draft before packaging. A
