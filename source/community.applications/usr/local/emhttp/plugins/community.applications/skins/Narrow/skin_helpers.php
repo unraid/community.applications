@@ -647,9 +647,16 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 			if (checkInstalledPlugin($template)) {
 				$template['Installed'] = true;
 				$template['installedVersion'] = ca_plugin("version","/var/log/plugins/$pluginName");
-				/* `!=` (not `<`) is intentional: also fires when installed > feed,
-				   so a user can roll back to the feed version via the Update action. */
-				if ($template['installedVersion'] != $template['pluginVersion'] || (is_file("/tmp/plugins/$pluginName") && $template['installedVersion'] != ca_plugin("version","/tmp/plugins/$pluginName"))) {
+				/* The feed can lag behind a release, so only a strictly newer version is
+				   an update. An older feed version is not a rollback offer: Update
+				   installs the /tmp/plugins copy, not the feed version. Compare with
+				   strcmp, as the plugin manager does, so 2026.12.21a is newer than
+				   2026.12.21. */
+				$tmpPluginVersion = is_file("/tmp/plugins/$pluginName") ? ca_plugin("version","/tmp/plugins/$pluginName") : false;
+				if ($tmpPluginVersion && strcmp((string)$template['pluginVersion'], $tmpPluginVersion) < 0) {
+					$template['pluginVersion'] = $tmpPluginVersion;
+				}
+				if (strcmp((string)$template['installedVersion'], (string)$template['pluginVersion']) < 0) {
 					/* `@copy` is best-effort: pluginTempDownload may or may not be
 					   present (only the install/update flow stages it). When it's
 					   missing the copy no-ops; the Update button still emits so the
