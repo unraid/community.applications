@@ -23,6 +23,10 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
+- Fixed: Background tasks no longer run out of memory when the CA log folder is missing, such as right after a reboot
+
+- Changed: CA's background scripts can now use up to 512MB of memory, the same as the Apps page
+
 - Fixed: Opening a spotlight app no longer logs a PHP warning when its recommendation isn't available in your language
 
 - Fixed: Pressing ESC while a popup dialog is open no longer closes it or anything behind it, and the background task tray no longer shows on the Apps page

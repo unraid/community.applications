@@ -9,6 +9,8 @@
 #                                      #
 ########################################
 
+ini_set('memory_limit','512M');  // Covers every script that includes this file
+
 ###############################################################
 # Populate $GLOBALS['templates'] if it's not already populated #
 ###############################################################
@@ -920,7 +922,10 @@ function debug($str) {
   global $caSettings, $caPaths;
 
   if ( ! is_file($caPaths['logging']) ) {
-    touch($caPaths['logging']);
+		// Without a log file, the ca_plugin call below would call debug again, forever
+		@mkdir(dirname($caPaths['logging']),0777,true);
+		if ( ! @touch($caPaths['logging']) ) return;
+
     $caVersion = ca_plugin("version","/var/log/plugins/community.applications.plg");
 
     debug("Community Applications Version: $caVersion");
