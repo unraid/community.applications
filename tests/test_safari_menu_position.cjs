@@ -1,4 +1,4 @@
-// Safari must place the Apps menu below the search box in every layout (issue 300).
+// Safari must place the Apps menu and cards below the search box in every layout (issue 300).
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -55,6 +55,18 @@ assert.ok(isSafari(margins[0]));
 const searchTops = setting(".searchAreaHolder", "top").filter(isSafari);
 assert.equal(searchTops.length, 1);
 
+// The cards area: the shared container top, plus what each layout adds to it.
+const single = (found, what) => {
+	assert.equal(found.length, 1, `one rule for ${what}: ${JSON.stringify(found)}`);
+	return found[0].declarations;
+};
+const inSidebar = (rule) => rule.selectors.some((s) => s.startsWith(".Theme--sidebar"));
+const areaTop = single(setting(".ca_display_area", "top"), "the cards container top").top;
+const areaMargins = setting(".ca_display_area", "margin", "margin-top");
+const areaMargin = single(areaMargins, "the cards container margin");
+assert.ok(isSafari(areaMargins[0]) && areaMargins[0].selectors.every((s) => s.startsWith(".Theme--sidebar ")), "only the Safari sidebar layout moves the cards");
+const sidebarCards = single(setting(".mainArea", "top").filter(inSidebar), "the sidebar cards top").top;
+
 // The layout values, read from the 7.2+ stylesheet in cascade order.
 function layoutVars(...wanted) {
 	const vars = {};
@@ -106,5 +118,9 @@ for (const [name, order] of Object.entries(layouts)) {
 	const searchBottom = px(searchTops[0].declarations.top, vars) + searchBoxHeight;
 	assert.ok(menu >= searchBottom, `${name}: menu at ${menu}px, search box ends at ${searchBottom}px`);
 	assert.ok(menu - searchBottom <= 20, `${name}: ${menu - searchBottom}px gap above the menu`);
+	let cards = px(areaTop, vars);
+	if (name.startsWith("sidebar")) cards += px(areaMargin["margin-top"], vars) + px(sidebarCards, vars);
+	assert.ok(cards >= searchBottom, `${name}: cards at ${cards}px, search box ends at ${searchBottom}px`);
+	assert.ok(cards - searchBottom <= 20, `${name}: ${cards - searchBottom}px gap above the cards`);
 }
-console.log("Safari menu position tests passed");
+console.log("Safari menu and cards position tests passed");
