@@ -95,8 +95,8 @@ switch ($_GET['arg1']) {
     }
 
     $dupeList = readJsonFile($caPaths['pluginDupes']);
+		$templates = readJsonFile($caPaths['community-templates-info']);
     if ($dupeList) {
-      $templates = readJsonFile($caPaths['community-templates-info']);
       echo "<br><br><span class='ca_bold'></tt>".tr("The following plugins have duplicated filenames and are not able to be installed simultaneously:")."</span><br><br>";
       foreach (array_keys($dupeList) as $dupe) {
         echo "<span class='ca_bold'>$dupe</span><br>";
@@ -108,7 +108,6 @@ switch ($_GET['arg1']) {
         echo "<br>";
       }
     }
-    $templates = readJsonFile($caPaths['community-templates-info']);
     $dupeRepos = "";
     foreach ($templates as $template) {
       $template['Repository'] = str_replace(":latest","",$template['Repository']);
