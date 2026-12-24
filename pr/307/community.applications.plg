@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.24-pr307-2d2b7c7">
-<!ENTITY md5       "32a6982b1921889c2d461089244831d5">
+<!ENTITY version   "2026.12.24-pr307-761a47e">
+<!ENTITY md5       "5cd27882c58bfef9b425821303ac278a">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -2550,7 +2550,7 @@ if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/c
 The 'source' file.
 -->
 <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/307/community.applications-2026.12.24-pr307-2d2b7c7-x86_64-1.txz</URL>
+<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/307/community.applications-2026.12.24-pr307-761a47e-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>
 </FILE>
 
