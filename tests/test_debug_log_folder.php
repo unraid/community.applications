@@ -24,7 +24,8 @@ PHP);
 function run_debug(string $log): string {
 	global $work, $include;
 	$command = [PHP_BINARY, "-d", "short_open_tag=1", "-d", "memory_limit=64M", "-d", "display_errors=1", "$work/run.php", $include, $log, "$work/cache"];
-	return (string)shell_exec(implode(" ", array_map("escapeshellarg", $command)) . " 2>&1");
+	// The trace of an endless loop is over 100 MB, so keep only the end.
+	return (string)shell_exec(implode(" ", array_map("escapeshellarg", $command)) . " 2>&1 | tail -c 500");
 }
 
 try {
@@ -40,6 +41,11 @@ try {
 	$output = run_debug("$work/blocked/ca_log.txt");
 	ok("debug returns when the log folder cannot be created", str_ends_with($output, "finished"), substr($output, -300));
 	ok("helpers.php sets the memory limit to 512M", str_contains($output, "limit=512M"), substr($output, -300));
+
+	// touch() succeeds on a folder, but there is still no log file.
+	mkdir("$work/folder/ca_log.txt", 0777, true);
+	$output = run_debug("$work/folder/ca_log.txt");
+	ok("debug returns when a folder is in place of the log file", str_ends_with($output, "finished"), substr($output, -300));
 } finally {
 	exec("rm -rf " . escapeshellarg($work));
 }

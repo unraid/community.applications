@@ -924,7 +924,8 @@ function debug($str) {
   if ( ! is_file($caPaths['logging']) ) {
 		// Without a log file, the ca_plugin call below would call debug again, forever
 		@mkdir(dirname($caPaths['logging']),0777,true);
-		if ( ! @touch($caPaths['logging']) ) return;
+		@touch($caPaths['logging']);
+		if ( ! is_file($caPaths['logging']) ) return;
 
     $caVersion = ca_plugin("version","/var/log/plugins/community.applications.plg");
 
