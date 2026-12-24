@@ -142,6 +142,22 @@ fi
         self.assertEqual(self.body.read_text(), listed)
         self.assertIn('::warning::', updated.stdout)
 
+    def test_never_overwrites_an_edit_made_during_the_run(self):
+        self.generate('')
+        self.assertEqual(self.publish().returncode, 0)
+        editor = self.root / 'editor'
+        git(self.root, 'clone', '-b', 'automation/next-package', str(self.remote), str(editor))
+        (editor / 'plugins/community.applications.plg').write_text('edited installer')
+        git(editor, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-am', 'edit')
+        git(editor, 'push', 'origin', 'HEAD')
+        edited = git(editor, 'rev-parse', 'HEAD')
+        git(self.work, 'reset', '--hard', self.base)
+        self.generate('a')
+        result = self.publish(MOCK_PR_NUMBER='42')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('re-run the job', result.stderr)
+        self.assertEqual(git(self.remote, 'rev-parse', 'refs/heads/automation/next-package'), edited)
+
     def test_unchanged_generated_files_are_a_noop(self):
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
