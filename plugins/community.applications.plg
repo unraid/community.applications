@@ -14,6 +14,7 @@
 
 <CHANGES>
 ###2026.12.24
+- Fixed: Properly support 7.4.x dialogs
 - Fixed: Guard missing application metadata and logging version
 - Fixed: Preserve entities and safely render angle brackets
 - Fixed: Coordinate automatic completion dialog dismissal
@@ -21,8 +22,6 @@
 - Changed: Render all-apps view from memory instead of re-reading displayed.json
 - Fixed: Validate configured page sizes
 - Changed: Compute searchArray upper bound once
-- Fixed: Forward plugin dialog options on beta
-- Fixed: Restore repository view on beta
 - Added: Offer beta installation from the feed
 - Fixed: Wait for refreshed feed before offering beta
 - Fixed: Block ESC on open dialogs and hide the task tray on the Apps page
