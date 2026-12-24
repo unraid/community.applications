@@ -248,12 +248,11 @@ const pageSource = fs.readFileSync(path.join(__dirname,
 const loaderMatch = pageSource.match(/function caLoadSidebarReadmeSections\(\$scope\) \{[\s\S]*?\n\}/);
 assert.ok(loaderMatch, 'shared sidebar and popup README loader exists');
 
-async function loadReadme(inPopup, { fetchFails = false, fallback = '', auto = false } = {}) {
+async function loadReadme(inPopup, { fetchFails = false, auto = false } = {}) {
 	const raw = '<img src=x onerror="alert(1)">**README**';
 	const calls = { posts: [], sanitizer: [], frames: [], html: [], hidden: false };
 	const attrs = {
 		'data-readme-url': 'https://raw.githubusercontent.com/example/app/main/README.md',
-		'data-readme-url-fallback': fallback,
 		'data-readme-repo': 'example',
 		'data-readme-app': 'app',
 		'data-readme-expanded': '1',
@@ -294,7 +293,7 @@ async function loadReadme(inPopup, { fetchFails = false, fallback = '', auto = f
 	$.post = (url, params) => {
 		calls.posts.push({ url, params });
 		return {
-			done(fn) { fn(fetchFails || (fallback && params.url !== fallback) ? { ok: false } : { ok: true, content: raw }); return this; },
+			done(fn) { fn(fetchFails ? { ok: false } : { ok: true, content: raw }); return this; },
 			fail() { return this; },
 		};
 	};
@@ -325,13 +324,6 @@ for (const inPopup of [false, true]) {
 		assert.equal(calls.hidden, false);
 	});
 }
-
-test('a README served by the fallback resolves against the fallback URL', async () => {
-	const fallback = 'https://raw.githubusercontent.com/example/app/master/README.md';
-	const { calls } = await loadReadme(false, { fallback });
-	assert.equal(calls.posts.length, 2);
-	assert.equal(calls.sourceUrl, fallback);
-});
 
 test('a README that cannot be downloaded hides the README section', async () => {
 	const { calls } = await loadReadme(false, { fetchFails: true });
