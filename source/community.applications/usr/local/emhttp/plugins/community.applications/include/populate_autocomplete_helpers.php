@@ -38,11 +38,11 @@ class PopulateAutoCompleteHelpers {
 				continue;
 			}
 
-			$autoComplete = self::addLanguageSuggestions($template, $autoComplete);
-			$autoComplete = self::addRepositorySuggestion($template, $autoComplete);
-			$autoComplete = self::addNameSuggestion($template, $autoComplete);
-			$autoComplete = self::addAuthorSuggestion($template, $autoComplete);
-			$autoComplete = self::addExtraSearchTerms($template, $autoComplete);
+			self::addLanguageSuggestions($template, $autoComplete);
+			self::addRepositorySuggestion($template, $autoComplete);
+			self::addNameSuggestion($template, $autoComplete);
+			self::addAuthorSuggestion($template, $autoComplete);
+			self::addExtraSearchTerms($template, $autoComplete);
 		}
 
 		return $autoComplete;
@@ -85,46 +85,42 @@ class PopulateAutoCompleteHelpers {
 	 * Add Language / LanguageLocal entries to the autocomplete map (both lowercased keys).
 	 *
 	 * @param  array<string,mixed>   $template
-	 * @param  array<string,string>  $autoComplete
-	 * @return array<string,string>
+	 * @param  array<string,string>  $autoComplete  Changed in place; copying it per template is slow.
+	 * @return void
 	 */
-	private static function addLanguageSuggestions($template, $autoComplete) {
+	private static function addLanguageSuggestions($template, &$autoComplete): void {
 		if (!empty($template['Language']) && !empty($template['LanguageLocal'])) {
 			$autoComplete[strtolower($template['Language'])] = $template['Language'];
 			$autoComplete[strtolower($template['LanguageLocal'])] = $template['LanguageLocal'];
 		}
-
-		return $autoComplete;
 	}
 
 	/**
 	 * Add the template's Repo as an autocomplete entry when no language data is present.
 	 *
 	 * @param  array<string,mixed>   $template
-	 * @param  array<string,string>  $autoComplete
-	 * @return array<string,string>
+	 * @param  array<string,string>  $autoComplete  Changed in place; copying it per template is slow.
+	 * @return void
 	 */
-	private static function addRepositorySuggestion($template, $autoComplete) {
+	private static function addRepositorySuggestion($template, &$autoComplete): void {
 		if (empty($template['Language']) || empty($template['LanguageLocal'])) {
 			if (!empty($template['Repo'])) {
 				$autoComplete[$template['Repo']] = $template['Repo'];
 			}
 		}
-
-		return $autoComplete;
 	}
 
 	/**
 	 * Add the template's SortName plus common-prefix-stripped variants ("dynamix ", "ca ", "binhex ", "activ ").
 	 *
 	 * @param  array<string,mixed>   $template
-	 * @param  array<string,string>  $autoComplete
-	 * @return array<string,string>
+	 * @param  array<string,string>  $autoComplete  Changed in place; copying it per template is slow.
+	 * @return void
 	 */
-	private static function addNameSuggestion($template, $autoComplete) {
+	private static function addNameSuggestion($template, &$autoComplete): void {
 		$nameKey = trim(strtolower($template['SortName'] ?? ""));
 		if ($nameKey === "") {
-			return $autoComplete;
+			return;
 		}
 
 		$autoComplete[$nameKey] = $nameKey;
@@ -135,20 +131,18 @@ class PopulateAutoCompleteHelpers {
 				$autoComplete[$stripped] = $stripped;
 			}
 		}
-
-		return $autoComplete;
 	}
 
 	/**
 	 * Add the template Author as an autocomplete entry, unless a "<author>'s repository" variant already exists.
 	 *
 	 * @param  array<string,mixed>   $template
-	 * @param  array<string,string>  $autoComplete
-	 * @return array<string,string>
+	 * @param  array<string,string>  $autoComplete  Changed in place; copying it per template is slow.
+	 * @return void
 	 */
-	private static function addAuthorSuggestion($template, $autoComplete) {
+	private static function addAuthorSuggestion($template, &$autoComplete): void {
 		if (empty($template['Author'])) {
-			return $autoComplete;
+			return;
 		}
 
 		$authorKey = strtolower($template['Author']);
@@ -158,28 +152,24 @@ class PopulateAutoCompleteHelpers {
 		if (!isset($autoComplete[$possessiveKey]) && !isset($autoComplete[$altKey])) {
 			$autoComplete[$authorKey] = $template['Author'];
 		}
-
-		return $autoComplete;
 	}
 
 	/**
 	 * Split the template's ExtraSearchTerms (space-delimited, %20 decoded) into lowercase suggestion entries.
 	 *
 	 * @param  array<string,mixed>   $template
-	 * @param  array<string,string>  $autoComplete
-	 * @return array<string,string>
+	 * @param  array<string,string>  $autoComplete  Changed in place; copying it per template is slow.
+	 * @return void
 	 */
-	private static function addExtraSearchTerms($template, $autoComplete) {
+	private static function addExtraSearchTerms($template, &$autoComplete): void {
 		if (empty($template['ExtraSearchTerms'])) {
-			return $autoComplete;
+			return;
 		}
 
 		foreach (explode(" ", $template['ExtraSearchTerms']) as $searchTerm) {
 			$searchTerm = str_replace("%20", " ", $searchTerm);
 			$autoComplete[strtolower($searchTerm)] = strtolower($searchTerm);
 		}
-
-		return $autoComplete;
 	}
 
 	/**
