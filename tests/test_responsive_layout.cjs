@@ -1,0 +1,277 @@
+// Lay out the real CA markup and stylesheets in headless Chrome and check where things
+// end up, at each width, in both Unraid layouts and at each Unraid font size.
+// Uses the installed Chrome. Set CHROME to its path if it is somewhere unusual.
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const plugin = path.join(__dirname, "../source/community.applications/usr/local/emhttp/plugins/community.applications");
+const styles = path.join(plugin, "skins/Narrow/styles");
+
+const chrome = [
+	process.env.CHROME,
+	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+	"/usr/bin/google-chrome",
+	"/usr/bin/google-chrome-stable",
+	"/usr/bin/chromium",
+	"/usr/bin/chromium-browser",
+].find((file) => file && fs.existsSync(file));
+// A test that did not run is not a pass.
+assert.ok(chrome, "Chrome not found. Install it or set CHROME to its path.");
+
+// The skin without its PHP and scripts. Translated text is kept.
+const skin = fs.readFileSync(path.join(plugin, "skins/Narrow/skin.html"), "utf8")
+	.replace(/<\?(?:php)?\s*tr\(\s*(["'])(.*?)\1\s*\);?\s*\?>/g, "$2")
+	.replace(/<\?[\s\S]*?\?>/g, "")
+	.replace(/<script>[\s\S]*?<\/script>/g, "");
+// The real functions that measure the page and open the menu, with the little jQuery they need.
+const read = (file) => fs.readFileSync(path.join(plugin, file), "utf8");
+const pick = (file, pattern) => {
+	const found = read(file).match(pattern);
+	assert.ok(found, `${pattern} is missing from ${file}`);
+	return found[0];
+};
+const realFunction = (file, name) => pick(file, new RegExp(`function ${name}\\(\\) \\{[\\s\\S]*?\\n\\}`));
+pick("skins/Narrow/skin.html", /\bcaTrackUnraidHeaderHeight\(\);\s*caTrackVisibleHeight\(\);/);
+const script = `<script>
+function $(target) {
+	const all = typeof target === "string" ? [...document.querySelectorAll(target)] : [target];
+	const chain = (run) => (...args) => { all.forEach((element) => run(element, ...args)); return $(target); };
+	return {
+		outerHeight: () => all[0].offsetHeight,
+		hasClass: (name) => all.some((element) => element.classList.contains(name)),
+		css: chain((element, name, value) => element.style.setProperty(name, value)),
+		addClass: chain((element, name) => element.classList.add(name)),
+		removeClass: chain((element, name) => element.classList.remove(name)),
+		scrollTop: chain((element, top) => { element.scrollTop = top; }),
+		each: chain((element, run) => run.call(element)),
+		on: chain((element, name, run) => element.addEventListener(name.split(".")[0], run)),
+		trigger: chain((element, name) => element.dispatchEvent(new Event(name))),
+	};
+}
+function caHideUnselectedSubs() {}
+// Headless Chrome draws no frames here, so its own observer never runs. This one reports
+// the watched elements that changed height when the test calls it. Like a real one, it
+// also reports each element once at the start.
+const watched = [];
+window.ResizeObserver = class {
+	constructor(run) { this.run = run; }
+	observe(element) { watched.push({ run: this.run, element, height: null }); }
+};
+function reportResizes() {
+	watched.filter((item) => item.height !== item.element.offsetHeight).forEach((item) => {
+		item.height = item.element.offsetHeight;
+		item.run();
+	});
+}
+${["caSyncUnraidHeaderHeight", "caTrackUnraidHeaderHeight", "caSyncVisibleHeight", "caTrackVisibleHeight", "closeMenu"].map((name) => realFunction("javascript/helpers.js", name)).join("\n")}
+${realFunction("Apps.page", "showMenu")}
+function bindMenuButtons() {
+	${pick("javascript/clickHandlers.js", /\$\("\.showMenuButton"\)\.on\("click".*/)}
+	${pick("javascript/clickHandlers.js", /\$\("\.closeMenuButton"\)\.on\("click".*/)}
+}
+</script>`;
+const css = [
+	path.join(__dirname, "fixtures/dynamix/layout.css"),
+	// Same order as Apps.page on Unraid 7.2 and newer.
+	...["colors", "", "overrides", "responsive"].map((name) => path.join(styles, ["community.applications", name, "css"].filter(Boolean).join("."))),
+].map((file) => fs.readFileSync(file, "utf8")).join("\n");
+
+const page = `<!DOCTYPE html><html class="Theme--responsive"><head><style>${css}
+* { transition: none !important; animation: none !important; }</style>${script}</head><body>
+<div class="upgrade_notice">A banner</div>
+<div id="header"></div><div id="menu"><div>Tabs</div><div>Buttons</div></div>
+${skin}
+<div id="footer"></div></body></html>`;
+
+// Runs in the browser.
+async function checks(html) {
+	const failures = [];
+	let count = 0;
+	// Safari draws the Unraid header and tabs taller than Chrome.
+	for (const layout of ["nav-top", "sidebar", "nav-top tall", "sidebar tall"]) {
+		// The last two are phones on their side.
+		for (const [width, height] of [...[1400, 1281, 1280, 1025, 1024, 800, 767, 700, 390, 320].map((w) => [w, 700]), [844, 390], [667, 375]]) {
+			for (const font of [56.25, 62.5, 68.75]) {
+				const frame = document.createElement("iframe");
+				frame.style.cssText = `width:${width}px;height:${height}px;border:0`;
+				frame.srcdoc = html;
+				const loaded = new Promise((resolve) => { frame.onload = resolve; });
+				document.body.append(frame);
+				await loaded;
+				const doc = frame.contentDocument;
+				const root = doc.documentElement;
+				const get = (selector) => doc.querySelector(selector);
+				const box = (selector) => get(selector).getBoundingClientRect();
+				const style = (selector) => frame.contentWindow.getComputedStyle(get(selector));
+				const middle = (selector) => { const r = box(selector); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
+				const on = (x, y, selector) => !!doc.elementFromPoint(x, y)?.closest(selector);
+				const phone = width <= 767;
+				const [theme, tall] = layout.split(" ");
+				const sidebar = theme === "sidebar";
+				let state = "page";
+				const check = (ok, message) => {
+					count++;
+					if (!ok) failures.push(`${layout} ${width}x${height} font ${font}% ${state}: ${message}`);
+				};
+				const near = (a, b, within, message) => check(Math.abs(a - b) <= within, `${message} (${Math.round(a)} and ${Math.round(b)})`);
+
+				root.classList.add(`Theme--${theme}`);
+				root.style.setProperty("--custom-font-size", `${font}%`);
+				// Stands in for the real one, so the test can open an on-screen keyboard.
+				const view = Object.assign(new EventTarget(), { height });
+				Object.defineProperty(frame.contentWindow, "visualViewport", { value: view });
+				frame.contentWindow.caTrackUnraidHeaderHeight();
+				frame.contentWindow.caTrackVisibleHeight();
+				frame.contentWindow.bindMenuButtons();
+				// The Unraid header fills in after CA starts.
+				let refits = 0;
+				frame.contentWindow.addEventListener("caHeaderResize", () => { refits++; });
+				frame.contentWindow.reportResizes();
+				check(refits === 0, "the cards are fitted again although the Unraid header did not change");
+				for (const part of tall ? ["tallHeader", "tallTabs"] : []) {
+					refits = 0;
+					root.classList.add(part);
+					frame.contentWindow.reportResizes();
+					check((refits > 0) === (part === "tallHeader" || !sidebar), `wrong card refit after ${part}`);
+				}
+				for (const button of doc.querySelectorAll(".dockerSearch, .templateSearch")) button.classList.remove("ca_hide");
+				get("#sortByButton").innerHTML = "<span class='caBtnLabel'>Sort</span>";
+
+				// The Unraid header and menu.
+				const chromeBottom = sidebar ? box("#header").bottom : Math.max(box("#header").bottom, box("#menu").bottom);
+				check(style("#header").display !== "none", "the Unraid header is hidden");
+				check(box(".searchArea").top >= chromeBottom - 1, "the search row is under the Unraid header or tabs");
+				check(box(".searchArea").top <= chromeBottom + 15, "there is a big gap above the search row");
+				if (sidebar && !phone) {
+					check(on(10, 5, "#menu") && on(30, 40, "#menu"), "the Unraid header or a banner covers the Unraid menu");
+				}
+
+				// The search row.
+				const search = phone ? "#searchFilter .searchButton" : ".caDesktopSearchInline";
+				const icons = [".caInstallLogs", ".caCreditsInfo", ".caSettingsGear"];
+				for (const icon of icons) {
+					near(middle(icon)[1], middle(search)[1], 2, `${icon} is not level with the search bar`);
+					check(get(icon).textContent.trim() === "", `${icon} has a label`);
+				}
+				check(box(icons[0]).right <= box(icons[1]).left && box(icons[1]).right <= box(icons[2]).left, "the icons are not in the order logs, info, settings");
+				near(box(icons[2]).right, width, 30, "the icons are not at the right end of the row");
+				if (width > 1024) near(box(search).left, box("#templates_content").left, 12, "the search bar is not lined up with the cards");
+				else check(box(search).left < 100, "the search bar is not at the left");
+				for (const label of ["#sortByButton", ".dockerSearch", ".templateSearch"]) {
+					const shown = style(`${label} .caBtnLabel`).display !== "none";
+					check(shown === (width > 1280), `the ${label} label is ${shown ? "shown" : "hidden"}`);
+				}
+
+				// The phone menu.
+				if (phone) {
+					state = "menu open";
+					const gear = middle(".caSettingsGear");
+					const show = box(".showMenuButton");
+					get(".showMenuButton").click();
+					const blur = box(".ca_modal_overlay");
+					near(blur.top, chromeBottom, 6, "the blur does not start at the Unraid header or tabs");
+					check(blur.top >= chromeBottom - 1, "the blur covers the Unraid header or tabs");
+					near(blur.left, sidebar ? 65 : 0, 1, "the blur does not start at the left");
+					check(blur.right === width && blur.bottom === height, "the blur does not reach the right and bottom edges");
+					check(on(...gear, ".ca_modal_overlay"), "the search row is above the blur");
+					check(on(width - 20, height - 60, ".ca_modal_overlay"), "the cards are above the blur");
+					check(on(...middle(".closeMenuButton"), ".closeMenuButton"), "the close button cannot be clicked");
+					check(on(blur.left + 60, height - 60, ".menuItems"), "the menu cannot be clicked");
+					near(box(".closeMenuButton").top, show.top, 2, "the close button is not level with the show button");
+					near(box(".mobileMenu").top, blur.top, 1, "the menu background does not reach the Unraid header");
+					near(box(".mobileMenu").right, box(".menuItems").right, 1, "the menu background is not as wide as the menu");
+					check(style(".mobileMenu").backgroundColor === style(".menuItems").backgroundColor, "the space above the menu has another background");
+					if (sidebar) check(on(10, 30, "#menu"), "the Unraid header or a banner covers the Unraid menu");
+					doc.body.classList.add("caFatalError");
+					for (const part of [".mobileMenu", ".closeMenuButton", ".menuItems"]) {
+						check(style(part).visibility === "hidden", `${part} shows under the fatal error banner`);
+					}
+					doc.body.classList.remove("caFatalError");
+					get(".closeMenuButton").click();
+					check(!on(...middle(".showMenuButton"), ".mobileMenu, .ca_modal_overlay"), "the close button does not close the menu");
+
+					state = "search open";
+					const row = middle(".caSettingsGear");
+					doc.body.classList.add("ca_searchModalOpen");
+					const list = doc.createElement("ul");
+					list.innerHTML = "<li class='caButton'>a long suggestion</li>".repeat(60);
+					const wrap = doc.createElement("div");
+					wrap.className = "awesomplete";
+					get("#searchBox").replaceWith(wrap);
+					wrap.innerHTML = "<input id='searchBox' type='text'>";
+					wrap.append(list);
+					const popup = box("#searchFilter");
+					near(popup.top, 0, 15, "the popup is not at the top");
+					near(popup.left, 0, 15, "the popup is not at the left edge");
+					near(popup.right, width, 15, "the popup is not at the right edge");
+					check(popup.bottom <= height, "the popup runs off the screen");
+					const scrim = box(".ca_modal_overlay");
+					check(scrim.top === 0 && scrim.left === 0 && scrim.right === width && scrim.bottom === height, "the blur does not cover the screen");
+					check(style(".caSettingsGear").visibility === "hidden", "the search row shows above the blur");
+					check(row[1] < popup.bottom || on(...row, ".ca_modal_overlay"), "the search row can be clicked");
+					list.scrollTop = 99999;
+					const last = list.lastElementChild.getBoundingClientRect();
+					check(on(last.left + 5, last.top + 5, "li"), "the last suggestion cannot be reached");
+					check(on(...middle("#searchBox"), "#searchBox"), "the search box scrolls away with the suggestions");
+					view.height = Math.round(height * 0.55);
+					view.dispatchEvent(new Event("resize"));
+					list.scrollTop = 99999;
+					check(list.lastElementChild.getBoundingClientRect().bottom <= view.height, "the last suggestion is behind the on-screen keyboard");
+					doc.body.classList.remove("ca_searchModalOpen");
+				}
+
+				// The sidebar with an app's details.
+				state = "sidebar open";
+				get(".sidenav").classList.replace("sidenavHide", "sidenavShow");
+				check(style("#footer").visibility === "hidden" || style("#footer").display === "none", "the Unraid footer shows");
+				near(box(".sidenav").bottom, height, 1, "the sidebar does not reach the bottom");
+				near(box(".popupActionsArea").bottom, height, 1, "the action buttons are not at the bottom");
+				near(box(".popupCloseArea").top, 0, 1, "the sidebar does not reach the top");
+				for (const y of [5, height / 2, height - 5]) check(on(5, y, ".ca_modal_overlay"), `the blur does not cover the page at ${y}px`);
+				get(".sidenav").classList.replace("sidenavShow", "sidenavHide");
+				check(style("#footer").visibility === "visible", "the Unraid footer does not come back");
+				frame.remove();
+			}
+		}
+	}
+	return { count, failures };
+}
+
+const harness = `<!DOCTYPE html><meta charset="utf-8"><body><script>
+const html = decodeURIComponent("${encodeURIComponent(page)}");
+(${checks})(html).catch((error) => ({ count: 0, failures: [String(error.stack)] })).then((result) => {
+	document.body.innerHTML = "";
+	document.body.id = "done";
+	document.body.textContent = encodeURIComponent(JSON.stringify(result));
+});
+</script></body>`;
+
+// The setting that hid the Unraid header is gone, so nothing may bring it back.
+for (const file of ["default.cfg", "Apps.page", "include/exec.php", "javascript/clickHandlers.js", "skins/Narrow/skin.html"]) {
+	assert.ok(!/useWholeDisplayWindow/i.test(fs.readFileSync(path.join(plugin, file), "utf8")), `${file} still has the "Use whole display window" setting`);
+}
+
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "ca-layout-"));
+try {
+	const file = path.join(work, "layout.html");
+	fs.writeFileSync(file, harness);
+	const run = spawnSync(chrome, [
+		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--disable-background-networking",
+		// The GitHub runner cannot start the Chrome sandbox. The page is our own file.
+		...(process.env.CI ? ["--no-sandbox"] : []),
+		`--user-data-dir=${path.join(work, "profile")}`, "--window-size=1500,900", "--virtual-time-budget=60000",
+		"--dump-dom", pathToFileURL(file).href,
+	], { encoding: "utf8", timeout: 90000, maxBuffer: 64 * 1024 * 1024 });
+	const output = (run.stdout || "").match(/<body id="done">([^<]*)<\/body>/);
+	assert.ok(output, `Chrome did not finish: ${run.error || ""} ${(run.stderr || "").slice(-2000)}`);
+	const { count, failures } = JSON.parse(decodeURIComponent(output[1]));
+	assert.ok(!failures.length, `${failures.length} of ${count} layout checks failed:\n${failures.slice(0, 40).join("\n")}`);
+	assert.ok(count > 1000, `only ${count} layout checks ran`);
+	console.log(`${count} layout checks passed`);
+} finally {
+	fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 });
+}

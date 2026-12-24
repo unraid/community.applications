@@ -252,7 +252,7 @@ function caInitializeClickHandlers() {
 		 */
 		var caClearMenuShowingForDesktopLayout = function() {
 			try {
-				$(".menuAdjust,.hideWithMenu,.mobileMenu").addClass("menuHidden").removeClass("menuShowing");
+				$(".menuAdjust,.mobileMenu").addClass("menuHidden").removeClass("menuShowing");
 				$(".menuShowing").filter(function() {
 					return this === document.body || document.body.contains(this);
 				}).removeClass("menuShowing");
@@ -1546,6 +1546,8 @@ function caInitializeEventHandlers() {
 			}, debounceMs);
 		});
 
+		$("body").on("blur", "#caInlineSearchBox", caResetPageScrollAfterSearch);
+
 		$("body").on("click keydown", ".caInlineSearchClear", function(e) {
 			if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
 			e.preventDefault();
@@ -1856,29 +1858,21 @@ function caBindSettingsFormHandlers() {
 	var $form = $sidenav.find(".ca_settingsForm");
 	if (!$form.length) return;
 
-	/* "Use whole display window" only applies on a 7.2+ responsive OS —
+	/* "Display usage graphs" only applies on a 7.2+ responsive OS -
 	   detected by the .Theme--responsive class that Apps.page puts on
-	   <html> only when $responsiveOS is true. On legacy chrome the
-	   feature has no meaning, so grey the card and disable the toggle
-	   so the user can't flip a setting that wouldn't do anything.
-	   Re-checked every time the settings panel opens (not just once at
-	   page load) so a future OS upgrade is reflected without a refresh.
+	   <html> only when $responsiveOS is true. The live-stats panel only
+	   slots cleanly into that sidebar geometry, so on legacy chrome the
+	   card stays visible but greyed and locked. Re-checked every time the
+	   settings panel opens, so a future OS upgrade is reflected.
 
-	   Disable only the checkbox, not the hidden `useWholeDisplayWindow`
-	   "no" fallback alongside it — disabled fields are excluded from
-	   form serialization, and we want the hidden "no" to still submit
-	   so /update.php always writes a clean value for this key. */
+	   Disable only the checkbox, not the hidden "no" fallback alongside
+	   it - disabled fields are excluded from form serialization, and we
+	   want the hidden "no" to still submit so /update.php always writes
+	   a clean value for this key. */
 	/* Re-appliable so the factory-reset toggle below can restore these locks
 	   after it temporarily disables every switch. */
 	function caApplyLegacyDisables() {
 		if ($("html").hasClass("Theme--responsive")) return;
-		$form.find(".caUseWholeDisplayWindowCard")
-			.addClass("ca_settingDisabled")
-			.find("input[type='checkbox'][name='useWholeDisplayWindow']")
-				.prop("disabled", true);
-		/* Same story for Display usage graphs — the live-stats panel only
-		   slots cleanly into the 7.2+ responsive sidebar geometry, so on
-		   legacy chrome the card stays visible but greyed and locked. */
 		$form.find(".caDisplayUsageGraphsCard")
 			.addClass("ca_settingDisabled")
 			.find("input[type='checkbox'][name='displayUsageGraphs']")

@@ -25,7 +25,10 @@ $(function() {
 	// ever sourced from anything beyond the static set in skin.php.
 	$("html").addClass(<?= json_encode($htmlClasses, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>);
 
-<?php if ( ! $responsiveOS ) { ?>
+<?php if ( $responsiveOS ) { ?>
+	caTrackUnraidHeaderHeight();
+	caTrackVisibleHeight();
+<?php } else { ?>
 	// Legacy OS does not set the dynamix --theme-dark-mode flag on html that
 	// 7.2 and newer provide, so set it from the active theme. Black and gray
 	// are dark (1), white and azure are light (0). CA colour vars switch on it.
@@ -47,20 +50,19 @@ $(function() {
 <!-- Search Area - This gets moved to body on responsive and black and white themes on legacy OS -->
 <div class="searchAreaHolder menuAdjust">
 	<div class='searchArea'>
-		<!-- Left group: search controls plus the JS-appended results strip (left
-		     caret + the scrolling ul). flex:1 and min-width:0 so the ul scrolls
-		     inside this group instead of pushing the right group off. onlyShowWithFeed
-		     lives here (not on .searchArea) so a failed feed download hides the search
-		     controls while leaving the right group's Info + Settings buttons reachable. -->
-		<div class='caSearchRowMain onlyShowWithFeed'>
-		<div class='mobileMenuButton'>
+		<div class='mobileMenuButton onlyShowWithFeed'>
 			<div class='showMenuButton caButton menuAdjust menuHidden' title="<?tr("Show Menu");?>"></div>
-			<div class='closeMenuButton caButton menuAdjust menuHidden' title="<?tr("Close Menu");?>"></div>
 		</div>
+		<!-- Search group: search controls plus the JS-appended results strip (left
+		     caret + the scrolling ul). flex:1 and min-width:0 so the ul scrolls
+		     inside this group instead of pushing the right caret off. onlyShowWithFeed
+		     lives here (not on .searchArea) so a failed feed download hides the search
+		     controls while leaving the Info + Settings buttons reachable. -->
+		<div class='caSearchRowMain onlyShowWithFeed'>
 <? if ($responsiveOS): /* mobile search popup chrome - not emitted on legacy */ ?>
 		<div class="caSearchModalToolbarSpacer" id="caSearchModalToolbarSpacer" aria-hidden="true"></div>
 <? endif; ?>
-		<div id='searchFilter' class='hideWithMenu ca_searchInputCollapsed'>
+		<div id='searchFilter' class='ca_searchInputCollapsed'>
 			<div class='caSearchModalTopRow'>
 <? if ($responsiveOS): /* mobile modal launcher - not emitted on legacy */ ?>
 				<div class="searchButton caButton"><span class='caBtnLabel'><?tr('SEARCH');?></span></div>
@@ -69,7 +71,7 @@ $(function() {
 				     Always visible on desktop; auto-focused when the user lands
 				     on Home. Debounced live search; on mobile this element is
 				     display:none and the modal launcher takes over instead. -->
-				<div class="caDesktopSearchInline hideWithMenu" role="search">
+				<div class="caDesktopSearchInline" role="search">
 					<span class="caInlineSearchIcon" aria-hidden="true">
 						<i class="fa fa-search"></i>
 					</span>
@@ -93,7 +95,7 @@ $(function() {
 			</div>
 		</div>
 		<div id='sortIconArea' class='menuAdjust'>
-			<div class='caButton hideWithMenu' id='sortByButton'></div>
+			<div class='caButton' id='sortByButton'></div>
 			<div id='sortIconOptions' class='ca_hide'>
 				<button type='button' id="defaultSort" class='sortIcons enabledIcon' data-sortBy='Name' data-sortDir='Up'><?tr("Name Ascending");?></button>
 				<button type='button' class='sortIcons' data-sortBy='Name' data-sortDir='Down'><?tr("Name Descending");?></button>
@@ -102,17 +104,19 @@ $(function() {
 				<button type='button' class='sortIcons' data-sortBy='FirstSeen' data-sortDir='Down'><?tr("Date Added");?></button>
 			</div>
 		</div>
-		<div class='dockerSearch caButton hideWithMenu ca_hide' title="<?tr("Search dockerHub for more containers");?>"><span class='caBtnLabel'><?tr("DockerHub");?></span></div>
-		<div class='templateSearch caButton hideWithMenu ca_hide' title="<?tr("Search for applications from");?>"><span class='caBtnLabel'><?tr("Apps");?></span></div>
-		<div class='ca_displayCount hideWithMenu' aria-live='polite'></div>
+		<div class='dockerSearch caButton ca_hide' title="<?tr("Search dockerHub for more containers");?>"><span class='caBtnLabel'><?tr("DockerHub");?></span></div>
+		<div class='templateSearch caButton ca_hide' title="<?tr("Search for applications from");?>"><span class='caBtnLabel'><?tr("Apps");?></span></div>
+		<div class='ca_displayCount' aria-live='polite'></div>
 		</div>
-		<!-- Right group: pinned to the right. The right scroll caret (injected by JS
-		     when results overflow, leftmost), the info button (opens Credits), and
-		     the settings gear live here, all in-flow. -->
+		<!-- The right scroll caret, injected by JS, shows when results overflow. -->
 		<div class='caSearchRowEnd'>
-		<div class='caInstallLogs caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Install Logs');?>" aria-label="<?tr('Install Logs');?>"><i class='fa fa-file-text-o' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Install Logs");?></span></div>
-		<div class='caCreditsInfo caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Credits');?>" aria-label="<?tr('Credits');?>"><i class='fa fa-info-circle' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Info");?></span></div>
-		<div class='caSettingsGear caButton hideWithMenu' role='button' tabindex='0' title="<?tr('Settings');?>" aria-label="<?tr('Settings');?>"><i class='fa fa-cog' aria-hidden='true'></i><span class='caBtnLabel'><?tr("Settings");?></span></div>
+		</div>
+		<!-- Install Logs, Info and Settings: icons at the right end of the row. Outside
+		     the search group so they stay when the feed fails. -->
+		<div class='caSearchRowButtons'>
+		<div class='caInstallLogs caButton' role='button' tabindex='0' title="<?tr('Install Logs');?>" aria-label="<?tr('Install Logs');?>"><i class='fa fa-file-text-o' aria-hidden='true'></i></div>
+		<div class='caCreditsInfo caButton' role='button' tabindex='0' title="<?tr('Credits');?>" aria-label="<?tr('Credits');?>"><i class='fa fa-info-circle' aria-hidden='true'></i></div>
+		<div class='caSettingsGear caButton' role='button' tabindex='0' title="<?tr('Settings');?>" aria-label="<?tr('Settings');?>"><i class='fa fa-cog' aria-hidden='true'></i></div>
 		</div>
 	</div>
 </div>
@@ -204,6 +208,8 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 </div>
 <?endif;?>
 <div class='mobileMenu' id='mobileMenu'>
+		<!-- Lives here, not in the search row, so it stays above the blur with the menu. -->
+		<div class='closeMenuButton caButton menuAdjust menuHidden' title="<?tr("Close Menu");?>"></div>
 		<div class='menuItems menuAdjust'>
 			<ul class='caMenu '>
 				<li class='caMenuLogo ca_center<?if (caIsAdmin()):?> caMenuLogoReload<?endif;?>' <?if (caIsAdmin()):?>role='button' tabindex='0' aria-label="<?tr('Reload page');?>" title="<?tr('Reload page');?>"<?else:?>aria-hidden="true"<?endif;?>><div class='caLogoIcon' aria-hidden='true'></div></li>
@@ -634,20 +640,6 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 						<div class='ca_settingDescription'><?tr("Enable background checks for application updates.");?></div>
 					</div>
 
-					<?php /* Always rendered; caBindSettingsFormHandlers() in
-					         clickHandlers.js checks for `.Theme--responsive` on
-					         <html> at panel-open time and applies the disabled
-					         class + sets the checkbox disabled when the OS
-					         isn't 7.2+ responsive (since the feature has no
-					         meaning on legacy display chrome). */ ?>
-					<div class='ca_settingCard caUseWholeDisplayWindowCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Use whole display window");?></span>
-							<?=caSettingSwitchInputs('useWholeDisplayWindow', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Use the entire height — automatically done on mobile.");?> <span class='caVersionTag'>(<?tr("7.2+ only");?>)</span></div>
-					</div>
-
 					<div class='ca_settingCard'>
 						<div class='ca_settingHeader'>
 							<span><?tr("Limit search results");?></span>
@@ -657,8 +649,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 					</div>
 
 
-					<?php /* Same pattern as Use whole display window above —
-					         always rendered; caBindSettingsFormHandlers()
+					<?php /* Always rendered; caBindSettingsFormHandlers()
 					         disables the switch when <html> lacks
 					         .Theme--responsive (legacy chrome). The live-
 					         stats publisher + Smoothie charts only render
