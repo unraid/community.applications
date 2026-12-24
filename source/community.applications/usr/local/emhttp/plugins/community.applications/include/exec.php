@@ -93,6 +93,7 @@ function caRequireSkin(): void {
 function caLoadGlobals(string $action): void {
 	$withoutTemplates = [
 		'areAppsPinned',
+		'closeMemoryWarning',
 		'defaultSortOrder',
 		'downloadStatistics',
 		'dropInfoCache',
@@ -234,6 +235,9 @@ switch ($_POST['action']) {
 		break;
 	case 'dismiss_warning':
 		dismiss_warning();
+		break;
+	case 'closeMemoryWarning':
+		closeMemoryWarning();
 		break;
 	case 'previous_apps':
 		previous_apps();
@@ -1937,6 +1941,20 @@ function dismiss_warning() {
 	unset($GLOBALS['caSettings']['NoInstalls']);
 	write_ini_file(CA_PATHS['pluginSettings'],$GLOBALS['caSettings']);
 	postReturn(['status'=>"warning dismissed"]);
+}
+
+/**
+ * Keep the out of memory warning closed until the next feed update, which deletes
+ * tempFiles. The raised limit is saved in the file, so that running out of memory again
+ * shows the warning again. The page posts the limit it shows, because another tab may
+ * have raised it since.
+ *
+ * @return void
+ */
+function closeMemoryWarning() {
+	$limit = caReadMemoryOverride()['newLimit'] ?? 0;
+	$saved = $limit && getPost('limit','') === (string)$limit && ca_file_put_contents(CA_PATHS['memoryWarningClosed'],$limit) !== false;
+	postReturn(['ok' => $saved]);
 }
 
 /**
