@@ -1,4 +1,6 @@
-// Safari must place the Apps menu and cards below the search box in every layout (issue 300).
+// Safari must place the Apps menu and cards below the search box on Unraid before 7.2
+// (issue 300). Newer versions measure the Unraid header instead, and
+// test_responsive_layout.cjs covers them.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -54,6 +56,9 @@ assert.equal(margins.length, 1, `only the Safari rule sets the menu margin: ${JS
 assert.ok(isSafari(margins[0]));
 const searchTops = setting(".searchAreaHolder", "top").filter(isSafari);
 assert.equal(searchTops.length, 1);
+for (const rule of [margins[0], searchTops[0]]) {
+	assert.ok(rule.selectors.every((s) => s.startsWith(".Theme--legacyOS")), `only older Unraid needs the Safari offset: ${rule.selectors}`);
+}
 
 // The cards area: the shared container top, plus what each layout adds to it.
 const single = (found, what) => {
@@ -64,16 +69,16 @@ const inSidebar = (rule) => rule.selectors.some((s) => s.startsWith(".Theme--sid
 const areaTop = single(setting(".ca_display_area", "top"), "the cards container top").top;
 const areaMargins = setting(".ca_display_area", "margin", "margin-top");
 const areaMargin = single(areaMargins, "the cards container margin");
-assert.ok(isSafari(areaMargins[0]) && areaMargins[0].selectors.every((s) => s.startsWith(".Theme--sidebar ")), "only the Safari sidebar layout moves the cards");
+assert.ok(isSafari(areaMargins[0]) && areaMargins[0].selectors.every((s) => s.startsWith(".Theme--legacyOS.Theme--sidebar ")), "only the older Safari sidebar layout moves the cards");
 const sidebarCards = single(setting(".mainArea", "top").filter(inSidebar), "the sidebar cards top").top;
 
-// The layout values, read from the 7.2+ stylesheet in cascade order.
+// The layout values, read from the stylesheet for older Unraid in cascade order.
 function layoutVars(...wanted) {
 	const vars = {};
 	for (const [selector, media] of wanted) {
 		for (const rule of rules) {
 			const rootMedia = rule.context.filter((c) => c.startsWith("@media"));
-			if (rule.name !== "community.applications.responsive.css" || !rule.selectors.includes(selector)) continue;
+			if (rule.name !== "community.applications.legacy-colors.css" || !rule.selectors.includes(selector)) continue;
 			if (media ? !rootMedia.includes(media) : rootMedia.length) continue;
 			for (const [key, value] of Object.entries(rule.declarations)) {
 				if (key.startsWith("--")) vars[key] = value;
@@ -96,20 +101,9 @@ function px(value, vars) {
 	}, 0);
 }
 
-const tablet = "@media (max-width: 1024px)";
-const phone = "@media (max-width: 767px)";
-const wholeWindow = ["body:has(.ca_useWholeDisplayWindow)"];
-const root = [":root"];
-const sidebar = [".Theme--sidebar"];
 const layouts = {
-	"top nav": [root],
-	"top nav, whole window": [root, wholeWindow],
-	"top nav, tablet": [root, [":root", tablet]],
-	"top nav, phone": [root, [":root", tablet], [":root", phone]],
-	"sidebar": [root, sidebar],
-	"sidebar, whole window": [root, sidebar, wholeWindow],
-	"sidebar, tablet": [root, [":root", tablet], sidebar],
-	"sidebar, phone": [root, [":root", tablet], [":root", phone], sidebar, [".Theme--sidebar", phone]],
+	"top nav": [[".Theme--legacyOS"]],
+	"sidebar": [[".Theme--legacyOS"], [".Theme--legacyOS.Theme--sidebar"]],
 };
 const searchBoxHeight = 30;
 for (const [name, order] of Object.entries(layouts)) {

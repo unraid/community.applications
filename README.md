@@ -159,7 +159,6 @@ Click **Settings** above the catalog. These are CA display and behavior preferen
 | --- | --- |
 | **Allow install of second instance** | Offers a reinstall option on apps you already have, so you can add another copy using the template's default values. |
 | **Allow CA to check for updates to applications** | Checks for app updates in the background. |
-| **Use whole display window** | Uses the full height of the window. This is automatic on mobile. Unraid 7.2 or later. |
 | **Limit search results** | Searches only the app name, author, and repository. |
 | **Display usage graphs** | Shows the dials and graphs described in [section 10](#10-check-installed-apps-and-resource-use). Unraid 7.2 or later. |
 | **Autoplay videos** | Plays videos automatically in the media popup, and as muted previews in the details panel. |

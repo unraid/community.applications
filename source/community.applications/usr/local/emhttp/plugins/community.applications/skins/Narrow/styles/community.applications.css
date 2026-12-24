@@ -34,8 +34,10 @@ body {
 	.mainArea {
 		top: 0;
 	}
-	.menuItems {
-		/* Same 1rem nudge as the Safari search bar. The shared top stays in charge. */
+	/* Older Unraid only: newer versions measure the header, see
+	   caSyncUnraidHeaderHeight(). The shared top stays in charge. */
+	.Theme--legacyOS .menuItems {
+		/* Same 1rem nudge as the Safari search bar. */
 		margin-top: 1rem;
 	}
 	iframe#progressFrame {
@@ -77,6 +79,11 @@ body.menuShowing {
 /* Stop the main area from being scrolled when the alternate view or sidebar is visible */
 body:has(.sidenavShow) {
 	overflow: hidden !important;
+}
+/* The sidebar runs to the bottom of the viewport, so the Unraid footer makes way
+   for it. visibility keeps its space, so nothing behind the blur moves. */
+body:has(.sidenavShow) #footer {
+	visibility: hidden;
 }
 /* Hide the built-in dynamix scroll controls within CA — we use our own
    .ca_back_to_top / .ca_move_to_end instead, but the dynamix scroll handler
@@ -192,7 +199,7 @@ body:not(:has(.sidenavShow)) :is(.ca_back_to_top, .ca_move_to_end).caSidebarScro
 	display: none !important;
 }
 /* Sidebar-scoped scroll controls — lift above the bottom action bar.
-   The bar sits at bottom: 3rem with ~6rem of internal padded height, so
+   The bar sits at the bottom with ~6rem of internal padded height, so
    ~10rem clears it with a small visual margin. caUpdateScrollControls()'s
    fadeIn/fadeOut still drives the visibility based on the sidebar's
    scroll position (caGetActiveScroller returns the sidebar's scroller
@@ -235,7 +242,7 @@ body:has(#caDiffView:not(.ca_hide)) .ca_move_to_end {
 /* Restore opacity for Unraid chrome elements that the line-86 dim rule would
    otherwise dial down — the .ca_modal_overlay's backdrop-filter handles the
    visual blur/dim now, so we just want these visible at full opacity. */
-body:has(.sidenavShow) :is(#header, #menu, .upgrade_notice, #footer),
+body:has(.sidenavShow) :is(#header, #menu, .upgrade_notice),
 body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 	opacity: 1;
 }
@@ -997,11 +1004,8 @@ body,
 
 	/* 2.6) Menu and Navigation */
 
-	.ca_hide,
-	.menuShowing.hideWithMenu,
-	#searchFilter.menuShowing {
+	.ca_hide {
 		display: none !important;
-
 	}
 	.mainArea.menuShowing {
 		top: 0;
@@ -1009,8 +1013,10 @@ body,
 		height: var(--mainAreaHeight) !important;
 	}
 
+	/* Keeps its space so the row behind the blur does not jump. */
 	.showMenuButton.menuShowing {
-		display: none;
+		display: inline-block;
+		visibility: hidden;
 	}
 	.closeMenuButton.menuShowing,
 	.showMenuButton.menuHidden {
@@ -1151,8 +1157,8 @@ body,
 	/* CA is unusable until the fatal error banner is ignored. visibility keeps the
 	   layout and the scroll position for when it comes back. Dialogs are included
 	   because one can still open after the banner, when another request finishes. */
-	body.caFatalError :is(.mainArea, .menuItems, .searchAreaHolder, .sidebar, .ca_modal_overlay, #caDiffView, .mfp-bg, .mfp-wrap, .ca_back_to_top, .ca_move_to_end),
-	body.caFatalError :is(.mainArea, .menuItems, .searchAreaHolder, .sidebar, #caDiffView, .mfp-wrap) *,
+	body.caFatalError :is(.mainArea, .mobileMenu, .menuItems, .searchAreaHolder, .sidebar, .ca_modal_overlay, #caDiffView, .mfp-bg, .mfp-wrap, .ca_back_to_top, .ca_move_to_end),
+	body.caFatalError :is(.mainArea, .mobileMenu, .menuItems, .searchAreaHolder, .sidebar, #caDiffView, .mfp-wrap) *,
 	body:is(.caFatalError, .caMemoryReload) :is(.sweet-overlay, .sweet-alert, .sweet-alert *) {
 		visibility: hidden !important;
 	}
@@ -1314,7 +1320,7 @@ body,
 		position: fixed;
 		top: 4rem;
 		right: 0;
-		bottom: 1.6rem;
+		bottom: 0;
 		width: 90%;
 		max-width: 70rem;
 		background-color: transparent;
@@ -1327,8 +1333,7 @@ body,
 		position: fixed;
 		top: 5rem;
 		right: 0;
-		bottom: 1.6rem;
-		margin-bottom: 1rem;
+		bottom: 0;
 		width: 90%;
 		max-width: 70rem;
 		/* Visual */
@@ -1525,7 +1530,7 @@ body,
 
 	/* Greyed-out, non-interactive setting card — applied by
 	   caBindSettingsFormHandlers when a feature isn't available on the
-	   current OS (eg. "Use whole display window" without .Theme--responsive
+	   current OS (eg. "Display usage graphs" without .Theme--responsive
 	   on <html>). Toggle itself also gets the `disabled` prop so a submit
 	   can't carry a stale value. */
 	.ca_settingCard.ca_settingDisabled {
@@ -2032,7 +2037,7 @@ body,
 		position: fixed;
 		top: 4rem;
 		right: 0;
-		bottom: 1.6rem;
+		bottom: 0;
 		width: 90%;
 		max-width: 70rem;
 		display: flex;
@@ -2150,10 +2155,10 @@ body,
 		top: 0;
 		left: 0;
 		right: 0;
-		/* Leave the bottom 2rem uncovered so the page footer stays visible
-		   and so the JS overlay horizontal scrollbar (rendered at the
-		   bottom of the column rect) doesn't get clipped by the viewport. */
-		bottom: 2rem;
+		/* Opens over the sidebar, which hides the page footer. The bottom
+		   padding keeps the JS overlay horizontal scrollbar (rendered at the
+		   bottom of the column rect) inside the viewport. */
+		bottom: 0;
 		/* Above the sidebar (1000) and the .ca_modal_overlay scrim (999) so the
 		   diff completely covers the blurred page + the sidebar. Dismissing it
 		   reveals the sidebar and overlay untouched underneath. */
@@ -2786,7 +2791,6 @@ body,
 	.templateSearch {
 		display: inline-block;
 		cursor: pointer;
-		margin-bottom: 1rem;
 	}
 
 	.donateArea {
@@ -3290,7 +3294,7 @@ input[type="button"] {
 		z-index: 5;
 		max-width: 70rem;
 		right: 0;
-		bottom: 2.5rem;
+		bottom: 0;
 		/* Specificity override — the bare `.popupActionsArea, ...`
 		   rules above force translateX(100%) + opacity 0 as the
 		   default off-screen state. This rule needs to redeclare
@@ -3934,62 +3938,67 @@ input[type="button"] {
 		z-index: 6;
 		padding-right: 0;
 	}
-	/* Safari's toolbar otherwise tucks under the navigation bar. */
+	/* Safari's toolbar otherwise tucks under the navigation bar on older Unraid. */
 	@supports (background: -webkit-named-image(i)) {
-		.searchAreaHolder {
+		.Theme--legacyOS .searchAreaHolder {
 			top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--search-area-top) + 1rem);
 		}
 	}
 	/* When the search modal is open, raise the holder's stacking context above
 	   the .ca_modal_overlay (z-index 999). Without this, the fixed #searchFilter
 	   inside is composited as part of the holder's context (z-index 6) and ends
-	   up *behind* the overlay — getting blurred along with the rest of the page. */
-	body.ca_searchModalOpen .searchAreaHolder,
-	body.menuShowing .searchAreaHolder {
+	   up *behind* the overlay — getting blurred along with the rest of the page.
+	   The rest of the row would be lifted with it, so only the popup stays visible. */
+	body.ca_searchModalOpen .searchAreaHolder {
 		z-index: 1000;
+		visibility: hidden;
 	}
 	.searchArea {
 		background-color: revert;
 		display: flex;
 		flex-direction: row;
-		/* flex-end so that when the feed fails and the left group (.caSearchRowMain,
-		   which carries onlyShowWithFeed) is hidden, the remaining right group
-		   (.caSearchRowEnd: Info + Settings) stays pinned to the right edge. In the
-		   normal state .caSearchRowMain's flex:1 fills the row, leaving no free space,
-		   so justify-content has no visible effect. */
-		justify-content: flex-end;
-		align-items: baseline;
+		align-items: center;
 		gap: 0.5rem;
 	}
 	.caSearchRowMain {
 		/* Left group: grows to fill the row. min-width:0 lets the results ul
 		   shrink and scroll inside it (overflow-x:auto + hidden scrollbar) rather
-		   than pushing the right group off the edge. Keeps the row's baseline
-		   alignment for the text controls. */
+		   than pushing the right group off the edge. */
 		flex: 1 1 auto;
 		min-width: 0;
 		display: flex;
 		flex-direction: row;
-		align-items: baseline;
+		align-items: center;
 		gap: 0.5rem;
 	}
 	.caSearchRowEnd {
 		/* Right group: pinned to the right (the left group's flex:1 pushes it
-		   over). Holds the in-flow right scroll caret and the settings gear. */
+		   over). Holds the in-flow right scroll caret. */
 		flex: 0 0 auto;
 		display: flex;
 		flex-direction: row;
 		gap: 0.5rem;
 	}
+	/* Install Logs, Info and Settings: icons at the right end of the row. The auto
+	   margin keeps them there when the feed fails and the search group is hidden. */
+	.caSearchRowButtons {
+		flex: 0 0 auto;
+		margin-left: auto;
+		margin-right: 1rem;
+		display: flex;
+		flex-direction: row;
+		gap: 0.5rem;
+	}
+	.caSearchRowButtons > .caButton {
+		box-sizing: border-box;
+		height: 3rem;        /* same as the search bar */
+		margin-right: 0;
+	}
 	.caSettingsGear,
 	:is(.caCreditsInfo, .caInstallLogs) {
-		/* Search-row buttons (Info + Settings). They live in .caSearchRowEnd (the
-		   right group), already pushed to the right edge. Rendered as labelled
-		   .caButton pills: icon, ~1rem gap, then the text label. */
 		flex: 0 0 auto;
 		display: inline-flex;
 		align-items: center;
-		gap: 1rem;
 		cursor: pointer;
 		padding: 0.5rem 1rem;
 		font-size: 1.3rem;
@@ -4055,24 +4064,19 @@ input[type="button"] {
 		opacity: 1;
 		pointer-events: auto;
 	}
+	/* Menu open: blur the whole CA area, from the bottom of the Unraid header (and
+	   its tabs on nav-top) down. Only the menu and its close button sit above it. */
 	body:has(.mobileMenu.menuShowing) .ca_modal_overlay {
-		left: 17rem;
+		top: calc(var(--ca-header-image-height) + var(--ca-menu-height));
+	}
+	/* Leave the Unraid sidebar rail clear, like the header. */
+	.Theme--sidebar body:has(.mobileMenu.menuShowing) .ca_modal_overlay {
+		left: var(--ca-sidebar-left, 65px);
 	}
 	/* Pop the mobile menu above the scrim (default z-index 5 from responsive
 	   would put it under the z-index 999 overlay). Match the sidebar at 1000. */
 	body:has(.mobileMenu.menuShowing) .mobileMenu {
 		z-index: 1000;
-	}
-	/* When the mobile menu is open the menu's own header bar sits at the
-	   top 8rem of the viewport — pull the scrim down so the bar shows above it. */
-	body.menuShowing .ca_modal_overlay {
-		top: 8rem;
-	}
-	/* Sidebar theme has no such header bar, so the scrim starts at the very top
-	   whenever the menu (.menuItems.menuShowing) is open. .Theme--sidebar is on
-	   <html> (not body), so no body qualifier. */
-	.Theme--sidebar:has(.menuItems.menuShowing) .ca_modal_overlay {
-		top: 0;
 	}
 
 	/* While a SweetAlert is on screen the overlay must remain visible — other CA
@@ -4106,10 +4110,11 @@ input[type="button"] {
 	}
 	body.ca_searchModalOpen #searchFilter {
 		position: fixed;
-		top: var(--ca-search-modal-top);
-		left: var(--ca-search-modal-left);
-		width: var(--ca-search-modal-width);
-		max-width: 100vw;
+		visibility: visible;
+		top: 1rem;
+		left: 1rem;
+		right: 1rem;
+		width: auto;
 		box-sizing: border-box;
 		transform: none;
 		z-index: 1000;           /* match .sidebar so backdrop-filter doesn't blur the popup itself */
@@ -4202,8 +4207,11 @@ input[type="button"] {
 		z-index: auto;
 		display: block !important;
 		width: 100%;
-		max-height: none;
-		overflow: visible;
+		/* Scroll a long list under the search box instead of running off the screen.
+		   caSyncVisibleHeight() leaves out the on-screen keyboard, dvh does not. */
+		max-height: calc(var(--ca-visible-height, 100dvh) - 9rem);
+		overflow-x: hidden;
+		overflow-y: auto;
 		min-width: 0 !important;
 		max-width: none;
 		margin: 0;
@@ -4409,7 +4417,6 @@ input[type="button"] {
 	}
 
 	#sortIconArea {
-		padding-bottom: 1rem;
 		display: none;
 	}
 

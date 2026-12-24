@@ -48,9 +48,11 @@
 	bottom: 9rem;
 }
 
-/* Base stacking for the sidebar-layout menu. */
+/* Unraid sidebar menu: above the Unraid header (102) and any banner (103), which
+   it overlaps, but below the .ca_modal_overlay (999) so it still blurs with the
+   page. */
 .Theme--sidebar #menu {
-	z-index: 5;
+	z-index: 104;
 }
 
 .Theme--sidebar .mainArea {
@@ -60,8 +62,9 @@
 	height: calc(100% - var(--caMemoryWarningHeight) - 1rem);
 }
 @supports (background: -webkit-named-image(i)) {
-	/* Follow the Safari search bar down 1rem, or the cards cover its bottom edge. */
-	.Theme--sidebar .ca_display_area {
+	/* Follow the older Unraid Safari search bar down 1rem, or the cards cover its
+	   bottom edge. */
+	.Theme--legacyOS.Theme--sidebar .ca_display_area {
 		margin-top: 1rem;
 	}
 }
@@ -73,8 +76,10 @@
 }
 
 /* Prevent a banner warning from covering the search bar when scrolling. */
-.Theme--sidebar .upgrade_notice {
+.Theme--sidebar body .upgrade_notice,
+.Theme--sidebar body:has(.mobileMenu.menuShowing) .upgrade_notice {
 	position: absolute;
+	z-index: 103;
 }
 
 /* Legacy-OS-only sidebar tweak (gray/azure on <7.2). The search area

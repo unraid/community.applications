@@ -1124,7 +1124,7 @@ function saveSettings() {
 	   this instead of every default.cfg key stops a crafted POST from flipping
 	   non-UI settings (eg. `debugging`) that happen to be booleans. */
 	$switches = [
-		"defaultReinstall", "updateCheck", "useWholeDisplayWindow", "searchLimitToName",
+		"defaultReinstall", "updateCheck", "searchLimitToName",
 		"displayUsageGraphs", "hideDeprecated", "hideIncompatible",
 		"featuredDisable", "adjustPorts", "dev", "autoplayVideos",
 		"useCloudflareCDN",

@@ -289,6 +289,55 @@ function isOverflown(el,type=false){
 
 
 /**
+ * Store the real height of the Unraid header and tabs in the CSS layout variables.
+ * Their height depends on the browser, the width and the Unraid font size, so the
+ * values in responsive.css are only a fallback until this runs.
+ */
+function caSyncUnraidHeaderHeight() {
+	var headerHeight = $("#header").outerHeight();
+	if (!headerHeight) return;
+	/* Keep a small gap below the header. */
+	$("html").css("--ca-header-image-height", (headerHeight + 4) + "px");
+	/* The sidebar layout has no tabs, its value stays 0 in the CSS. */
+	var menuHeight = $("html").hasClass("Theme--sidebar") ? 0 : $("#menu").outerHeight();
+	$("html").css("--ca-menu-height", menuHeight ? menuHeight + "px" : "");
+}
+
+/**
+ * Keep the header height variables current: the header fills in after page load, and
+ * wraps when the window gets narrow.
+ */
+function caTrackUnraidHeaderHeight() {
+	caSyncUnraidHeaderHeight();
+	$(window).on("resize.caHeaderHeight", caSyncUnraidHeaderHeight);
+	if (typeof ResizeObserver === "undefined") return;
+	var offset = function() {
+		var style = document.documentElement.style;
+		return style.getPropertyValue("--ca-header-image-height") + style.getPropertyValue("--ca-menu-height");
+	};
+	var observer = new ResizeObserver(function() {
+		var before = offset();
+		caSyncUnraidHeaderHeight();
+		/* The card area changed height too. Apps.page fits the cards to it. An
+		   observer always reports once at the start, when nothing has changed. */
+		if (offset() !== before) $(window).trigger("caHeaderResize");
+	});
+	$("#header, #menu").each(function() { observer.observe(this); });
+}
+
+/** Store the height that is visible above the on-screen keyboard. */
+function caSyncVisibleHeight() {
+	$("html").css("--ca-visible-height", Math.floor(window.visualViewport.height) + "px");
+}
+
+/** Keep the visible height current while the on-screen keyboard opens and closes. */
+function caTrackVisibleHeight() {
+	if (!window.visualViewport) return;
+	caSyncVisibleHeight();
+	$(window.visualViewport).on("resize.caVisibleHeight", caSyncVisibleHeight);
+}
+
+/**
  * Disable the main search input (during alerts).
  */
 function disableSearch() {
@@ -301,22 +350,6 @@ function disableSearch() {
  */
 function enableSearch() {
 	$("#searchBox").prop("disabled",false);
-}
-
-/** Align search modal to .mainArea (fixed coords from getBoundingClientRect). */
-function caUpdateSearchModalLayout() {
-	if (!$("body").hasClass("ca_searchModalOpen")) return;
-	var $main = $(".mainArea");
-	if (!$main.length) return;
-	var r = $main[0].getBoundingClientRect();
-	var rootFont = parseFloat($("html").css("font-size")) || 16;
-	var topPx = r.top + 2 * rootFont;
-	var panelW = r.width * 0.5;
-	var leftPx = r.left + (r.width - panelW) / 2;
-	$("html")
-		.css("--ca-search-modal-top", topPx + "px")
-		.css("--ca-search-modal-left", leftPx + "px")
-		.css("--ca-search-modal-width", panelW + "px");
 }
 
 /**
@@ -363,10 +396,7 @@ function caOpenSearchModal(options) {
 	$("body").addClass("ca_searchModalOpen");
 	caInitSearchModalSuggestionInputMode();
 	$("#searchFilter").removeClass("ca_searchInputCollapsed");
-	caUpdateSearchModalLayout();
-	$(window).on("resize.caSearchModal orientationchange.caSearchModal", caUpdateSearchModalLayout);
 	requestAnimationFrame(function() {
-		caUpdateSearchModalLayout();
 		setTimeout(function() {
 			if (!options.noRefocus) {
 				$("#searchBox").trigger("focus");
@@ -560,17 +590,12 @@ function caReopenSearchModalIfNeeded() {
 }
 
 /**
- * Tear down the search modal: CSS vars, body classes, Awesomplete, optional draft discard.
+ * Tear down the search modal: body classes, Awesomplete, optional draft discard.
  *
  * @param {object} [options] discardDraft: restore committed term or clear when abandoning modal
  */
 function caCloseSearchModal(options) {
 	options = options || {};
-	$(window).off("resize.caSearchModal orientationchange.caSearchModal", caUpdateSearchModalLayout);
-	$("html")
-		.css("--ca-search-modal-top", "")
-		.css("--ca-search-modal-left", "")
-		.css("--ca-search-modal-width", "");
 
 	/*
 	Abandonment paths (backdrop click, focusout, ESC) pass discardDraft:true:
@@ -658,13 +683,26 @@ function cookiesEnabled() {
  * Scroll document and `.mainArea` to top (category switches rely on main pane reset).
  */
 function scrollToTop() {
-	$('html,body').animate({scrollTop:0},0);
+	/* A phone scrolls the document to keep the search box above its on-screen
+	   keyboard. Live search runs while typing, so leave the document alone then. */
+	if (!$("#caInlineSearchBox").is(":focus")) $('html,body').animate({scrollTop:0},0);
 	/* CA's actual scroller is .mainArea, not the document. Resetting only
 	   html/body left the user at the bottom of the previous category when
 	   switching to a new one (eg. clicking Repositories after scrolling deep
 	   into All Apps). Snap .mainArea too. */
 	var ma = $(".mainArea")[0];
 	if (ma) ma.scrollTop = 0;
+}
+
+/**
+ * Put the document back at the top once the search box loses focus. It cannot be
+ * scrolled by hand, so it would stay where the on-screen keyboard left it. Waits a
+ * moment so a tap that took the focus still lands on its target.
+ */
+function caResetPageScrollAfterSearch() {
+	setTimeout(function() {
+		if (!$("#caInlineSearchBox").is(":focus")) $("html,body").scrollTop(0);
+	}, 300);
 }
 
 /** Line under Home: last committed app search (after Enter/submit), not draft typing (non-clickable). */
@@ -2728,7 +2766,7 @@ function closeMenu() {
 	if ( ! $(".closeMenuButton").hasClass("menuShowing") ) {
 		return;
 	}
-	$(".menuAdjust,.hideWithMenu,.mobileMenu").addClass("menuHidden").removeClass("menuShowing");
+	$(".menuAdjust,.mobileMenu").addClass("menuHidden").removeClass("menuShowing");
 }
 
 /**
