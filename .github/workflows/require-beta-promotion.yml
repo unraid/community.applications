@@ -3,6 +3,8 @@ name: Require beta promotion
 on:
   pull_request:
     branches: [master]
+    # A person marking a draft release or package PR ready starts the check, which GitHub holds for automation.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
