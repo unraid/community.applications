@@ -127,11 +127,6 @@ body:has(.ca_useWholeDisplayWindow) {
 	.searchAreaHolder {
 		height:4rem;
 	}
-	@supports (background: -webkit-named-image(i)) {
-		.menuItems {
-			top: 9rem;
-		}
-	}
 	.searchArea {
 		padding-left: 0;
 		margin-left: 0;
@@ -432,11 +427,6 @@ body:has(.ca_useWholeDisplayWindow) {
 	.Theme--nav-top .menuItems.menuShowing {
 		left: 0;
 		padding-left: 1rem;
-	}
-	@supports (background: -webkit-named-image(i)) {
-		.Theme--nav-top .menuItems.menuShowing {
-			top: 13rem;
-		}
 	}
 	.Theme--sidebar .menuItems {
 		/* top removed - shared calc in main CSS handles it. left removed -
