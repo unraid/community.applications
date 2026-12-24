@@ -1,11 +1,11 @@
 <?php
-/* In the app sidebar, a lone action or support link must be on the button itself.
+/* On the app sidebar and cards, a lone action or link must be on the button itself.
    When it was on the text inside, clicking the rest of the button did nothing. */
 require_once __DIR__ . "/lib.php";
 
 $skin = file(dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin.php");
 
-/** Run the one line of displayPopup() that contains $marker and return the button it adds. */
+/** Run the one line of skin.php that contains $marker and return the button it adds. */
 function render_button(array $skin, string $marker, array $actionsContext, array $supportContext): DOMElement {
 	$lines = array_filter($skin, fn($line) => str_contains($line, $marker));
 	if (count($lines) !== 1) throw new RuntimeException("Expected one line with $marker");
@@ -36,5 +36,16 @@ eq("the whole support button is the link", $support[0]['link'], $button->getAttr
 eq("the support link opens in a new tab", "_blank", $button->getAttribute("target"));
 eq("nothing inside the button opens the link again", 0, inner_handlers($button));
 eq("the support button keeps its text", "Support", trim($button->textContent));
+
+$button = render_button($skin, "data-target='_blank'>{\$supportContext[0]['text']}", $actions, $support);
+eq("the card support button is a button", "caButton supportButton ca_href", $button->getAttribute("class"));
+eq("the whole card support button has the link", $support[0]['link'], $button->getAttribute("data-href"));
+eq("the card support link opens in a new tab", "_blank", $button->getAttribute("data-target"));
+eq("nothing inside the card support button opens the link again", 0, inner_handlers($button));
+eq("the card support button keeps its text", "Support", trim($button->textContent));
+
+// Donate is inside a longer string, so read it from the source.
+preg_match("~<div class='donateDiv'>.*</div>~", implode("", $skin), $donate);
+ok("the whole donate button is the link", str_starts_with($donate[0] ?? "", "<div class='donateDiv'><a class='caButton donate' href='\$DonateLink' target='_blank'>"), $donate[0] ?? "no donate button found");
 
 suite_done();

@@ -23,7 +23,7 @@ the packaged plugin (`pkg_build.sh` only ships `source/community.applications/`)
 
 ## Unreleased
 
-- Fixed: The Install and Support buttons in the app sidebar now work when you click anywhere on them, not just on the text
+- Fixed: The Install, Support and Donate buttons in the app sidebar, and the Support button on app cards, now work when you click anywhere on them, not just on the text
 
 - Fixed: Background tasks no longer run out of memory when the CA log folder is missing, such as right after a reboot
 

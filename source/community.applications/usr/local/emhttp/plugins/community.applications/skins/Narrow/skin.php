@@ -1257,7 +1257,7 @@ function displayCard($template) {
     if ( $supportContext[0]['text'] == tr("Support Forum") ) {
       $supportContext[0]['text'] = tr("Support");
     }
-    $card .= "<div class='caButton supportButton'><span class='ca_href' data-href='{$supportContext[0]['link']}' data-target='_blank'>{$supportContext[0]['text']}</span></div>";
+    $card .= "<div class='caButton supportButton ca_href' data-href='{$supportContext[0]['link']}' data-target='_blank'>{$supportContext[0]['text']}</div>";
   }elseif (!empty($supportContext))
     $card .= "
       <div class='caButton supportButton supportButtonCardContext' id='support".preg_replace("/[^a-zA-Z0-9]+/", "",$Name)."$ID' data-context='".json_encode($supportContext)."'>".tr("Support")."</div>
@@ -1657,7 +1657,7 @@ function displayPopup($template) {
   if ( $DonateLink ) {
     $card .= "
       <div class='donateText'>$DonateText</div>
-      <div class='donateDiv'><span class='caButton donate'><a href='$DonateLink' target='_blank'>".tr("Donate")."</a></span></div>
+      <div class='donateDiv'><a class='caButton donate' href='$DonateLink' target='_blank'>".tr("Donate")."</a></div>
     ";
   }
 
