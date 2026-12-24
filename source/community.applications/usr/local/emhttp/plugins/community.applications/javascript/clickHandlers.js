@@ -171,6 +171,7 @@ function caInitializeClickHandlers() {
 		e.stopPropagation();
 	});
 
+	$(".caMemoryWarningLogs").on("click", caDownloadFatalLogs);
 	$(".showMenuButton").on("click", function() { showMenu(); });
 	$(".closeMenuButton").on("click", function() { closeMenu(); });
 
@@ -958,6 +959,7 @@ function caInitializeClickHandlers() {
  * happened to be up, and re-arms the timer cleanly on repeat calls.
  */
 function caShowTransientBanner(message) {
+	if ( window.ca_fatalErrorActive || window.ca_reloadPending ) return;
 	var $banner = $(".ca_bottomBanner");
 	var $msg = $banner.find(".ca_pageGeometryChange");
 	if ( ! $banner.length || ! $msg.length ) return;
@@ -969,7 +971,8 @@ function caShowTransientBanner(message) {
 	$msg.text(message);
 	$banner.removeClass("ca_hide");
 	window.caTransientBannerTimer = setTimeout(function() {
-		$banner.addClass("ca_hide");
+		/* An error or reload message may have taken the banner over since. */
+		if ( ! window.ca_fatalErrorActive && ! window.ca_reloadPending ) $banner.addClass("ca_hide");
 		$msg.html(window.caTransientBannerSaved);
 		window.caTransientBannerTimer = null;
 	}, 5000);

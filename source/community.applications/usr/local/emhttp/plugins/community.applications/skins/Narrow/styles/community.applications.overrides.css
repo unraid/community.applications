@@ -56,6 +56,9 @@
 .Theme--sidebar .mainArea {
 	top: 1rem;
 }
+.Theme--sidebar .ca_display_area.caHasMemoryWarning .mainArea {
+	height: calc(100% - var(--caMemoryWarningHeight) - 1rem);
+}
 @supports (background: -webkit-named-image(i)) {
 	.Theme--sidebar .mainArea {
 		top: 0;

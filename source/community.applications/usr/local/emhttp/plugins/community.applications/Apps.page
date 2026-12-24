@@ -1596,6 +1596,10 @@ window.onTaskListChanged = function() {
 	});
 };
 
+$(document).ajaxError(function(event, xhr, settings) {
+	if ( settings.url === execURL && ! data.quittingUpdate ) caHandleMemoryRaised(xhr);
+});
+
 $(document).ajaxComplete(function(event, xhr, settings) {
 	var data = String(settings.data);
 
