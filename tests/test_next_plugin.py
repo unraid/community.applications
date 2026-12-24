@@ -34,7 +34,10 @@ class PluginTests(unittest.TestCase):
         txz = next(item for item in xml.findall('FILE') if item.find('MD5') is not None)
         self.assertEqual(txz.findtext('MD5'), hashlib.md5(archive.read_bytes()).hexdigest())
         self.assertEqual(txz.findtext('URL'), 'https://raw.githubusercontent.com/unraid/community.applications/next/archive/' + archive.name)
-        self.assertTrue(txz.attrib['Name'].endswith('/' + archive.name))
+        self.assertEqual(archive.name, 'community.applications-next-2026.12.11-x86_64-1.txz')
+        # Saved and removed under the usual name, or upgradepkg would install a second package.
+        self.assertEqual(txz.attrib['Name'], '/boot/config/plugins/community.applications/community.applications-2026.12.11-x86_64-1.txz')
+        self.assertIn(b'removepkg &name;-&version;-x86_64-1\r\n', data)
         # All installation/removal commands and paths are the stable plugin's.
         self.assertEqual(re.findall(rb'<INLINE>.*?</INLINE>', data, re.S),
                          re.findall(rb'<INLINE>.*?</INLINE>', stable, re.S))
@@ -48,17 +51,31 @@ class PluginTests(unittest.TestCase):
         git(self.root, 'commit', '--allow-empty', '-m', 'another merged PR without source changes')
         second_sha = git(self.root, 'rev-parse', 'HEAD')
         second = plugin.update(self.root, second_sha, date(2026, 12, 11))
-        self.assertEqual(second.name, 'community.applications-2026.12.11a-x86_64-1.txz')
+        self.assertEqual(second.name, 'community.applications-next-2026.12.11a-x86_64-1.txz')
         self.assertEqual(first.read_bytes(), second.read_bytes())
         current = (self.root / plugin.MANIFEST).read_bytes()
         self.assertEqual(plugin.update(self.root, second_sha, date(2026, 12, 12)), second)
         self.assertEqual(plugin.update(self.root, first_sha, date(2026, 12, 12)), second)
         self.assertEqual((self.root / plugin.MANIFEST).read_bytes(), current)
 
+    def test_releases_do_not_affect_the_version(self):
+        folder = self.root / 'archive'
+        folder.mkdir()
+        (folder / 'community.applications-2026.12.11-x86_64-1.txz').write_bytes(b'release')
+        built = plugin.update(self.root, git(self.root, 'rev-parse', 'HEAD'), date(2026, 12, 11))
+        self.assertEqual(built.name, 'community.applications-next-2026.12.11-x86_64-1.txz')
+
+    def test_version_is_newer_than_an_installed_package_with_the_old_name(self):
+        installer = self.root / plugin.MANIFEST
+        installer.write_bytes(installer.read_bytes().replace(b'2026.01.01', b'2026.12.11'))
+        git(self.root, 'commit', '-am', 'package with the old name')
+        built = plugin.update(self.root, git(self.root, 'rev-parse', 'HEAD'), date(2026, 12, 11))
+        self.assertEqual(built.name, 'community.applications-next-2026.12.11a-x86_64-1.txz')
+
     def test_revision_rollover_is_newer_for_unraid(self):
         sha = git(self.root, 'rev-parse', 'HEAD')
         first = plugin.update(self.root, sha, date(2026, 12, 11))
-        first.rename(first.with_name('community.applications-2026.12.11z-x86_64-1.txz'))
+        first.rename(first.with_name('community.applications-next-2026.12.11z-x86_64-1.txz'))
         git(self.root, 'commit', '--allow-empty', '-m', 'another PR')
         output = plugin.update(self.root, git(self.root, 'rev-parse', 'HEAD'), date(2026, 12, 11))
         version = ET.fromstring((self.root / plugin.MANIFEST).read_bytes()).attrib['version']

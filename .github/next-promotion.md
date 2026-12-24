@@ -61,11 +61,14 @@ ownership (UID/GID 0) and 0755 permissions, using the existing deterministic
 tar writer and the `pkg_build.sh` package layout. Staged checksums must be
 current and development metadata is excluded.
 
-The generated PR adds `archive/community.applications-YYYY.MM.DD-x86_64-1.txz`
+The generated PR adds `archive/community.applications-next-YYYY.MM.DD-x86_64-1.txz`
 for the first build of the day, then `YYYY.MM.DDa`, `YYYY.MM.DDb`, etc.
 After z, advance the date rather than using aa, which Unraid would treat as
 older. The build date uses America/Toronto and never moves backwards behind
-the latest dated archive on `next`.
+the latest dated `next` archive or the version in the installer on `next`. Releases have no `next-` in their names, so the two
+never clash and each is versioned on its own. Servers save the download under the usual
+name, `community.applications-YYYY.MM.DD-x86_64-1.txz`: `upgradepkg` reads the package
+name from it, and would install a differently named file as a second package.
 
 Every new merged source PR allocates a version, including merges without
 payload changes. The installer has that version, the archive's MD5, and

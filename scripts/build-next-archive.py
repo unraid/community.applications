@@ -35,10 +35,15 @@ def revision_suffix(value: int) -> str:
     return suffix
 
 
-def published_archives(root: Path):
+# Packages on next have their own names in the repository, so they never clash with a release.
+NEXT = 'community.applications-next-'
+RELEASE = 'community.applications-'
+
+
+def published_archives(root: Path, prefix: str = RELEASE):
     entries = []
-    for path in (root / 'archive').glob('community.applications-*-x86_64-1.txz'):
-        match = re.fullmatch(r'community\.applications-(\d{4}\.\d{2}\.\d{2})([a-z]*)-x86_64-1\.txz', path.name)
+    for path in (root / 'archive').glob(f'{prefix}*-x86_64-1.txz'):
+        match = re.fullmatch(re.escape(prefix) + r'(\d{4}\.\d{2}\.\d{2})([a-z]*)-x86_64-1\.txz', path.name)
         if not match:
             continue
         try:
@@ -70,7 +75,9 @@ def same_payload(previous: Path, candidate: Path) -> bool:
         return False
 
 
-def build(root: Path, build_day: date | None = None, force: bool = False) -> Path:
+def build(root: Path, build_day: date | None = None, force: bool = False, prefix: str = RELEASE,
+          current: str = '') -> Path:
+    """Build the package, with a version newer than its earlier archives and the current version."""
     root = root.resolve()
     source = root / SOURCE
     if not (source / PLUGIN / 'Apps.page').is_file():
@@ -92,21 +99,25 @@ def build(root: Path, build_day: date | None = None, force: bool = False) -> Pat
         candidate = Path(temporary) / 'package.txz'
         subprocess.run(['python3', str(root / 'scripts/create-reproducible-tar.py'),
                         str(staging), str(candidate), str(timestamp)], check=True)
-        previous = published_archives(root)
+        previous = published_archives(root, prefix)
         latest = previous[-1] if previous else None
         # No new revision for duplicate payloads or changes to excluded metadata,
         # even if the retry happens on a later day.
         if not force and latest and same_payload(latest[2], candidate):
             return latest[2]
-        # Never go backwards relative to the repository's latest archive date.
-        day = max(build_day, latest[0]) if latest else build_day
-        number = latest[1] + 1 if latest and latest[0] == day else 0
+        # Never go backwards relative to the latest archive or the version servers already have.
+        used = [latest[:2]] if latest else []
+        if match := re.fullmatch(r'(\d{4}\.\d{2}\.\d{2})([a-z]*)', current):
+            used.append((datetime.strptime(match[1], '%Y.%m.%d').date(), revision_number(match[2])))
+        newest = max(used, default=None)
+        day = max(build_day, newest[0]) if newest else build_day
+        number = newest[1] + 1 if newest and newest[0] == day else 0
         # Unraid compares plugin versions lexically: aa would sort before z.
         if number > 26:
             day += timedelta(days=1)
             number = 0
         version = day.strftime('%Y.%m.%d') + revision_suffix(number)
-        destination = root / 'archive' / f'community.applications-{version}-x86_64-1.txz'
+        destination = root / 'archive' / f'{prefix}{version}-x86_64-1.txz'
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(candidate, destination)
     return destination
@@ -116,6 +127,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
-    archive = build(args.root)
+    archive = build(args.root, prefix=NEXT)
     # stdout is a single repo-relative path for the workflow publisher.
     print(archive.relative_to(args.root.resolve()).as_posix())
