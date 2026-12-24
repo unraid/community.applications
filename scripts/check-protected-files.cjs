@@ -38,13 +38,17 @@ module.exports = async ({github, context, core}) => {
 				core.info(`${numbers}: changed during the check; the run for that change decides.`);
 				continue;
 			}
-			// A pass here would still count after the PR is pointed at one of the main branches.
-			if (!changed.size && !group.some(pr => BRANCHES.includes(pr.base.ref))) {
-				core.info(`${numbers}: no protected files changed; not into a main branch.`);
-				continue;
+			if (changed.size) {
+				state = 'failure';
+				description = `Needs an admin: changes ${[...changed].join(', ')}`;
+			} else if (group.some(pr => BRANCHES.includes(pr.base.ref))) {
+				state = 'success';
+				description = 'No protected files changed.';
+			} else {
+				// A pass here would still count after the PR is pointed at one of the main branches.
+				state = 'pending';
+				description = 'No protected files changed. Passes only for PRs into master, beta or next.';
 			}
-			state = changed.size ? 'failure' : 'success';
-			description = changed.size ? `Needs an admin: changes ${[...changed].join(', ')}` : 'No protected files changed.';
 			core.info(`${numbers}: ${description}`);
 		} catch (error) {
 			state = 'error';
@@ -55,6 +59,8 @@ module.exports = async ({github, context, core}) => {
 		try {
 			const {data} = await github.rest.repos.getCombinedStatusForRef({...repo, ref: sha, per_page: 100});
 			const current = data.statuses.find(status => status.context === STATUS);
+			// Pending only replaces an older result; otherwise it would look like a check that hangs.
+			if (!current && state === 'pending') continue;
 			if (current?.state === state && current.description === description) continue;
 			await github.rest.repos.createCommitStatus({...repo, sha, context: STATUS, state, description, target_url});
 		} catch (error) {

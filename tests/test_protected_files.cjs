@@ -94,6 +94,10 @@ test('a protected file late in a long list is found', async () => {
 test('a PR into another branch can fail but never gets a pass to carry over', async () => {
 	assert.deepEqual((await run([{number: 1, sha: 'a', base: 'topic', files: ['source/a.php']}])).posted, {});
 	assert.equal((await run([{number: 1, sha: 'a', base: 'topic', files: ['.github/a']}])).posted.a.state, 'failure');
+	for (const state of ['error', 'failure', 'success']) {
+		const {posted} = await run([{number: 1, sha: 'a', base: 'topic', files: ['source/a.php']}], {a: {state, description: 'old'}});
+		assert.equal(posted.a.state, 'pending');
+	}
 });
 
 test('a PR that changes during the check gets no result', async () => {
