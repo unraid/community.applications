@@ -63,18 +63,24 @@ jobs:
       - name: Update the release branch
         id: branch
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Merging puts the release branch's own files in place, so keep beta's scripts to run.
+          mkdir -p "$RUNNER_TEMP/scripts"
+          cp -R scripts/. "$RUNNER_TEMP/scripts"
           branch=refs/heads/automation/release
           for attempt in 1 2 3; do
             git fetch -q --prune origin
             git checkout -q -f --detach origin/beta
             # Assigned first: inside [[ ]] a failure would look like an empty answer.
-            ready="$(python3 scripts/release.py release)"
+            ready="$(python3 "$RUNNER_TEMP/scripts/release.py" release)"
             if [[ -z "$ready" ]]; then
               echo 'Beta has nothing new for master.'
               exit 0
             fi
+            bash "$RUNNER_TEMP/scripts/redraft-release-pr.sh" automation/release
             # The lease refuses to overwrite an edit pushed meanwhile; the next attempt includes it.
             seen="$(git rev-parse -q --verify refs/remotes/origin/automation/release || true)"
             if git push "--force-with-lease=$branch:$seen" origin "HEAD:$branch"; then
@@ -89,7 +95,7 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            await require('./scripts/maintain-release-prs.cjs').releasePr({github, context, core});
+            await require(`${process.env.RUNNER_TEMP}/scripts/maintain-release-prs.cjs`).releasePr({github, context, core});
 
   # The TXZ and installer. Once they are on master the source is packaged, so this stops by itself.
   package-pr:
@@ -109,6 +115,8 @@ jobs:
       - name: Build the package
         id: package
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           archive="$(python3 scripts/release.py package)"
@@ -117,6 +125,7 @@ jobs:
             exit 0
           fi
           git commit -qm "build: package $(basename "$archive")"
+          bash scripts/redraft-release-pr.sh automation/package
           git push --force origin HEAD:refs/heads/automation/package
           echo 'ready=true' >> "$GITHUB_OUTPUT"
       - name: Open or update the package PR
