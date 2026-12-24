@@ -109,7 +109,6 @@ test('sidebar View ReadMe click opens through the shared loader and offers its o
 	const web = 'https://github.com/example/app/blob/main/README.md';
 	const result = openReadme({
 		'data-readme-url': 'https://raw.githubusercontent.com/example/app/main/README.md',
-		'data-readme-url-fallback': '',
 		'data-readme-web-url': web,
 		'data-readme-repo': 'example',
 		'data-readme-app': 'app',

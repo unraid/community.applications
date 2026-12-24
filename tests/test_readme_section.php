@@ -26,7 +26,6 @@ foreach ([
 ] as $url) {
 	$html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
 	eq('raw URL preserves exact path', $url.'?v='.$version, readmeAttribute($html, 'data-readme-url'));
-	eq('raw URL has no branch fallback', '', readmeAttribute($html, 'data-readme-url-fallback'));
 }
 $url = 'https://raw.githubusercontent.com/team/project/dev/docs/README.md?x=1&y=2#intro';
 $html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
@@ -35,9 +34,9 @@ eq('ReadMe link opens in-app viewer', '#', readmeAttribute($html, 'href'));
 eq('raw ReadMe URL opens as its GitHub page in a new tab', 'https://github.com/team/project/blob/dev/docs/README.md#intro', readmeAttribute($html, 'data-readme-web-url'));
 foreach (['https://github.com/team/project', 'https://github.com/team/project#readme'] as $url) {
 	$html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
-	eq('GitHub main retained', 'https://raw.githubusercontent.com/team/project/main/README.md?v='.$version, readmeAttribute($html, 'data-readme-url'));
-	eq('GitHub master fallback retained', 'https://raw.githubusercontent.com/team/project/master/README.md?v='.$version, readmeAttribute($html, 'data-readme-url-fallback'));
+	eq('repository link uses the default branch', 'https://raw.githubusercontent.com/team/project/HEAD/README.md?v='.$version, readmeAttribute($html, 'data-readme-url'));
 }
+eq('branch link keeps its branch', 'https://raw.githubusercontent.com/team/project/dev/README.md?v='.$version, readmeAttribute(caBuildReadmeSectionDiv(['ReadMe' => 'https://github.com/team/project/tree/dev#readme']), 'data-readme-url'));
 foreach ([
  'https://github.com/unraid/community.applications/blob/next/README.md' => 'https://raw.githubusercontent.com/unraid/community.applications/next/README.md',
  'https://github.com/team/project/blob/main/README.md' => 'https://raw.githubusercontent.com/team/project/main/README.md',
@@ -48,7 +47,6 @@ foreach ([
 ] as $url => $raw) {
  $html = caBuildReadmeSectionDiv(['ReadMe' => $url]);
  eq('GitHub file preserves branch and path', $raw.(str_contains($raw, '?') ? '&' : '?').'v='.$version, readmeAttribute($html, 'data-readme-url'));
- eq('explicit GitHub file has no unrelated branch fallback', '', readmeAttribute($html, 'data-readme-url-fallback'));
  eq('GitHub ReadMe link opens in-app viewer', '#', readmeAttribute($html, 'href'));
  eq('original GitHub URL retained for new-tab control', $url, readmeAttribute($html, 'data-readme-web-url'));
 }
@@ -69,7 +67,6 @@ eq('inline README URL cannot add HTML elements', 0, $document->getElementsByTagN
 $auto = 'https://raw.githubusercontent.com/team/project/HEAD/README.md';
 $html = caBuildReadmeSectionDiv(['Project' => 'https://github.com/team/project/tree/dev']);
 eq('GitHub project falls back to its root README.md', $auto, readmeAttribute($html, 'data-readme-url'));
-eq('root README has no branch fallback', '', readmeAttribute($html, 'data-readme-url-fallback'));
 eq('root README links to the repository', 'https://github.com/team/project#readme', readmeAttribute($html, 'data-readme-web-url'));
 eq('root README is marked so an empty result hides the section', '1', readmeAttribute($html, 'data-readme-auto'));
 $plugin = ['Plugin' => true, 'PluginURL' => 'https://raw.githubusercontent.com/alice/plug/refs/heads/main/a.plg', 'Project' => 'https://github.com/team/project'];
@@ -77,7 +74,7 @@ eq('plugins use PluginURL, not Project', 'https://raw.githubusercontent.com/alic
 eq('plugin hosted elsewhere has no README', '', caBuildReadmeSectionDiv(['PluginURL' => 'https://example.com/a.plg'] + $plugin));
 eq('project hosted elsewhere has no README', '', caBuildReadmeSectionDiv(['Project' => 'https://example.com/team/project']));
 $explicit = caBuildReadmeSectionDiv(['ReadMe' => 'https://github.com/team/project', 'Project' => 'https://github.com/other/app']);
-eq('a ReadMe in the template wins', 'https://raw.githubusercontent.com/team/project/main/README.md?v='.$version, readmeAttribute($explicit, 'data-readme-url'));
+eq('a ReadMe in the template wins', 'https://raw.githubusercontent.com/team/project/HEAD/README.md?v='.$version, readmeAttribute($explicit, 'data-readme-url'));
 eq('a ReadMe in the template is not marked as a lookup', '', readmeAttribute($explicit, 'data-readme-auto'));
 file_put_contents(caGithubReadmeCachePath($auto), '# Hi');
 ok('cached README keeps the section', caBuildReadmeSectionDiv(['Project' => 'https://github.com/team/project']) !== '');
