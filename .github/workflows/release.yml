@@ -42,6 +42,7 @@ jobs:
         run: |
           python3 -m unittest tests/test_ca_md5.py tests/test_release.py
           node tests/test_release_prs.cjs
+          node tests/test_next_pr_policy.cjs
 
   # Beta to master. Also runs for master, so an open release PR picks up a merged package.
   release-pr:
