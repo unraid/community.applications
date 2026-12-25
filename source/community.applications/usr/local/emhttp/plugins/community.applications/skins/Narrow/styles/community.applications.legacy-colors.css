@@ -115,6 +115,24 @@
 	--ca-menu-top-offset: 4rem;
 }
 
+/* One line, the same size as Unraid makes it. caFitBanner() makes the text smaller when
+   the message does not fit. Padding centers it: Safari's text-only zoom would make
+   Unraid's fixed line-height taller than the banner. */
+.Theme--legacyOS .upgrade_notice {
+	box-sizing: border-box;
+	width: 902px;
+	height: 40px;
+	padding: calc((38px - 1.2em) / 2) 3.5rem 0;
+	line-height: 1.2;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.Theme--legacyOS .upgrade_notice a.bannerDismiss {
+	position: absolute;
+	right: 1rem;
+	margin: 0;
+}
+
 /* ===========================================================================
    3. Sidebar-layout positioning overrides
    =========================================================================== */

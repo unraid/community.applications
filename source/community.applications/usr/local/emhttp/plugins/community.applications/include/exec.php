@@ -200,7 +200,7 @@ switch ($_POST['action']) {
 		break;
 	case 'saveInstallLog':
 		$saved = saveInstallLog($_POST['contents'] ?? null);
-		postReturn(['saved' => $saved, 'script' => $saved ? "$('.caInstallLogs').removeClass('ca_hide');" : '']);
+		postReturn(['saved' => $saved, 'script' => $saved ? "$('.caInstallLogs,.caCreditsInstallLogs').removeClass('ca_hide');" : '']);
 		break;
 	case 'registerTab':
 		/* Bootstrap-time tab registration. JS calls this once after the

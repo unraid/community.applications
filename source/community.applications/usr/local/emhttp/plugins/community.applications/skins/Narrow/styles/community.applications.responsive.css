@@ -97,6 +97,13 @@ body {
 	margin-left: var(--search-area-card-inset);
 }
 
+/* Compact, so all six buttons fit on one line beside the close X. */
+.caCreditsActions > .caButton {
+	margin-right: 0;
+	padding: 0.7rem 0.9rem;
+	white-space: nowrap;
+}
+
 @media (max-width: 1280px) {
 	/* Sort, DockerHub and Apps drop their text label and show as icons, the same
 	   size as the icons at the right end of the row. No label means the glyph
@@ -142,6 +149,21 @@ body {
 		left: 0;
 	}
 
+	/* Credits action buttons: on narrow viewports the top bar has no room beside
+	   the close X, so hide the top-bar copy and show the in-body copy at the top
+	   of the credits content instead. */
+	body:has(#sidenavContent .credits) .caCreditsActions {
+		display: none;
+	}
+	.caCreditsActionsBody {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+
 	/* MagnificPopup gallery arrows + close button: on touch (tablet- and
 	   phone-sized viewports) the focus/active state sticks after a tap,
 	   painting the right arrow with a full unraid-orange backdrop (browser
@@ -169,39 +191,39 @@ body {
 	}
 }
 /* Below 1024px the Unraid header is hidden to leave more room for the apps. The Unraid
-   banner is hidden too, since it would cover the tabs that take the header's place. The
-   mobileBanner shows the same messages in one line above the search row. */
+   banner becomes a one line strip at the top, and everything below it moves down. */
 @media (max-width: 1023.98px) {
-	#header,
-	.upgrade_notice:not(.mobileBanner) {
+	#header {
 		display: none !important;
 	}
-	/* Unraid hides and shows its banners with an inline style. caFitMobileBanner() makes the
-	   text smaller when the message does not fit. */
-	.upgrade_notice.mobileBanner:not([style*="display: none"]) {
-		display: block !important;
+	/* caFitBanner() makes the text smaller when the message does not fit. Padding centers
+	   it: Safari's text-only zoom enlarges a line-height set in rem twice. */
+	.upgrade_notice {
 		position: fixed !important;
-		top: var(--ca-menu-height) !important;
 		left: 0;
 		right: 0;
 		transform: none;
 		width: auto;
 		max-width: none;
 		height: 3rem;
-		padding-top: 0;
+		padding-top: calc((3rem - 2px - 1.2em) / 2);
 		padding-bottom: 0;
 		border-width: 1px 0;
 		border-radius: 0;
-		line-height: calc(3rem - 2px);
+		line-height: 1.2;
 		white-space: nowrap;
 		overflow: hidden;
 	}
-	.Theme--sidebar .upgrade_notice.mobileBanner:not([style*="display: none"]) {
+	.Theme--sidebar .upgrade_notice {
 		left: var(--ca-sidebar-left, 65px);
 	}
-	/* The banner takes the place of the hidden header, so everything below moves down. */
-	body:has(.mobileBanner:not([style*="display: none"])) {
+	/* Unraid hides its banner with an inline style: without the space in its markup,
+	   with the space once a script has changed it. */
+	body:has(.upgrade_notice:not([style*="display:none"], [style*="display: none"])) {
 		--ca-header-image-height: 3rem;
+	}
+	.Theme--nav-top body:has(.upgrade_notice:not([style*="display:none"], [style*="display: none"])) #menu {
+		margin-top: 3rem;
 	}
 	/* The menu offers the CA update here. */
 	.caInstallUpdate {
@@ -246,26 +268,33 @@ body {
 	.searchButton::before {
 		margin-right: 0;
 	}
-	/* Icon-only now (labels hidden above) - render them as plain icons like the
-	   menu / search / gear controls: no .caButton pill, same 1.7rem size, tight
-	   padding, brand-orange on hover instead of a hover fill. */
+	/* The row's icons are all .caButton pills of the same size. */
+	.showMenuButton,
+	.closeMenuButton,
+	.searchButton,
 	.dockerSearch,
 	.templateSearch,
 	#sortByButton,
-	:is(.caCreditsInfo, .caInstallLogs),
-	.caSettingsGear {
-		background: transparent;
-		border-radius: 0;
-		padding: 0.25rem 0.5rem;
+	.caSearchRowButtons > .caButton {
+		box-sizing: border-box;
+		height: 3rem;
+		margin-right: 0;
+		padding: 0 0.75rem;
+		border-radius: 0.45rem;
 		font-size: 1.7rem;
+		line-height: 1;
 	}
-	.dockerSearch:hover,
-	.templateSearch:hover,
-	#sortByButton:hover,
-	:is(.caCreditsInfo, .caInstallLogs):hover,
-	.caSettingsGear:hover {
-		background: transparent;
-		color: var(--brand-orange);
+	/* These two are inline-block, so padding centers their icon. */
+	.showMenuButton,
+	.closeMenuButton {
+		padding-top: 0.65rem;
+	}
+	.caSearchRowButtons > .caButton .fa {
+		font-size: inherit;
+	}
+	/* The Info sidebar has an Install Logs button, so the row drops its icon. */
+	.caSearchRowButtons > .caInstallLogs {
+		display: none;
 	}
 
 	/* "Displaying x of N results" — drop on narrow viewports where the
@@ -290,24 +319,9 @@ body {
 		padding: 0.65rem 0.6rem;
 	}
 
-	/* Credits action buttons: on narrow viewports the top bar has no room beside
-	   the close X, so hide the top-bar copy and show the in-body copy at the top
-	   of the credits content instead. */
-	body:has(#sidenavContent .credits) .caCreditsActions {
-		display: none;
-	}
-	.caCreditsActionsBody {
-		display: flex;
-		flex-direction: row;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0.75rem;
-		margin-bottom: 1rem;
-	}
-
-	/* Nav-top theme on narrow viewports — small left inset so the search
-	   row doesn't sit flush against the viewport edge. */
-	.Theme--nav-top .searchArea {
+	/* Small left inset so the search row doesn't sit flush against the
+	   viewport edge. */
+	.searchArea {
 		margin-left: 1rem;
 	}
 
@@ -365,15 +379,6 @@ body {
 	#searchFilter .searchButton {
 		margin-top: 0;
 	}
-	/* Tighten the gap between the row icons on a phone-sized viewport. */
-	.Theme--sidebar .caSearchRowMain,
-	.Theme--sidebar .caSearchRowButtons {
-		gap: 0.125rem;
-	}
-	.Theme--sidebar .caSearchRowButtons :is(.caSettingsGear, .caCreditsInfo, .caInstallLogs) {
-		padding-left: 0.25rem;
-		padding-right: 0.25rem;
-	}
 	/* Sidebar theme on a phone: collapse the OS-rail left offset so CA
 	   content and the search bar span the full width, and hide the
 	   persistent OS #menu. Both revert to their desktop values the moment
@@ -417,22 +422,13 @@ body {
 	.closeMenuButton {
 		position: fixed;
 		top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--search-area-top));
-		left: var(--search-area-left);
-		height: 3rem;
-		line-height: 3rem;
-		padding-top: 0;
-		padding-bottom: 0;
-		z-index: 3;          /* above .menuItems */
-	}
-	.Theme--nav-top .closeMenuButton {
 		left: calc(var(--search-area-left) + 1rem);
+		z-index: 3;          /* above .menuItems */
 	}
 
 	.mobileMenuButton {
 		display: inline-block;
 		z-index: 5;
-		/* Extra breathing room between the menu toggle and the search launcher. */
-		margin-right: 2rem;
 	}
 	.menuItems {
 		padding-right: 2rem;

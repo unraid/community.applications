@@ -341,22 +341,30 @@ function caTrackVisibleHeight() {
 	$(window.visualViewport).on("resize.caVisibleHeight", caSyncVisibleHeight);
 }
 
-/** Make the text of the one line banner smaller until the whole message fits. */
-function caFitMobileBanner() {
-	var $banner = $(".mobileBanner");
+/**
+ * Unraid's banner is one line below 1024px, and at every width before 7.2. Make its
+ * text smaller until the whole message fits.
+ */
+function caFitBanner() {
+	var $banner = $(".upgrade_notice");
 	$banner.css("font-size", "");
+	/* responsive.css hides the header at the same width as it makes the banner one line. */
+	if (!$banner.length || (!$("html").hasClass("Theme--legacyOS") && $("#header").css("display") !== "none")) return;
 	var size = parseFloat($banner.css("font-size"));
-	while (size > 1 && isOverflown($banner[0], true)) {
+	/* Browser zoom can round the widths 1px apart when the text does fit. */
+	while (size > 1 && $banner[0].scrollWidth > $banner[0].offsetWidth + 1) {
 		size -= 0.5;
 		$banner.css("font-size", size + "px");
 	}
 }
 
-/** Fit the banner each time Unraid changes its message, and when the width changes. */
-function caTrackMobileBanner() {
-	caFitMobileBanner();
-	$(window).on("resize.caMobileBanner", caFitMobileBanner);
-	new MutationObserver(caFitMobileBanner).observe($(".mobileBanner")[0], { childList: true, subtree: true, characterData: true });
+/** Fit the banner each time Unraid changes its message, and when the window changes size.
+ *  showMenu() and closeMenu() fit it too: with the sidebar, the menu makes it narrower. */
+function caTrackBanner() {
+	caFitBanner();
+	$(window).on("resize.caBanner", caFitBanner);
+	var observer = new MutationObserver(caFitBanner);
+	$(".upgrade_notice").each(function() { observer.observe(this, { childList: true, subtree: true, characterData: true }); });
 }
 
 /**
@@ -2789,6 +2797,7 @@ function closeMenu() {
 		return;
 	}
 	$(".menuAdjust,.mobileMenu").addClass("menuHidden").removeClass("menuShowing");
+	caFitBanner();
 }
 
 /**

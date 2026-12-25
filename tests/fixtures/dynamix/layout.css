@@ -20,4 +20,7 @@ body { font-size: 1.3rem; margin: 0; padding: 0; color: var(--text-color); backg
 .tallHeader #header { height: 128px; }
 .tallTabs #menu > div { height: 5.2rem; }
 .Theme--sidebar #menu { position: fixed; top: 0; left: 0; bottom: 12px; width: 64px; z-index: 2000; display: block; }
-.upgrade_notice { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); width: 95%; max-width: 100ch; padding: 1rem; box-sizing: border-box; z-index: 999; background: #ffc; }
+.upgrade_notice { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); width: 95%; max-width: 100ch; padding: 1rem; border: 1px solid; font-size: 1.4rem; text-align: center; box-sizing: border-box; z-index: 999; background: #ffc; }
+.upgrade_notice:has(.bannerDismiss) { padding-right: 3.5rem; }
+.upgrade_notice .bannerDismiss { position: absolute; top: 50%; right: 1rem; transform: translateY(-50%); }
+.bannerDismiss::before { content: "x"; }
