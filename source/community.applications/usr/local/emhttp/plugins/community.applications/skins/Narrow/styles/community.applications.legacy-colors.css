@@ -113,9 +113,6 @@
 	--ca-menu-height: 4rem;
 	--ca-theme-top-offset: 5rem;
 	--ca-menu-top-offset: 4rem;
-
-	/* Keep the sidebar scroll arrows just above the measured action bar. */
-	--ca-sidebar-scroll-bottom: calc(var(--ca-sidenav-bottom, 9rem) - 2rem);
 }
 
 /* ===========================================================================

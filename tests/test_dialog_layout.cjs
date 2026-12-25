@@ -78,6 +78,7 @@ ${pick(read("javascript/helpers.js"), "caSyncSidenavTop")}
 ${pick(apps, "slideInSidebar")}`;
 const pages = Object.entries(versions).map(([version, { root, inline, css }]) => [version, `<!DOCTYPE html><html class="${root}"><head><style>${css}
 * { transition: none !important; animation: none !important; }</style><script>${script}</script></head><body>
+<div class="ca_back_to_top" style="display: block"></div>
 <div class="sidebar">
 	<div class="popupCloseArea"><div class="popupCloseAreaButtons">x</div></div>
 	<div class="popupActionsArea"><div class="popupActionsAreaInner"><div class="popupStickyActions"><div class="caButton">Install</div></div></div></div>
@@ -137,6 +138,13 @@ async function checks(pages) {
 			get(".sweet-alert").style.display = "none";
 			check(frame.contentWindow.getComputedStyle(get(".sweet-alert")).display === "none", "the dialog does not close");
 
+			// Phones hide the page's own arrows on 7.2, and only those.
+			const pageArrow = ".ca_back_to_top:not(.caSidebarScroll)";
+			check(box(pageArrow).height > 0, "the page arrow is hidden on a wide screen");
+			frame.style.width = "375px";
+			if (version !== "legacy") check(box(pageArrow).height === 0, "the page arrow shows on a narrow screen");
+			frame.style.width = "1200px";
+
 			// An app is measured while the sidebar is still closed, then the sidebar opens.
 			frame.contentWindow.caSyncSidenavBottomPadding();
 			frame.contentWindow.slideInSidebar();
@@ -145,18 +153,34 @@ async function checks(pages) {
 				check(gap >= 0, `the arrows overlap ${rows} of buttons (${gap})`);
 				check(gap <= 12, `the arrows are too high above ${rows} of buttons (${gap})`);
 			};
-			if (version === "legacy") {
-				checkArrows("one row");
-				const oneRow = box(".popupActionsArea").height;
-				get(".popupStickyActions").innerHTML = "<div class='caButton'>Install the application</div>".repeat(8);
-				frame.contentWindow.caSyncSidenavBottomPadding();
-				check(box(".popupActionsArea").height > oneRow * 1.4, "the buttons do not wrap");
-				checkArrows("two rows");
+			checkArrows("one row");
+			const oneRow = box(".popupActionsArea").height;
+			get(".popupStickyActions").innerHTML = "<div class='caButton'>Install the application</div>".repeat(8);
+			frame.contentWindow.caSyncSidenavBottomPadding();
+			check(box(".popupActionsArea").height > oneRow * 1.4, "the buttons do not wrap");
+			checkArrows("two rows");
+			// Phones keep the sidebar arrows too.
+			frame.style.width = "375px";
+			frame.contentWindow.caSyncSidenavBottomPadding();
+			for (const arrow of [".ca_back_to_top.caSidebarScroll", ".ca_move_to_end"]) {
+				check(box(arrow).height > 0, `${arrow} is hidden on a narrow screen`);
 			}
+			checkArrows("narrow rows");
+			frame.style.width = "1200px";
+			frame.contentWindow.caSyncSidenavBottomPadding();
 			const space = parseFloat(frame.contentWindow.getComputedStyle(get("#sidenavContent")).paddingBottom);
 			check(space >= box(".popupActionsArea").height, `the buttons cover the end of the sidebar (${space})`);
 
 			get("#sidenavContent").innerHTML = "<div class='ca_statistics'><div><table><tr class='caStatisticsHeaderRow'><td><div class='ca_center caLogoIcon'></div></td></tr></table></div></div>";
+			// This view has no buttons, and the page's memory warning is behind the sidebar.
+			doc.body.insertAdjacentHTML("beforeend", "<div class='caMemoryWarning'>Warning</div>");
+			for (const width of [1200, 375]) {
+				frame.style.width = `${width}px`;
+				const bottom = height - box(".ca_move_to_end").bottom;
+				check(Math.abs(bottom - 24) <= 1, `the arrows are ${bottom}px from the bottom without buttons at ${width}px wide`);
+			}
+			frame.style.width = "1200px";
+			get(".caMemoryWarning").remove();
 			check(box(".ca_statistics table").top >= box(".ca_statistics").top, "the top of the statistics is cut off");
 			get("#sidenavContent").innerHTML = "<div class='moderationContainer'><div class='ca_settingsTitle'>Title</div><table><tr><td>Row</td></tr></table></div>";
 			check(box(".moderationContainer table").top >= box(".ca_settingsTitle").bottom, "the repository list covers its title");

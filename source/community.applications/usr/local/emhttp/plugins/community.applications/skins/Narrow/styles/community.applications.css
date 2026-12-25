@@ -199,8 +199,8 @@ body:not(:has(.sidenavShow)) :is(.ca_back_to_top, .ca_move_to_end).caSidebarScro
 	display: none !important;
 }
 /* Sidebar-scoped scroll controls — lift above the bottom action bar.
-   The bar sits at the bottom with ~6rem of internal padded height, so
-   ~10rem clears it with a small visual margin. caUpdateScrollControls()'s
+   caSyncSidenavBottomPadding() measures the bar, so the arrows stay just
+   above it when its buttons wrap. caUpdateScrollControls()'s
    fadeIn/fadeOut still drives the visibility based on the sidebar's
    scroll position (caGetActiveScroller returns the sidebar's scroller
    when sidenavShow is set). */
@@ -210,7 +210,7 @@ body:not(:has(.sidenavShow)) :is(.ca_back_to_top, .ca_move_to_end).caSidebarScro
    it's hidden the scroll buttons can sit at their default bottom offset. */
 body:not(:has(#sidenavContent :is(.ca_settingsForm, .ca_statistics, .credits, .caChangelogTitle, .moderationContainer))) .ca_back_to_top.caSidebarScroll,
 body:not(:has(#sidenavContent :is(.ca_settingsForm, .ca_statistics, .credits, .caChangelogTitle, .moderationContainer))) .ca_move_to_end.caSidebarScroll {
-	bottom: var(--ca-sidebar-scroll-bottom, 10rem);
+	bottom: calc(var(--ca-sidenav-bottom, 9rem) - 1rem - 10px);
 }
 /*
 /* Dim all page content except the visible sidebar and its children */
@@ -1213,7 +1213,7 @@ body,
 	body {
 		--caMemoryWarningHeight: 6rem;
 	}
-	body:has(.caMemoryWarning) :is(.ca_back_to_top, .ca_move_to_end) {
+	body:has(.caMemoryWarning) :is(.ca_back_to_top, .ca_move_to_end):not(.caSidebarScroll) {
 		bottom: calc(24px + var(--caMemoryWarningHeight));
 	}
 	.ca_display_area.caHasMemoryWarning .mainArea {
