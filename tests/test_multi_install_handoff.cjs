@@ -145,7 +145,8 @@ const verifyRequests = h => h.requests.filter(r => r.action === 'verifyMultiInst
   const h = harness(none());
   h.ctx.actuallyInstallPlugin('one.plg', true);
   assert.deepEqual(h.calls.find(c => c[0] === 'plugin'), ['plugin', 'plugin update one.plg', 'OpenSidebarAndRefreshDisplay']);
-  assert.equal(h.calls.includes('overrideConfirm'), false);
+  assert.ok(h.calls.indexOf('overrideConfirm') >= 0 && h.calls.indexOf('overrideConfirm') < h.calls.findIndex(c => c[0] === 'plugin'),
+    'single updates dismiss themselves');
 }
 for (const sidebar of ['/sidebar/path', '']) {
   for (const start of [h => h.ctx.actuallyInstallPlugin(url), h => h.ctx.reinstallDocker('container')]) {

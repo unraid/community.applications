@@ -399,6 +399,31 @@ function checkPluginUpdate($filename) {
 	return false;
 }
 /**
+ * Set pluginVersion and UpdateAvailable for an installed plugin.
+ *
+ * The cards, the app panel and the Action Centre all use this, so they agree,
+ * except for CA itself, which only its panel offers.
+ * The feed can lag behind a release, so pluginVersion becomes the newer of the
+ * feed version and the copy in /tmp/plugins. Only a strictly newer version is an
+ * update. Versions are compared with strcmp, as the plugin manager does, so
+ * 2026.12.21a is newer than 2026.12.21. A saved UpdateAvailable is ignored.
+ * UninstallOnly blocks installing a plugin, not updating it.
+ *
+ * @param  array<string,mixed> $template
+ * @param  string              $filename  Installed plugin filename.
+ * @return array<string,mixed>
+ */
+function caSetPluginUpdate(array $template, string $filename): array {
+	$newest = (string)($template['pluginVersion'] ?? "");
+	$staged = is_file("/tmp/plugins/$filename") ? (string)ca_plugin("version","/tmp/plugins/$filename") : "";
+	if ( strcmp($newest,$staged) < 0 ) {
+		$newest = $staged;
+		$template['pluginVersion'] = $staged;
+	}
+	$template['UpdateAvailable'] = strcmp((string)ca_plugin("version","/var/log/plugins/$filename"),$newest) < 0;
+	return $template;
+}
+/**
  * Return a unique temp filename under CA_PATHS['tempFiles'] (CA-Temp-XXXXXX).
  *
  * Creates the file as a side effect of tempnam(); caller is responsible for
