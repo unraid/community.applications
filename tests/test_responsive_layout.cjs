@@ -169,15 +169,14 @@ async function checks(html) {
 				// Unraid shows and hides its banner with an inline style, and changes the message.
 				const banner = get(".upgrade_notice");
 				const say = async (message) => { banner.innerHTML = message; await null; };
-				const long = `<span>${"A long message. ".repeat(16)}</span><a class='bannerDismiss'></a>`;
+				// As a block, the text is as tall as its line in every font.
+				const short = "<span style='display:inline-block'>Short</span>";
+				const long = `<span style='display:inline-block'>${"A long message. ".repeat(16)}</span><a class='bannerDismiss'></a>`;
 				// Browser zoom can round these 1px apart, see caFitBanner().
 				const fits = () => banner.scrollWidth <= banner.offsetWidth + 1;
 				const size = () => parseFloat(style(".upgrade_notice").fontSize);
 				const centered = () => {
-					const line = doc.createRange();
-					line.selectNodeContents(banner);
-					const text = line.getBoundingClientRect();
-					near((text.top + text.bottom) / 2, middle(".upgrade_notice")[1], 1.5, "the message is not centered");
+					near(middle(".upgrade_notice span")[1], middle(".upgrade_notice")[1], 1, "the message is not centered");
 					// Safari's text-only zoom enlarges a fixed line-height too much.
 					near(parseFloat(style(".upgrade_notice").lineHeight), size() * 1.2, 0.5, "the banner has a fixed line-height");
 				};
@@ -187,7 +186,7 @@ async function checks(html) {
 				const menuTop = box("#menu").top;
 				check(doc.querySelectorAll(".upgrade_notice").length === 1, "there is a second banner");
 				banner.style.display = "block";
-				await say("Short");
+				await say(short);
 				const fullSize = size();
 				const notice = box(".upgrade_notice");
 				near(notice.top, 0, 1, "the banner is not at the top");
@@ -216,7 +215,7 @@ async function checks(html) {
 						frame.style.width = `${width}px`;
 						frame.contentWindow.dispatchEvent(new Event("resize"));
 					}
-					await say("Short");
+					await say(short);
 					check(size() === fullSize, "a short message keeps the small text");
 				} else {
 					check(String(tops()) === String(before) && box("#menu").top === menuTop, "the page moves for the banner although the Unraid header shows");
@@ -229,7 +228,7 @@ async function checks(html) {
 					get("#responsive").disabled = true;
 					doc.querySelectorAll(".legacy").forEach((sheet) => { sheet.media = "all"; });
 					root.classList.add("Theme--legacyOS");
-					await say("Short");
+					await say(short);
 					const old = box(".upgrade_notice");
 					const legacySize = size();
 					check(old.width === 902 && old.height === 40, "the banner is not the size Unraid makes it");
