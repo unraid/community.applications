@@ -169,19 +169,43 @@ body {
 	}
 }
 /* Below 1024px the Unraid header is hidden to leave more room for the apps. The Unraid
-   banner is hidden too, since it would cover the tabs that take the header's place. */
+   banner is hidden too, since it would cover the tabs that take the header's place. The
+   mobileBanner shows the same messages in one line above the search row. */
 @media (max-width: 1023.98px) {
 	#header,
-	.upgrade_notice {
+	.upgrade_notice:not(.mobileBanner) {
 		display: none !important;
 	}
-	/* The banner is where Unraid offers the CA update, so the menu offers it instead. */
+	/* Unraid hides and shows its banners with an inline style. caFitMobileBanner() makes the
+	   text smaller when the message does not fit. */
+	.upgrade_notice.mobileBanner:not([style*="display: none"]) {
+		display: block !important;
+		position: fixed !important;
+		top: var(--ca-menu-height) !important;
+		left: 0;
+		right: 0;
+		transform: none;
+		width: auto;
+		max-width: none;
+		height: 3rem;
+		padding-top: 0;
+		padding-bottom: 0;
+		border-width: 1px 0;
+		border-radius: 0;
+		line-height: calc(3rem - 2px);
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	.Theme--sidebar .upgrade_notice.mobileBanner:not([style*="display: none"]) {
+		left: var(--ca-sidebar-left, 65px);
+	}
+	/* The banner takes the place of the hidden header, so everything below moves down. */
+	body:has(.mobileBanner:not([style*="display: none"])) {
+		--ca-header-image-height: 3rem;
+	}
+	/* The menu offers the CA update here. */
 	.caInstallUpdate {
 		display: list-item;
-	}
-	/* The banner also says that installs are disabled, so the page says it above the apps. */
-	.caInstallsDisabled {
-		display: block;
 	}
 	:root {
 		--ca-header-image-height: 0px;

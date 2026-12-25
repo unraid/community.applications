@@ -35,12 +35,13 @@ const pick = (file, pattern) => {
 	return found[0];
 };
 const realFunction = (file, name) => pick(file, new RegExp(`function ${name}\\(\\) \\{[\\s\\S]*?\\n\\}`));
-pick("skins/Narrow/skin.html", /\bcaTrackUnraidHeaderHeight\(\);\s*caTrackVisibleHeight\(\);/);
+pick("skins/Narrow/skin.html", /\bcaTrackUnraidHeaderHeight\(\);\s*caTrackVisibleHeight\(\);\s*caTrackMobileBanner\(\);/);
 const script = `<script>
 function $(target) {
 	const all = typeof target === "string" ? [...document.querySelectorAll(target)] : [target];
 	const chain = (run) => (...args) => { all.forEach((element) => run(element, ...args)); return $(target); };
 	return {
+		0: all[0],
 		outerHeight: () => all[0].offsetHeight,
 		hasClass: (name) => all.some((element) => element.classList.contains(name)),
 		css: (name, ...value) => {
@@ -57,6 +58,7 @@ function $(target) {
 	};
 }
 function caHideUnselectedSubs() {}
+${pick("javascript/helpers.js", /function isOverflown\(el,type=false\)\{[\s\S]*?\n\}/)}
 // Headless Chrome draws no frames here, so its own observer never runs. This one reports
 // the watched elements that changed height when the test calls it. Like a real one, it
 // also reports each element once at the start.
@@ -71,7 +73,7 @@ function reportResizes() {
 		item.run();
 	});
 }
-${["caSyncUnraidHeaderHeight", "caTrackUnraidHeaderHeight", "caSyncVisibleHeight", "caTrackVisibleHeight", "closeMenu"].map((name) => realFunction("javascript/helpers.js", name)).join("\n")}
+${["caSyncUnraidHeaderHeight", "caTrackUnraidHeaderHeight", "caSyncVisibleHeight", "caTrackVisibleHeight", "caFitMobileBanner", "caTrackMobileBanner", "closeMenu"].map((name) => realFunction("javascript/helpers.js", name)).join("\n")}
 ${realFunction("Apps.page", "showMenu")}
 function bindMenuButtons() {
 	${pick("javascript/clickHandlers.js", /\$\("\.showMenuButton"\)\.on\("click".*/)}
@@ -133,6 +135,7 @@ async function checks(html) {
 				Object.defineProperty(frame.contentWindow, "visualViewport", { value: view });
 				frame.contentWindow.caTrackUnraidHeaderHeight();
 				frame.contentWindow.caTrackVisibleHeight();
+				frame.contentWindow.caTrackMobileBanner();
 				frame.contentWindow.bindMenuButtons();
 				// The Unraid header fills in after CA starts.
 				let refits = 0;
@@ -155,19 +158,50 @@ async function checks(html) {
 				check(style(".caInstallUpdate").display === "none", "Install Update shows without an update");
 				get(".caInstallUpdate").classList.remove("ca_hide");
 				check((style(".caInstallUpdate").display !== "none") === headerHidden, `Install Update is ${headerHidden ? "hidden" : "shown"}`);
-				check(style(".caInstallsDisabled").display === "none", "the installs disabled message shows after the disclaimer was accepted");
-				get(".caInstallsDisabled").textContent = "Installations of apps disabled. ".repeat(4);
-				get(".caInstallsDisabled").classList.remove("ca_hide");
-				check((style(".caInstallsDisabled").display !== "none") === headerHidden, `the installs disabled message is ${headerHidden ? "hidden" : "shown"}`);
-				// Unraid before 7.2 does not load this file, and shows the banner at every width.
-				get("#responsive").disabled = true;
-				check(style(".caInstallsDisabled").display === "none", "the installs disabled message shows on Unraid before 7.2");
-				get("#responsive").disabled = false;
+				// Unraid shows and hides both banners with an inline style, and changes the message.
+				const banner = get(".mobileBanner");
+				const shown = () => style(".mobileBanner").display !== "none";
+				const say = async (message) => { banner.innerHTML = message; await null; };
+				const parts = [".searchArea", ".ca_display_area", ...(phone ? [] : [".menuItems"])];
+				const tops = () => parts.map((part) => box(part).top);
+				const before = tops();
+				check(!shown(), "the mobile banner shows without a message");
+				banner.style.display = "block";
+				await say("Short");
+				check(shown() === headerHidden, `the mobile banner is ${headerHidden ? "hidden" : "shown"}`);
 				if (headerHidden) {
-					const message = box(".caInstallsDisabled");
-					check(message.bottom <= box("#templates_content").top + 1, "the installs disabled message is not above the apps");
-					check(message.right <= width && on(message.left + 20, message.top + 5, ".caInstallsDisabled"), "the installs disabled message is covered or cut off");
+					const size = () => parseFloat(style(".mobileBanner").fontSize);
+					const fullSize = size();
+					const notice = box(".mobileBanner");
+					near(notice.top, chromeBottom, 1, "the mobile banner is not under the Unraid tabs");
+					near(notice.left, sidebar && !phone ? 65 : 0, 1, "the mobile banner does not start at the left edge");
+					near(notice.right, width, 1, "the mobile banner does not reach the right edge");
+					check(notice.bottom <= box(".searchArea").top + 1, "the mobile banner covers the search row");
+					check(on(notice.left + 20, notice.top + 5, ".mobileBanner"), "something covers the mobile banner");
+					const moved = tops();
+					moved.forEach((top, part) => near(top - before[part], notice.height, 1, `${parts[part]} does not move down for the mobile banner`));
+					await say(`<span>${"A long message. ".repeat(16)}</span><a class='bannerDismiss'></a>`);
+					check(banner.scrollWidth <= banner.offsetWidth, "a long message does not fit in the mobile banner");
+					check(phone ? size() < fullSize : size() <= fullSize, "the text of a long message is not smaller");
+					check(box(".mobileBanner").height === notice.height && String(tops()) === String(moved), "the page jumps when the message changes");
+					if (width === 800) {
+						frame.style.width = "390px";
+						frame.contentWindow.dispatchEvent(new Event("resize"));
+						check(banner.scrollWidth <= banner.offsetWidth, "the message does not fit after the window is made narrower");
+						frame.style.width = `${width}px`;
+						frame.contentWindow.dispatchEvent(new Event("resize"));
+					}
+					await say("Short");
+					check(size() === fullSize, "a short message keeps the small text");
+				} else {
+					check(String(tops()) === String(before), "the page moves down although the mobile banner is hidden");
 				}
+				// Unraid before 7.2 does not load this file, and shows its own banner at every width.
+				get("#responsive").disabled = true;
+				check(!shown(), "the mobile banner shows on Unraid before 7.2");
+				get("#responsive").disabled = false;
+				banner.style.display = "none";
+				check(String(tops()) === String(before), "the page does not move back up without a banner");
 				check(box(".searchArea").top >= chromeBottom - 1, "the search row is under the Unraid header or tabs");
 				check(box(".searchArea").top <= chromeBottom + 15, "there is a big gap above the search row");
 				if (sidebar && !phone) {
@@ -247,6 +281,18 @@ async function checks(html) {
 					check(list.lastElementChild.getBoundingClientRect().bottom <= view.height, "the last suggestion is behind the on-screen keyboard");
 					doc.body.classList.remove("ca_searchModalOpen");
 				}
+
+				// Only release notes show Unraid's close button, see openChanges() in Apps.page.
+				state = "popup open";
+				const popup = doc.createElement("div");
+				popup.className = "sweet-alert nchan";
+				popup.innerHTML = "<a class='nchan-close'>x</a>";
+				doc.body.append(popup);
+				check(style(".nchan-close").display === "none", "a task shows the close button");
+				doc.body.classList.add("caChangesOpen");
+				check(style(".nchan-close").display !== "none", "release notes have no close button");
+				doc.body.classList.remove("caChangesOpen");
+				popup.remove();
 
 				// The sidebar with an app's details.
 				state = "sidebar open";

@@ -813,6 +813,9 @@ function caInitializeClickHandlers() {
 		e.stopPropagation();
 		window.location.href = "/Plugins";
 	});
+	$("body").on("click", ".nchan-close", function() { $("body").removeClass("caChangesOpen"); });
+	/* The banner starts the CA update itself, without ca_openPlugin(). */
+	$("body").on("click", ".ca_PluginUpdateInstall", function() { $("body").removeClass("caChangesOpen"); });
 	$(".dockerSearch").click(function() { initDockerSearch(); });
 	/**
 	 * "Show All Results" affordance on the display-count line: widens the

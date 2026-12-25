@@ -12,6 +12,7 @@ for (const name of ['Docker', 'Plugin']) {
       let pending, forwarded;
       const context = vm.createContext({
         ca_done_override: override,
+        $: () => ({removeClass() {}}),
         setTimeout(callback, delay) { assert.equal(delay, 250); pending = callback; },
         ['open' + name](...args) { forwarded = args; },
       });
