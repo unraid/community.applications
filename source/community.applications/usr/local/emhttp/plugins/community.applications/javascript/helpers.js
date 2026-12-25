@@ -358,7 +358,8 @@ function caFitBanner() {
 	}
 }
 
-/** Fit the banner each time Unraid changes its message, and when the width changes. */
+/** Fit the banner each time Unraid changes its message, and when the window changes size.
+ *  showMenu() and closeMenu() fit it too: with the sidebar, the menu makes it narrower. */
 function caTrackBanner() {
 	caFitBanner();
 	$(window).on("resize.caBanner", caFitBanner);
@@ -2796,6 +2797,7 @@ function closeMenu() {
 		return;
 	}
 	$(".menuAdjust,.mobileMenu").addClass("menuHidden").removeClass("menuShowing");
+	caFitBanner();
 }
 
 /**

@@ -89,7 +89,7 @@ const legacyCss = fs.readFileSync(path.join(styles, "community.applications.lega
 const oldUnraidCss = `
 .upgrade_notice { left: 50%; transform: none; margin-left: -480px; width: 900px; max-width: none; height: 38px; line-height: 48px; padding: 0; box-sizing: content-box; border: 1px solid; }
 a.bannerDismiss { float: right; margin-right: 1rem; }
-.bannerDismiss::before { content: "x"; }`;
+.upgrade_notice .bannerDismiss { position: static; transform: none; }`;
 const css = [
 	path.join(__dirname, "fixtures/dynamix/layout.css"),
 	// Same order as Apps.page on Unraid 7.2 and newer.
@@ -202,6 +202,7 @@ async function checks(html) {
 					moved.forEach((top, part) => near(top - before[part], notice.height, 1, `${parts[part]} does not move down for the banner`));
 					await say(long);
 					check(fits(), "a long message does not fit in the banner");
+					check(box(".upgrade_notice span").right <= box(".upgrade_notice .bannerDismiss").left, "the message runs under the dismiss button");
 					check(phone ? size() < fullSize : size() <= fullSize, "the text of a long message is not smaller");
 					check(box(".upgrade_notice").height === notice.height && String(tops()) === String(moved), "the page jumps when the message changes");
 					if (width === 800) {
@@ -299,6 +300,16 @@ async function checks(html) {
 					get(".closeMenuButton").click();
 					check(!on(...middle(".showMenuButton"), ".mobileMenu, .ca_modal_overlay"), "the close button does not close the menu");
 
+					// With the sidebar, the open menu makes the banner narrower.
+					banner.style.display = "block";
+					await say(long);
+					const closedSize = size();
+					get(".showMenuButton").click();
+					check(fits(), "the message does not fit after the menu opens");
+					get(".closeMenuButton").click();
+					check(size() === closedSize, "the text stays small after the menu closes");
+					banner.style.display = "none";
+
 					state = "search open";
 					const row = middle(".caSettingsGear");
 					doc.body.classList.add("ca_searchModalOpen");
@@ -350,6 +361,8 @@ async function checks(html) {
 				near(box(".popupCloseArea").top, 0, 1, "the sidebar does not reach the top");
 				for (const y of [5, height / 2, height - 5]) check(on(5, y, ".ca_modal_overlay"), `the blur does not cover the page at ${y}px`);
 				get("#sidenavContent").innerHTML = get("#caCredits").innerHTML;
+				check(doc.querySelectorAll(".caCreditsInstallLogs.ca_hide").length === doc.querySelectorAll(".caCreditsInstallLogs").length, "an Install Logs button shows before CA knows there is a log");
+				doc.querySelectorAll(".caCreditsInstallLogs").forEach((button) => button.classList.remove("ca_hide"));
 				const logButtons = [...doc.querySelectorAll(".caCreditsActions .caCreditsInstallLogs, #sidenavContent .caCreditsInstallLogs")].filter((button) => button.getClientRects().length);
 				check(logButtons.length === 1, `the Info sidebar shows ${logButtons.length} Install Logs buttons`);
 				get("#sidenavContent").innerHTML = "";

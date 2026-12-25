@@ -311,7 +311,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 			<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
 			<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
 <? if ($responsiveOS): /* not emitted on legacy */ ?>
-			<div class='caButton caCreditsInstallLogs'><?tr("Install Logs");?></div>
+			<div class='caButton caCreditsInstallLogs ca_hide'><?tr("Install Logs");?></div>
 <? endif; ?>
 			<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
 		</div>
@@ -452,7 +452,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 				<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
 				<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
 <? if ($responsiveOS): /* not emitted on legacy */ ?>
-				<div class='caButton caCreditsInstallLogs'><?tr("Install Logs");?></div>
+				<div class='caButton caCreditsInstallLogs ca_hide'><?tr("Install Logs");?></div>
 <? endif; ?>
 				<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
 			</div>
