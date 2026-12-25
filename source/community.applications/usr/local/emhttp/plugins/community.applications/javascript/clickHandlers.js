@@ -1835,7 +1835,9 @@ function caShowHomeOrderPopup($input, showFeatured) {
 			/* This button just disabled itself, so keep focus in the dialog. */
 			$list.children().first().trigger("focus");
 		});
-	$list.sortable({ axis: "y", items: "> li", containment: "parent", tolerance: "pointer", cursor: "grabbing", forcePlaceholderSize: true, placeholder: "caHomeOrderPlaceholder", update: syncButtons });
+	/* On touch screens only the icon drags, so a swipe on a row scrolls the list. */
+	var touch = window.matchMedia("(pointer: coarse)").matches;
+	$list.sortable({ axis: "y", items: "> li", handle: touch ? ".fa-bars" : false, containment: "parent", tolerance: "pointer", cursor: "grabbing", forcePlaceholderSize: true, placeholder: "caHomeOrderPlaceholder", update: syncButtons });
 	$list.on("keydown", "li", function(e) {
 		/* SweetAlert would treat these as a press of OK. */
 		if (e.key === "Enter" || e.key === " ") {

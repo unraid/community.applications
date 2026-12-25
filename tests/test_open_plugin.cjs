@@ -12,6 +12,7 @@ const context = vm.createContext({
   ca_done_override: false,
   $: () => ({removeClass() {}}),
   setTimeout(callback, delay) { timers.push({callback, delay}); },
+  caTaskStartDelay: 500,
   openPlugin(...args) { calls.push(args); },
 });
 vm.runInContext(wrapper[0], context);
@@ -24,7 +25,7 @@ for (const [args, expected] of [
   assert.equal(calls.length, 0, 'Opening must remain delayed');
   assert.equal(timers.length, 1);
   const timer = timers.shift();
-  assert.equal(timer.delay, 250);
+  assert.equal(timer.delay, 500);
   timer.callback();
   assert.deepEqual(calls.shift(), expected, 'Forward start/button options and preserve the download wrapper');
 }
