@@ -2567,6 +2567,7 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 	}
 	if ( update ) {
 		hidePluginPending(pluginURL);
+		overrideSweetAlertConfirm();
 		ca_openPlugin('plugin update '+pluginURL,"<?tr("Update Plugin");?>",'',postFunction);
 		return;
 	}
