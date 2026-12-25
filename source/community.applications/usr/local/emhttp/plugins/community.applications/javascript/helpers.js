@@ -294,10 +294,14 @@ function isOverflown(el,type=false){
  * values in responsive.css are only a fallback until this runs.
  */
 function caSyncUnraidHeaderHeight() {
-	var headerHeight = $("#header").outerHeight();
-	if (!headerHeight) return;
+	var $header = $("#header");
+	/* responsive.css hides the header on narrow screens. jQuery still reports a height
+	   for a hidden element, so drop the measured value and let the CSS one apply. */
+	var headerHidden = $header.css("display") === "none";
+	var headerHeight = $header.outerHeight();
+	if (!headerHidden && !headerHeight) return;
 	/* Keep a small gap below the header. */
-	$("html").css("--ca-header-image-height", (headerHeight + 4) + "px");
+	$("html").css("--ca-header-image-height", headerHidden ? "" : (headerHeight + 4) + "px");
 	/* The sidebar layout has no tabs, its value stays 0 in the CSS. */
 	var menuHeight = $("html").hasClass("Theme--sidebar") ? 0 : $("#menu").outerHeight();
 	$("html").css("--ca-menu-height", menuHeight ? menuHeight + "px" : "");

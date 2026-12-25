@@ -808,6 +808,11 @@ function caInitializeClickHandlers() {
 		caOpenHomeSection($(this).data("des"), $(this).data("cat"), $(this).data("sortby"), $(this).data("sortdir"));
 		closeMenu();
 	});
+	/* The Plugins tab has the change log and the update button. */
+	$(".menuItems").on("click", ".caInstallUpdate", function(e) {
+		e.stopPropagation();
+		window.location.href = "/Plugins";
+	});
 	$(".dockerSearch").click(function() { initDockerSearch(); });
 	/**
 	 * "Show All Results" affordance on the display-count line: widens the

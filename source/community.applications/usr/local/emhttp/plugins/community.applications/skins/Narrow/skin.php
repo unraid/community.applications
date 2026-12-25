@@ -420,7 +420,11 @@ function displayPopup($template) {
 	}
 	if (! $Plugin && ! $Language) {
 		$lastUpdateMsg = $LastUpdate ? tr(date("M j, Y", $LastUpdate), 0) : tr("Unknown");
-		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Last Update:")."</td><td class='popupTableRight'><span id='template{$template['ID']}'>$lastUpdateMsg <span class='ca_note'><span class='ca_fa-asterisk'></span></span></span></td></tr>";
+		// A previous app that is no longer in the feed has no ID, so its date cannot be looked up and replaced later.
+		if (($template['ID'] ?? false) !== false) {
+			$lastUpdateMsg = "<span id='template{$template['ID']}'>$lastUpdateMsg <span class='ca_note'><span class='ca_fa-asterisk'></span></span></span>";
+		}
+		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Last Update:")."</td><td class='popupTableRight'>$lastUpdateMsg</td></tr>";
 	}
 	if ($Plugin && isset($installedVersion)) {
 		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Installed Version")."</td><td class='popupTableRight'>".htmlspecialchars((string)$installedVersion, ENT_QUOTES)."</td></tr>";

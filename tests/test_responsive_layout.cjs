@@ -43,7 +43,11 @@ function $(target) {
 	return {
 		outerHeight: () => all[0].offsetHeight,
 		hasClass: (name) => all.some((element) => element.classList.contains(name)),
-		css: chain((element, name, value) => element.style.setProperty(name, value)),
+		css: (name, ...value) => {
+			if (!value.length) return getComputedStyle(all[0])[name];
+			all.forEach((element) => element.style.setProperty(name, value[0]));
+			return $(target);
+		},
 		addClass: chain((element, name) => element.classList.add(name)),
 		removeClass: chain((element, name) => element.classList.remove(name)),
 		scrollTop: chain((element, top) => { element.scrollTop = top; }),
@@ -74,13 +78,15 @@ function bindMenuButtons() {
 	${pick("javascript/clickHandlers.js", /\$\("\.closeMenuButton"\)\.on\("click".*/)}
 }
 </script>`;
+const responsiveCss = fs.readFileSync(path.join(styles, "community.applications.responsive.css"), "utf8");
 const css = [
 	path.join(__dirname, "fixtures/dynamix/layout.css"),
 	// Same order as Apps.page on Unraid 7.2 and newer.
-	...["colors", "", "overrides", "responsive"].map((name) => path.join(styles, ["community.applications", name, "css"].filter(Boolean).join("."))),
+	...["colors", "", "overrides"].map((name) => path.join(styles, ["community.applications", name, "css"].filter(Boolean).join("."))),
 ].map((file) => fs.readFileSync(file, "utf8")).join("\n");
 
 const page = `<!DOCTYPE html><html class="Theme--responsive"><head><style>${css}
+</style><style id="responsive">${responsiveCss}</style><style>
 * { transition: none !important; animation: none !important; }</style>${script}</head><body>
 <div class="upgrade_notice">A banner</div>
 <div id="header"></div><div id="menu"><div>Tabs</div><div>Buttons</div></div>
@@ -110,6 +116,7 @@ async function checks(html) {
 				const middle = (selector) => { const r = box(selector); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
 				const on = (x, y, selector) => !!doc.elementFromPoint(x, y)?.closest(selector);
 				const phone = width <= 767;
+				const headerHidden = width < 1024;
 				const [theme, tall] = layout.split(" ");
 				const sidebar = theme === "sidebar";
 				let state = "page";
@@ -136,14 +143,31 @@ async function checks(html) {
 					refits = 0;
 					root.classList.add(part);
 					frame.contentWindow.reportResizes();
-					check((refits > 0) === (part === "tallHeader" || !sidebar), `wrong card refit after ${part}`);
+					check((refits > 0) === (part === "tallHeader" ? !headerHidden : !sidebar), `wrong card refit after ${part}`);
 				}
 				for (const button of doc.querySelectorAll(".dockerSearch, .templateSearch")) button.classList.remove("ca_hide");
 				get("#sortByButton").innerHTML = "<span class='caBtnLabel'>Sort</span>";
 
 				// The Unraid header and menu.
 				const chromeBottom = sidebar ? box("#header").bottom : Math.max(box("#header").bottom, box("#menu").bottom);
-				check(style("#header").display !== "none", "the Unraid header is hidden");
+				check((style("#header").display === "none") === headerHidden, `the Unraid header is ${headerHidden ? "shown" : "hidden"}`);
+				check((style(".upgrade_notice").display === "none") === headerHidden, `the Unraid banner is ${headerHidden ? "shown" : "hidden"}`);
+				check(style(".caInstallUpdate").display === "none", "Install Update shows without an update");
+				get(".caInstallUpdate").classList.remove("ca_hide");
+				check((style(".caInstallUpdate").display !== "none") === headerHidden, `Install Update is ${headerHidden ? "hidden" : "shown"}`);
+				check(style(".caInstallsDisabled").display === "none", "the installs disabled message shows after the disclaimer was accepted");
+				get(".caInstallsDisabled").textContent = "Installations of apps disabled. ".repeat(4);
+				get(".caInstallsDisabled").classList.remove("ca_hide");
+				check((style(".caInstallsDisabled").display !== "none") === headerHidden, `the installs disabled message is ${headerHidden ? "hidden" : "shown"}`);
+				// Unraid before 7.2 does not load this file, and shows the banner at every width.
+				get("#responsive").disabled = true;
+				check(style(".caInstallsDisabled").display === "none", "the installs disabled message shows on Unraid before 7.2");
+				get("#responsive").disabled = false;
+				if (headerHidden) {
+					const message = box(".caInstallsDisabled");
+					check(message.bottom <= box("#templates_content").top + 1, "the installs disabled message is not above the apps");
+					check(message.right <= width && on(message.left + 20, message.top + 5, ".caInstallsDisabled"), "the installs disabled message is covered or cut off");
+				}
 				check(box(".searchArea").top >= chromeBottom - 1, "the search row is under the Unraid header or tabs");
 				check(box(".searchArea").top <= chromeBottom + 15, "there is a big gap above the search row");
 				if (sidebar && !phone) {
@@ -234,6 +258,14 @@ async function checks(html) {
 				for (const y of [5, height / 2, height - 5]) check(on(5, y, ".ca_modal_overlay"), `the blur does not cover the page at ${y}px`);
 				get(".sidenav").classList.replace("sidenavShow", "sidenavHide");
 				check(style("#footer").visibility === "visible", "the Unraid footer does not come back");
+
+				if (width === 1024) {
+					state = "window made narrower";
+					frame.style.width = "1023px";
+					frame.contentWindow.caSyncUnraidHeaderHeight();
+					check(style("#header").display === "none", "the Unraid header is shown");
+					near(box(".searchArea").top, sidebar ? 0 : box("#menu").bottom, 15, "the space of the hidden Unraid header is still reserved");
+				}
 				frame.remove();
 			}
 		}
