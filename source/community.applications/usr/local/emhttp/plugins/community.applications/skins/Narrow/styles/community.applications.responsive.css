@@ -470,12 +470,10 @@ body {
 		margin-bottom: 0;
 	}
 
-	/* Mobile real estate is too cramped for the floating scroll controls —
-	   they overlap cards and the search/menu chrome. Hide for all themes
-	   (rule wins over the desktop visibility defaults; the body-level pair
-	   AND the in-sidenav pair both match). */
-	.ca_back_to_top,
-	.ca_move_to_end {
+	/* Mobile real estate is too cramped for the page's floating scroll
+	   controls — they overlap cards and the search/menu chrome. The sidebar
+	   has its own pair, which stays. */
+	:is(.ca_back_to_top, .ca_move_to_end):not(.caSidebarScroll) {
 		display: none !important;
 	}
 
