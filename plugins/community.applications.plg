@@ -2,18 +2,38 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.24b">
-<!ENTITY md5       "2e60b6ed3298cbedb64909979732f938">
+<!ENTITY version   "2026.12.25">
+<!ENTITY md5       "4dde6b6126f7538cd2232a618ce6ed3b">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: 2a5ffb126265486b71fd02b94c057f9e85a784ff -->
+<!-- next-merge: cae89b51b90a81b544ede09f77af7fd659ef9d67 -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.25
+- Fixed: Give background scripts the same 512M memory limit as the Apps page, and keep a higher limit set on the server
+- Chore: Run every test and lint on every pull request, and give next's packages their own names
+- Chore: Explain how to go back from the CA beta to the production version
+- Added: Recover when Community Applications runs out of memory
+- Fixed: Keep the Safari menu and cards below the search bar
+- Changed: Make small Community Applications requests faster
+- Fixed: Show the ReadMe from a repository's default branch
+- Changed: Load search suggestions and sort apps faster
+- Fixed: Fix the layout on phones and narrow windows
+- Fixed: Clear the saved memory limit when CA is installed
+- Added: Let the out of memory warning be closed
+- Added: Hide the Unraid header on narrow screens and offer CA updates in the menu
+- Added: Show Unraid's banners on narrow screens and let release notes be closed
+- Chore: Remove unused install and update scripts
+- Fixed: Use one update check for plugins on cards, the app panel and the Action Centre
+- Fixed: Correct dialog, statistics and sidebar arrow layout on Unraid before 7.2
+- Fixed: Keep the sidebar arrows just above the buttons on every Unraid version
+- Fixed: Clearer top row buttons and a single banner on narrow screens
+
 ###2026.12.23
 - Fixed: Only offer a plugin update when the version is newer
 
