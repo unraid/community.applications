@@ -210,7 +210,7 @@ body:not(:has(.sidenavShow)) :is(.ca_back_to_top, .ca_move_to_end).caSidebarScro
    it's hidden the scroll buttons can sit at their default bottom offset. */
 body:not(:has(#sidenavContent :is(.ca_settingsForm, .ca_statistics, .credits, .caChangelogTitle, .moderationContainer))) .ca_back_to_top.caSidebarScroll,
 body:not(:has(#sidenavContent :is(.ca_settingsForm, .ca_statistics, .credits, .caChangelogTitle, .moderationContainer))) .ca_move_to_end.caSidebarScroll {
-	bottom: 10rem;
+	bottom: var(--ca-sidebar-scroll-bottom, 10rem);
 }
 /*
 /* Dim all page content except the visible sidebar and its children */
@@ -1458,9 +1458,44 @@ body,
 	/* Home page order popup: draggable row names */
 	.caHomeOrderList {
 		list-style: none;
-		margin: 1.5rem 0 0 0;
+		margin: 0;
 		padding: 0;
 		text-align: left;
+	}
+	/* In a short window only the rows scroll, so the buttons stay in reach. When even
+	   a few rows do not fit, the whole dialog scrolls. */
+	.sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan):not([style*="display: none"]) {
+		display: flex !important;
+		flex-direction: column;
+		max-height: 95vh;
+		overflow-x: hidden;
+		overflow-y: auto;
+	}
+	.sweet-alert:has(.caHomeOrderList) > * {
+		flex-shrink: 0;
+	}
+	.sweet-alert:has(.caHomeOrderList) > p {
+		display: flex !important;	/* SweetAlert writes an inline display: block. */
+		flex-direction: column;
+		flex-shrink: 1;
+		min-height: 11rem;
+	}
+	@media (max-height: 600px) {
+		.sweet-alert.ca_sweetalert_open:has(.caHomeOrderList) > h2 {
+			margin: 0;
+			padding: 0 0 0.6rem;
+			line-height: 1.3;
+		}
+		.sweet-alert:has(.caHomeOrderList) .sa-button-container {
+			margin-top: 0.8rem;
+		}
+	}
+	.caHomeOrderHolder {
+		min-height: 0;
+		margin-top: 1.5rem;
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	.sweet-alert:not(:has(.caHomeOrderList)) .caHomeOrderDefault {
 		display: none !important;
@@ -1485,6 +1520,17 @@ body,
 		user-select: none;
 		-webkit-user-select: none;
 		touch-action: none;
+	}
+	/* Touch screens drag by the icon, so it gets the full height of the row. */
+	@media (pointer: coarse) {
+		.caHomeOrderList > li {
+			touch-action: pan-y;
+		}
+		.caHomeOrderList > li > .fa-bars {
+			margin: -1rem 0 -1rem -1.2rem;
+			padding: 1.4rem 1.2rem;
+			touch-action: none;
+		}
 	}
 	.caHomeOrderList > li:focus-visible,
 	.caHomeOrderList > li.ui-sortable-helper {

@@ -113,6 +113,9 @@
 	--ca-menu-height: 4rem;
 	--ca-theme-top-offset: 5rem;
 	--ca-menu-top-offset: 4rem;
+
+	/* Keep the sidebar scroll arrows just above the measured action bar. */
+	--ca-sidebar-scroll-bottom: calc(var(--ca-sidenav-bottom, 9rem) - 2rem);
 }
 
 /* ===========================================================================
@@ -150,6 +153,20 @@
 	clip: rect(0, 0, 0, 0);
 	white-space: nowrap;
 	border: 0;
+}
+
+/* Legacy webGUI tables have a -30px top margin, which cuts off the icon above the
+   statistics and moves the repository list over its title. */
+.Theme--legacyOS :is(.ca_statistics, .moderationContainer) table {
+	margin-top: 0;
+}
+
+/* Legacy SweetAlert centers with a margin it works out before the rows are added, and
+   its max-height would not include its 17px padding and border. */
+.Theme--legacyOS .sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan):not([style*="display: none"]) {
+	max-height: calc(95vh - 36px);
+	margin-top: 0 !important;
+	transform: translateY(-50%);
 }
 
 /* ===========================================================================

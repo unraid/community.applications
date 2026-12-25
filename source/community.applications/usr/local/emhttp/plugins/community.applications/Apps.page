@@ -1696,7 +1696,7 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
 	$("body").removeClass("caChangesOpen");
 	setTimeout(function(){
 		openPlugin(cmd,title,plg,func,start,button);
-	},250);
+	},caTaskStartDelay);
 }
 
 /**
@@ -1712,8 +1712,11 @@ function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
 	$("body").removeClass("caChangesOpen");
 	setTimeout(function(){
 		openDocker(cmd,title,plg,func,start,button);
-	},250);
+	},caTaskStartDelay);
 }
+
+// Unraid before 7.2 needs longer to finish closing one dialog before a task opens the next.
+const caTaskStartDelay = <?=$responsiveOS ? 250 : 500?>;
 
 /** Refresh the Install Logs button after a feed update or restored page load. */
 function caRefreshInstallLogStatus() {
@@ -5705,6 +5708,8 @@ function slideInSidebar() {
 	   the sidebar isn't sliding in over a competing fullscreen overlay. */
 	if (typeof closeMenu === "function") closeMenu();
 	$(".sidenav").addClass("sidenavShow").removeClass("sidenavHide");
+	// The action bar only has its full height once the sidebar is showing.
+	caSyncSidenavBottomPadding();
 	var el = document.querySelector(".sidenav.sidenavShow");
 	if (el) el.focus({ preventScroll: true });
 }

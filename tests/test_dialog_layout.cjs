@@ -1,0 +1,185 @@
+// Lay out the sidebar arrows, the statistics and the row order dialog in headless Chrome,
+// with the dialog and table styles of Unraid before 7.2 and of 7.2.
+// Uses the installed Chrome. Set CHROME to its path if it is somewhere unusual.
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const plugin = path.join(__dirname, "../source/community.applications/usr/local/emhttp/plugins/community.applications");
+const read = (file) => fs.readFileSync(path.join(plugin, file), "utf8");
+const css = (names) => names.map((name) => read(`skins/Narrow/styles/community.applications${name}.css`)).join("\n");
+const apps = read("Apps.page");
+const pick = (source, name) => {
+	const found = source.match(new RegExp(`^function ${name}\\(.*?\\) \\{[\\s\\S]*?^\\}`, "m"));
+	assert.ok(found, `${name} is missing`);
+	return found[0];
+};
+
+// Tasks wait longer on Unraid before 7.2 for the previous dialog to finish closing.
+assert.match(apps, /const caTaskStartDelay = <\?=\$responsiveOS \? 250 : 500\?>;/);
+
+// A swipe on a row must scroll the rows, so touch screens drag by the icon.
+assert.match(read("javascript/clickHandlers.js"), /matchMedia\("\(pointer: coarse\)"\)\.matches;\s*\$list\.sortable\(\{[^}]*handle: touch \? "\.fa-bars" : false/);
+assert.match(read("skins/Narrow/styles/community.applications.css"), /@media \(pointer: coarse\) \{\s*\.caHomeOrderList > li \{\s*touch-action: pan-y;/);
+
+const chrome = [
+	process.env.CHROME,
+	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+	"/usr/bin/google-chrome",
+	"/usr/bin/google-chrome-stable",
+	"/usr/bin/chromium",
+	"/usr/bin/chromium-browser",
+].find((file) => file && fs.existsSync(file));
+// A test that did not run is not a pass.
+assert.ok(chrome, "Chrome not found. Install it or set CHROME to its path.");
+
+// The parts of the webGUI styles that matter here.
+const common = `.sweet-alert { position: fixed; left: 50%; top: 50%; border-style: solid; border-width: thin; text-align: center; }
+	.sweet-alert p { position: relative; margin: 0; padding: 0; line-height: normal; }`;
+const versions = {
+	legacy: {
+		root: "Theme--legacyOS Theme--nav-top",
+		// SweetAlert sets this margin before the rows are added.
+		inline: "margin-top: -118px;",
+		css: `html { font-size: 11px; } table { margin-top: -30px; border-collapse: collapse; } ${common}
+			.sweet-alert { width: 480px; padding: 17px; margin-left: -260px; overflow: hidden; }
+			.sweet-alert h2 { margin: 25px 0; padding: 0; line-height: 40px; }
+			.sweet-alert button { margin: 10px 5px 0; }
+			${css([".colors", "", ".overrides", ".legacy-colors"])}`,
+	},
+	7.2: {
+		root: "Theme--nav-top",
+		inline: "",
+		css: `html { font-size: 10px; } ${common}
+			.sweet-alert { width: 90vw; max-width: 60rem; max-height: 95vh; padding: 2rem; box-sizing: border-box; transform: translate(-50%, -50%); overflow: auto; }
+			.sweet-alert h2 { margin: 0; padding: 0 0 1rem; line-height: 1.5; }
+			.sa-button-container { margin-top: 2rem; }
+			${css([".colors", "", ".overrides", ".responsive"])}`,
+	},
+};
+const script = `
+function $(selector) {
+	const all = [...document.querySelectorAll(selector.replace(":visible", ""))];
+	return {
+		0: all[0], length: all.length,
+		first() { return this; },
+		is: () => getComputedStyle(all[0]).display !== "none",
+		css: (name) => getComputedStyle(all[0])[name],
+		outerHeight: () => all[0].offsetHeight + parseFloat(getComputedStyle(all[0]).marginTop),
+		addClass(name) { all.forEach((element) => element.classList.add(name)); return this; },
+		removeClass(name) { all.forEach((element) => element.classList.remove(name)); return this; },
+	};
+}
+${pick(read("javascript/helpers.js"), "caSyncSidenavBottomPadding")}
+${pick(read("javascript/helpers.js"), "caSyncSidenavTop")}
+${pick(apps, "slideInSidebar")}`;
+const pages = Object.entries(versions).map(([version, { root, inline, css }]) => [version, `<!DOCTYPE html><html class="${root}"><head><style>${css}
+* { transition: none !important; animation: none !important; }</style><script>${script}</script></head><body>
+<div class="sidebar">
+	<div class="popupCloseArea"><div class="popupCloseAreaButtons">x</div></div>
+	<div class="popupActionsArea"><div class="popupActionsAreaInner"><div class="popupStickyActions"><div class="caButton">Install</div></div></div></div>
+	<div class="sidenav sidenavHide" tabindex="-1"><div id="sidenavContent"></div></div>
+	<div class="ca_back_to_top caSidebarScroll" style="display: block"></div>
+	<div class="ca_move_to_end caSidebarScroll" style="display: block"></div>
+</div>
+<div class="sweet-alert ca_sweetalert_open showSweetAlert visible" style="display: block; ${inline}">
+	<h2>Home page order</h2>
+	<p style="display: block"><span>Drag the rows into the order you want.</span></p>
+	<div class="sa-button-container"><button class="cancel">Cancel</button><button class="caHomeOrderDefault">Default</button></div>
+</div></body></html>`]);
+
+// Runs in the browser.
+async function checks(pages) {
+	const failures = [];
+	let count = 0;
+	for (const [version, html] of pages) {
+		for (const height of [900, 450, 350, 280]) {
+			const frame = document.createElement("iframe");
+			frame.style.cssText = `width:1200px;height:${height}px;border:0`;
+			frame.srcdoc = html;
+			const loaded = new Promise((resolve) => { frame.onload = resolve; });
+			document.body.append(frame);
+			await loaded;
+			const doc = frame.contentDocument;
+			const get = (selector) => doc.querySelector(selector);
+			const box = (selector) => get(selector).getBoundingClientRect();
+			const check = (ok, message) => {
+				count++;
+				if (!ok) failures.push(`${version} at ${height}px: ${message}`);
+			};
+
+			// The rows are added once the dialog is open, see caShowHomeOrderPopup().
+			get(".sweet-alert > p").insertAdjacentHTML("beforeend", `<div class="caHomeOrderHolder"><ul class="caHomeOrderList">${"<li>Row</li>".repeat(6)}</ul></div>`);
+			const dialog = box(".sweet-alert");
+			check(Math.abs(dialog.top - (height - dialog.bottom)) <= 2, `the dialog is not centered (${dialog.top} to ${dialog.bottom})`);
+			check(dialog.top >= 0 && dialog.bottom <= height, "the dialog runs off the screen");
+			check(box(".cancel").bottom <= dialog.bottom && box(".cancel").top >= dialog.top, "the buttons are out of reach");
+			const holder = get(".caHomeOrderHolder");
+			holder.scrollTop = 99999;
+			const last = box(".caHomeOrderList > li:last-child");
+			const mid = doc.elementFromPoint((last.left + last.right) / 2, (last.top + last.bottom) / 2);
+			check(!!mid?.closest(".caHomeOrderList"), "the last row cannot be reached");
+			get(".sweet-alert").classList.remove("showSweetAlert", "visible");
+			get(".sweet-alert").style.display = "none";
+			check(frame.contentWindow.getComputedStyle(get(".sweet-alert")).display === "none", "the dialog does not close");
+
+			// An app is measured while the sidebar is still closed, then the sidebar opens.
+			frame.contentWindow.caSyncSidenavBottomPadding();
+			frame.contentWindow.slideInSidebar();
+			const checkArrows = (rows) => {
+				const gap = box(".popupActionsArea").top - box(".ca_move_to_end").bottom;
+				check(gap >= 0, `the arrows overlap ${rows} of buttons (${gap})`);
+				check(gap <= 12, `the arrows are too high above ${rows} of buttons (${gap})`);
+			};
+			if (version === "legacy") {
+				checkArrows("one row");
+				const oneRow = box(".popupActionsArea").height;
+				get(".popupStickyActions").innerHTML = "<div class='caButton'>Install the application</div>".repeat(8);
+				frame.contentWindow.caSyncSidenavBottomPadding();
+				check(box(".popupActionsArea").height > oneRow * 1.4, "the buttons do not wrap");
+				checkArrows("two rows");
+			}
+			const space = parseFloat(frame.contentWindow.getComputedStyle(get("#sidenavContent")).paddingBottom);
+			check(space >= box(".popupActionsArea").height, `the buttons cover the end of the sidebar (${space})`);
+
+			get("#sidenavContent").innerHTML = "<div class='ca_statistics'><div><table><tr class='caStatisticsHeaderRow'><td><div class='ca_center caLogoIcon'></div></td></tr></table></div></div>";
+			check(box(".ca_statistics table").top >= box(".ca_statistics").top, "the top of the statistics is cut off");
+			get("#sidenavContent").innerHTML = "<div class='moderationContainer'><div class='ca_settingsTitle'>Title</div><table><tr><td>Row</td></tr></table></div>";
+			check(box(".moderationContainer table").top >= box(".ca_settingsTitle").bottom, "the repository list covers its title");
+			frame.remove();
+		}
+	}
+	return { count, failures };
+}
+
+const harness = `<!DOCTYPE html><meta charset="utf-8"><body><script>
+const pages = JSON.parse(decodeURIComponent("${encodeURIComponent(JSON.stringify(pages))}"));
+(${checks})(pages).catch((error) => ({ count: 0, failures: [String(error.stack)] })).then((result) => {
+	document.body.innerHTML = "";
+	document.body.id = "done";
+	document.body.textContent = encodeURIComponent(JSON.stringify(result));
+});
+</script></body>`;
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "ca-dialog-"));
+try {
+	const file = path.join(work, "layout.html");
+	fs.writeFileSync(file, harness);
+	const run = spawnSync(chrome, [
+		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--disable-background-networking",
+		// The GitHub runner cannot start the Chrome sandbox. The page is our own file.
+		...(process.env.CI ? ["--no-sandbox"] : []),
+		`--user-data-dir=${path.join(work, "profile")}`, "--window-size=1500,950", "--virtual-time-budget=20000",
+		"--dump-dom", pathToFileURL(file).href,
+	], { encoding: "utf8", timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
+	const output = (run.stdout || "").match(/<body id="done">([^<]*)<\/body>/);
+	assert.ok(output, `Chrome did not finish: ${run.error || ""} ${(run.stderr || "").slice(-2000)}`);
+	const { count, failures } = JSON.parse(decodeURIComponent(output[1]));
+	assert.ok(!failures.length, `${failures.length} of ${count} layout checks failed:\n${failures.join("\n")}`);
+	assert.ok(count > 60, `only ${count} layout checks ran`);
+	console.log(`${count} layout checks passed`);
+} finally {
+	fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 });
+}

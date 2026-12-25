@@ -92,6 +92,7 @@ vm.runInContext(page.slice(changesStart, page.indexOf('\n};\n', changesStart) + 
 const pick = name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
 vm.runInContext(pick('ca_openPlugin') + pick('ca_openDocker'), context);
 context.setTimeout = () => {};
+context.caTaskStartDelay = 250;
 const clickOn = {};
 const clicks = fs.readFileSync(path.join(__dirname,
   '../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/clickHandlers.js'), 'utf8');
