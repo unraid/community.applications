@@ -96,7 +96,7 @@ async function checks(pages) {
 	const failures = [];
 	let count = 0;
 	for (const [version, html] of pages) {
-		for (const height of [900, 450, 350, 280]) {
+		for (const height of [900, 450, 350, 280, 200]) {
 			const frame = document.createElement("iframe");
 			frame.style.cssText = `width:1200px;height:${height}px;border:0`;
 			frame.srcdoc = html;
@@ -116,9 +116,20 @@ async function checks(pages) {
 			const dialog = box(".sweet-alert");
 			check(Math.abs(dialog.top - (height - dialog.bottom)) <= 2, `the dialog is not centered (${dialog.top} to ${dialog.bottom})`);
 			check(dialog.top >= 0 && dialog.bottom <= height, "the dialog runs off the screen");
-			check(box(".cancel").bottom <= dialog.bottom && box(".cancel").top >= dialog.top, "the buttons are out of reach");
-			const holder = get(".caHomeOrderHolder");
-			holder.scrollTop = 99999;
+			// Scripts can also scroll a box that a user cannot, so check that it is scrollable.
+			const scrollToEnd = (selector) => {
+				const element = get(selector);
+				if (element.scrollHeight <= element.clientHeight) return false;
+				check(frame.contentWindow.getComputedStyle(element).overflowY === "auto", `${selector} cannot be scrolled`);
+				element.scrollTop = 99999;
+				return true;
+			};
+			// Only a very short window needs to scroll more than the rows.
+			check(scrollToEnd(".sweet-alert") === (height === 200), "the wrong part of the dialog scrolls");
+			for (const button of [".cancel", ".caHomeOrderDefault"]) {
+				check(box(button).top >= dialog.top && box(button).bottom <= dialog.bottom, `${button} is out of reach`);
+			}
+			scrollToEnd(".caHomeOrderHolder");
 			const last = box(".caHomeOrderList > li:last-child");
 			const mid = doc.elementFromPoint((last.left + last.right) / 2, (last.top + last.bottom) / 2);
 			check(!!mid?.closest(".caHomeOrderList"), "the last row cannot be reached");
