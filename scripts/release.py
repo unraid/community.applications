@@ -32,7 +32,8 @@ ARCHIVE = re.compile(r'archive/community\.applications-(\d{4}\.\d{2}\.\d{2}[a-z]
 VERSION = re.compile(rb'(<!ENTITY version\s+")([^"]+)(">)')
 MD5 = re.compile(rb'(<!ENTITY md5\s+")([^"]+)(">)')
 DOWNLOAD = b'<URL>https://raw.githubusercontent.com/&github;/master/archive/&name;-&version;-x86_64-1.txz</URL>'
-CHANGES = re.compile(rb'(<CHANGES>\r?\n)(.*?)(</CHANGES>)', re.S)
+# People edit this section by hand, so spaces after the opening tag are allowed.
+CHANGES = re.compile(rb'(<CHANGES>[ \t]*\r?\n)(.*?)(</CHANGES>)', re.S)
 # These branches carry other pull requests, which are listed themselves.
 CARRIERS = re.compile(r'/(next|beta|automation/\S+)$')
 KINDS = {'feat': 'Added', 'fix': 'Fixed', 'build': 'Chore', 'chore': 'Chore', 'ci': 'Chore',
@@ -120,14 +121,19 @@ def notes_file(lines):
 def installer_for(beta, master):
 	"""Beta's installer with master's release details, so only changes to its scripts differ."""
 	for pattern in (VERSION, MD5, CHANGES):
-		value = pattern.search(master)[2]
-		beta, count = pattern.subn(lambda match: match[1] + value + match[3], beta)
+		details = pattern.search(master)[0]
+		beta, count = pattern.subn(lambda match: details, beta)
 		if count != 1:
 			raise ValueError('Expected exactly one version, md5 and change log in the installer')
 	# next points at its own branch and package names, and records its own merges.
 	beta = beta.replace(b'&github;/next/archive/&name;-next-', b'&github;/master/archive/&name;-')
 	beta = beta.replace(b'&github;/next/', b'&github;/master/')
 	return re.sub(rb'<!-- next-merge: [0-9a-f]{40} -->\r?\n', b'', beta)
+
+
+def trimmed(installer):
+	"""The installer without spaces after the change log's opening tag, which a hand edit can leave."""
+	return re.sub(rb'<CHANGES>[ \t]+(?=\r?\n)', b'<CHANGES>', installer)
 
 
 def stage(root, path, data):
@@ -258,7 +264,8 @@ def check_package(root, beta='origin/beta', master='origin/master'):
 		raise ValueError('Write & as &amp;, < as &lt; and > as &gt; in the new change log entry')
 	if entry.split(b'\n')[0].strip() != b'###' + version:
 		raise ValueError('The new change log entry must start with the package version')
-	if installer != packaged(root, master, beta, version, digest(root / archives[0]), entry):
+	# Every other byte is compared, including where the change log is: inside a script it would run as root.
+	if trimmed(installer) != trimmed(packaged(root, master, beta, version, digest(root / archives[0]), entry)):
 		raise ValueError('Outside its new change log entry, the installer must be exactly as generated for this package')
 	try:
 		ElementTree.fromstring(installer)
