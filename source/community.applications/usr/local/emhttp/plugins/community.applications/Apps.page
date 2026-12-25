@@ -1405,7 +1405,10 @@ $(function(){
 				});
 			} else {
 			$(".ca_templatesDisplay").show();
-				addBannerWarning("<?tr("Installations of apps disabled.  You must accept the warning to be able to install applications.");?>   <a onclick='window.location.reload();' style='cursor:pointer;'><?tr("Click here");?></a>",true,true);
+				var installsDisabled = "<?tr("Installations of apps disabled.  You must accept the warning to be able to install applications.");?>   <a onclick='window.location.reload();' style='cursor:pointer;'><?tr("Click here");?></a>";
+				addBannerWarning(installsDisabled,true,true);
+				/* The banner is hidden below 1024px, so the message shows above the apps there. */
+				$(".caInstallsDisabled").html(installsDisabled).removeClass("ca_hide");
 				updateContent();
 			}
 		});

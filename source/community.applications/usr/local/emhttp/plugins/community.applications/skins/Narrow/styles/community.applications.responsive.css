@@ -179,6 +179,10 @@ body {
 	.caInstallUpdate {
 		display: list-item;
 	}
+	/* The banner also says that installs are disabled, so the page says it above the apps. */
+	.caInstallsDisabled {
+		display: block;
+	}
 	:root {
 		--ca-header-image-height: 0px;
 	}

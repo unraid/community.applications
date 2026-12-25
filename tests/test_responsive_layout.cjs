@@ -78,13 +78,15 @@ function bindMenuButtons() {
 	${pick("javascript/clickHandlers.js", /\$\("\.closeMenuButton"\)\.on\("click".*/)}
 }
 </script>`;
+const responsiveCss = fs.readFileSync(path.join(styles, "community.applications.responsive.css"), "utf8");
 const css = [
 	path.join(__dirname, "fixtures/dynamix/layout.css"),
 	// Same order as Apps.page on Unraid 7.2 and newer.
-	...["colors", "", "overrides", "responsive"].map((name) => path.join(styles, ["community.applications", name, "css"].filter(Boolean).join("."))),
+	...["colors", "", "overrides"].map((name) => path.join(styles, ["community.applications", name, "css"].filter(Boolean).join("."))),
 ].map((file) => fs.readFileSync(file, "utf8")).join("\n");
 
 const page = `<!DOCTYPE html><html class="Theme--responsive"><head><style>${css}
+</style><style id="responsive">${responsiveCss}</style><style>
 * { transition: none !important; animation: none !important; }</style>${script}</head><body>
 <div class="upgrade_notice">A banner</div>
 <div id="header"></div><div id="menu"><div>Tabs</div><div>Buttons</div></div>
@@ -153,6 +155,19 @@ async function checks(html) {
 				check(style(".caInstallUpdate").display === "none", "Install Update shows without an update");
 				get(".caInstallUpdate").classList.remove("ca_hide");
 				check((style(".caInstallUpdate").display !== "none") === headerHidden, `Install Update is ${headerHidden ? "hidden" : "shown"}`);
+				check(style(".caInstallsDisabled").display === "none", "the installs disabled message shows after the disclaimer was accepted");
+				get(".caInstallsDisabled").textContent = "Installations of apps disabled. ".repeat(4);
+				get(".caInstallsDisabled").classList.remove("ca_hide");
+				check((style(".caInstallsDisabled").display !== "none") === headerHidden, `the installs disabled message is ${headerHidden ? "hidden" : "shown"}`);
+				// Unraid before 7.2 does not load this file, and shows the banner at every width.
+				get("#responsive").disabled = true;
+				check(style(".caInstallsDisabled").display === "none", "the installs disabled message shows on Unraid before 7.2");
+				get("#responsive").disabled = false;
+				if (headerHidden) {
+					const message = box(".caInstallsDisabled");
+					check(message.bottom <= box("#templates_content").top + 1, "the installs disabled message is not above the apps");
+					check(message.right <= width && on(message.left + 20, message.top + 5, ".caInstallsDisabled"), "the installs disabled message is covered or cut off");
+				}
 				check(box(".searchArea").top >= chromeBottom - 1, "the search row is under the Unraid header or tabs");
 				check(box(".searchArea").top <= chromeBottom + 15, "there is a big gap above the search row");
 				if (sidebar && !phone) {

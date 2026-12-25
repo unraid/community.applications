@@ -1725,8 +1725,17 @@ body,
 		width: fit-content;
 	}
 	/* Shown below 1024px only, see responsive.css. */
-	.caInstallUpdate {
+	.caInstallUpdate,
+	.caInstallsDisabled {
 		display: none;
+	}
+	.caInstallsDisabled {
+		margin: 1rem 1rem 1rem 0;
+		padding: 1rem 1.5rem;
+		border-left: 0.5rem solid var(--brand-orange);
+		background: color-mix(in srgb, var(--brand-orange) 12%, transparent);
+		font-size: 1.3rem;
+		line-height: 1.4;
 	}
 	a.caMenuItem {
 		text-decoration: none;
