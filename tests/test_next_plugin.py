@@ -105,7 +105,7 @@ class ChangeLogTests(unittest.TestCase):
     def log(self):
         data = (self.root / plugin.MANIFEST).read_bytes()
         ET.fromstring(data)
-        return re.search(rb'<CHANGES>\r\n(.*?)</CHANGES>', data, re.S)[1].decode()
+        return re.search(rb'<CHANGES>[ \t]*\r\n(.*?)</CHANGES>', data, re.S)[1].decode()
 
     def newest(self):
         return self.log().split('\r\n\r\n')[0].split('\r\n')
@@ -262,6 +262,19 @@ class ChangeLogTests(unittest.TestCase):
         for number, title in ((2, 'fix: two'), (3, 'fix: three'), (4, 'fix: four')):
             self.package(self.merge(number, title))
         self.assertEqual(self.newest()[1:], ['- Fixed: Two', '- Fixed: Three', '- Fixed: Four'])
+
+    def test_spaces_after_the_change_log_tag_are_harmless(self):
+        spaces = lambda: self.edit(b'<CHANGES>\r\n', b'<CHANGES> \r\n')
+        self.package(self.merge(2, 'fix: two'))
+        spaces()
+        self.edit(b'- Fixed: Two', b'- Fixed: Reworded')
+        self.package(self.merge(3, 'fix: three'))
+        self.assertEqual(self.newest()[1:], ['- Fixed: Reworded', '- Fixed: Three'])
+        # The spaces can also reach next itself.
+        spaces()
+        self.merge_package()
+        self.package(self.merge(4, 'fix: four'))
+        self.assertEqual(self.newest()[1:], ['- Fixed: Four'])
 
     def test_edits_are_kept_when_next_loses_its_marker(self):
         self.package(self.merge(2, 'fix: two'))
