@@ -172,6 +172,13 @@ function caInitializeClickHandlers() {
 	});
 
 	$(".caMemoryWarningLogs").on("click", caDownloadFatalLogs);
+	$(".caMemoryWarningClose").on("click", function() {
+		var limit = $(this).attr("data-limit");
+		$(".caMemoryWarning").remove();
+		$(".caHasMemoryWarning").removeClass("caHasMemoryWarning");
+		$(window).trigger("caHeaderResize");
+		postNoSpin({action:"closeMemoryWarning", limit:limit});
+	});
 	$(".showMenuButton").on("click", function() { showMenu(); });
 	$(".closeMenuButton").on("click", function() { closeMenu(); });
 

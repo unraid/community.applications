@@ -854,6 +854,7 @@ body,
 	   close keeps the same treatment because it shares the .caDiffClose
 	   hook. */
 	.popUpClose.caButton,
+	.caMemoryWarningClose.caButton,
 	.caDiffClose.caButton {
 		background: transparent;
 		color: var(--text-color);
@@ -863,6 +864,7 @@ body,
 		border-radius: 0.5rem;
 	}
 	.popUpClose.caButton:hover,
+	.caMemoryWarningClose.caButton:hover,
 	.caDiffClose.caButton:hover {
 		background: color-mix(in srgb, var(--text-color) 14%, transparent);
 		color: var(--text-color);
@@ -1167,38 +1169,28 @@ body,
 	   click-anywhere-to-reload so a stray click can't discard the page. */
 	.ca_fatalReloadButtons {
 		display: flex;
-		gap: 0.75rem;
+		flex-wrap: wrap;
+		gap: 1rem;
 		margin-top: 0.4rem;
 		justify-content: center;
 	}
-	.ca_fatalReloadButtons button {
-		font: inherit;
-		font-size: 1.2rem;
-		font-weight: 600;
-		letter-spacing: 0.01em;
-		padding: 0.55rem 1.4rem;
-		border-radius: 0.5rem;
-		border: 1px solid transparent;
-		cursor: pointer;
-		transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+	/* These banners are dark in every theme, so the caButton colors follow their text. */
+	.ca_fatalReloadButtons,
+	.caMemoryWarning {
+		--text-color: var(--ca-bottomBanner-text);
 	}
-	.ca_fatalReloadBtn {
+	:is(.ca_fatalReloadButtons, .caMemoryWarning) > .caButton {
+		flex: none;
+		margin: 0;
+	}
+	/* Main action, the same as Install */
+	.ca_fatalReloadBtn.caButton {
 		background: var(--brand-orange);
-		color: var(--ca-bottomBanner-bg-to);
+		color: var(--ca-white-color);
 	}
-	.ca_fatalReloadBtn:hover {
-		background: color-mix(in srgb, var(--brand-orange) 85%, #fff);
-	}
-	.ca_fatalIgnoreBtn,
-	.ca_fatalDownloadBtn {
-		background: transparent;
-		color: var(--ca-bottomBanner-text);
-		border-color: color-mix(in srgb, var(--ca-bottomBanner-text) 40%, transparent);
-	}
-	.ca_fatalIgnoreBtn:hover,
-	.ca_fatalDownloadBtn:hover {
-		background: color-mix(in srgb, var(--ca-bottomBanner-text) 12%, transparent);
-		border-color: color-mix(in srgb, var(--ca-bottomBanner-text) 60%, transparent);
+	.ca_fatalReloadBtn.caButton:hover {
+		background: color-mix(in srgb, var(--brand-orange) 78%, black);
+		color: var(--ca-white-color);
 	}
 
 	/* "Failed action: <name>" caption under the fatal banner message — names the
@@ -1212,7 +1204,7 @@ body,
 		color: color-mix(in srgb, var(--brand-orange) 80%, var(--ca-bottomBanner-text));
 	}
 
-	/* Permanent warning after CA raised its own memory limit. It has its own strip
+	/* Warning after CA raised its own memory limit. It has its own strip
 	   under the main area, which is made shorter, so that it covers nothing. */
 	body {
 		--caMemoryWarningHeight: 6rem;
@@ -1249,21 +1241,6 @@ body,
 	}
 	.caMemoryWarningAction {
 		color: color-mix(in srgb, var(--brand-orange) 80%, var(--ca-bottomBanner-text));
-	}
-	.caMemoryWarningLogs {
-		flex: none;
-		margin: 0;
-		padding: 0.55rem 1.4rem;
-		font: inherit;
-		font-weight: 600;
-		border: 1px solid color-mix(in srgb, var(--ca-bottomBanner-text) 40%, transparent);
-		border-radius: 0.5rem;
-		background: transparent;
-		color: var(--ca-bottomBanner-text);
-		cursor: pointer;
-	}
-	.caMemoryWarningLogs:hover {
-		background: color-mix(in srgb, var(--ca-bottomBanner-text) 12%, transparent);
 	}
 
 	.ca_viewportBlocker {
