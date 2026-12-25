@@ -1405,10 +1405,7 @@ $(function(){
 				});
 			} else {
 			$(".ca_templatesDisplay").show();
-				var installsDisabled = "<?tr("Installations of apps disabled.  You must accept the warning to be able to install applications.");?>   <a onclick='window.location.reload();' style='cursor:pointer;'><?tr("Click here");?></a>";
-				addBannerWarning(installsDisabled,true,true);
-				/* The banner is hidden below 1024px, so the message shows above the apps there. */
-				$(".caInstallsDisabled").html(installsDisabled).removeClass("ca_hide");
+				addBannerWarning("<?tr("Installations of apps disabled.  You must accept the warning to be able to install applications.");?>   <a onclick='window.location.reload();' style='cursor:pointer;'><?tr("Click here");?></a>",true,true);
 				updateContent();
 			}
 		});
@@ -1562,12 +1559,21 @@ $(function(){
 	<?endif;?>
 });
 
+// CA hides the close button of task dialogs. Release notes have no other button, so
+// the class shows it for them.
+const originalOpenChanges = openChanges;
+openChanges = function(...args) {
+	$("body").addClass("caChangesOpen");
+	return originalOpenChanges(...args);
+};
+
 // A failed task or a task that never started must give back the Dismiss button.
 // Unraid 6.12 has no openError.
 if ( typeof openError === "function" ) {
 	const originalOpenError = openError;
 	openError = function(data) {
 		if ( data == "_ERROR_" ) {
+			$("body").removeClass("caChangesOpen");
 			restoreSweetAlertConfirm();
 			// A failed task can finish without _DONE_, so its log is saved here too.
 			if ( ! donePending ) {
@@ -1651,6 +1657,7 @@ openDone = function(data) {
 		return originalOpenDone(data);
 	}
 	donePending = true;
+	$("body").removeClass("caChangesOpen");
 
 	caSaveInstallLog();
 
@@ -1686,6 +1693,7 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
 	}
 	// A new task must never be skipped because of an earlier one.
 	donePending = null;
+	$("body").removeClass("caChangesOpen");
 	setTimeout(function(){
 		openPlugin(cmd,title,plg,func,start,button);
 	},250);
@@ -1701,6 +1709,7 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
  */
 function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
 	donePending = null;
+	$("body").removeClass("caChangesOpen");
 	setTimeout(function(){
 		openDocker(cmd,title,plg,func,start,button);
 	},250);

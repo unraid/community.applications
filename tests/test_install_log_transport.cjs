@@ -18,7 +18,7 @@ for (const outcome of ['success', 'failure', 'feed-reset', 'pending', 'replaced'
     done(fn) { successCallbacks.push(fn); return this; },
     fail(fn) { failureCallbacks.push(fn); return this; },
   };
-  const $ = selector => ({html() {return selector === '#swaltext' ? dialog.innerHTML : '';}, hasClass() {return true;}, hide() {hidden = selector === 'button.confirm';}});
+  const $ = selector => ({html() {return selector === '#swaltext' ? dialog.innerHTML : '';}, hasClass() {return true;}, removeClass() {}, hide() {hidden = selector === 'button.confirm';}});
   $.post = (url, options) => { requests++; payload = options; return xhr; };
   const context = {
     $, window: {caFeedTrackingArmed: true}, data: {tabId: 'test-tab-123', quittingUpdate: false},

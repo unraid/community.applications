@@ -341,6 +341,24 @@ function caTrackVisibleHeight() {
 	$(window.visualViewport).on("resize.caVisibleHeight", caSyncVisibleHeight);
 }
 
+/** Make the text of the one line banner smaller until the whole message fits. */
+function caFitMobileBanner() {
+	var $banner = $(".mobileBanner");
+	$banner.css("font-size", "");
+	var size = parseFloat($banner.css("font-size"));
+	while (size > 1 && isOverflown($banner[0], true)) {
+		size -= 0.5;
+		$banner.css("font-size", size + "px");
+	}
+}
+
+/** Fit the banner each time Unraid changes its message, and when the width changes. */
+function caTrackMobileBanner() {
+	caFitMobileBanner();
+	$(window).on("resize.caMobileBanner", caFitMobileBanner);
+	new MutationObserver(caFitMobileBanner).observe($(".mobileBanner")[0], { childList: true, subtree: true, characterData: true });
+}
+
 /**
  * Disable the main search input (during alerts).
  */

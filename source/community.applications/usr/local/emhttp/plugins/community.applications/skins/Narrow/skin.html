@@ -28,6 +28,7 @@ $(function() {
 <?php if ( $responsiveOS ) { ?>
 	caTrackUnraidHeaderHeight();
 	caTrackVisibleHeight();
+	caTrackMobileBanner();
 <?php } else { ?>
 	// Legacy OS does not set the dynamix --theme-dark-mode flag on html that
 	// 7.2 and newer provide, so set it from the active theme. Black and gray
@@ -46,6 +47,9 @@ $(function() {
 
 });
 </script>
+
+<!-- Unraid fills this with its banners. Shown below 1024px, where its own banner is hidden. -->
+<div class='upgrade_notice mobileBanner' style='display: none;'></div>
 
 <!-- Search Area - This gets moved to body on responsive and black and white themes on legacy OS -->
 <div class="searchAreaHolder menuAdjust">
@@ -144,7 +148,6 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 
 	<div class='mainArea menuAdjust'>
 
-		<div class='caInstallsDisabled ca_hide'></div>
 		<div id='templates_content' class='menuAdjust'></div>
 		<div class='multi_installDiv'>
 			<? if ( $firstRun !== "true" ): ?>

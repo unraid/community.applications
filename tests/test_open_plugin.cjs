@@ -10,6 +10,7 @@ const timers = [];
 const calls = [];
 const context = vm.createContext({
   ca_done_override: false,
+  $: () => ({removeClass() {}}),
   setTimeout(callback, delay) { timers.push({callback, delay}); },
   openPlugin(...args) { calls.push(args); },
 });

@@ -341,6 +341,10 @@ a {
 .upgrade_notice {
 	top: 0rem !important;
 }
+/* Shown below 1024px only, see responsive.css. */
+.mobileBanner {
+	display: none !important;
+}
 /* Drop .upgrade_notice below the .ca_modal_overlay (z-index 999) when any
    modal is open so it gets blurred/dimmed along with the rest of the page
    instead of sitting on top of the scrim. */
@@ -1725,17 +1729,8 @@ body,
 		width: fit-content;
 	}
 	/* Shown below 1024px only, see responsive.css. */
-	.caInstallUpdate,
-	.caInstallsDisabled {
+	.caInstallUpdate {
 		display: none;
-	}
-	.caInstallsDisabled {
-		margin: 1rem 1rem 1rem 0;
-		padding: 1rem 1.5rem;
-		border-left: 0.5rem solid var(--brand-orange);
-		background: color-mix(in srgb, var(--brand-orange) 12%, transparent);
-		font-size: 1.3rem;
-		line-height: 1.4;
 	}
 	a.caMenuItem {
 		text-decoration: none;
@@ -5550,6 +5545,7 @@ input[type="button"] {
 	}
 
 
-.sweet-alert .nchan-close {
+/* Task dialogs close themselves. openChanges() sets the class, see Apps.page. */
+body:not(.caChangesOpen) .sweet-alert .nchan-close {
 	display: none !important;
 }
