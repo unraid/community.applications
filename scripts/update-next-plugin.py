@@ -38,7 +38,7 @@ def render(root, archive, merge_sha=None, entry=b''):
     data, count = re.subn(source, b'https://raw.githubusercontent.com/&github;/next/archive/&name;-next-&version;-x86_64-1.txz', data)
     if count != 1:
         raise ValueError('Expected exactly one source archive URL')
-    data, count = re.subn(rb'<CHANGES>\r?\n', lambda m: m[0] + entry, data)
+    data, count = re.subn(rb'<CHANGES>[ \t]*\r?\n', lambda m: m[0] + entry, data)
     if count != 1:
         raise ValueError('Expected exactly one change log')
     if merge_sha:

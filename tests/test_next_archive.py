@@ -39,8 +39,8 @@ class ArchiveTests(unittest.TestCase):
         installer = (REPO / 'plugins/community.applications.plg').read_bytes()
         # Older than any date the tests build for.
         installer = re.sub(rb'(<!ENTITY version\s+")[^"]+', rb'\g<1>2026.01.01', installer)
-        # The real change log grows, so tests that count its entries need a fixed one.
-        installer = re.sub(rb'(<CHANGES>\r\n).*?(</CHANGES>)', rb'\1###2026.01.01\r\n- Changed: Old release\r\n\r\n\2',
+        # The real change log grows and is edited by hand, so tests need a fixed one.
+        installer = re.sub(rb'<CHANGES>[ \t]*\r\n.*?(</CHANGES>)', rb'<CHANGES>\r\n###2026.01.01\r\n- Changed: Old release\r\n\r\n\1',
                            installer, flags=re.S)
         (self.root / 'plugins/community.applications.plg').write_bytes(installer)
         (self.root / 'plugins/CHANGES.md').write_text('<!-- notes -->\n')
