@@ -1,6 +1,8 @@
 <?php
 /* Plugin uninstall actions must keep feed names inside one JavaScript argument. */
 require_once __DIR__ . "/lib.php";
+require_once __DIR__ . "/load_functions.php";
+caTestLoadFunctions("include/helpers.php", ["caSetPluginUpdate"]);
 
 define("CA_PATHS", [
 	"pluginTempDownload" => "/tmp/ca-uninstall-name-missing",

@@ -49,7 +49,7 @@ function run(selection, confirm = true) {
 const plugin = {basename: () => 'sample.plg', toString: () => '/tmp/sample.plg'};
 const pluginOnly = run({plugin: [plugin], docker: [], language: []});
 assert.equal(pluginOnly.dialogText, '1');
-assert.deepEqual(pluginOnly.events, ['close', 'override', ['plugin', 'multiplugin update /tmp/sample.plg*'], 'enableSearch']);
+assert.deepEqual(pluginOnly.events, ['close', 'override', ['plugin', 'updatePlugin /tmp/sample.plg*'], 'enableSearch']);
 assert.equal(pluginOnly.context.caMultiPluginInstall, pluginOnly.installState);
 assert.equal(pluginOnly.installState.plugin, 'existing install');
 
@@ -58,7 +58,7 @@ assert.equal(mixed.dialogText, '2');
 assert.deepEqual(mixed.events, ['close', 'override', ['docker', 'update_container container', 'multiUpdatePlugins']]);
 mixed.context.multiUpdatePlugins();
 mixed.flush();
-assert.deepEqual(mixed.events.slice(-3), ['override', ['plugin', 'multiplugin update /tmp/sample.plg*'], 'enableSearch']);
+assert.deepEqual(mixed.events.slice(-3), ['override', ['plugin', 'updatePlugin /tmp/sample.plg*'], 'enableSearch']);
 
 const otherPlugin = {basename: () => 'other.plg', toString: () => '/tmp/other.plg'};
 const overlapping = run({plugin: [plugin], docker: ['container'], language: []});
@@ -68,7 +68,7 @@ overlapping.context.updateMulti();
 overlapping.context.multiUpdatePlugins();
 overlapping.flush();
 assert.deepEqual(overlapping.events.slice(-3),
-  ['override', ['plugin', 'multiplugin update /tmp/sample.plg*'], 'enableSearch']);
+  ['override', ['plugin', 'updatePlugin /tmp/sample.plg*'], 'enableSearch']);
 
 const dockerOnly = run({plugin: [], docker: ['container'], language: []});
 dockerOnly.context.multiUpdatePlugins();
@@ -77,7 +77,7 @@ assert.equal(dockerOnly.events.at(-1), 'actionCentre');
 const languageOnly = run({plugin: [], docker: [], language: ['language.plg']});
 assert.equal(languageOnly.dialogText, '1');
 assert.deepEqual(languageOnly.events.slice(-3),
-  ['override', ['plugin', 'multiplugin update language.plg*'], 'enableSearch']);
+  ['override', ['plugin', 'updatePlugin language.plg*'], 'enableSearch']);
 
 const cancelled = run({plugin: [plugin], docker: [], language: []}, false);
 assert.deepEqual(cancelled.events, ['enableSearch']);

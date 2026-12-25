@@ -144,7 +144,7 @@ const verifyRequests = h => h.requests.filter(r => r.action === 'verifyMultiInst
 {
   const h = harness(none());
   h.ctx.actuallyInstallPlugin('one.plg', true);
-  assert.deepEqual(h.calls.find(c => c[0] === 'plugin'), ['plugin', 'plugin update one.plg', 'OpenSidebarAndRefreshDisplay']);
+  assert.deepEqual(h.calls.find(c => c[0] === 'plugin'), ['plugin', 'updatePlugin one.plg', 'OpenSidebarAndRefreshDisplay']);
   assert.equal(h.calls.includes('overrideConfirm'), false);
 }
 for (const sidebar of ['/sidebar/path', '']) {

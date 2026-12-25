@@ -398,24 +398,9 @@ class PreviousAppsHelpers {
 					continue;
 				}
 
-				$installedVersion = ca_plugin("version","/var/log/plugins/$filename");
-				$pluginUpdated = false;
-				$templatePluginVersion = $template['pluginVersion'] ?? null;
-				$hasNewVersion = ($templatePluginVersion !== null)
-					&& (strcmp($installedVersion, (string)$templatePluginVersion) < 0);
-				if ( $hasNewVersion || ($template['UpdateAvailable'] ?? null) ) {
+				$template = caSetPluginUpdate($template, $filename);
+				if ( $template['UpdateAvailable'] ) {
 					$template['actionCentre'] = true;
-					$template['UpdateAvailable'] = true;
-					$pluginUpdated = true;
-				}
-
-				if ( is_file("/tmp/plugins/$filename") && strcmp($installedVersion,ca_plugin("version","/tmp/plugins/$filename")) < 0 ) {
-					$template['actionCentre'] = true;
-					$template['UpdateAvailable'] = true;
-					$pluginUpdated = true;
-				}
-
-				if ( $pluginUpdated ) {
 					$updateCount++;
 				}
 			}

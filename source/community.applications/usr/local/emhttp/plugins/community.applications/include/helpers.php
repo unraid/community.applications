@@ -399,6 +399,63 @@ function checkPluginUpdate($filename) {
 	return false;
 }
 /**
+ * Set pluginVersion and UpdateAvailable for an installed plugin.
+ *
+ * The cards, the app panel and the Action Centre all use this, so they agree.
+ * The feed can lag behind a release, so pluginVersion becomes the newer of the
+ * feed version and the copy in /tmp/plugins. Only a strictly newer version is an
+ * update. Versions are compared with strcmp, as the plugin manager does, so
+ * 2026.12.21a is newer than 2026.12.21. A saved UpdateAvailable is ignored.
+ * CA itself is never offered here: it is updated from its banner or the Plugins tab.
+ * Nothing is offered while installs are blocked, because there is no Update action then.
+ *
+ * @param  array<string,mixed> $template
+ * @param  string              $filename  Installed plugin filename.
+ * @return array<string,mixed>
+ */
+function caSetPluginUpdate(array $template, string $filename): array {
+	$newest = (string)($template['pluginVersion'] ?? "");
+	$staged = is_file("/tmp/plugins/$filename") ? (string)ca_plugin("version","/tmp/plugins/$filename") : "";
+	if ( strcmp($newest,$staged) < 0 ) {
+		$newest = $staged;
+		$template['pluginVersion'] = $staged;
+	}
+	$template['UpdateAvailable'] = $filename !== "community.applications.plg"
+		&& ! ($template['UninstallOnly'] ?? false)
+		&& ! ($template['NoInstall'] ?? false)
+		&& ! ($GLOBALS['caSettings']['NoInstalls'] ?? false)
+		&& strcmp((string)ca_plugin("version","/var/log/plugins/$filename"),$newest) < 0;
+	return $template;
+}
+/**
+ * Download the latest copy of an installed plugin, and run `plugin update` only if that copy is newer.
+ *
+ * `plugin update` stops when /tmp/plugins has no copy, or one with the installed
+ * version, even if a newer version has been released. Checking first avoids that.
+ *
+ * @param  string   $filename  Installed plugin filename.
+ * @param  callable $run       Runs a command and returns its exit code.
+ * @param  callable $write     Shows a message to the user.
+ * @return bool False when the download or the update failed. Nothing newer is not a failure.
+ */
+function caUpdatePlugin(string $filename, callable $run, callable $write): bool {
+	$failed = $run("plugin check ".escapeshellarg($filename));
+	dropAttributeCache();
+	if ( $failed || ! is_file("/tmp/plugins/$filename") ) {
+		$write("Could not get the latest version of $filename\n");
+		return false;
+	}
+	$installed = (string)ca_plugin("version","/var/log/plugins/$filename",true);
+	$latest = (string)ca_plugin("version","/tmp/plugins/$filename",true);
+	if ( strcmp($installed,$latest) >= 0 ) {
+		$write("Not updating $filename: installed version $installed, latest version $latest\n");
+		return true;
+	}
+	$failed = $run("plugin update ".escapeshellarg($filename));
+	dropAttributeCache();
+	return ! $failed;
+}
+/**
  * Return a unique temp filename under CA_PATHS['tempFiles'] (CA-Temp-XXXXXX).
  *
  * Creates the file as a side effect of tempnam(); caller is responsible for

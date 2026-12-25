@@ -1113,6 +1113,8 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 					[$template, $actionsContext] = caProcessPluginTemplate($template);
 				} else {
 					$template['Installed'] = checkInstalledPlugin($template);
+					/* There is no Update action here, so a saved flag must not show the badge. */
+					$template['UpdateAvailable'] = false;
 				}
 			}
 		}

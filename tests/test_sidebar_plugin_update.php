@@ -23,6 +23,11 @@ if (!preg_match('/^\tif \(\$Plugin && ! isset\(\$installedVersion\)\) \{.*?^\t\}
 	throw new RuntimeException('Missing current version row in displayPopup');
 }
 eval(str_replace('/tmp/plugins/', "$staging/", $match[0]));
+$helpers = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/helpers.php');
+if (!preg_match('/^function caSetPluginUpdate\(.*?^\}$/ms', $helpers, $match)) {
+	throw new RuntimeException('Missing production function: caSetPluginUpdate');
+}
+eval(str_replace('/tmp/plugins/', "$staging/", $match[0]));
 
 /* The version the details table offers as an upgrade, or null without that row. */
 function upgradeRow(array $template): ?string {

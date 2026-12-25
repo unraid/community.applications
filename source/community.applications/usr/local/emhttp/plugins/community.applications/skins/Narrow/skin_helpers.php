@@ -559,6 +559,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 		}
 
 		if ($template['NoInstall'] || ($GLOBALS['caSettings']['NoInstalls'] ?? false)) {
+			if ($template['Plugin']) $template['UpdateAvailable'] = false; // a saved flag must not show the badge
 			return $actionsContext;
 		}
 
@@ -647,16 +648,8 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 			if (checkInstalledPlugin($template)) {
 				$template['Installed'] = true;
 				$template['installedVersion'] = ca_plugin("version","/var/log/plugins/$pluginName");
-				/* The feed can lag behind a release, so only a strictly newer version is
-				   an update. An older feed version is not a rollback offer: Update
-				   installs the /tmp/plugins copy, not the feed version. Compare with
-				   strcmp, as the plugin manager does, so 2026.12.21a is newer than
-				   2026.12.21. */
-				$tmpPluginVersion = is_file("/tmp/plugins/$pluginName") ? ca_plugin("version","/tmp/plugins/$pluginName") : false;
-				if ($tmpPluginVersion && strcmp((string)$template['pluginVersion'], $tmpPluginVersion) < 0) {
-					$template['pluginVersion'] = $tmpPluginVersion;
-				}
-				if (strcmp((string)$template['installedVersion'], (string)$template['pluginVersion']) < 0) {
+				$template = caSetPluginUpdate($template, $pluginName);
+				if ($template['UpdateAvailable']) {
 					/* `@copy` is best-effort: pluginTempDownload may or may not be
 					   present (only the install/update flow stages it). When it's
 					   missing the copy no-ops; the Update button still emits so the
@@ -665,7 +658,6 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 					   nothing in the runtime produces pluginTempDownload during a
 					   plain sidebar open, so plugins never showed an Update action. */
 					@copy(CA_PATHS['pluginTempDownload'],"/tmp/plugins/$pluginName");
-					$template['UpdateAvailable'] = true;
 					/* json_encode the string args so a hostile feed value can't break out
 					   of the JS string literal — produces a properly-quoted JS string and
 					   escapes `<`/`>`/`&`/`'`/`"` for safety in the surrounding HTML
@@ -673,8 +665,6 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 					   second layer; this is the first. */
 					$pluginNameJs = json_encode($pluginName, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 					$actionsContext[] = ["icon"=>"ca_fa-update","text"=>tr("Update"),"action"=>"installPlugin({$pluginNameJs},true);"];
-				} else {
-					$template['UpdateAvailable'] = false;
 				}
 
 				$pluginSettings = ca_plugin("launch","/var/log/plugins/$pluginName");
@@ -1026,22 +1016,9 @@ function caProcessPluginTemplate(array $template): array {
 	$template['Installed'] = checkInstalledPlugin($template);
 
 	if ($template['Installed'])  {
-		$pluginInstalledVersion = ca_plugin("version", "/var/log/plugins/$pluginName");
-		/* The temp .plg file in /tmp/plugins/$pluginName is dropped there by the
-		   plugin updater after a fresh download. Only consider it when present
-		   AND newer than the version we already have — never blindly overwrite
-		   $template['pluginVersion'] with the result of ca_plugin() (which
-		   returns false for missing files and would break update detection). */
-		if (file_exists("/tmp/plugins/$pluginName")) {
-			$tmpPluginVersion = ca_plugin("version", "/tmp/plugins/$pluginName");
-			if ($tmpPluginVersion && strcmp($template['pluginVersion'], $tmpPluginVersion) < 0) {
-				$template['pluginVersion'] = $tmpPluginVersion;
-			}
-		}
-
-		if ((strcmp($pluginInstalledVersion, $template['pluginVersion']) < 0 || $template['UpdateAvailable']) && $template['Name'] !== "Community Applications" && (! ($template['UninstallOnly'] ?? false))) {
+		$template = caSetPluginUpdate($template, $pluginName);
+		if ($template['UpdateAvailable']) {
 			@copy(CA_PATHS['pluginTempDownload'], "/tmp/plugins/$pluginName");
-			$template['UpdateAvailable'] = true;
 			/* json_encode pluginName so a URL-derived basename with quotes / weird
 			   chars can't break out of the JS string. Dropped the trailing two args
 			   (empty requires sentinel + raw RequiresFile path): the JS signature
@@ -1049,10 +1026,6 @@ function caProcessPluginTemplate(array $template): array {
 			   fourth was dead data and the literal source of the XSS path. */
 			$pluginNameJs = json_encode($pluginName, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 			$actionsContext[] = ["icon" => "ca_fa-update", "text" => tr("Update"), "action" => "installPlugin({$pluginNameJs},true);"];
-		} else {
-			if (! $template['UpdateAvailable']) {
-				$template['UpdateAvailable'] = false;
-			}
 		}
 		$pluginSettings = ca_plugin("launch", "/var/log/plugins/$pluginName");
 		if ($pluginSettings) {
