@@ -1682,7 +1682,7 @@ openDone = function(data) {
 /**
  * Queue a plugin operation through Unraid `openPlugin`, rewriting `plugin install` to `downloadPlugin`, and let the completion flow dismiss the dialog.
  *
- * @param {string} cmd Full command (`plugin install` / `updatePlugin` / `multiplugin` / etc.)
+ * @param {string} cmd Full command (`plugin install` / `plugin update` / `multiplugin` / etc.)
  * @param {string} title Dialog title passed to `openPlugin`
  * @param {string} plg Plugin identifier argument for `openPlugin`
  * @param {string} func Global callback name when the operation finishes (e.g. `refresh`, `actionCentre`)
@@ -2567,7 +2567,7 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 	}
 	if ( update ) {
 		hidePluginPending(pluginURL);
-		ca_openPlugin('updatePlugin '+pluginURL,"<?tr("Update Plugin");?>",'',postFunction);
+		ca_openPlugin('plugin update '+pluginURL,"<?tr("Update Plugin");?>",'',postFunction);
 		return;
 	}
 	// A batch of one. The proxied URL counts the install, the plain one is what gets verified.
@@ -3171,7 +3171,7 @@ function multiUpdatePlugins() {
 	}
 	setTimeout(function() {
 		overrideSweetAlertConfirm();
-		ca_openPlugin('updatePlugin '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
+		ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
 		enableSearch();
 	},500);
 }

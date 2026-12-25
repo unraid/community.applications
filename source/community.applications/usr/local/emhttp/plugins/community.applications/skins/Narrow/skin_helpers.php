@@ -559,7 +559,6 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 		}
 
 		if ($template['NoInstall'] || ($GLOBALS['caSettings']['NoInstalls'] ?? false)) {
-			if ($template['Plugin']) $template['UpdateAvailable'] = false; // a saved flag must not show the badge
 			return $actionsContext;
 		}
 
@@ -1017,6 +1016,10 @@ function caProcessPluginTemplate(array $template): array {
 
 	if ($template['Installed'])  {
 		$template = caSetPluginUpdate($template, $pluginName);
+		/* CA is updated from its own banner, not from its card. */
+		if ($template['Name'] === "Community Applications") {
+			$template['UpdateAvailable'] = false;
+		}
 		if ($template['UpdateAvailable']) {
 			@copy(CA_PATHS['pluginTempDownload'], "/tmp/plugins/$pluginName");
 			/* json_encode pluginName so a URL-derived basename with quotes / weird
