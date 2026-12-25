@@ -24,7 +24,7 @@ try {
     check(requestLog('getInstallLogStatus')['exists'] === false, 'Missing log hides button');
     $result = requestLog('saveInstallLog', 'completed output');
     check($result['saved'] === true, 'Save succeeds');
-    check($result['script'] === "$('.caInstallLogs').removeClass('ca_hide');", 'Save reply shows button');
+    check($result['script'] === "$('.caInstallLogs,.caCreditsInstallLogs').removeClass('ca_hide');", 'Save reply shows button');
     clearstatcache(true, $log);
     check(requestLog('getInstallLogStatus')['exists'] === true, 'Existing log shows button');
     $result = requestLog('saveInstallLog', []);

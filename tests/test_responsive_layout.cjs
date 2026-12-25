@@ -35,13 +35,16 @@ const pick = (file, pattern) => {
 	return found[0];
 };
 const realFunction = (file, name) => pick(file, new RegExp(`function ${name}\\(\\) \\{[\\s\\S]*?\\n\\}`));
-pick("skins/Narrow/skin.html", /\bcaTrackUnraidHeaderHeight\(\);\s*caTrackVisibleHeight\(\);\s*caTrackMobileBanner\(\);/);
+pick("skins/Narrow/skin.html", /\bcaTrackUnraidHeaderHeight\(\);\s*caTrackVisibleHeight\(\);/);
+// The banner is fitted on every Unraid version, so the call is after the version check.
+pick("skins/Narrow/skin.html", /<\?php \} \?>\s*caTrackBanner\(\);/);
 const script = `<script>
 function $(target) {
 	const all = typeof target === "string" ? [...document.querySelectorAll(target)] : [target];
 	const chain = (run) => (...args) => { all.forEach((element) => run(element, ...args)); return $(target); };
 	return {
 		0: all[0],
+		length: all.length,
 		outerHeight: () => all[0].offsetHeight,
 		hasClass: (name) => all.some((element) => element.classList.contains(name)),
 		css: (name, ...value) => {
@@ -58,7 +61,6 @@ function $(target) {
 	};
 }
 function caHideUnselectedSubs() {}
-${pick("javascript/helpers.js", /function isOverflown\(el,type=false\)\{[\s\S]*?\n\}/)}
 // Headless Chrome draws no frames here, so its own observer never runs. This one reports
 // the watched elements that changed height when the test calls it. Like a real one, it
 // also reports each element once at the start.
@@ -73,7 +75,7 @@ function reportResizes() {
 		item.run();
 	});
 }
-${["caSyncUnraidHeaderHeight", "caTrackUnraidHeaderHeight", "caSyncVisibleHeight", "caTrackVisibleHeight", "caFitMobileBanner", "caTrackMobileBanner", "closeMenu"].map((name) => realFunction("javascript/helpers.js", name)).join("\n")}
+${["caSyncUnraidHeaderHeight", "caTrackUnraidHeaderHeight", "caSyncVisibleHeight", "caTrackVisibleHeight", "caFitBanner", "caTrackBanner", "closeMenu"].map((name) => realFunction("javascript/helpers.js", name)).join("\n")}
 ${realFunction("Apps.page", "showMenu")}
 function bindMenuButtons() {
 	${pick("javascript/clickHandlers.js", /\$\("\.showMenuButton"\)\.on\("click".*/)}
@@ -81,6 +83,13 @@ function bindMenuButtons() {
 }
 </script>`;
 const responsiveCss = fs.readFileSync(path.join(styles, "community.applications.responsive.css"), "utf8");
+const legacyCss = fs.readFileSync(path.join(styles, "community.applications.legacy-colors.css"), "utf8");
+// Unraid's own banner rules before 7.2. The line-height there is 38px. Safari's text-only
+// zoom makes it taller than the banner, as here.
+const oldUnraidCss = `
+.upgrade_notice { left: 50%; transform: none; margin-left: -480px; width: 900px; max-width: none; height: 38px; line-height: 48px; padding: 0; box-sizing: content-box; border: 1px solid; }
+a.bannerDismiss { float: right; margin-right: 1rem; }
+.bannerDismiss::before { content: "x"; }`;
 const css = [
 	path.join(__dirname, "fixtures/dynamix/layout.css"),
 	// Same order as Apps.page on Unraid 7.2 and newer.
@@ -88,9 +97,9 @@ const css = [
 ].map((file) => fs.readFileSync(file, "utf8")).join("\n");
 
 const page = `<!DOCTYPE html><html class="Theme--responsive"><head><style>${css}
-</style><style id="responsive">${responsiveCss}</style><style>
+</style><style id="responsive">${responsiveCss}</style><style class="legacy" media="not all">${oldUnraidCss}</style><style class="legacy" media="not all">${legacyCss}</style><style>
 * { transition: none !important; animation: none !important; }</style>${script}</head><body>
-<div class="upgrade_notice">A banner</div>
+<div class="upgrade_notice" style="display:none"></div>
 <div id="header"></div><div id="menu"><div>Tabs</div><div>Buttons</div></div>
 ${skin}
 <div id="footer"></div></body></html>`;
@@ -135,7 +144,7 @@ async function checks(html) {
 				Object.defineProperty(frame.contentWindow, "visualViewport", { value: view });
 				frame.contentWindow.caTrackUnraidHeaderHeight();
 				frame.contentWindow.caTrackVisibleHeight();
-				frame.contentWindow.caTrackMobileBanner();
+				frame.contentWindow.caTrackBanner();
 				frame.contentWindow.bindMenuButtons();
 				// The Unraid header fills in after CA starts.
 				let refits = 0;
@@ -154,54 +163,91 @@ async function checks(html) {
 				// The Unraid header and menu.
 				const chromeBottom = sidebar ? box("#header").bottom : Math.max(box("#header").bottom, box("#menu").bottom);
 				check((style("#header").display === "none") === headerHidden, `the Unraid header is ${headerHidden ? "shown" : "hidden"}`);
-				check((style(".upgrade_notice").display === "none") === headerHidden, `the Unraid banner is ${headerHidden ? "shown" : "hidden"}`);
 				check(style(".caInstallUpdate").display === "none", "Install Update shows without an update");
 				get(".caInstallUpdate").classList.remove("ca_hide");
 				check((style(".caInstallUpdate").display !== "none") === headerHidden, `Install Update is ${headerHidden ? "hidden" : "shown"}`);
-				// Unraid shows and hides both banners with an inline style, and changes the message.
-				const banner = get(".mobileBanner");
-				const shown = () => style(".mobileBanner").display !== "none";
+				// Unraid shows and hides its banner with an inline style, and changes the message.
+				const banner = get(".upgrade_notice");
 				const say = async (message) => { banner.innerHTML = message; await null; };
+				const long = `<span>${"A long message. ".repeat(16)}</span><a class='bannerDismiss'></a>`;
+				// Browser zoom can round these 1px apart, see caFitBanner().
+				const fits = () => banner.scrollWidth <= banner.offsetWidth + 1;
+				const size = () => parseFloat(style(".upgrade_notice").fontSize);
+				const centered = () => {
+					const line = doc.createRange();
+					line.selectNodeContents(banner);
+					const text = line.getBoundingClientRect();
+					near((text.top + text.bottom) / 2, middle(".upgrade_notice")[1], 1.5, "the message is not centered");
+					// Safari's text-only zoom enlarges a fixed line-height too much.
+					near(parseFloat(style(".upgrade_notice").lineHeight), size() * 1.2, 0.5, "the banner has a fixed line-height");
+				};
 				const parts = [".searchArea", ".ca_display_area", ...(phone ? [] : [".menuItems"])];
 				const tops = () => parts.map((part) => box(part).top);
 				const before = tops();
-				check(!shown(), "the mobile banner shows without a message");
+				const menuTop = box("#menu").top;
+				check(doc.querySelectorAll(".upgrade_notice").length === 1, "there is a second banner");
 				banner.style.display = "block";
 				await say("Short");
-				check(shown() === headerHidden, `the mobile banner is ${headerHidden ? "hidden" : "shown"}`);
+				const fullSize = size();
+				const notice = box(".upgrade_notice");
+				near(notice.top, 0, 1, "the banner is not at the top");
 				if (headerHidden) {
-					const size = () => parseFloat(style(".mobileBanner").fontSize);
-					const fullSize = size();
-					const notice = box(".mobileBanner");
-					near(notice.top, chromeBottom, 1, "the mobile banner is not under the Unraid tabs");
-					near(notice.left, sidebar && !phone ? 65 : 0, 1, "the mobile banner does not start at the left edge");
-					near(notice.right, width, 1, "the mobile banner does not reach the right edge");
-					check(notice.bottom <= box(".searchArea").top + 1, "the mobile banner covers the search row");
-					check(on(notice.left + 20, notice.top + 5, ".mobileBanner"), "something covers the mobile banner");
+					near(notice.left, sidebar && !phone ? 65 : 0, 1, "the banner does not start at the left edge");
+					near(notice.right, width, 1, "the banner does not reach the right edge");
+					if (!sidebar) near(box("#menu").top, notice.bottom, 1, "the Unraid tabs are not under the banner");
+					else check(box("#menu").top === menuTop, "the Unraid menu moves for the banner");
+					check((sidebar ? notice : box("#menu")).bottom <= box(".searchArea").top + 1, "the search row is covered");
+					check(on(notice.left + 20, notice.top + 5, ".upgrade_notice"), "something covers the banner");
+					centered();
 					const moved = tops();
-					moved.forEach((top, part) => near(top - before[part], notice.height, 1, `${parts[part]} does not move down for the mobile banner`));
-					await say(`<span>${"A long message. ".repeat(16)}</span><a class='bannerDismiss'></a>`);
-					check(banner.scrollWidth <= banner.offsetWidth, "a long message does not fit in the mobile banner");
+					moved.forEach((top, part) => near(top - before[part], notice.height, 1, `${parts[part]} does not move down for the banner`));
+					await say(long);
+					check(fits(), "a long message does not fit in the banner");
 					check(phone ? size() < fullSize : size() <= fullSize, "the text of a long message is not smaller");
-					check(box(".mobileBanner").height === notice.height && String(tops()) === String(moved), "the page jumps when the message changes");
+					check(box(".upgrade_notice").height === notice.height && String(tops()) === String(moved), "the page jumps when the message changes");
 					if (width === 800) {
 						frame.style.width = "390px";
 						frame.contentWindow.dispatchEvent(new Event("resize"));
-						check(banner.scrollWidth <= banner.offsetWidth, "the message does not fit after the window is made narrower");
+						check(fits(), "the message does not fit after the window is made narrower");
+						const small = size();
+						frame.style.width = "1400px";
+						frame.contentWindow.dispatchEvent(new Event("resize"));
+						check(small < fullSize && size() === fullSize, "the text stays small after the window is made wide");
 						frame.style.width = `${width}px`;
 						frame.contentWindow.dispatchEvent(new Event("resize"));
 					}
 					await say("Short");
 					check(size() === fullSize, "a short message keeps the small text");
 				} else {
-					check(String(tops()) === String(before), "the page moves down although the mobile banner is hidden");
+					check(String(tops()) === String(before) && box("#menu").top === menuTop, "the page moves for the banner although the Unraid header shows");
+					await say(long);
+					check(size() === fullSize, "the banner text shrinks although it may wrap");
 				}
-				// Unraid before 7.2 does not load this file, and shows its own banner at every width.
-				get("#responsive").disabled = true;
-				check(!shown(), "the mobile banner shows on Unraid before 7.2");
-				get("#responsive").disabled = false;
+				if (width === 1400) {
+					// Unraid before 7.2 loads the legacy file instead. Its banner has a fixed width.
+					state = "before 7.2";
+					get("#responsive").disabled = true;
+					doc.querySelectorAll(".legacy").forEach((sheet) => { sheet.media = "all"; });
+					root.classList.add("Theme--legacyOS");
+					await say("Short");
+					const old = box(".upgrade_notice");
+					const legacySize = size();
+					check(old.width === 902 && old.height === 40, "the banner is not the size Unraid makes it");
+					check(banner.style.fontSize === "", "a short message shrinks");
+					centered();
+					await say(long);
+					check(fits() && size() < legacySize, "a long message does not shrink to fit");
+					centered();
+					const dismiss = box(".upgrade_notice .bannerDismiss");
+					check(dismiss.width > 0 && dismiss.top > old.top && dismiss.bottom < old.bottom && dismiss.right < old.right, "the dismiss button is not in the banner");
+					check(box(".upgrade_notice span").right <= dismiss.left, "the message runs under the dismiss button");
+					root.classList.remove("Theme--legacyOS");
+					doc.querySelectorAll(".legacy").forEach((sheet) => { sheet.media = "not all"; });
+					get("#responsive").disabled = false;
+					state = "page";
+				}
 				banner.style.display = "none";
-				check(String(tops()) === String(before), "the page does not move back up without a banner");
+				check(String(tops()) === String(before) && box("#menu").top === menuTop, "the page does not move back up without a banner");
 				check(box(".searchArea").top >= chromeBottom - 1, "the search row is under the Unraid header or tabs");
 				check(box(".searchArea").top <= chromeBottom + 15, "there is a big gap above the search row");
 				if (sidebar && !phone) {
@@ -210,13 +256,15 @@ async function checks(html) {
 
 				// The search row.
 				const search = phone ? "#searchFilter .searchButton" : ".caDesktopSearchInline";
-				const icons = [".caInstallLogs", ".caCreditsInfo", ".caSettingsGear"];
+				// Phones have no room for the logs icon. The Info sidebar has a button for it.
+				check((style(".caInstallLogs").display === "none") === phone, `the logs icon is ${phone ? "shown" : "hidden"}`);
+				const icons = [...(phone ? [] : [".caInstallLogs"]), ".caCreditsInfo", ".caSettingsGear"];
 				for (const icon of icons) {
 					near(middle(icon)[1], middle(search)[1], 2, `${icon} is not level with the search bar`);
 					check(get(icon).textContent.trim() === "", `${icon} has a label`);
 				}
-				check(box(icons[0]).right <= box(icons[1]).left && box(icons[1]).right <= box(icons[2]).left, "the icons are not in the order logs, info, settings");
-				near(box(icons[2]).right, width, 30, "the icons are not at the right end of the row");
+				check(icons.every((icon, i) => !i || box(icons[i - 1]).right <= box(icon).left), "the icons are not in the order logs, info, settings");
+				near(box(icons.at(-1)).right, width, 30, "the icons are not at the right end of the row");
 				if (width > 1024) near(box(search).left, box("#templates_content").left, 12, "the search bar is not lined up with the cards");
 				else check(box(search).left < 100, "the search bar is not at the left");
 				for (const label of ["#sortByButton", ".dockerSearch", ".templateSearch"]) {
@@ -302,6 +350,10 @@ async function checks(html) {
 				near(box(".popupActionsArea").bottom, height, 1, "the action buttons are not at the bottom");
 				near(box(".popupCloseArea").top, 0, 1, "the sidebar does not reach the top");
 				for (const y of [5, height / 2, height - 5]) check(on(5, y, ".ca_modal_overlay"), `the blur does not cover the page at ${y}px`);
+				get("#sidenavContent").innerHTML = get("#caCredits").innerHTML;
+				const logButtons = [...doc.querySelectorAll(".caCreditsActions .caCreditsInstallLogs, #sidenavContent .caCreditsInstallLogs")].filter((button) => button.getClientRects().length);
+				check(logButtons.length === 1, `the Info sidebar shows ${logButtons.length} Install Logs buttons`);
+				get("#sidenavContent").innerHTML = "";
 				get(".sidenav").classList.replace("sidenavShow", "sidenavHide");
 				check(style("#footer").visibility === "visible", "the Unraid footer does not come back");
 

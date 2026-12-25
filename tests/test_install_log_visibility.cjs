@@ -18,7 +18,7 @@ for (const exists of [false, true]) {
     getCategories() {}, restoreState() {}, dockerSearch() {}, refreshDisplay() {},
     searchBoxAwesomplete: {close() {}}, downloadStatistics() {},
     postNoSpin(options, callback) { requests.push(options.action); callback({exists}); },
-    $(selector) { assert.equal(selector, '.caInstallLogs'); return {toggleClass(name, value) {assert.equal(name, 'ca_hide'); hidden = value;}}; },
+    $(selector) { assert.equal(selector, '.caInstallLogs,.caCreditsInstallLogs'); return {toggleClass(name, value) {assert.equal(name, 'ca_hide'); hidden = value;}}; },
   });
   assert.deepEqual(requests, ['getInstallLogStatus'], 'Restored pages must check log availability without updateContent');
   assert.equal(hidden, !exists, 'Restored page shows only an existing log');

@@ -341,10 +341,6 @@ a {
 .upgrade_notice {
 	top: 0rem !important;
 }
-/* Shown below 1024px only, see responsive.css. */
-.mobileBanner {
-	display: none !important;
-}
 /* Drop .upgrade_notice below the .ca_modal_overlay (z-index 999) when any
    modal is open so it gets blurred/dimmed along with the rest of the page
    instead of sitting on top of the scrim. */
@@ -2027,7 +2023,7 @@ body,
 		z-index: 6;
 	}
 	/* In-body copy (at the top of the credits content) - desktop uses the top-bar
-	   copy above, so this is hidden until the <=767px rule in responsive.css. */
+	   copy above, so this is hidden until the <=1024px rule in responsive.css. */
 	.caCreditsActionsBody {
 		display: none;
 	}
@@ -4428,25 +4424,6 @@ input[type="button"] {
 		top: 2rem;
 		margin-right: 0;
 	}
-	/* Render the mobile menu toggles and the standalone search launcher as plain
-	   icons like .caSettingsGear / :is(.caCreditsInfo, .caInstallLogs): same 1.7rem size, drop the
-	   .caButton pill background, tight padding so they sit close together, and
-	   recolor to brand-orange on hover instead of a hover fill. */
-	.showMenuButton,
-	.closeMenuButton,
-	.searchButton {
-		background: transparent;
-		border-radius: 0;
-		padding: 0.25rem 0.5rem;
-		font-size: 1.7rem;
-	}
-	.showMenuButton:hover,
-	.closeMenuButton:hover,
-	.searchButton:hover {
-		background: transparent;
-		color: var(--brand-orange);
-	}
-
 	#sortIconArea {
 		display: none;
 	}

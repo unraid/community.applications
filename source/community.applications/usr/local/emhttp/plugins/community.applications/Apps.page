@@ -1721,7 +1721,7 @@ const caTaskStartDelay = <?=$responsiveOS ? 250 : 500?>;
 /** Refresh the Install Logs button after a feed update or restored page load. */
 function caRefreshInstallLogStatus() {
 	postNoSpin({action:"getInstallLogStatus"}, function(logResult) {
-		$(".caInstallLogs").toggleClass("ca_hide", !logResult.exists);
+		$(".caInstallLogs,.caCreditsInstallLogs").toggleClass("ca_hide", !logResult.exists);
 	});
 }
 

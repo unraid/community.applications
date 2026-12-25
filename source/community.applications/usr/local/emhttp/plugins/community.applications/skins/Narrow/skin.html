@@ -28,13 +28,14 @@ $(function() {
 <?php if ( $responsiveOS ) { ?>
 	caTrackUnraidHeaderHeight();
 	caTrackVisibleHeight();
-	caTrackMobileBanner();
 <?php } else { ?>
 	// Legacy OS does not set the dynamix --theme-dark-mode flag on html that
 	// 7.2 and newer provide, so set it from the active theme. Black and gray
 	// are dark (1), white and azure are light (0). CA colour vars switch on it.
 	$("html").css("--theme-dark-mode", "<?= ($ca_theme === "black" || $ca_theme === "gray") ? 1 : 0 ?>");
 <?php } ?>
+
+	caTrackBanner();
 
 	$("body,.content").addClass("menuAdjust");
 
@@ -47,9 +48,6 @@ $(function() {
 
 });
 </script>
-
-<!-- Unraid fills this with its banners. Shown below 1024px, where its own banner is hidden. -->
-<div class='upgrade_notice mobileBanner' style='display: none;'></div>
 
 <!-- Search Area - This gets moved to body on responsive and black and white themes on legacy OS -->
 <div class="searchAreaHolder menuAdjust">
@@ -312,6 +310,9 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 			<div class='caButton caCreditsStatistics' role='button' tabindex='0'><?tr("Statistics");?></div>
 			<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
 			<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
+<? if ($responsiveOS): /* not emitted on legacy */ ?>
+			<div class='caButton caCreditsInstallLogs'><?tr("Install Logs");?></div>
+<? endif; ?>
 			<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
 		</div>
 		<!-- Shown only while the settings panel is open, in place of the close X -
@@ -442,7 +443,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 	<!-- Credits view -->
 	<div id='caCredits'>
 		<div class='credits'>
-			<!-- In-body copy of the action buttons, shown only at <=767px where the
+			<!-- In-body copy of the action buttons, shown only at <=1024px where the
 			     top-bar copy is hidden (no room beside the close X). Same handler
 			     classes, so only the visible set is ever clickable. -->
 			<div class='caCreditsActionsBody ca_center'>
@@ -450,6 +451,9 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 				<div class='caButton caCreditsStatistics' role='button' tabindex='0'><?tr("Statistics");?></div>
 				<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
 				<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
+<? if ($responsiveOS): /* not emitted on legacy */ ?>
+				<div class='caButton caCreditsInstallLogs'><?tr("Install Logs");?></div>
+<? endif; ?>
 				<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
 			</div>
 			<div class='ca_center ca_creditVersion'><?tr("VERSION");?> <?=htmlspecialchars((string)ca_plugin("version","/var/log/plugins/community.applications.plg"), ENT_QUOTES)?><?if ($md5Error):?> <span class='modifiedCode'>Modified Code</span><?endif;?></div>
