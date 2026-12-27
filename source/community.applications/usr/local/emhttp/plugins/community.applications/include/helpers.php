@@ -2439,6 +2439,26 @@ function caMissingNetworkNote($network): string {
 }
 
 /**
+ * True when CA can offer to create a missing network with "docker network create".
+ *
+ * Not for shared container networks, or for names that belong to a server interface
+ * (br0, eth0.20, wg0), because Unraid creates those itself. Not for upper case names
+ * either: Unraid lower cases the name when it starts the container.
+ *
+ * @param  mixed $network  Network from the template.
+ * @return bool
+ */
+function caCanCreateNetwork($network): bool {
+	if (!is_string($network) || !preg_match('/^[a-z0-9][a-z0-9_.-]*$/D', $network)) return false;
+	if (in_array($network, ["bridge","host","none","default","container"], true)) return false;
+	if (preg_match('/^(br|bond|eth|wlan|wg|docker|virbr)[0-9]+(\.[0-9]+)?$/D', $network)) return false;
+	if (file_exists("/sys/class/net/$network")) return false;
+	// Docker always has the bridge network, so without it Docker did not answer.
+	$drivers = DockerUtil::driver();
+	return isset($drivers['bridge']) && !isset($drivers[$network]);
+}
+
+/**
  * Bump any host port in a bridge-network template that's already in use to a free port.
  *
  * Edits $template in place. Treats $portsInUse (and any port assigned earlier

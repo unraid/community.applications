@@ -22,7 +22,7 @@ $fallback = $match[0];
 
 function runFallback($fallback, $template) {
 	eval($fallback);
-	return [$template['Network'] ?? null, json_decode($portAdjustMessage ?? 'null', true)];
+	return [$template['Network'] ?? null, $portAdjustMessage ?? null];
 }
 
 $expected = 'br0';
@@ -50,12 +50,12 @@ foreach (['bridge', 'host', 'none', 'mynet', 'container:gluetun', ''] as $name) 
 eq('no notice without a network', [null, null], runFallback($fallback, []));
 
 /* A port notice must not replace the network notice. */
-preg_match('/^\t\t\tif \( \$lines \)\n\t\t\t\t\$portAdjustMessage = json_encode\(\[.*?^\t\t\t\t\]\);/ms', $source, $match);
+preg_match('/^\t\t\tif \( \$lines \)\n\t\t\t\t\$portAdjustMessage = \[.*?^\t\t\t\t\];/ms', $source, $match);
 ok('port notice exists', isset($match[0]));
 function runPortNotice($portNotice, $networkNote) {
 	$lines = ['port line'];
 	eval($portNotice);
-	return json_decode($portAdjustMessage, true);
+	return $portAdjustMessage;
 }
 eq('both changes are shown', ['title' => 'Network and ports changed', 'text' => 'network line<br><br>port line'], runPortNotice($match[0], 'network line'));
 eq('a port change alone is unchanged', ['title' => 'Conflicting ports adjusted', 'text' => 'port line'], runPortNotice($match[0], null));
@@ -75,7 +75,7 @@ function runReinstall($check, $stored, $conflicts = [], $adjustPorts = 'yes') {
 	$GLOBALS['caSettings']['adjustPorts'] = $adjustPorts;
 	$xmlFile = '';
 	eval($check);
-	return json_decode($portAdjustMessage ?? 'null', true);
+	return $portAdjustMessage ?? null;
 }
 $conflict = [['port' => 8080, 'label' => '']];
 $networkText = 'Network <strong>gone</strong> is not available on this server. Choose another network before you click Apply.';

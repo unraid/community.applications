@@ -341,6 +341,9 @@ switch ($_POST['action']) {
 	case 'createXML':
 		createXML();
 		break;
+	case 'createDockerNetwork':
+		createDockerNetwork();
+		break;
 	case 'checkMultiPortConflicts':
 		checkMultiPortConflicts();
 		break;
@@ -3076,11 +3079,12 @@ function createXML() {
 			$template['Network'] = preg_replace('/^container:/i','container:',($template['Network'] ?? "") ?: ($template['Networking']['Mode'] ?? ""));
 			$networkNote = caMissingNetworkNote($template['Network']);
 			if ( $networkNote ) {
+				$missingNetwork = $template['Network'];
 				$template['Network'] = array_values(array_intersect(['br0','bond0','eth0','wlan0'],DockerUtil::custom()))[0] ?? 'none';
 				unset($template['Networking']['Mode']);
 				// Shown by the AddContainer popup, the same way as the port changes below.
 				$networkNote .= " ".sprintf(tr('Network changed to <strong>%s</strong>.'),$template['Network']);
-				$portAdjustMessage = json_encode(["title" => tr("Network changed"), "text" => $networkNote]);
+				$portAdjustMessage = ["title" => tr("Network changed"), "text" => $networkNote];
 			}
 		}
 // Handle paths directly referencing disks / poola that aren't present in the user's system, and replace the path with the first disk present
@@ -3257,10 +3261,10 @@ function createXML() {
 			// tables, so we hand it a ready-to-display {title,text} blob it renders
 			// verbatim.
 			if ( $lines )
-				$portAdjustMessage = json_encode([
+				$portAdjustMessage = [
 					"title" => ! empty($networkNote) ? tr("Network and ports changed") : tr("Conflicting ports adjusted"),
 					"text"  => (! empty($networkNote) ? $networkNote."<br><br>" : "").implode("<br>", $lines),
-				]);
+				];
 		}
 
 		$xml = makeXML($template);
@@ -3285,10 +3289,11 @@ function createXML() {
 			$storedNetwork = ($storedTemplate['Network'] ?? "") ?: ($storedTemplate['Networking']['Mode'] ?? "");
 			$networkNote = caMissingNetworkNote($storedNetwork);
 			if ( $networkNote ) {
+				$missingNetwork = $storedNetwork;
 				$networkNote .= " ".(startsWith($storedNetwork,"container:")
 					? tr("Otherwise, choose another network before you click Apply.")
 					: tr("Choose another network before you click Apply."));
-				$portAdjustMessage = json_encode(["title" => tr("Network not available"), "text" => $networkNote]);
+				$portAdjustMessage = ["title" => tr("Network not available"), "text" => $networkNote];
 			}
 			if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
 				$portsInUse = array_merge(getPortsInUse(), getStoppedBridgePorts(getAllInfo()));
@@ -3300,12 +3305,28 @@ function createXML() {
 						$lines[] = sprintf(tr('port <strong>%1$s</strong>'), $c['port']);
 				}
 				if ( $lines )
-					$portAdjustMessage = json_encode([
+					$portAdjustMessage = [
 						"title" => $networkNote ? tr("Network and port conflicts found") : tr("Port conflicts found"),
 						"text"  => ($networkNote ? $networkNote."<br><br>" : "").implode("<br>", $lines)."<br><br>".tr("These ports were not automatically adjusted."),
-					]);
+					];
 			}
 		}
+	}
+	// Let the popup offer to create the missing network. It then runs createXML again with
+	// the same xml and type, so the template keeps the network and its ports are checked.
+	if ( isset($missingNetwork) && caCanCreateNetwork($missingNetwork) ) {
+		$portAdjustMessage['text'] .= "<br><br>".sprintf(tr('Create network <strong>%s</strong> and use it for this app?'),$missingNetwork);
+		$portAdjustMessage['createNetwork'] = [
+			"network"      => $missingNetwork,
+			"xml"          => $xmlFile,
+			"type"         => $type,
+			"confirm"      => tr("Create network"),
+			"cancel"       => tr("No"),
+			"failedTitle"  => tr("Network not created"),
+			"failedText"   => tr("The network could not be created."),
+			"updateTitle"  => tr("Network created"),
+			"updateText"   => tr("The network was created, but this form could not be updated. Go back to Apps and install the app again."),
+		];
 	}
 	/* Installing a container ends any Docker Hub search it was launched from.
 	   Clearing this per-tab flag makes the Apps page reload restore the template
@@ -3313,7 +3334,32 @@ function createXML() {
 	   check in the Apps.page bootstrap). */
 	@unlink(CA_PATHS['dockerSearchActive']);
 	caDropInfoCache();
-	postReturn(["status"=>"ok","cache"=>$cacheVolume ?? "","portAdjustMessage"=>$portAdjustMessage ?? ""]);
+	postReturn(["status"=>"ok","cache"=>$cacheVolume ?? "","portAdjustMessage"=>isset($portAdjustMessage) ? json_encode($portAdjustMessage) : ""]);
+}
+
+/**
+ * Create a missing custom Docker network, after the user agreed in the AddContainer popup.
+ *
+ * Reads POST network. A network that exists by now counts as created. Calls postReturn().
+ *
+ * @return void
+ */
+function createDockerNetwork() {
+	$network = getPost("network","");
+	if ( in_array($network,DockerUtil::custom(),true) ) {
+		postReturn(["status"=>"ok"]);
+		return;
+	}
+	if ( ! caCanCreateNetwork($network) ) {
+		postReturn(["error"=>tr("The network could not be created.")]);
+		return;
+	}
+	exec("docker network create ".escapeshellarg($network)." 2>&1",$output,$exitCode);
+	if ( $exitCode !== 0 ) {
+		postReturn(["error"=>htmlspecialchars(implode(" ",$output), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?: tr("The network could not be created.")]);
+		return;
+	}
+	postReturn(["status"=>"ok"]);
 }
 
 /**
