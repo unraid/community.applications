@@ -27,7 +27,7 @@ function caValidTaskId($id): bool {
 
 /** Delete the saved logs that are too old. */
 function caPruneInstallLogs(): void {
-	foreach (glob(CA_PATHS['installLogs'] . "/*.{json,log,html,tab}", GLOB_BRACE) ?: [] as $file) {
+	foreach (glob(CA_PATHS['installLogs'] . "/*.{json,log,html,tab,tmp}", GLOB_BRACE) ?: [] as $file) {
 		if (time() - (int)@filemtime($file) <= CA_INSTALL_LOG_AGE) continue;
 		// A tab is as old as the start of its task, whose log may still have to be saved.
 		if (substr($file, -4) === '.tab' && is_file(CA_PATHS['tasks'] . "/" . basename($file, '.tab') . ".json")) continue;
@@ -69,16 +69,26 @@ function caSaveInstallLog($id): bool {
 	$finished = (int)(json_decode($json, true)['finished'] ?? 0) ?: time();
 	if (time() - $finished > CA_INSTALL_LOG_AGE) return false;
 	if (!is_dir($dir)) @mkdir($dir, 0700, true);
+	// Another page may have saved the end of this task while this request still had it running,
+	// so look again and write under a lock. It is released when the function returns.
+	$lock = @fopen("$dir/lock", 'c');
+	if ($lock !== false) flock($lock, LOCK_EX);
+	if (caTaskEnded("$dir/$id.json")) return true;
 	// The list goes by the json file, so that one is written last.
-	$saved = @file_put_contents("$dir/$id.log", $log, LOCK_EX) === strlen($log)
-		&& @file_put_contents("$dir/$id.json", $json, LOCK_EX) === strlen($json)
-		&& @touch("$dir/$id.log", $finished)
-		&& @touch("$dir/$id.json", $finished);
+	$saved = caReplaceFile("$dir/$id.log", $log, $finished) && caReplaceFile("$dir/$id.json", $json, $finished);
 	// The tab was saved when the task started. It has to last as long as the log.
 	if (is_file("$dir/$id.tab")) @touch("$dir/$id.tab", $finished);
 	// A task that still runs is only saved so far, see caInstallLogPending(). One that was
 	// dismissed meanwhile has nothing more to give.
 	return $saved && (caTaskEnded("$dir/$id.json") || !is_file("$path.json"));
+}
+
+/** Write a file with the given time in one step, so nobody reads half of it. */
+function caReplaceFile(string $file, string $text, int $time): bool {
+	$new = dirname($file) . "/" . uniqid("", true) . ".tmp";
+	if (@file_put_contents($new, $text) === strlen($text) && @touch($new, $time) && @rename($new, $file)) return true;
+	@unlink($new);
+	return false;
 }
 
 /** Whether a task's json file says that it ended. */

@@ -41,6 +41,18 @@ try {
 	exec('(sleep 0.4; printf %s ' . escapeshellarg($ended) . ' > ' . escapeshellarg("$dir/end.tmp") . '; mv ' . escapeshellarg("$dir/end.tmp") . ' ' . escapeshellarg("$dir/abc123.json") . ') >/dev/null 2>&1 &');
 	same(true, caSaveInstallLog('abc123'), 'Saving waits for the end of the task');
 
+	// Another page saves the end while this request still has the task running, and then it is dismissed.
+	array_map('unlink', glob("$dir/saved/*"));
+	file_put_contents("$dir/abc123.json", json_encode(['id' => 'abc123', 'type' => 'plugins', 'status' => 'running']));
+	file_put_contents("$dir/abc123.log", "half\n\x1e");
+	file_put_contents("$dir/end.json", $ended);
+	file_put_contents("$dir/end.log", "whole\n\x1e");
+	exec('(cd ' . escapeshellarg($dir) . ' && sleep 0.4 && mv end.log saved/abc123.log && mv end.json saved/abc123.json && rm abc123.json) >/dev/null 2>&1 &');
+	same(false, is_file("$dir/saved/abc123.json"), 'The other page is not first');
+	same(true, caSaveInstallLog('abc123'), 'The task is saved');
+	same(['whole', ['done']], [caInstallLogHtml('abc123'), array_column(caInstallLogTasks(), 'status')], 'A finished copy is never replaced by a running one');
+	same([], glob("$dir/saved/*.tmp"), 'No temporary file is left');
+
 	// The task is dismissed while its end is awaited.
 	array_map('unlink', glob("$dir/saved/*"));
 	file_put_contents("$dir/abc123.json", json_encode(['id' => 'abc123', 'type' => 'plugins', 'status' => 'running']));

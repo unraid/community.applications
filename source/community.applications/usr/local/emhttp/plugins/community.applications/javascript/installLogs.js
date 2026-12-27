@@ -25,7 +25,11 @@ $(function() {
 		if (String(window.getSelection())) return;
 		var dialog = $(this).closest(".caInstallLogDialog");
 		var row = $(this);
+		// Only the last click counts, and none after going back to the list.
+		var opening = {};
+		dialog.data("caInstallLogsOpening", opening);
 		$.post("/plugins/community.applications/include/get_install_log.php", {taskId: String(row.data("task"))}, null, "json").always(function(result, status) {
+			if (dialog.data("caInstallLogsOpening") !== opening) return;
 			var output = dialog.find(".caInstallLogOutput");
 			// Without an answer the first argument is the request.
 			var html = status === "success" && result ? result.html : null;
@@ -49,6 +53,7 @@ $(function() {
 			var view = button.closest(".sweet-alert").find(".caInstallLogView").not(".caInstallLogHidden");
 			if (!view.length) return;
 			var dialog = view.closest(".caInstallLogDialog");
+			dialog.removeData("caInstallLogsOpening");
 			view.addClass("caInstallLogHidden").find(".caInstallLogOutput").empty();
 			dialog.find(".caInstallLogList").removeClass("caInstallLogHidden");
 			dialog.parent().scrollTop(dialog.data("caInstallLogsListScroll") || 0);

@@ -44,7 +44,7 @@ let selected = '', clickRow;
 const asked = [];
 vm.runInNewContext(rowCode, {
   String, window: {getSelection: () => selected},
-  $: Object.assign(() => ({on(event, selector, handler) {clickRow = handler;}, closest: () => ({}), data: () => 123}), {
+  $: Object.assign(() => ({on(event, selector, handler) {clickRow = handler;}, closest: () => ({data() {}}), data: () => 123}), {
     post(url, data) {asked.push([url.split('/').pop(), data.taskId]); return {always() {}};},
   }),
 });
@@ -61,9 +61,13 @@ for (const [args, expected] of [
   [[{status: 500}, 'error'], 'text of failed'],
 ]) {
   let answered, shown;
+  const stored = {};
   const part = new Proxy({}, {get: (target, name) => ({
     html: value => {shown = value; return part;}, text: value => {shown = value; return part;},
-    data: key => key === 'task' ? 'a1' : 'text of ' + key,
+    data: (key, value) => {
+      if (value !== undefined) {stored[key] = value; return part;}
+      return key === 'task' ? 'a1' : key in stored ? stored[key] : 'text of ' + key;
+    },
   })[name] || (() => part)});
   vm.runInNewContext(rowCode, {
     String, window: {getSelection: () => ''},
@@ -72,15 +76,23 @@ for (const [args, expected] of [
     }),
   });
   clickRow();
+  const first = answered;
+  clickRow();
+  first({html: 'late'}, 'success');
+  assert.equal(shown, undefined, 'the answer to an earlier click is ignored');
   answered(...args);
   assert.equal(shown, expected);
+  delete stored.caInstallLogsOpening;
+  answered({html: 'late'}, 'success');
+  assert.equal(shown, expected, 'and so is one after going back to the list');
 }
 console.log('PASS: a log that could not be loaded says so');
 // Done goes back to the list while a log is open. Otherwise the dialog gets the click and closes.
 const backStart = clicks.indexOf('\t// Done goes back to the list');
 const backCode = clicks.slice(backStart, clicks.indexOf('\t}, true);', backStart) + 10);
 let clickDone, viewOpen = true, stopped = 0, scrolled;
-const dialog = {data: () => 200, find: () => ({removeClass() {}}), parent: () => ({scrollTop(top) {scrolled = top;}})};
+const forgotten = [];
+const dialog = {data: () => 200, removeData: key => forgotten.push(key), find: () => ({removeClass() {}}), parent: () => ({scrollTop(top) {scrolled = top;}})};
 const view = {
   get length() {return viewOpen ? 1 : 0;}, not() {return this;}, closest: () => dialog,
   addClass(name) {assert.equal(name, 'caInstallLogHidden'); viewOpen = false; return {find: () => ({empty() {}})};},
@@ -92,6 +104,7 @@ vm.runInNewContext(backCode, {
 const click = {target: {}, preventDefault() {}, stopImmediatePropagation() {stopped++;}};
 clickDone(click);
 assert.deepEqual([viewOpen, stopped, scrolled], [false, 1, 200], 'the log closes and the list returns to where it was');
+assert.deepEqual(forgotten, ['caInstallLogsOpening'], 'an answer still on its way does not open it again');
 clickDone(click);
 assert.equal(stopped, 1, 'from the list, Done closes the dialog');
 console.log('PASS: Done goes back to the list, then closes the dialog');

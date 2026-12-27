@@ -118,10 +118,11 @@ for (const [verification, expected] of [
   [{missing: ['container']}, /^container did not install\./],
   [{missing: ['one.plg']}, /^one did not install\./],
   [{missing: ['container', 'one.plg']}, /^These applications did not install:\ncontainer\none\n\n/],
+  [{missing: ['worker.plg']}, /^worker\.plg did not install\./],
   [{}, /^Check Installed Apps/],
   ['network', /^Check Installed Apps/],
 ]) {
-  const h = harness({plugin: [], docker: ['container'], language: []}, verification, [], {installLogs: false});
+  const h = harness({plugin: [], docker: ['container', 'worker.plg'], language: []}, verification, [], {installLogs: false});
   h.ctx.installMulti(); h.accept(); h.finish();
   assert.doesNotMatch(h.alerts.at(-1).text, /Logs/, 'before 7.4 the warning does not mention the logs');
   assert.match(h.alerts.at(-1).text, expected, 'before 7.4 the warning names what failed');

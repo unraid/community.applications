@@ -3427,7 +3427,10 @@ function verifyMultiInstall() {
 		var text = (missing ? missing.join("\n") + "\n\n" : "") + "<?tr("Please look at the Install Logs for more information.");?>";
 		if (!caHasInstallLogs) {
 			/* There is no log to open, so the message itself says what failed. */
-			var names = (missing || []).map(function(name) { return name.replace(/\.plg$/,""); });
+			var names = (missing || []).map(function(name) {
+				/* A container can have any name, also one that ends like a plugin's file. */
+				return expected.docker.indexOf(name) === -1 ? name.replace(/\.plg$/,"") : name;
+			});
 			if (names.length === 1) {
 				title = "<?tr("Installation failed");?>";
 				text = sprintf("<?tr("%s did not install.");?>",names[0]) + "\n\n" + "<?tr("Try installing it again. If it keeps failing, ask for help on its support page.");?>";
