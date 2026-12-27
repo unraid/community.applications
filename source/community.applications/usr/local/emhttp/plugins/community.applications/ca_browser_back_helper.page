@@ -59,6 +59,40 @@ $(function() {
 			if (p === "/Apps/AddContainer" && typeof swal === "function") {
 				// Already-translated {title,text} blob built by CA's createXML.
 				var note = JSON.parse(portNote);
+				var offer = note.createNetwork;
+				var execUrl = "/plugins/community.applications/include/exec.php";
+				var showError = function(title, text) {
+					swal({
+						title: title,
+						text: text,
+						type: "error",
+						html: true,
+						confirmButtonText: "_(OK)_"
+					});
+				};
+				// Create the network, build the template again so it uses the network,
+				// then load the form again.
+				var createNetwork = function() {
+					$.post(execUrl, { action: "createDockerNetwork", network: offer.network }, null, "json").done(function(created) {
+						if (!created || created.status !== "ok") {
+							showError(offer.failedTitle, (created && created.error) || offer.failedText);
+							return;
+						}
+						$.post(execUrl, { action: "createXML", xml: offer.xml, type: offer.type, counted: 1 }, null, "json").done(function(result) {
+							if (!result || result.status !== "ok") {
+								showError(offer.updateTitle, offer.updateText);
+								return;
+							}
+							if (result.portAdjustMessage)
+								sessionStorage.setItem("ca_port_adjustments", result.portAdjustMessage);
+							window.location.replace(window.location.pathname + window.location.search);
+						}).fail(function() {
+							showError(offer.updateTitle, offer.updateText);
+						});
+					}).fail(function() {
+						showError(offer.failedTitle, offer.failedText);
+					});
+				};
 				var showPortSwal = function() {
 					swal({
 						title: note.title,
@@ -66,7 +100,13 @@ $(function() {
 						type: "info",
 						html: true,
 						showConfirmButton: true,
-						confirmButtonText: "_(OK)_"
+						confirmButtonText: offer ? offer.confirm : "_(OK)_",
+						showCancelButton: !!offer,
+						cancelButtonText: offer ? offer.cancel : "",
+						closeOnConfirm: !offer,
+						showLoaderOnConfirm: !!offer
+					}, function(agreed) {
+						if (offer && agreed) createNetwork();
 					});
 				};
 				// Wait 1.5s, then hold off while the page spinner is up (re-check

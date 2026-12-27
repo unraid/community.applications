@@ -2397,6 +2397,84 @@ function caBuildTakenPorts(array $portsInUse): array {
 }
 
 /**
+ * True when containers on this Docker network publish host ports.
+ *
+ * That is the default bridge and every custom network using the bridge driver.
+ *
+ * @param  mixed $network  Docker network name.
+ * @return bool
+ */
+function caNetworkPublishesPorts($network): bool {
+	static $drivers = null;
+	if (!is_string($network) || $network === "") return false;
+	if (strtolower($network) === "bridge") return true;
+	if (in_array($network, ["host","none"], true)) return false;
+	$drivers = $drivers ?? DockerUtil::driver();
+	return ($drivers[$network] ?? "") === "bridge";
+}
+
+/**
+ * The network a template asks for: Network, or Networking/Mode from the old format when
+ * Network is empty. Unraid's Docker form reads templates the same way.
+ *
+ * @param  array<string,mixed> $template
+ * @return string
+ */
+function caTemplateNetwork(array $template): string {
+	foreach ([$template['Network'] ?? "", $template['Networking']['Mode'] ?? ""] as $network) {
+		// A tag with an attribute is read as an array with its text in value.
+		if (is_array($network)) $network = $network['value'] ?? "";
+		if (is_string($network) && $network !== "") return $network;
+	}
+	return "";
+}
+
+/**
+ * Explain why Unraid's Docker form cannot use a template's network.
+ *
+ * The form only accepts Docker's own networks, and selects none for any other name.
+ * A network shared with another container (container:NAME) needs a container with
+ * that exact name.
+ *
+ * @param  mixed $network  Network from the template.
+ * @return string  Translated HTML, or "" when the network can be used.
+ */
+function caMissingNetworkNote($network): string {
+	global $DockerClient;
+	if (!is_string($network) || in_array(strtolower($network), ["","bridge","host","none"], true)) return "";
+	if (preg_match('/^container:(.+)/', $network, $match)) {
+		if (in_array($match[1], array_column($DockerClient->getDockerContainers(), 'Name'), true)) return "";
+		$name = $match[1];
+		$note = tr('This app uses the network of container <strong>%s</strong>, which is not installed. To share its network, install that container first.');
+	} else {
+		if (in_array($network, DockerUtil::custom(), true)) return "";
+		$name = $network;
+		$note = tr('Network <strong>%s</strong> is not available on this server.');
+	}
+	return sprintf($note, htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+}
+
+/**
+ * True when CA can offer to create a missing network with "docker network create".
+ *
+ * Not for shared container networks, or for names that belong to a server interface
+ * (br0, eth0.20, wg0), because Unraid creates those itself. Not for upper case names
+ * either: Unraid lower cases the name when it starts the container.
+ *
+ * @param  mixed $network  Network from the template.
+ * @return bool
+ */
+function caCanCreateNetwork($network): bool {
+	if (!is_string($network) || !preg_match('/^[a-z0-9][a-z0-9_.-]*$/D', $network)) return false;
+	if (in_array($network, ["bridge","host","none","default","container"], true)) return false;
+	if (preg_match('/^(br|bond|eth|wlan|wg|docker|virbr)[0-9]+(\.[0-9]+)?$/D', $network)) return false;
+	if (file_exists("/sys/class/net/$network")) return false;
+	// Docker always has the bridge network, so without it Docker did not answer.
+	$drivers = DockerUtil::driver();
+	return isset($drivers['bridge']) && !isset($drivers[$network]);
+}
+
+/**
  * Bump any host port in a bridge-network template that's already in use to a free port.
  *
  * Edits $template in place. Treats $portsInUse (and any port assigned earlier
@@ -2411,10 +2489,10 @@ function caBuildTakenPorts(array $portsInUse): array {
 function adjustTemplatePorts(array &$template, array $portsInUse): array {
 	$changes = [];
 	if (!isset($template['Config'])) return $changes;
-	if (($template['Network'] ?? "") !== "bridge") return $changes;
+	if (!caNetworkPublishesPorts(caTemplateNetwork($template))) return $changes;
 
 	if (isset($template['Config']['@attributes'])) {
-		$template['Config'] = ['@attributes' => $template['Config']];
+		$template['Config'] = [$template['Config']];
 	}
 	if (!is_array($template['Config'])) return $changes;
 
@@ -2465,10 +2543,10 @@ function adjustTemplatePorts(array &$template, array $portsInUse): array {
 function findTemplatePortConflicts(array $template, array $portsInUse): array {
 	$conflicts = [];
 	if (!isset($template['Config'])) return $conflicts;
-	if (($template['Network'] ?? "") !== "bridge") return $conflicts;
+	if (!caNetworkPublishesPorts(caTemplateNetwork($template))) return $conflicts;
 
 	if (isset($template['Config']['@attributes'])) {
-		$template['Config'] = ['@attributes' => $template['Config']];
+		$template['Config'] = [$template['Config']];
 	}
 	if (!is_array($template['Config'])) return $conflicts;
 
@@ -2500,10 +2578,10 @@ function findTemplatePortConflicts(array $template, array $portsInUse): array {
 function getTemplateBridgePorts(array $template): array {
 	$ports = [];
 	if (!isset($template['Config'])) return $ports;
-	if (($template['Network'] ?? "") !== "bridge") return $ports;
+	if (!caNetworkPublishesPorts(caTemplateNetwork($template))) return $ports;
 
 	if (isset($template['Config']['@attributes'])) {
-		$template['Config'] = ['@attributes' => $template['Config']];
+		$template['Config'] = [$template['Config']];
 	}
 	if (!is_array($template['Config'])) return $ports;
 
@@ -2522,7 +2600,7 @@ function getTemplateBridgePorts(array $template): array {
  * installed but not currently running won't show up - yet its mapped host port
  * would collide the moment it starts. Pull those PublicPorts from the docker
  * info list (getAllInfo()) so port auto-adjust steers clear of them too. Only
- * bridge-network containers publish host ports.
+ * containers on a bridge network, default or custom, publish host ports.
  *
  * @param  array<int,array<string,mixed>> $allInfo  Output of getAllInfo().
  * @return array<int,string|int>
@@ -2531,7 +2609,7 @@ function getStoppedBridgePorts(array $allInfo): array {
 	$ports = [];
 	foreach ($allInfo as $container) {
 		if ($container['Running'] ?? false) continue;
-		if (strtolower((string)($container['NetworkMode'] ?? "")) !== "bridge") continue;
+		if (!caNetworkPublishesPorts($container['NetworkMode'] ?? "")) continue;
 		$containerPorts = $container['Ports'] ?? [];
 		if (!is_array($containerPorts)) continue;
 		foreach ($containerPorts as $portInfo) {

@@ -185,6 +185,36 @@ if (!class_exists('DockerClient')) {
 		}
 }
 
+if (!class_exists('DockerUtil')) {
+		/**
+		 * IDE stub for Unraid's DockerUtil.
+		 *
+		 * Real implementation lives in plugins/dynamix.docker.manager/include/DockerClient.php.
+		 */
+		class DockerUtil
+		{
+				/**
+				 * IDE stub for DockerUtil::driver().
+				 *
+				 * @return array<string,string> Driver of each Docker network, keyed by network name.
+				 */
+				public static function driver()
+				{
+						return [];
+				}
+
+				/**
+				 * IDE stub for DockerUtil::custom().
+				 *
+				 * @return array<int,string> Names of the custom Docker networks.
+				 */
+				public static function custom()
+				{
+						return [];
+				}
+		}
+}
+
 if (!class_exists('DockerTemplates')) {
 		/**
 		 * IDE stub for Unraid's DockerTemplates.
