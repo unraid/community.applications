@@ -2397,6 +2397,23 @@ function caBuildTakenPorts(array $portsInUse): array {
 }
 
 /**
+ * True when containers on this Docker network publish host ports.
+ *
+ * That is the default bridge and every custom network using the bridge driver.
+ *
+ * @param  mixed $network  Docker network name.
+ * @return bool
+ */
+function caNetworkPublishesPorts($network): bool {
+	static $drivers = null;
+	if (!is_string($network) || $network === "") return false;
+	if (strtolower($network) === "bridge") return true;
+	if (in_array($network, ["host","none"], true)) return false;
+	$drivers = $drivers ?? DockerUtil::driver();
+	return ($drivers[$network] ?? "") === "bridge";
+}
+
+/**
  * Bump any host port in a bridge-network template that's already in use to a free port.
  *
  * Edits $template in place. Treats $portsInUse (and any port assigned earlier
@@ -2411,7 +2428,7 @@ function caBuildTakenPorts(array $portsInUse): array {
 function adjustTemplatePorts(array &$template, array $portsInUse): array {
 	$changes = [];
 	if (!isset($template['Config'])) return $changes;
-	if (($template['Network'] ?? "") !== "bridge") return $changes;
+	if (!caNetworkPublishesPorts($template['Network'] ?? "")) return $changes;
 
 	if (isset($template['Config']['@attributes'])) {
 		$template['Config'] = ['@attributes' => $template['Config']];
@@ -2465,7 +2482,7 @@ function adjustTemplatePorts(array &$template, array $portsInUse): array {
 function findTemplatePortConflicts(array $template, array $portsInUse): array {
 	$conflicts = [];
 	if (!isset($template['Config'])) return $conflicts;
-	if (($template['Network'] ?? "") !== "bridge") return $conflicts;
+	if (!caNetworkPublishesPorts($template['Network'] ?? "")) return $conflicts;
 
 	if (isset($template['Config']['@attributes'])) {
 		$template['Config'] = ['@attributes' => $template['Config']];
@@ -2500,7 +2517,7 @@ function findTemplatePortConflicts(array $template, array $portsInUse): array {
 function getTemplateBridgePorts(array $template): array {
 	$ports = [];
 	if (!isset($template['Config'])) return $ports;
-	if (($template['Network'] ?? "") !== "bridge") return $ports;
+	if (!caNetworkPublishesPorts($template['Network'] ?? "")) return $ports;
 
 	if (isset($template['Config']['@attributes'])) {
 		$template['Config'] = ['@attributes' => $template['Config']];
@@ -2522,7 +2539,7 @@ function getTemplateBridgePorts(array $template): array {
  * installed but not currently running won't show up - yet its mapped host port
  * would collide the moment it starts. Pull those PublicPorts from the docker
  * info list (getAllInfo()) so port auto-adjust steers clear of them too. Only
- * bridge-network containers publish host ports.
+ * containers on a bridge network, default or custom, publish host ports.
  *
  * @param  array<int,array<string,mixed>> $allInfo  Output of getAllInfo().
  * @return array<int,string|int>
@@ -2531,7 +2548,7 @@ function getStoppedBridgePorts(array $allInfo): array {
 	$ports = [];
 	foreach ($allInfo as $container) {
 		if ($container['Running'] ?? false) continue;
-		if (strtolower((string)($container['NetworkMode'] ?? "")) !== "bridge") continue;
+		if (!caNetworkPublishesPorts($container['NetworkMode'] ?? "")) continue;
 		$containerPorts = $container['Ports'] ?? [];
 		if (!is_array($containerPorts)) continue;
 		foreach ($containerPorts as $portInfo) {

@@ -3070,12 +3070,13 @@ function createXML() {
 
 		$template['Icon'] = $template['Icon'] ?? "";
 
-// switch from br0 to eth0 if necessary
+// Switch to br0 or eth0 if the network is neither an interface nor a custom Docker network.
+// Docker names the interface of a custom bridge br-ID, so it has to be looked up by network name.
 		if ( isset($template['Networking']['Mode']) || isset($template['Network']) ) {
 			$mode =$template['Network'] = $template['Network'] ?? $template['Networking']['Mode'];
 			$mode = strtolower($template['Network']);
-			if ( $mode && $mode !== "host" && $mode !== "bridge" ) {
-				if ( ! file_exists("/sys/class/net/$mode") ) {
+			if ( $mode && $mode !== "host" && $mode !== "bridge" && $mode !== "none" ) {
+				if ( ! file_exists("/sys/class/net/$mode") && ! in_array($template['Network'],DockerUtil::custom(),true) ) {
 					$template['Network'] = file_exists('/sys/class/net/br0') ? 'br0' : 'eth0';
 					unset($template['Networking']['Mode']);
 				}
