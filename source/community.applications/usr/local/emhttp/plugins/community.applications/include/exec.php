@@ -3070,15 +3070,24 @@ function createXML() {
 
 		$template['Icon'] = $template['Icon'] ?? "";
 
-// Switch to br0 or eth0 if the network is neither an interface nor a custom Docker network.
-// Docker names the interface of a custom bridge br-ID, so it has to be looked up by network name.
+// Switch to the server's main Docker network, normally br0, if Docker does not have the template's network.
+// Unraid's Docker form only accepts networks from this list and selects none for any other name.
 		if ( isset($template['Networking']['Mode']) || isset($template['Network']) ) {
 			$mode =$template['Network'] = $template['Network'] ?? $template['Networking']['Mode'];
 			$mode = strtolower($template['Network']);
-			if ( $mode && $mode !== "host" && $mode !== "bridge" && $mode !== "none" ) {
-				if ( ! file_exists("/sys/class/net/$mode") && ! in_array($template['Network'],DockerUtil::custom(),true) ) {
-					$template['Network'] = file_exists('/sys/class/net/br0') ? 'br0' : 'eth0';
+			if ( $mode && $mode !== "host" && $mode !== "bridge" && $mode !== "none" && ! startsWith($template['Network'],"container:") ) {
+				$dockerNetworks = DockerUtil::custom();
+				if ( ! in_array($template['Network'],$dockerNetworks,true) ) {
+					$missingNetwork = $template['Network'];
+					$template['Network'] = array_values(array_intersect(['br0','bond0','eth0','wlan0'],$dockerNetworks))[0] ?? 'none';
 					unset($template['Networking']['Mode']);
+					// Shown by the AddContainer popup, the same way as the port changes below.
+					$networkNote = sprintf(
+						tr('Network <strong>%1$s</strong> is not available on this server. Changed to <strong>%2$s</strong>.'),
+						htmlspecialchars($missingNetwork, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+						$template['Network']
+					);
+					$portAdjustMessage = json_encode(["title" => tr("Network changed"), "text" => $networkNote]);
 				}
 			}
 		}
@@ -3257,8 +3266,8 @@ function createXML() {
 			// verbatim.
 			if ( $lines )
 				$portAdjustMessage = json_encode([
-					"title" => tr("Conflicting ports adjusted"),
-					"text"  => implode("<br>", $lines),
+					"title" => isset($networkNote) ? tr("Network and ports changed") : tr("Conflicting ports adjusted"),
+					"text"  => (isset($networkNote) ? $networkNote."<br><br>" : "").implode("<br>", $lines),
 				]);
 		}
 

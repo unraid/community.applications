@@ -3,6 +3,9 @@
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/load_functions.php';
 
+if (!function_exists('startsWith')) {
+	function startsWith($haystack, $needle) { return strpos($haystack, $needle) === 0; }
+}
 class DockerUtil {
 	public static $networks = [];
 	public static function custom() { return self::$networks; }
@@ -19,7 +22,6 @@ function resolveNetwork(array $template, array $networks): array {
 	return $template;
 }
 
-$fallback = file_exists('/sys/class/net/br0') ? 'br0' : 'eth0';
 $name = 'ca_test_network';
 
 eq('existing custom network is kept', $name, resolveNetwork(['Network' => $name], ['br0', $name])['Network']);
@@ -29,15 +31,19 @@ eq('existing custom network from the old format is kept', $name, $old['Network']
 eq('old format mode is kept', $name, $old['Networking']['Mode'] ?? null);
 
 $missing = resolveNetwork(['Network' => $name, 'Networking' => ['Mode' => $name]], ['br0', 'other']);
-eq('missing network falls back', $fallback, $missing['Network']);
+eq('missing network falls back', 'br0', $missing['Network']);
 ok('missing network clears the old format mode', !isset($missing['Networking']['Mode']));
-eq('Docker names are case sensitive', $fallback, resolveNetwork(['Network' => 'CA_Test_Network'], [$name])['Network']);
-eq('no Docker networks falls back', $fallback, resolveNetwork(['Network' => $name], [])['Network']);
+eq('Docker names are case sensitive', 'br0', resolveNetwork(['Network' => 'CA_Test_Network'], ['br0', $name])['Network']);
+foreach (['bond0', 'eth0', 'wlan0'] as $main)
+	eq("a server without br0 falls back to $main", $main, resolveNetwork(['Network' => $name], ['other', $main])['Network']);
+eq('br0 is preferred', 'br0', resolveNetwork(['Network' => $name], ['wlan0', 'eth0', 'br0'])['Network']);
+eq('no main Docker network falls back to none', 'none', resolveNetwork(['Network' => $name], ['other'])['Network']);
+eq('another container\'s network is untouched', 'container:gluetun', resolveNetwork(['Network' => 'container:gluetun'], ['br0'])['Network']);
 eq('bridge is untouched', 'bridge', resolveNetwork(['Network' => 'bridge'], [])['Network']);
 eq('host is untouched', 'host', resolveNetwork(['Network' => 'host'], [])['Network']);
 eq('none is untouched', 'none', resolveNetwork(['Network' => 'none'], [])['Network']);
 if (file_exists('/sys/class/net/lo'))
-	eq('existing interface is kept', 'lo', resolveNetwork(['Network' => 'lo'], [])['Network']);
+	eq('an interface that is not a Docker network falls back', 'br0', resolveNetwork(['Network' => 'lo'], ['br0'])['Network']);
 
 /* Custom bridges publish host ports, so the port conflict checks must cover them. */
 caTestLoadFunctions('include/helpers.php', array_merge(
