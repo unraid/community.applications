@@ -3014,6 +3014,7 @@ function checkMultiPortConflicts() {
  * @return void
  */
 function createXML() {
+	global $DockerClient;
 
 	/* Slim-feed path leaves the full cache absent — only the slim-feed
 	   download wrote the small cache; the full-cache write is deferred
@@ -3072,18 +3073,28 @@ function createXML() {
 
 // Switch to the server's main Docker network, normally br0, if Docker does not have the template's network.
 // Unraid's Docker form only accepts networks from this list and selects none for any other name.
+// A network shared with another container (container:NAME) needs a container with that exact name.
 		if ( isset($template['Networking']['Mode']) || isset($template['Network']) ) {
 			$mode =$template['Network'] = $template['Network'] ?? $template['Networking']['Mode'];
 			$mode = strtolower($template['Network']);
-			if ( $mode && $mode !== "host" && $mode !== "bridge" && $mode !== "none" && ! startsWith($template['Network'],"container:") ) {
+			if ( $mode && $mode !== "host" && $mode !== "bridge" && $mode !== "none" ) {
 				$dockerNetworks = DockerUtil::custom();
-				if ( ! in_array($template['Network'],$dockerNetworks,true) ) {
-					$missingNetwork = $template['Network'];
+				$sharedContainer = preg_match('/^container:(.+)/i',$template['Network'],$match) ? $match[1] : null;
+				// The form only accepts the prefix in lower case.
+				if ( $sharedContainer !== null )
+					$template['Network'] = "container:$sharedContainer";
+				$networkExists = $sharedContainer === null
+					? in_array($template['Network'],$dockerNetworks,true)
+					: in_array($sharedContainer,array_column($DockerClient->getDockerContainers(),'Name'),true);
+				if ( ! $networkExists ) {
+					$missingNetwork = $sharedContainer ?? $template['Network'];
 					$template['Network'] = array_values(array_intersect(['br0','bond0','eth0','wlan0'],$dockerNetworks))[0] ?? 'none';
 					unset($template['Networking']['Mode']);
 					// Shown by the AddContainer popup, the same way as the port changes below.
 					$networkNote = sprintf(
-						tr('Network <strong>%1$s</strong> is not available on this server. Changed to <strong>%2$s</strong>.'),
+						$sharedContainer === null
+							? tr('Network <strong>%1$s</strong> is not available on this server. Changed to <strong>%2$s</strong>.')
+							: tr('This app uses the network of container <strong>%1$s</strong>, which is not installed. Network changed to <strong>%2$s</strong>. To share its network, install that container first.'),
 						htmlspecialchars($missingNetwork, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 						$template['Network']
 					);

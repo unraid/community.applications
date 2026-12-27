@@ -3,20 +3,22 @@
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/load_functions.php';
 
-if (!function_exists('startsWith')) {
-	function startsWith($haystack, $needle) { return strpos($haystack, $needle) === 0; }
-}
 class DockerUtil {
 	public static $networks = [];
 	public static function custom() { return self::$networks; }
 	public static function driver() { return ['bridge' => 'bridge', 'br0' => 'macvlan', 'ca_test_network' => 'bridge', 'host' => 'host', 'none' => 'null']; }
 }
+class TestDockerClient {
+	public function getDockerContainers() { return [['Name' => 'gluetun']]; }
+}
+$DockerClient = new TestDockerClient();
 
 $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php');
 preg_match('/^\t\tif \( isset\(\$template\[\'Networking\'\]\[\'Mode\'\]\).*?^\t\t\}/ms', $source, $block);
 ok('network block exists', isset($block[0]));
 
 function resolveNetwork(array $template, array $networks): array {
+	global $DockerClient;
 	DockerUtil::$networks = $networks;
 	eval($GLOBALS['block'][0]);
 	return $template;
@@ -38,7 +40,11 @@ foreach (['bond0', 'eth0', 'wlan0'] as $main)
 	eq("a server without br0 falls back to $main", $main, resolveNetwork(['Network' => $name], ['other', $main])['Network']);
 eq('br0 is preferred', 'br0', resolveNetwork(['Network' => $name], ['wlan0', 'eth0', 'br0'])['Network']);
 eq('no main Docker network falls back to none', 'none', resolveNetwork(['Network' => $name], ['other'])['Network']);
-eq('another container\'s network is untouched', 'container:gluetun', resolveNetwork(['Network' => 'container:gluetun'], ['br0'])['Network']);
+eq('the network of an installed container is kept', 'container:gluetun', resolveNetwork(['Network' => 'container:gluetun'], ['br0'])['Network']);
+eq('an upper case prefix is corrected', 'container:gluetun', resolveNetwork(['Network' => 'Container:gluetun'], ['br0'])['Network']);
+ok('createXML has the Docker client', (bool) preg_match('/^function createXML\(\) \{\n\tglobal \$DockerClient;/m', $source));
+foreach (['missing', 'Gluetun', 'glue', ''] as $container)
+	eq("the network of container '$container' falls back", 'br0', resolveNetwork(['Network' => "container:$container"], ['br0'])['Network']);
 eq('bridge is untouched', 'bridge', resolveNetwork(['Network' => 'bridge'], [])['Network']);
 eq('host is untouched', 'host', resolveNetwork(['Network' => 'host'], [])['Network']);
 eq('none is untouched', 'none', resolveNetwork(['Network' => 'none'], [])['Network']);

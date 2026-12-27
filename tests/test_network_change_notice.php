@@ -5,9 +5,10 @@ require_once __DIR__ . '/lib.php';
 class DockerUtil {
 	public static function custom() { return ['br0', 'mynet']; }
 }
-if (!function_exists('startsWith')) {
-	function startsWith($haystack, $needle) { return strpos($haystack, $needle) === 0; }
+class TestDockerClient {
+	public function getDockerContainers() { return [['Name' => 'gluetun']]; }
 }
+$DockerClient = new TestDockerClient();
 if (!function_exists('tr')) {
 	function tr($string) { return $string; }
 }
@@ -18,6 +19,7 @@ ok('network fallback exists', isset($match[0]));
 $fallback = $match[0];
 
 function runFallback($fallback, $template) {
+	global $DockerClient;
 	eval($fallback);
 	return [$template['Network'] ?? null, json_decode($portAdjustMessage ?? 'null', true)];
 }
@@ -31,6 +33,10 @@ eq('the notice names both networks', "Network <strong>ca-test-missing</strong> i
 [$network, $note] = runFallback($fallback, ['Networking' => ['Mode' => 'ca-test-missing']]);
 eq('a missing v1 network is replaced', $expected, $network);
 ok('a missing v1 network is reported', strpos($note['text'] ?? '', 'ca-test-missing') !== false);
+
+[$network, $note] = runFallback($fallback, ['Network' => 'container:missing']);
+eq('the network of a missing container is replaced', $expected, $network);
+eq('the notice names the missing container', "This app uses the network of container <strong>missing</strong>, which is not installed. Network changed to <strong>$expected</strong>. To share its network, install that container first.", $note['text'] ?? null);
 
 [, $note] = runFallback($fallback, ['Network' => '<img src=x>']);
 ok('the network name is escaped', strpos($note['text'] ?? '', '&lt;img src=x&gt;') !== false);
