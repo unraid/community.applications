@@ -25,6 +25,7 @@ DockerUtil::$drivers = [];
 eq('nothing is offered when Docker does not answer', false, caCanCreateNetwork('proxynet'));
 DockerUtil::$drivers = $drivers;
 
+function getPost($name, $default) { return $_POST[$name] ?? $default; }
 $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php');
 
 /* The offer added to the popup message. */
@@ -44,13 +45,25 @@ foreach (['container:gluetun', 'eth0', null] as $name)
 	eq('no offer for '.json_encode($name), ['title' => 'title', 'text' => 'text'], runOffer($offer[0], $name));
 eq('a new install and a reinstall both report the missing network', 2, preg_match_all('/^\t+\$missingNetwork = \$(template\[\'Network\'\]|storedNetwork);/m', $source));
 
+/* Building the template again after creating the network must not count the install again. */
+preg_match('/^\t\tif \( ! getPost\("counted",""\) \)\n.*?;$/ms', $source, $count);
+ok('the install count exists', isset($count[0]));
+const CA_PATHS = ['RepositoryAssets' => 'count/'];
+function download_url($url) { $GLOBALS['counted'][] = $url; }
+$template = ['Repository' => 'me/app:latest'];
+foreach (['' => ['count/me___app'], '1' => []] as $flag => $expected) {
+	$GLOBALS['counted'] = [];
+	$_POST = ['counted' => (string) $flag];
+	eval($count[0]);
+	eq("counted='$flag'", $expected, $GLOBALS['counted']);
+}
+
 /* The action. Docker is replaced by a script that records its arguments. */
 $dir = sys_get_temp_dir().'/ca-create-network-'.getmypid();
 mkdir($dir);
 file_put_contents("$dir/docker", "#!/bin/sh\nprintf '%s\\n' \"\$@\" > '$dir/args'\nif [ -f '$dir/fail' ]; then echo 'no <free> subnet' >&2; exit 1; fi\necho id\n");
 chmod("$dir/docker", 0755);
 putenv("PATH=$dir:".getenv('PATH'));
-function getPost($name, $default) { return $_POST[$name] ?? $default; }
 function postReturn($result) { $GLOBALS['result'] = $result; }
 caTestLoadFunctions('include/exec.php', ['createDockerNetwork']);
 function runCreate($dir, $network) {

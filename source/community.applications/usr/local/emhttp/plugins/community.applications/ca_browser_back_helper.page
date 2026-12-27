@@ -78,7 +78,7 @@ $(function() {
 							showError(offer.failedTitle, (created && created.error) || offer.failedText);
 							return;
 						}
-						$.post(execUrl, { action: "createXML", xml: offer.xml, type: offer.type }, null, "json").done(function(result) {
+						$.post(execUrl, { action: "createXML", xml: offer.xml, type: offer.type, counted: 1 }, null, "json").done(function(result) {
 							if (!result || result.status !== "ok") {
 								showError(offer.updateTitle, offer.updateText);
 								return;

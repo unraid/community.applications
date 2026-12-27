@@ -13,7 +13,7 @@ $DockerClient = new TestDockerClient();
 if (!function_exists('tr')) {
 	function tr($string) { return $string; }
 }
-caTestLoadFunctions('include/helpers.php', ['caMissingNetworkNote', 'startsWith']);
+caTestLoadFunctions('include/helpers.php', ['caMissingNetworkNote', 'caTemplateNetwork', 'startsWith']);
 
 $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php');
 preg_match('/^\t\tif \( isset\(\$template\[\'Networking\'\]\[\'Mode\'\]\).*?^\t\t\}/ms', $source, $match);
@@ -77,6 +77,7 @@ function runReinstall($check, $stored, $conflicts = [], $adjustPorts = 'yes') {
 	eval($check);
 	return $portAdjustMessage ?? null;
 }
+function caCanCreateNetwork($network) { return $network === 'proxynet'; }
 $conflict = [['port' => 8080, 'label' => '']];
 $networkText = 'Network <strong>gone</strong> is not available on this server. Choose another network before you click Apply.';
 $portText = 'port <strong>8080</strong><br><br>These ports were not automatically adjusted.';
@@ -86,6 +87,7 @@ eq('reinstall warns about a missing v1 network', $networkOnly, runReinstall($mat
 eq('reinstall reads the v1 network when Network is empty', $networkOnly, runReinstall($match[0], ['Network' => '', 'Networking' => ['Mode' => 'gone']]));
 eq('reinstall warns with Adjust Ports off', $networkOnly, runReinstall($match[0], ['Network' => 'gone'], $conflict, 'no'));
 eq('reinstall names a missing container', 'This app uses the network of container <strong>gone</strong>, which is not installed. To share its network, install that container first. Otherwise, choose another network before you click Apply.', runReinstall($match[0], ['Network' => 'container:gone'])['text'] ?? null);
+eq('reinstall does not contradict the offer to create the network', 'Network <strong>proxynet</strong> is not available on this server. Create it, or choose another network before you click Apply.', runReinstall($match[0], ['Network' => 'proxynet'])['text'] ?? null);
 eq('reinstall shows both problems', ['title' => 'Network and port conflicts found', 'text' => "$networkText<br><br>$portText"], runReinstall($match[0], ['Network' => 'gone'], $conflict));
 eq('reinstall shows port conflicts alone', ['title' => 'Port conflicts found', 'text' => $portText], runReinstall($match[0], ['Network' => 'mynet'], $conflict));
 foreach ([['Network' => 'mynet'], ['Network' => 'container:gluetun'], ['Network' => 'bridge'], ['Network' => []], []] as $stored)

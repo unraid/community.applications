@@ -61,7 +61,7 @@ state = run(note, {createDockerNetwork: {status: 'ok'}, createXML: {status: 'ok'
 state.dialogs[0].callback(true);
 assert.deepEqual(plain(state.posts), [
 	{action: 'createDockerNetwork', network: 'proxynet'},
-	{action: 'createXML', xml: '/tmp/app.xml', type: 'second'},
+	{action: 'createXML', xml: '/tmp/app.xml', type: 'second', counted: 1},
 ]);
 assert.equal(state.store.ca_port_adjustments, '{"title":"Ports"}', 'port changes on the new network are shown next');
 assert.deepEqual(state.loads, ['/Apps/AddContainer?xmlTemplate=default:/tmp/app.xml']);

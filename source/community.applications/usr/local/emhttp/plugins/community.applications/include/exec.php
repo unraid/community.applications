@@ -3064,7 +3064,9 @@ function createXML() {
 			return;
 		}
 
-		download_url(CA_PATHS['RepositoryAssets'].str_replace("/","___",explode(":",$template['Repository'])[0]));
+		// The popup sends counted when it builds a template again, so one install counts once.
+		if ( ! getPost("counted","") )
+			download_url(CA_PATHS['RepositoryAssets'].str_replace("/","___",explode(":",$template['Repository'])[0]));
 
 		if ( $template['OriginalOverview'] ?? false )
 			$template['Overview'] = $template['OriginalOverview'];
@@ -3076,7 +3078,7 @@ function createXML() {
 // Switch to the server's main Docker network, normally br0, if the Docker form cannot use the template's network.
 		if ( isset($template['Networking']['Mode']) || isset($template['Network']) ) {
 			// The form only accepts the container: prefix in lower case.
-			$template['Network'] = preg_replace('/^container:/i','container:',($template['Network'] ?? "") ?: ($template['Networking']['Mode'] ?? ""));
+			$template['Network'] = preg_replace('/^container:/i','container:',caTemplateNetwork($template));
 			$networkNote = caMissingNetworkNote($template['Network']);
 			if ( $networkNote ) {
 				$missingNetwork = $template['Network'];
@@ -3286,13 +3288,16 @@ function createXML() {
 		// check is gated on the same "Adjust Ports" setting.
 		$storedTemplate = readXmlFile($xmlFile, false, false);
 		if ( is_array($storedTemplate) ) {
-			$storedNetwork = ($storedTemplate['Network'] ?? "") ?: ($storedTemplate['Networking']['Mode'] ?? "");
+			$storedNetwork = caTemplateNetwork($storedTemplate);
 			$networkNote = caMissingNetworkNote($storedNetwork);
 			if ( $networkNote ) {
 				$missingNetwork = $storedNetwork;
-				$networkNote .= " ".(startsWith($storedNetwork,"container:")
-					? tr("Otherwise, choose another network before you click Apply.")
-					: tr("Choose another network before you click Apply."));
+				if ( startsWith($storedNetwork,"container:") )
+					$networkNote .= " ".tr("Otherwise, choose another network before you click Apply.");
+				elseif ( caCanCreateNetwork($storedNetwork) )
+					$networkNote .= " ".tr("Create it, or choose another network before you click Apply.");
+				else
+					$networkNote .= " ".tr("Choose another network before you click Apply.");
 				$portAdjustMessage = ["title" => tr("Network not available"), "text" => $networkNote];
 			}
 			if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
@@ -3320,8 +3325,9 @@ function createXML() {
 			"network"      => $missingNetwork,
 			"xml"          => $xmlFile,
 			"type"         => $type,
-			"confirm"      => tr("Create network"),
-			"cancel"       => tr("No"),
+			// The popup escapes button labels itself, and tr() already did.
+			"confirm"      => html_entity_decode(tr("Create network"), ENT_QUOTES, 'UTF-8'),
+			"cancel"       => html_entity_decode(tr("No"), ENT_QUOTES, 'UTF-8'),
 			"failedTitle"  => tr("Network not created"),
 			"failedText"   => tr("The network could not be created."),
 			"updateTitle"  => tr("Network created"),

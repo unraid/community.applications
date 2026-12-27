@@ -2414,6 +2414,22 @@ function caNetworkPublishesPorts($network): bool {
 }
 
 /**
+ * The network a template asks for: Network, or Networking/Mode from the old format when
+ * Network is empty. Unraid's Docker form reads templates the same way.
+ *
+ * @param  array<string,mixed> $template
+ * @return string
+ */
+function caTemplateNetwork(array $template): string {
+	foreach ([$template['Network'] ?? "", $template['Networking']['Mode'] ?? ""] as $network) {
+		// A tag with an attribute is read as an array with its text in value.
+		if (is_array($network)) $network = $network['value'] ?? "";
+		if (is_string($network) && $network !== "") return $network;
+	}
+	return "";
+}
+
+/**
  * Explain why Unraid's Docker form cannot use a template's network.
  *
  * The form only accepts Docker's own networks, and selects none for any other name.
@@ -2473,10 +2489,10 @@ function caCanCreateNetwork($network): bool {
 function adjustTemplatePorts(array &$template, array $portsInUse): array {
 	$changes = [];
 	if (!isset($template['Config'])) return $changes;
-	if (!caNetworkPublishesPorts($template['Network'] ?? "")) return $changes;
+	if (!caNetworkPublishesPorts(caTemplateNetwork($template))) return $changes;
 
 	if (isset($template['Config']['@attributes'])) {
-		$template['Config'] = ['@attributes' => $template['Config']];
+		$template['Config'] = [$template['Config']];
 	}
 	if (!is_array($template['Config'])) return $changes;
 
@@ -2527,10 +2543,10 @@ function adjustTemplatePorts(array &$template, array $portsInUse): array {
 function findTemplatePortConflicts(array $template, array $portsInUse): array {
 	$conflicts = [];
 	if (!isset($template['Config'])) return $conflicts;
-	if (!caNetworkPublishesPorts($template['Network'] ?? "")) return $conflicts;
+	if (!caNetworkPublishesPorts(caTemplateNetwork($template))) return $conflicts;
 
 	if (isset($template['Config']['@attributes'])) {
-		$template['Config'] = ['@attributes' => $template['Config']];
+		$template['Config'] = [$template['Config']];
 	}
 	if (!is_array($template['Config'])) return $conflicts;
 
@@ -2562,10 +2578,10 @@ function findTemplatePortConflicts(array $template, array $portsInUse): array {
 function getTemplateBridgePorts(array $template): array {
 	$ports = [];
 	if (!isset($template['Config'])) return $ports;
-	if (!caNetworkPublishesPorts($template['Network'] ?? "")) return $ports;
+	if (!caNetworkPublishesPorts(caTemplateNetwork($template))) return $ports;
 
 	if (isset($template['Config']['@attributes'])) {
-		$template['Config'] = ['@attributes' => $template['Config']];
+		$template['Config'] = [$template['Config']];
 	}
 	if (!is_array($template['Config'])) return $ports;
 
