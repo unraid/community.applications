@@ -6,54 +6,55 @@ const vm = require('node:vm');
 
 const page = fs.readFileSync(path.join(__dirname,
   '../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
-const start = page.indexOf('/** Append the output of the task dialog');
+const start = page.indexOf('// ca_captureInstallLogs.page saves the log');
 const code = page.slice(start, page.indexOf('\n/**', page.indexOf('const originalOpenDone = openDone;')));
 
-let dialog = {innerHTML: '<b>Docker done</b>'};
+let dialog = {task: '<b>Docker done</b>'};
 let auto = true;
-const posts = [], timers = [], classes = new Set();
-let originals = 0, confirms = 0, restores = 0, hides = 0;
-const $ = selector => ({
-  html() {return selector === '#swaltext' ? dialog.innerHTML : '';},
+const timers = [], classes = new Set();
+let showButton;
+let originals = 0, confirms = 0, restores = 0, hides = 0, shown = 0;
+const $ = selector => selector === context.document ? {on(name, fn) {assert.equal(name, 'caInstallLogsLogSaved'); showButton = fn;}} : ({
   hasClass(name) {assert.equal(name, 'ca_done_override'); return auto;},
   addClass(name) {assert.equal(selector, 'body'); classes.add(name);},
-  removeClass(name) {assert.equal(selector, 'body'); classes.delete(name);},
+  removeClass(name) {
+    if (selector === '.caInstallLogs,.caCreditsInstallLogs') {assert.equal(name, 'ca_hide'); shown++; return;}
+    assert.equal(selector, 'body'); classes.delete(name);
+  },
   hide() {assert.equal(selector, 'button.confirm'); hides++;},
 });
 const context = {
+  caHasInstallLogs: true,
   $, swal: {confirm() {confirms++;}},
   document: {getElementById(id) {assert.equal(id, 'swaltext'); return dialog;}},
   restoreSweetAlertConfirm() {restores++; auto = false;},
-  postNoSpin(options) {assert.equal(options.action, 'saveInstallLog'); posts.push(options.contents);},
   openDone() {originals++; return true;},
   setTimeout(fn, delay) {assert.equal(delay, 3000); timers.push(fn);},
 };
 vm.createContext(context);
 vm.runInContext(code, context);
 
+showButton();
+assert.equal(shown, 1, 'a saved log shows the Install Logs button');
 context.openDone('progress');
-assert.equal(posts.length, 0);
 context.openDone('_DONE_');
 context.openDone('_DONE_');
-assert.deepEqual(posts, ['<b>Docker done</b>']);
 assert.equal(timers.length, 1);
 timers.shift()();
 assert.equal(confirms, 1);
 assert.equal(restores, 1);
 
-dialog = {innerHTML: '<b>Plugin done</b>'};
+dialog = {task: '<b>Plugin done</b>'};
 auto = true;
 context.openDone('_DONE_');
 context.openDone('_DONE_');
-assert.deepEqual(posts, ['<b>Docker done</b>', '<b>Plugin done</b>']);
 assert.equal(timers.length, 1);
 timers.shift()();
 assert.equal(confirms, 2);
 assert.equal(restores, 2);
 
-dialog = {innerHTML: '<b>Manual done</b>'};
+dialog = {task: '<b>Manual done</b>'};
 context.openDone('_DONE_');
-assert.deepEqual(posts, ['<b>Docker done</b>', '<b>Plugin done</b>', '<b>Manual done</b>']);
 assert.equal(timers.length, 0);
 assert.equal(originals, 6);
 assert.equal(hides, 2, 'Only automatic dialogs hide their button while waiting');
@@ -62,26 +63,39 @@ assert.equal(hides, 2, 'Only automatic dialogs hide their button while waiting')
 context.donePending = null;
 auto = true;
 context.openDone('_DONE_');
-dialog = {innerHTML: 'another dialog'};
+dialog = {task: 'another dialog'};
 timers.shift()();
 assert.equal(confirms, 2, 'The timer must not confirm a dialog that replaced the finished task');
 assert.equal(restores, 3);
-console.log('PASS: each Done dialog saves once; automatic dialogs confirm after three seconds unless replaced');
+console.log('PASS: automatic dialogs confirm after three seconds unless replaced');
 
 // A failed task may end with _ERROR_ alone, or with _DONE_ followed by _ERROR_.
 const errorStart = page.indexOf('if ( typeof openError === "function" )');
 assert.ok(errorStart > 0);
 context.openError = () => true;
 vm.runInContext(page.slice(errorStart, page.indexOf('\n}\n', errorStart) + 3), context);
-posts.length = 0;
-for (const order of [['_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_', '_DONE_']]) {
+context.donePending = null;
+auto = true;
+context.openError('_ERROR_');
+context.openDone('_DONE_');
+assert.equal(timers.length, 0, 'a failed task does not close itself');
+console.log('PASS: a failed task stays open');
+
+// Each ending gives back the button.
+for (const message of ['_DONE_', '_ERROR_']) {
+  const before = {originals, confirms, restores};
   context.donePending = null;
-  auto = false;
-  dialog = {innerHTML: order.join()};
-  for (const message of order) { context.openDone(message); context.openError(message); }
-  assert.deepEqual(posts.splice(0), [order.join()], order.join() + ' saves the log exactly once');
+  auto = message === '_DONE_';
+  dialog = {task: message};
+  context[message === '_DONE_' ? 'openDone' : 'openError'](message);
+  if (message === '_DONE_') {
+    timers.shift()();
+    assert.equal(originals, before.originals + 1);
+    assert.equal(confirms, before.confirms + 1, 'the dialog still closes itself');
+  }
+  assert.equal(restores, before.restores + 1, message + ' still gives back the button');
 }
-console.log('PASS: a failed task saves its log once');
+console.log('PASS: finished and failed tasks give back their button');
 
 // Release notes show the close button. Anything that starts or ends a task hides it again.
 const calls = [];

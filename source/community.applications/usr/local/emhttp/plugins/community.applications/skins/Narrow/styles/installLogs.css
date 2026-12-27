@@ -1,0 +1,112 @@
+/* ca_captureInstallLogs.page loads this, on any page of Unraid. */
+
+/* Install Logs: a table of saved tasks, and the log of the one that was clicked. */
+.caInstallLogDialog {
+	font-family: clear-sans;
+	font-size: 1.3rem;
+	line-height: 1.5;
+	white-space: normal;
+	color: var(--text-color);
+}
+.caInstallLogDialog .caInstallLogHidden {
+	display: none !important;
+}
+.caInstallLogDialog table {
+	width: 100%;
+	margin: 0;
+	border-collapse: collapse;
+}
+.caInstallLogDialog :is(th, td) {
+	padding: 0.8rem 1rem;
+	text-align: left;
+	vertical-align: top;
+	white-space: normal;
+	height: auto;
+	line-height: 1.5;
+	border-bottom: 1px solid var(--border-color);
+}
+.caInstallLogDialog .caInstallLogAction {
+	min-width: 18rem;
+}
+.caInstallLogDialog .caInstallLogAction b {
+	font-weight: bold;
+}
+.caInstallLogDialog :is(.caInstallLogTime, .caInstallLogResult) {
+	white-space: nowrap;
+}
+.caInstallLogDialog .caInstallLogRow {
+	cursor: pointer;
+}
+.caInstallLogDialog .caInstallLogRow:hover > td {
+	background: color-mix(in srgb, var(--text-color) 8%, transparent);
+}
+.caInstallLogDialog .caInstallLogFailed {
+	background: color-mix(in srgb, var(--brand-red) 14%, transparent);
+}
+.caInstallLogDialog .caInstallLogFailed > :first-child {
+	box-shadow: inset 0.4rem 0 0 var(--brand-red);
+}
+.caInstallLogDialog .caInstallLogBad {
+	font-weight: bold;
+}
+.caInstallLogDialog .caInstallLogBad i {
+	color: var(--brand-red);
+}
+.caInstallLogDialog .caInstallLogGood i {
+	color: var(--green-800, #3a9c47);
+}
+.caInstallLogDialog .caInstallLogHeading {
+	margin-bottom: 1rem;
+	border-bottom: 1px solid var(--border-color);
+}
+.caInstallLogDialog .caInstallLogHeading > div {
+	padding: 0.3rem 1rem;
+	overflow-wrap: anywhere;
+}
+.caInstallLogDialog .caInstallLogOutput {
+	font-family: bitstream, monospace;
+	font-size: 1.2rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.caInstallLogDialog .caInstallLogOutput p {
+	color: inherit;
+}
+/* The same look for a container from a task and one from the Add Container form. */
+.caInstallLogDialog .caInstallLogOutput .logLine {
+	margin: 0;
+	padding: 0;
+	font-family: bitstream, monospace;
+	font-size: 1.2rem;
+}
+.caInstallLogDialog .caInstallLogOutput fieldset.docker {
+	margin-top: 0.8rem;
+	border: solid thin;
+}
+.caInstallLogDialog .caInstallLogOutput legend {
+	font-size: 1.1rem;
+	font-weight: bold;
+}
+/* Docker output has a class that CA's cards use for an icon. */
+.caInstallLogDialog .caInstallLogOutput .docker::after {
+	content: none;
+}
+/* On a phone each log is a block, with where it was started below the rest. */
+@media (max-width: 767px) {
+	.caInstallLogDialog .caInstallLogList thead {
+		display: none;
+	}
+	.caInstallLogDialog .caInstallLogRow {
+		display: block;
+		padding: 0.6rem 0;
+		border-bottom: 1px solid var(--border-color);
+	}
+	.caInstallLogDialog .caInstallLogRow > td {
+		display: block;
+		padding: 0.2rem 1rem;
+		border: 0;
+	}
+	.caInstallLogDialog .caInstallLogFailed > :first-child {
+		box-shadow: none;
+	}
+}

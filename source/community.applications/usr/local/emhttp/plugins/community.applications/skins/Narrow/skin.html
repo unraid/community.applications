@@ -116,7 +116,9 @@ $(function() {
 		<!-- Install Logs, Info and Settings: icons at the right end of the row. Outside
 		     the search group so they stay when the feed fails. -->
 		<div class='caSearchRowButtons'>
+<? if ($hasInstallLogs): /* Unraid 7.4 and newer */ ?>
 		<div class='caInstallLogs caButton' role='button' tabindex='0' title="<?tr('Install Logs');?>" aria-label="<?tr('Install Logs');?>"><i class='fa fa-file-text-o' aria-hidden='true'></i></div>
+<? endif; ?>
 		<div class='caCreditsInfo caButton' role='button' tabindex='0' title="<?tr('Credits');?>" aria-label="<?tr('Credits');?>"><i class='fa fa-info-circle' aria-hidden='true'></i></div>
 		<div class='caSettingsGear caButton' role='button' tabindex='0' title="<?tr('Settings');?>" aria-label="<?tr('Settings');?>"><i class='fa fa-cog' aria-hidden='true'></i></div>
 		</div>
@@ -310,7 +312,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 			<div class='caButton caCreditsStatistics' role='button' tabindex='0'><?tr("Statistics");?></div>
 			<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
 			<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
-<? if ($responsiveOS): /* not emitted on legacy */ ?>
+<? if ($hasInstallLogs): /* Unraid 7.4 and newer */ ?>
 			<div class='caButton caCreditsInstallLogs ca_hide'><?tr("Install Logs");?></div>
 <? endif; ?>
 			<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>
@@ -451,7 +453,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 				<div class='caButton caCreditsStatistics' role='button' tabindex='0'><?tr("Statistics");?></div>
 				<div class='caButton caCreditsChangeLog' role='button' tabindex='0'><?tr("Changes");?></div>
 				<div class='caButton caCreditsDebugging' role='button' tabindex='0'><span class='caCreditsLogsLabel'><?tr("Logs");?></span><span class='caCreditsLogsHint'><i class='fa fa-keyboard-o'></i>&nbsp;Ctrl/Cmd&nbsp;+&nbsp;<i class='fa fa-arrow-up'></i>&nbsp;D</span></div>
-<? if ($responsiveOS): /* not emitted on legacy */ ?>
+<? if ($hasInstallLogs): /* Unraid 7.4 and newer */ ?>
 				<div class='caButton caCreditsInstallLogs ca_hide'><?tr("Install Logs");?></div>
 <? endif; ?>
 				<a class='caButton caCreditsSupport' href='https://forums.unraid.net/topic/38582-plug-in-community-applications/' target='_blank' rel='noopener noreferrer'><?tr("Help");?></a>

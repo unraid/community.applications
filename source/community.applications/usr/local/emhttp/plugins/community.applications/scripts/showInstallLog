@@ -2,20 +2,17 @@
 <?php
 // Copyright 2020-2026, Lime Technology; 2015-2026, Andrew Zawadzki.
 // SPDX-License-Identifier: GPL-2.0-or-later
-$docroot = $docroot ?? ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
-require_once "$docroot/plugins/community.applications/include/paths.php";
 
-echo "<span style='font-family:monospace'>";
-$log = @fopen(CA_PATHS['installLog'], 'rb');
-if ($log === false) {
-	echo "Install log is not available.\n</span>";
-	exit;
-}
-if (flock($log, LOCK_SH)) {
-	// openChanges inserts this output as HTML inside its preformatted dialog.
-	while (($line = fgets($log)) !== false) {
-		echo $line === "<hr>\n" ? '<hr style="display:block">' : $line;
-	}
-}
-fclose($log);
-echo "</span>";
+// Prints the list of saved install logs. openChanges() puts it in its dialog as HTML.
+$docroot = $docroot ?? ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
+$_SERVER['REQUEST_URI'] = "docker/apps";
+require_once "$docroot/plugins/dynamix/include/Wrappers.php";
+$display = parse_plugin_cfg('dynamix', true)['display'] ?? [];
+$login_locale = $display['locale'] ?? '';
+require_once "$docroot/plugins/dynamix/include/Translations.php";
+require_once "$docroot/plugins/dynamix/include/Helpers.php";
+require_once "$docroot/plugins/community.applications/include/paths.php";
+require_once "$docroot/plugins/community.applications/include/helpers.php";
+require_once "$docroot/plugins/community.applications/include/install_log_helpers.php";
+
+echo caInstallLogTable('my_time');
