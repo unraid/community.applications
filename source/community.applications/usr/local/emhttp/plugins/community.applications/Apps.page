@@ -3428,7 +3428,6 @@ function verifyMultiInstall() {
 		if (!caHasInstallLogs) {
 			/* There is no log to open, so the message itself says what failed. */
 			var names = (missing || []).map(function(name) {
-				/* A container can have any name, also one that ends like a plugin's file. */
 				return expected.docker.indexOf(name) === -1 ? name.replace(/\.plg$/,"") : name;
 			});
 			if (names.length === 1) {
