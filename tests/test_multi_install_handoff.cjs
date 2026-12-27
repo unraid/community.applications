@@ -11,7 +11,7 @@ function source(name) {
   assert.ok(match, `${name} must exist`);
   return match[0].replace(/<\?tr\(["']([^"']*)["']\);?\?>/g, '$1').replace("<?=CA_PATHS['pluginProxy']?>", 'https://proxy.test/');
 }
-function harness(selected, verification = {missing: []}, conflicts = [], {category = '', sidebar = '/sidebar/path', existing = [], hold = false, checkFails = false, feedPending = false} = {}) {
+function harness(selected, verification = {missing: []}, conflicts = [], {category = '', sidebar = '/sidebar/path', existing = [], hold = false, checkFails = false, feedPending = false, installLogs = true} = {}) {
   const calls = [], tasks = [], held = [];
   let confirm;
   const alerts = [];
@@ -19,7 +19,7 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
   const $ = () => ({css() {return this;}, data() {return category;}, filter() {return this;}, show() {return this;}, text(value) {return {html() {return value;}};}});
   $.each = (items, fn) => items.forEach((item, i) => fn(i, item));
   const ctx = vm.createContext({
-    $, ca_done_override: false,
+    $, caHasInstallLogs: installLogs, ca_done_override: false,
     getSelectedApps: () => selected,
     cookiesEnabled: () => true, caSessSet() {}, caSessGet(key) {return key === 'sidebarAppPath' ? sidebar : 'App';}, stripTags: text => text, data: {},
     closeSidebar() {calls.push('closeSidebar');}, OpenSidebarAndRefreshDisplay() {calls.push('sidebarRefresh');},
@@ -113,6 +113,18 @@ console.log('PASS: Docker and plugin bulk install handoffs without reload');
   h.ctx.installMulti(); h.accept(); h.finish();
   assert.match(h.alerts.at(-1).title, /Unable to verify/);
   assert.match(h.alerts.at(-1).text, /Install Logs/);
+}
+for (const [verification, expected] of [
+  [{missing: ['container']}, /^container did not install\./],
+  [{missing: ['one.plg']}, /^one did not install\./],
+  [{missing: ['container', 'one.plg']}, /^These applications did not install:\ncontainer\none\n\n/],
+  [{}, /^Check Installed Apps/],
+  ['network', /^Check Installed Apps/],
+]) {
+  const h = harness({plugin: [], docker: ['container'], language: []}, verification, [], {installLogs: false});
+  h.ctx.installMulti(); h.accept(); h.finish();
+  assert.doesNotMatch(h.alerts.at(-1).text, /Logs/, 'before 7.4 the warning does not mention the logs');
+  assert.match(h.alerts.at(-1).text, expected, 'before 7.4 the warning names what failed');
 }
 console.log('PASS: final verification, missing-app warning, skipped apps, and invalid response');
 

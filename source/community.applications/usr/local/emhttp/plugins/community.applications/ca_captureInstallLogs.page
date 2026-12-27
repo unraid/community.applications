@@ -1,0 +1,167 @@
+Menu='Buttons'
+Title='Install Logs'
+Icon='file-text-o'
+Code='f0f6'
+Cond="version_compare(parse_ini_file('/etc/unraid-version')['version'],'7.3.9999','>')"
+---
+<?
+########################################
+#                                      #
+# Community Applications               #
+# Copyright 2020-2026, Lime Technology #
+# Copyright 2015-2026, Andrew Zawadzki #
+#                                      #
+# Licensed under GPL-2.0-or-later      #
+# SPDX-License-Identifier: GPL-2.0-or-later #
+#                                      #
+########################################
+?>
+
+<?if (!glob('/tmp/caInstallLogs/*.json')):?>
+<style id="caInstallLogsHeaderButtonHidden">.nav-item.ca_captureInstallLogs{display:none!important}</style>
+<?endif;?>
+
+<?if (glob('/tmp/caInstallLogs/*.json') || preg_match('~^/Apps(?:[/?]|$)~', $_SERVER['REQUEST_URI'] ?? '')):?>
+<link type="text/css" rel="stylesheet" href="<?autov('/plugins/community.applications/skins/Narrow/styles/installLogs.css')?>">
+<script src="<?autov('/plugins/community.applications/javascript/installLogs.js')?>"></script>
+<?endif;?>
+
+<script>
+// The header button. Unraid calls the function named after this file when it is clicked.
+function ca_captureInstallLogs() {
+	caInstallLogsOpenPopup("_(Install Logs)_");
+}
+
+// Unraid 7.4 and newer: keep logs for Install Logs in CA. This runs on every page and
+// replaces functions of Unraid, so nothing in here may ever stop the originals. Everything
+// of ours is in a try, and the call to the original is always outside of it.
+try {
+$(function() {
+	// Run our part first, then the original with whatever it was called with.
+	function runFirst(original, ours) {
+		return function(data) {
+			try { ours(data); } catch (e) { /* no-op */ }
+			return original.apply(this, arguments);
+		};
+	}
+
+	// The header button is hidden until there is a log. Without one, only the Apps page has the
+	// script and styles of the popup, so any other page gets them with its first log.
+	var loading = false;
+	function showButton() {
+		if (typeof caInstallLogsOpenPopup === "function") {
+			$("#caInstallLogsHeaderButtonHidden").remove();
+			return;
+		}
+		if (loading) return;
+		loading = true;
+		$.ajax({
+			url: "<?autov('/plugins/community.applications/javascript/installLogs.js')?>",
+			dataType: "script",
+			cache: true
+		}).done(function() {
+			$("<link>", {rel: "stylesheet", href: "<?autov('/plugins/community.applications/skins/Narrow/styles/installLogs.css')?>"}).appendTo("head");
+			$("#caInstallLogsHeaderButtonHidden").remove();
+		}).fail(function() {
+			loading = false;
+		});
+	}
+
+	// Tasks. Unraid deletes the log of a task when it is dismissed, so copy it when the task ends.
+	// The Apps page listens for caInstallLogsLogSaved to show its Install Logs button.
+	try {
+		if (typeof onTaskListUpdate === "function") {
+			var key = "caInstallLogsSavedTasks";
+			var saved = {};
+			var askedAgain = {};
+			try { saved = JSON.parse(sessionStorage.getItem(key)) || {}; } catch (e) { /* no-op */ }
+
+			var saveTasks = function(ids) {
+				ids = ids.filter(function(id) { return id && !saved[id]; });
+				if (!ids.length) return;
+				ids.forEach(function(id) { saved[id] = true; });
+				$.post("/plugins/community.applications/include/save_install_logs.php", {tasks: ids}).done(function(result) {
+					// A task that still runs, or that could not be written, has to be saved later.
+					var pending = result && result.saved ? result.pending || [] : ids;
+					pending.forEach(function(id) { delete saved[id]; });
+					try {
+						// Remember only the tasks that still exist, so the list stays short.
+						var keep = {};
+						taskList.forEach(function(task) { if (saved[task.id]) keep[task.id] = true; });
+						sessionStorage.setItem(key, JSON.stringify(keep));
+					} catch (e) { /* no-op */ }
+					try {
+						if (result && result.saved && result.saved.length) showButton();
+					} catch (e) { /* no-op */ }
+					try {
+						if (result && result.saved && result.saved.length) $(document).trigger("caInstallLogsLogSaved");
+					} catch (e) { /* no-op */ }
+					// Its end may have been listed during this request, so look once more right away.
+					// After that the next update of the list asks again.
+					try {
+						var retry = pending.filter(function(id) { return !askedAgain[id]; });
+						retry.forEach(function(id) { askedAgain[id] = true; });
+						if (retry.length) saveFinishedTasks();
+					} catch (e) { /* no-op */ }
+				}).fail(function() {
+					ids.forEach(function(id) { delete saved[id]; });
+				});
+			};
+			var saveFinishedTasks = function() {
+				saveTasks(taskList.filter(function(task) {
+					return task.status === "done" || task.status === "error";
+				}).map(function(task) { return task.id; }));
+			};
+			// The task on screen can report its end before the list does, and be dismissed by then.
+			var saveOpenTask = function(data) {
+				if (data === "_DONE_" || data === "_ERROR_") saveTasks([foregroundTaskId]);
+			};
+
+			// Unraid does not record where a task was started, so report the tab when it starts one.
+			try {
+				$(document).on("ajaxSuccess", function(event, request, settings) {
+					try {
+						if (!/[/]TaskCommand[.]php$/.test(settings.url) || !/(^|&)action=create(&|$)/.test(settings.data)) return;
+						var id = request.responseJSON && request.responseJSON.id;
+						var tab = window.location.pathname.split("/")[1];
+						if (id && tab) $.post("/plugins/community.applications/include/save_install_logs.php", {started: id, tab: tab});
+					} catch (e) { /* no-op */ }
+				});
+			} catch (e) { /* no-op */ }
+
+			onTaskListUpdate = runFirst(onTaskListUpdate, saveFinishedTasks);
+			if (typeof openDone === "function") openDone = runFirst(openDone, saveOpenTask);
+			if (typeof openError === "function") openError = runFirst(openError, saveOpenTask);
+			// The list may have arrived before this ran.
+			saveFinishedTasks();
+		}
+	} catch (e) { /* no-op */ }
+
+	// Add Container and Update Container are not tasks. Unraid streams their output into an
+	// iframe on the page, and prints Done last. So the iframe finishes loading when the
+	// container is finished, and the log is saved right then.
+	try {
+		var page = window.location.pathname.replace(/[/]+$/, "").split("/").pop();
+		if (page === "AddContainer" || page === "UpdateContainer") {
+			$("#dockerInstallProgress").on("load", function() {
+				try {
+					var output = $(this).contents().find("body");
+					// It also loads empty with the page, and can stop loading halfway.
+					if (!output.find("button[onclick*='done()']").length) return;
+					output = output.clone();
+					output.find("script, style, link, button").remove();
+					$.post("/plugins/community.applications/include/save_container_log.php", {
+						html: output.html(),
+						url: window.location.pathname + window.location.search,
+						name: $("input[name='contName']").val() || ""
+					}).done(function(result) {
+						try { if (result && result.saved) showButton(); } catch (e) { /* no-op */ }
+						try { if (result && result.saved) $(document).trigger("caInstallLogsLogSaved"); } catch (e) { /* no-op */ }
+					});
+				} catch (e) { /* no-op */ }
+			});
+		}
+	} catch (e) { /* no-op */ }
+});
+} catch (e) { /* no-op */ }
+</script>

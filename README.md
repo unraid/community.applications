@@ -81,7 +81,7 @@ For the single-container example, click **Install** on Spotlight's **SearXNG**. 
 
 ![Unraid Add Container form opened from SearXNG Spotlight](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/04-spotlight-add-container.png)
 
-The walkthrough stopped at this form; it did **not** apply the SearXNG template. This normal single-Docker path is an Unraid install handoff, so it does not create a CA Install Logs entry. For an installed container, use its **Manage** action or Unraid's **Docker** tab to operate it.
+The walkthrough stopped at this form; it did **not** apply the SearXNG template. This normal single-Docker path is an Unraid install handoff, so its log is added to CA's Install Logs when it finishes, if you are still on the page (Unraid 7.4 or newer). For an installed container, use its **Manage** action or Unraid's **Docker** tab to operate it.
 
 ## 7. Search Docker Hub from CA
 
@@ -113,11 +113,15 @@ When the batch finished, both install commands reported success and the apps app
 
 ## 9. Read CA's Install Logs
 
-After CA completed the batch, an **Install Logs** button appeared above the catalog. Click it to inspect what CA ran. The screenshot below is the bottom of that log, including Terraria's `docker run` command and **The command finished successfully!** Scroll inside the modal to inspect earlier output for the other selected app. **Done** closes the log.
+Install Logs need Unraid 7.4 or newer. Older versions do not show the button.
+
+After CA completed the batch, an **Install Logs** button appeared above the catalog. The same list opens from the Install Logs icon in Unraid's header on every page, which shows once there is a log. It lists what ran, newest first: the time, with how long it took when that is known, whether it finished or failed, the apps, and where it was started: Community Applications, Docker's **Add Container** or **Update Container** form, or the Unraid tab, such as **Plugins**. Failed ones are marked in red. Click a line to read its full output, and **Done** to go back to the list. **Done** on the list closes the dialog.
+
+CA keeps each log for at least 24 hours and deletes older ones the next time it saves a log. A restart of the server also clears them. The screenshot below shows the output of one log in an earlier version, including Terraria's `docker run` command and **The command finished successfully!**
 
 ![CA Install Logs after the two-app batch finished](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/09-install-logs.png)
 
-**What belongs in this log:** actions installed directly by CA, such as a multiple-app install from **Previous Apps** or a plugin installed within CA. A single Docker app's Unraid **Add Container → Apply** path is handled by Unraid and is outside this CA log. **Info → Logs** is a different diagnostic view.
+**What belongs in this log:** everything Unraid runs as a task, wherever you start it: installs and updates in CA, updates on the **Docker** and **Plugins** pages, and VM tasks. It also lists a single Docker app you install or edit through Unraid's **Add Container** or **Update Container** form, saved when its output ends. Leaving that page before then does not save its log. A task's log is saved while an Unraid page is open in a browser. If none is open when a task finishes, the next page you open saves it, unless the task was dismissed or finished more than 24 hours ago. **Info → Logs** is a different diagnostic view.
 
 ## 10. Check installed apps and resource use
 

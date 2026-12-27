@@ -40,6 +40,7 @@ require_once "$docroot/plugins/dynamix/include/publish.php";
 require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php"; # must be first include due to paths defined
 require_once "$docroot/plugins/community.applications/include/paths.php";
 require_once "$docroot/plugins/community.applications/include/helpers.php";
+require_once "$docroot/plugins/community.applications/include/install_log_helpers.php";
 /* skins/Narrow/skin.php (+ skin_helpers.php it pulls in) is ~3300 lines of
    rendering code that only 5 dispatch cases actually need (get_content,
    display_content, getPopupDescription, getRepoDescription, search_dockerhub).
@@ -183,7 +184,7 @@ switch ($_POST['action']) {
 	case 'getCaUpdateTasks':
 		$ids = [];
 		if (is_file('/usr/local/emhttp/plugins/dynamix/include/TaskCommand.php')) {
-			foreach (glob('/var/local/emhttp/tasks/*.json') ?: [] as $file) {
+			foreach (glob(CA_PATHS['tasks'].'/*.json') ?: [] as $file) {
 				$task = json_decode(@file_get_contents($file), true);
 				if (!is_array($task) || ($task['cmd'] ?? '') !== 'plugin update community.applications.plg') continue;
 				$id = $task['id'] ?? null;
@@ -196,11 +197,7 @@ switch ($_POST['action']) {
 		postReturn(['status' => 'ok', 'ids' => $ids]);
 		break;
 	case 'getInstallLogStatus':
-		postReturn(['exists' => is_file(CA_PATHS['installLog'])]);
-		break;
-	case 'saveInstallLog':
-		$saved = saveInstallLog($_POST['contents'] ?? null);
-		postReturn(['saved' => $saved, 'script' => $saved ? "$('.caInstallLogs,.caCreditsInstallLogs').removeClass('ca_hide');" : '']);
+		postReturn(['exists' => (bool)caInstallLogTasks()]);
 		break;
 	case 'registerTab':
 		/* Bootstrap-time tab registration. JS calls this once after the
@@ -4152,33 +4149,6 @@ function javascriptError() {
 	return;
 
 	debug("******* ERROR **********\n".print_r($_POST,true));
-}
-
-/** Append completed dialog output, rotating before an append would exceed 20 MiB. */
-function saveInstallLog($contents): bool {
-	if (!is_string($contents)) return false;
-	$entry = "<hr>\n" . $contents . "\n";
-	$file = @fopen(CA_PATHS['installLog'], 'c+b');
-	if ($file === false) return false;
-	try {
-		if (!flock($file, LOCK_EX)) return false;
-		$stat = fstat($file);
-		if ($stat === false) return false;
-		if ($stat['size'] + strlen($entry) > 20 * 1024 * 1024) {
-			if (!ftruncate($file, 0)) return false;
-		}
-		if (fseek($file, 0, SEEK_END) !== 0) return false;
-		$offset = 0;
-		$length = strlen($entry);
-		while ($offset < $length) {
-			$written = fwrite($file, substr($entry, $offset));
-			if ($written === false || $written === 0) return false;
-			$offset += $written;
-		}
-		return fflush($file);
-	} finally {
-		fclose($file); // Closing also releases the lock, including on failures.
-	}
 }
 
 ?>

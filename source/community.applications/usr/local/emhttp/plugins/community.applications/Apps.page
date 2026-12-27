@@ -72,6 +72,8 @@ if ( ! is_file(CA_PATHS['docker_cfg']) ) {
 }
 
 $responsiveOS = version_compare($GLOBALS['caSettings']['unRaidVersion'],"7.1.9999",">");
+// Install Logs need the task system of Unraid 7.4
+$hasInstallLogs = version_compare($GLOBALS['caSettings']['unRaidVersion'],"7.3.9999",">");
 
 // Check md5's of files
 exec("cd /usr/local/emhttp/plugins/$plugin/ && md5sum -c ca.md5",$output,$md5Error);
@@ -1575,11 +1577,7 @@ if ( typeof openError === "function" ) {
 		if ( data == "_ERROR_" ) {
 			$("body").removeClass("caChangesOpen");
 			restoreSweetAlertConfirm();
-			// A failed task can finish without _DONE_, so its log is saved here too.
-			if ( ! donePending ) {
-				donePending = true;
-				caSaveInstallLog();
-			}
+			donePending = true;
 		}
 		return originalOpenError(data);
 	};
@@ -1635,20 +1633,21 @@ $(document).ajaxComplete(function(event, xhr, settings) {
 	}
 });
 
-/** Append the output of the task dialog on screen to the install log. */
-function caSaveInstallLog() {
-	postNoSpin({
-		action: "saveInstallLog",
-		contents: $("#swaltext").html() || ""
-	});
-}
+// Install Logs are only available on Unraid 7.4 and newer.
+const caHasInstallLogs = <?=$hasInstallLogs ? "true" : "false"?>;
 
-/** Open the Install Logs dialog. */
+// ca_captureInstallLogs.page saves the log of every finished task and then sends this event.
+$(document).on("caInstallLogsLogSaved", function() {
+	$(".caInstallLogs,.caCreditsInstallLogs").removeClass("ca_hide");
+});
+
+/** Open the Install Logs dialog, see installLogs.js. */
 function caShowInstallLogs() {
-	openChanges("showInstallLog", tr("Install Logs"), "", 1);
+	if ( ! caHasInstallLogs ) return;
+	caInstallLogsOpenPopup(tr("Install Logs"));
 }
 
-// Save each completed dialog first, then handle optional automatic dismissal.
+// Handle the optional automatic dismissal of a finished task.
 const originalOpenDone = openDone;
 var donePending = null;
 
@@ -1658,8 +1657,6 @@ openDone = function(data) {
 	}
 	donePending = true;
 	$("body").removeClass("caChangesOpen");
-
-	caSaveInstallLog();
 
 	var ret = originalOpenDone(data);
 	if ( $("body").hasClass("ca_done_override") ) {
@@ -1720,6 +1717,7 @@ const caTaskStartDelay = <?=$responsiveOS ? 250 : 500?>;
 
 /** Refresh the Install Logs button after a feed update or restored page load. */
 function caRefreshInstallLogStatus() {
+	if ( ! caHasInstallLogs ) return;
 	postNoSpin({action:"getInstallLogStatus"}, function(logResult) {
 		$(".caInstallLogs,.caCreditsInstallLogs").toggleClass("ca_hide", !logResult.exists);
 	});
@@ -2589,7 +2587,7 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 }
 
 /**
- * After a single application fails to install: reopen its sidebar, then show the install log a second later.
+ * After a single application fails to install: reopen its sidebar, then show the install log a second later (Unraid 7.4 and newer).
  * Nothing was installed, so the grid is not refreshed. A refresh would also close the log dialog.
  */
 function caInstallFailed() {
@@ -3425,9 +3423,23 @@ function verifyMultiInstall() {
 			return;
 		}
 		var missing = result && Array.isArray(result.missing) ? result.missing : null;
+		var title = missing ? "<?tr("Some applications did not install");?>" : "<?tr("Unable to verify installed applications");?>";
+		var text = (missing ? missing.join("\n") + "\n\n" : "") + "<?tr("Please look at the Install Logs for more information.");?>";
+		if (!caHasInstallLogs) {
+			/* There is no log to open, so the message itself says what failed. */
+			var names = (missing || []).map(function(name) { return name.replace(/\.plg$/,""); });
+			if (names.length === 1) {
+				title = "<?tr("Installation failed");?>";
+				text = sprintf("<?tr("%s did not install.");?>",names[0]) + "\n\n" + "<?tr("Try installing it again. If it keeps failing, ask for help on its support page.");?>";
+			} else if (names.length) {
+				text = "<?tr("These applications did not install:");?>" + "\n" + names.join("\n") + "\n\n" + "<?tr("Try installing them again. If they keep failing, ask for help on their support pages.");?>";
+			} else {
+				text = "<?tr("Check Installed Apps, then try again with anything that is missing.");?>";
+			}
+		}
 		swal({
-			title: missing ? "<?tr("Some applications did not install");?>" : "<?tr("Unable to verify installed applications");?>",
-			text: (missing ? missing.join("\n") + "\n\n" : "") + "<?tr("Please look at the Install Logs for more information.");?>",
+			title: title,
+			text: text,
 			type: "warning",
 			html: false,
 			showConfirmButton: true,

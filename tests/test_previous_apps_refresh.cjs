@@ -33,7 +33,7 @@ function harness(selected, sorted = true) {
   };
   const noop = () => {};
   const ctx = vm.createContext({
-    $, data: {}, tr: text => text, sprintf: text => text, caHtmlText: text => text,
+    $, caHasInstallLogs: true, data: {}, tr: text => text, sprintf: text => text, caHtmlText: text => text,
     post(options, callback) {queue.push({options, callback}); return {fail: noop};},
     postNoSpin: noop,
     swal(options, callback) {log.push('warning'); confirm = callback;},
