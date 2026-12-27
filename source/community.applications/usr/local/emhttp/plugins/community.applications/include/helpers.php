@@ -2414,6 +2414,31 @@ function caNetworkPublishesPorts($network): bool {
 }
 
 /**
+ * Explain why Unraid's Docker form cannot use a template's network.
+ *
+ * The form only accepts Docker's own networks, and selects none for any other name.
+ * A network shared with another container (container:NAME) needs a container with
+ * that exact name.
+ *
+ * @param  mixed $network  Network from the template.
+ * @return string  Translated HTML, or "" when the network can be used.
+ */
+function caMissingNetworkNote($network): string {
+	global $DockerClient;
+	if (!is_string($network) || in_array(strtolower($network), ["","bridge","host","none"], true)) return "";
+	if (preg_match('/^container:(.+)/', $network, $match)) {
+		if (in_array($match[1], array_column($DockerClient->getDockerContainers(), 'Name'), true)) return "";
+		$name = $match[1];
+		$note = tr('This app uses the network of container <strong>%s</strong>, which is not installed. To share its network, install that container first.');
+	} else {
+		if (in_array($network, DockerUtil::custom(), true)) return "";
+		$name = $network;
+		$note = tr('Network <strong>%s</strong> is not available on this server.');
+	}
+	return sprintf($note, htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+}
+
+/**
  * Bump any host port in a bridge-network template that's already in use to a free port.
  *
  * Edits $template in place. Treats $portsInUse (and any port assigned earlier

@@ -12,13 +12,13 @@ class TestDockerClient {
 	public function getDockerContainers() { return [['Name' => 'gluetun']]; }
 }
 $DockerClient = new TestDockerClient();
+caTestLoadFunctions('include/helpers.php', ['caMissingNetworkNote']);
 
 $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php');
 preg_match('/^\t\tif \( isset\(\$template\[\'Networking\'\]\[\'Mode\'\]\).*?^\t\t\}/ms', $source, $block);
 ok('network block exists', isset($block[0]));
 
 function resolveNetwork(array $template, array $networks): array {
-	global $DockerClient;
 	DockerUtil::$networks = $networks;
 	eval($GLOBALS['block'][0]);
 	return $template;
@@ -42,7 +42,6 @@ eq('br0 is preferred', 'br0', resolveNetwork(['Network' => $name], ['wlan0', 'et
 eq('no main Docker network falls back to none', 'none', resolveNetwork(['Network' => $name], ['other'])['Network']);
 eq('the network of an installed container is kept', 'container:gluetun', resolveNetwork(['Network' => 'container:gluetun'], ['br0'])['Network']);
 eq('an upper case prefix is corrected', 'container:gluetun', resolveNetwork(['Network' => 'Container:gluetun'], ['br0'])['Network']);
-ok('createXML has the Docker client', (bool) preg_match('/^function createXML\(\) \{\n\tglobal \$DockerClient;/m', $source));
 foreach (['missing', 'Gluetun', 'glue', ''] as $container)
 	eq("the network of container '$container' falls back", 'br0', resolveNetwork(['Network' => "container:$container"], ['br0'])['Network']);
 eq('bridge is untouched', 'bridge', resolveNetwork(['Network' => 'bridge'], [])['Network']);

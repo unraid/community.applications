@@ -3014,7 +3014,6 @@ function checkMultiPortConflicts() {
  * @return void
  */
 function createXML() {
-	global $DockerClient;
 
 	/* Slim-feed path leaves the full cache absent — only the slim-feed
 	   download wrote the small cache; the full-cache write is deferred
@@ -3071,35 +3070,17 @@ function createXML() {
 
 		$template['Icon'] = $template['Icon'] ?? "";
 
-// Switch to the server's main Docker network, normally br0, if Docker does not have the template's network.
-// Unraid's Docker form only accepts networks from this list and selects none for any other name.
-// A network shared with another container (container:NAME) needs a container with that exact name.
+// Switch to the server's main Docker network, normally br0, if the Docker form cannot use the template's network.
 		if ( isset($template['Networking']['Mode']) || isset($template['Network']) ) {
-			$mode =$template['Network'] = $template['Network'] ?? $template['Networking']['Mode'];
-			$mode = strtolower($template['Network']);
-			if ( $mode && $mode !== "host" && $mode !== "bridge" && $mode !== "none" ) {
-				$dockerNetworks = DockerUtil::custom();
-				$sharedContainer = preg_match('/^container:(.+)/i',$template['Network'],$match) ? $match[1] : null;
-				// The form only accepts the prefix in lower case.
-				if ( $sharedContainer !== null )
-					$template['Network'] = "container:$sharedContainer";
-				$networkExists = $sharedContainer === null
-					? in_array($template['Network'],$dockerNetworks,true)
-					: in_array($sharedContainer,array_column($DockerClient->getDockerContainers(),'Name'),true);
-				if ( ! $networkExists ) {
-					$missingNetwork = $sharedContainer ?? $template['Network'];
-					$template['Network'] = array_values(array_intersect(['br0','bond0','eth0','wlan0'],$dockerNetworks))[0] ?? 'none';
-					unset($template['Networking']['Mode']);
-					// Shown by the AddContainer popup, the same way as the port changes below.
-					$networkNote = sprintf(
-						$sharedContainer === null
-							? tr('Network <strong>%1$s</strong> is not available on this server. Changed to <strong>%2$s</strong>.')
-							: tr('This app uses the network of container <strong>%1$s</strong>, which is not installed. Network changed to <strong>%2$s</strong>. To share its network, install that container first.'),
-						htmlspecialchars($missingNetwork, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
-						$template['Network']
-					);
-					$portAdjustMessage = json_encode(["title" => tr("Network changed"), "text" => $networkNote]);
-				}
+			// The form only accepts the container: prefix in lower case.
+			$template['Network'] = preg_replace('/^container:/i','container:',($template['Network'] ?? "") ?: ($template['Networking']['Mode'] ?? ""));
+			$networkNote = caMissingNetworkNote($template['Network']);
+			if ( $networkNote ) {
+				$template['Network'] = array_values(array_intersect(['br0','bond0','eth0','wlan0'],DockerUtil::custom()))[0] ?? 'none';
+				unset($template['Networking']['Mode']);
+				// Shown by the AddContainer popup, the same way as the port changes below.
+				$networkNote .= " ".sprintf(tr('Network changed to <strong>%s</strong>.'),$template['Network']);
+				$portAdjustMessage = json_encode(["title" => tr("Network changed"), "text" => $networkNote]);
 			}
 		}
 // Handle paths directly referencing disks / poola that aren't present in the user's system, and replace the path with the first disk present
@@ -3277,8 +3258,8 @@ function createXML() {
 			// verbatim.
 			if ( $lines )
 				$portAdjustMessage = json_encode([
-					"title" => isset($networkNote) ? tr("Network and ports changed") : tr("Conflicting ports adjusted"),
-					"text"  => (isset($networkNote) ? $networkNote."<br><br>" : "").implode("<br>", $lines),
+					"title" => ! empty($networkNote) ? tr("Network and ports changed") : tr("Conflicting ports adjusted"),
+					"text"  => (! empty($networkNote) ? $networkNote."<br><br>" : "").implode("<br>", $lines),
 				]);
 		}
 
@@ -3296,12 +3277,20 @@ function createXML() {
 		// Reinstall: a previously-installed (now removed) template pushed straight
 		// back to dockerMan. The container no longer exists, so its own ports can't
 		// self-conflict. We must NOT rewrite the user's saved template, so we only
-		// CHECK it for host-port conflicts and warn via the AddContainer swal. Edit
-		// (type "edit") is for a still-installed container and is exempt. Gated on
-		// the same "Adjust Ports" setting.
-		if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
-			$storedTemplate = readXmlFile($xmlFile, false, false);
-			if ( is_array($storedTemplate) ) {
+		// CHECK its network and host ports and warn via the AddContainer swal. Edit
+		// (type "edit") is for a still-installed container and is exempt. The port
+		// check is gated on the same "Adjust Ports" setting.
+		$storedTemplate = readXmlFile($xmlFile, false, false);
+		if ( is_array($storedTemplate) ) {
+			$storedNetwork = ($storedTemplate['Network'] ?? "") ?: ($storedTemplate['Networking']['Mode'] ?? "");
+			$networkNote = caMissingNetworkNote($storedNetwork);
+			if ( $networkNote ) {
+				$networkNote .= " ".(startsWith($storedNetwork,"container:")
+					? tr("Otherwise, choose another network before you click Apply.")
+					: tr("Choose another network before you click Apply."));
+				$portAdjustMessage = json_encode(["title" => tr("Network not available"), "text" => $networkNote]);
+			}
+			if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
 				$portsInUse = array_merge(getPortsInUse(), getStoppedBridgePorts(getAllInfo()));
 				$lines = [];
 				foreach ( findTemplatePortConflicts($storedTemplate, $portsInUse) as $c ) {
@@ -3312,8 +3301,8 @@ function createXML() {
 				}
 				if ( $lines )
 					$portAdjustMessage = json_encode([
-						"title" => tr("Port conflicts found"),
-						"text"  => implode("<br>", $lines)."<br><br>".tr("These ports were not automatically adjusted."),
+						"title" => $networkNote ? tr("Network and port conflicts found") : tr("Port conflicts found"),
+						"text"  => ($networkNote ? $networkNote."<br><br>" : "").implode("<br>", $lines)."<br><br>".tr("These ports were not automatically adjusted."),
 					]);
 			}
 		}
