@@ -1803,36 +1803,22 @@ function caFetchCachedSource(string $url, string $cacheName): string {
 }
 
 /**
- * Pick the newest copy of an installed plugin's .plg, so its change log is that of the update.
+ * Read the .plg in /tmp/plugins of an installed plugin, when it is later than the feed.
  *
- * The downloaded copy is kept until the next feed refresh. Unraid can have a newer one: the
- * update it found, in /tmp/plugins, or the one it installed since. Both come from the URL
- * in the installed plugin, so that has to be the one in the template. Versions are compared
- * with strcmp, as the plugin manager does.
+ * Unraid downloads updates to there and leaves them after installing, so nothing has to
+ * be downloaded or cached for these. Versions are compared as in caSetPluginUpdate().
  *
- * Without a valid download only a waiting update counts. The feed can know of a newer version
- * than the installed one, and its changes would then be missing without any sign of that.
- *
- * @param  string $pluginURL  PluginURL of the template
- * @param  string $downloaded The downloaded .plg, or "" when that failed
- * @return string
+ * @param  string $pluginURL PluginURL of the template
+ * @return string The .plg, or "" when it has to be downloaded
  */
-function caNewestPluginSource(string $pluginURL, string $downloaded): string {
-	$name = basename((string)parse_url($pluginURL, PHP_URL_PATH));
-	$installed = @simplexml_load_file("/var/log/plugins/$name");
-	if (!$installed || !caPluginUrlMatchesTemplate((string)$installed['pluginURL'], $pluginURL)) return $downloaded;
-
-	$xml = @simplexml_load_string($downloaded) ?: $installed;
-	$newest = $downloaded;
-	$version = (string)$xml['version'];
-	foreach (["/var/log/plugins/$name", "/tmp/plugins/$name"] as $file) {
-		$source = is_file($file) ? (string)@file_get_contents($file) : "";
-		$xml = $source === "" ? false : @simplexml_load_string($source);
-		if (!$xml || strcmp((string)$xml['version'], $version) <= 0) continue;
-		$newest = $source;
-		$version = (string)$xml['version'];
-	}
-	return $newest;
+function caLaterPluginSource(string $pluginURL): string {
+	$index = searchArray($GLOBALS['templates'], 'PluginURL', $pluginURL);
+	if ( $index === false ) return "";
+	$template = $GLOBALS['templates'][$index];
+	$file = "/tmp/plugins/".basename($pluginURL);
+	if ( ! is_file($file) || ! checkInstalledPlugin($template) ) return "";
+	if ( strcmp((string)ca_plugin("version",$file),(string)($template['pluginVersion'] ?? "")) <= 0 ) return "";
+	return (string)@file_get_contents($file);
 }
 
 /**

@@ -2765,6 +2765,15 @@ function caFetchSidebarSource() {
 		return;
 	}
 
+	if ($kind === "changes") {
+		// The sidebar adds the time of the feed to the URL.
+		$content = caLaterPluginSource(preg_replace('/\?v=\d+$/D', '', $url));
+		if ($content !== "") {
+			postReturn(["ok"=>true, "content"=>$content]);
+			return;
+		}
+	}
+
 	$safeRepo = alphaNumeric($repoName);
 	if ($safeRepo === "") {
 		/* No usable RepoName — fall back to a URL hash so we still cache rather
@@ -2802,10 +2811,6 @@ function caFetchSidebarSource() {
 	$cacheName = str_replace(' ', '', $cacheName);
 
 	$content = caFetchCachedSource($url, $cacheName);
-	if ($kind === "changes" && substr($cacheName, -4) === ".plg") {
-		// The sidebar adds the time of the feed to the URL.
-		$content = caNewestPluginSource(preg_replace('/\?v=\d+$/D', '', $url), $content);
-	}
 	if ($content === "") {
 		postReturn(["ok"=>false, "message"=>tr("Could not download")." ".htmlspecialchars($url, ENT_QUOTES)]);
 		return;
