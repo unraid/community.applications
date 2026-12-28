@@ -11,11 +11,13 @@ register_shutdown_function(static function () use ($dir) { exec('rm -rf '.escape
 define('CA_PATHS', ['templates-community' => "$dir/cache"]);
 $attributeCache = [];
 $foundMeanwhile = '';
+$saveFails = false;
 function caIsPublicHttpUrl($url) { return true; }
 function getPost($name, $default) { return $_POST[$name] ?? $default; }
 function postReturn($value) { $GLOBALS['returned'] = $value; }
-function ca_file_put_contents($path, $content) { $GLOBALS['saves'][] = $path; return file_put_contents($path, $content); }
+function ca_file_put_contents($path, $content) { $GLOBALS['saves'][] = $path; return $GLOBALS['saveFails'] ? false : file_put_contents($path, $content); }
 function dropAttributeCache() { $GLOBALS['attributeCache'] = []; }
+// Keeps what this request read, also when another request replaces the file.
 function ca_plugin($attribute, $file) {
 	$xml = $GLOBALS['attributeCache'][$file] ??= (string)@file_get_contents($file);
 	$xml = @simplexml_load_string($xml);
@@ -25,7 +27,7 @@ function download_url($url, $path) {
 	$GLOBALS['downloads'][] = $url;
 	$content = @file_get_contents($GLOBALS['dir'].'/log/online');
 	if ($content !== false) file_put_contents($path, $content);
-	if ($GLOBALS['foundMeanwhile']) { file_put_contents($GLOBALS['dir'].'/tmp/a.plg', plg($GLOBALS['foundMeanwhile'], 'found')); dropAttributeCache(); }
+	if ($GLOBALS['foundMeanwhile']) { file_put_contents($GLOBALS['dir'].'/tmp/a.plg', plg($GLOBALS['foundMeanwhile'], 'found')); }
 	return $content;
 }
 foreach (['helpers.php' => ['alphaNumeric', 'searchArray', 'checkInstalledPlugin', 'caCacheKeyForUrl', 'caFetchCachedSource', 'caInstalledPluginSource'], 'exec.php' => ['caFetchSidebarSource']] as $file => $names) {
@@ -48,7 +50,7 @@ function plg(string $version, string $from, string $url = PLUGIN_URL): string {
    plugin's own URL has. */
 function sidebar(string $feed, ?string $installed, ?string $tmp, ?string $online, array $options = []): array {
 	global $dir;
-	$options += ['kind' => 'changes', 'url' => PLUGIN_URL, 'installedUrl' => $options['url'] ?? PLUGIN_URL, 'time' => '?v=123', 'first' => false, 'opens' => 1, 'keepCache' => false];
+	$options += ['kind' => 'changes', 'url' => PLUGIN_URL, 'installedUrl' => $options['url'] ?? PLUGIN_URL, 'time' => '?v=123', 'first' => false, 'opens' => 1, 'keepCache' => false, 'stale' => null];
 	array_map('unlink', glob($options['keepCache'] ? "$dir/{tmp,installed,log}/*" : "$dir/{cache,tmp,installed,log}/*", GLOB_BRACE));
 	$url = $options['url'];
 	$name = basename($url);
@@ -62,7 +64,8 @@ function sidebar(string $feed, ?string $installed, ?string $tmp, ?string $online
 	if ($options['first']) $GLOBALS['templates'] = array_reverse($GLOBALS['templates']);
 	if ($installed !== null) file_put_contents("$dir/installed/$name", plg($installed, 'installed', $options['installedUrl']));
 	if ($tmp !== null) file_put_contents("$dir/tmp/$name", $tmp === 'broken' ? '<PLUGIN' : plg($tmp, 'tmp'));
-	if ($online !== null) file_put_contents("$dir/log/online", $online === 'broken' ? '<PLUGIN><CHANGES>online</CHANGES>' : plg($online, 'online'));
+	if ($online !== null) file_put_contents("$dir/log/online", ['broken' => '<PLUGIN><CHANGES>online</CHANGES>', 'page' => '<html><body>Sign in</body></html>'][$online] ?? plg($online, 'online'));
+	if ($options['stale'] !== null) $GLOBALS['attributeCache']["$dir/tmp/$name"] = plg($options['stale'], 'stale');
 	$_POST = ['url' => $url.$options['time'], 'repoName' => 'Ann', 'appName' => 'A', 'kind' => $options['kind']];
 	for ($i = 0; $i < $options['opens']; $i++) caFetchSidebarSource();
 	$result = $GLOBALS['returned'];
@@ -95,6 +98,7 @@ eq('URL with a query of its own', ['tmp 23', 0, '23'], sidebar('22', '22', '23',
 // Installed, and the feed is later than both
 eq('download is saved in /tmp/plugins', ['online 22', 1, '22'], sidebar('22', '21', '21', '22'));
 eq('and saved in one step', ["$dir/tmp/a.plg"], $GLOBALS['saves']);
+eq('and the update is not hidden by old attributes', [], $GLOBALS['attributeCache']);
 eq('download is later than the feed', ['online 23', 1, '23'], sidebar('22', '21', null, '23'));
 eq('second open downloads nothing', ['online 22', 1, '22'], sidebar('22', '21', null, '22', ['opens' => 2]));
 eq('download is behind the feed, but an update', ['online 22', 1, '22'], sidebar('23', '21', null, '22', ['opens' => 3]));
@@ -102,10 +106,17 @@ eq('download is still the installed version', ['installed', 1, ''], sidebar('22'
 eq('download does not replace a later update', ['tmp 22', 1, '22'], sidebar('23', '20', '22', '21'));
 eq('download failed: update stays and is shown', ['tmp 22', 1, '22'], sidebar('23', '21', '22', null));
 eq('download failed: no update to show', ['nothing', 1, '21'], sidebar('22', '21', '21', null));
-eq('download is not valid XML', ['nothing', 1, ''], sidebar('22', '21', null, 'broken'));
+eq('download is not valid XML: tried again', ['nothing', 2, ''], sidebar('22', '21', null, 'broken', ['opens' => 2]));
+eq('download is a page: tried again', ['nothing', 2, ''], sidebar('22', '21', null, 'page', ['opens' => 2]));
+$saveFails = true;
+eq('saving failed: no update to show', ['nothing', 1, ''], sidebar('22', '21', null, '22'));
+eq('saving failed: update stays and is shown', ['tmp 22', 1, '22'], sidebar('23', '21', '22', '23'));
+$saveFails = false;
+eq('version is that of the text, not of an old cache', ['tmp 24', 0, '24'], sidebar('22', '21', '24', null, ['stale' => '22']));
 eq('download compares as the plugin manager does', ['online 1.1a', 1, '1.1a'], sidebar('1.2', '1.10', null, '1.1a'));
 $foundMeanwhile = '24';
 eq('Unraid finds a later update during the download', ['found 24', 1, '24'], sidebar('23', '21', null, '23'));
+eq('another request replaces the update during the download', ['found 24', 1, '24'], sidebar('23', '20', '21', '23'));
 $foundMeanwhile = '';
 sidebar('23', '21', null, '23');
 eq('another branch does not use that download', ['online 22', 1, '22'], sidebar('22', '21', null, '22', ['url' => str_replace('/main/', '/dev/', PLUGIN_URL), 'keepCache' => true]));

@@ -2781,7 +2781,8 @@ function caFetchSidebarSource() {
 			postReturn(["ok"=>false, "message"=>tr("Could not download")." ".htmlspecialchars($url, ENT_QUOTES)]);
 			return;
 		}
-		postReturn(["ok"=>true, "content"=>$content, "version"=>strpos($file, "/tmp/plugins/") === 0 ? (string)ca_plugin("version",$file) : ""]);
+		$xml = strpos($file, "/tmp/plugins/") === 0 ? @simplexml_load_string($content) : false;
+		postReturn(["ok"=>true, "content"=>$content, "version"=>$xml ? (string)$xml['version'] : ""]);
 		return;
 	}
 

@@ -1822,9 +1822,14 @@ function caInstalledPluginSource(array $template, string $feedTime): string {
 	$installed = "/var/log/plugins/$name";
 	$update = "/tmp/plugins/$name";
 	$feedVersion = (string)($template['pluginVersion'] ?? "");
-	$latest = static function () use ($installed, $update): array {
-		$version = (string)ca_plugin("version",$installed);
-		$updateVersion = is_file($update) ? (string)ca_plugin("version",$update) : "";
+	// Not from the attribute cache: another request can replace the file during the download.
+	$read = static function (string $file): string {
+		$xml = @simplexml_load_file($file);
+		return $xml ? (string)$xml['version'] : "";
+	};
+	$latest = static function () use ($installed, $update, $read): array {
+		$version = $read($installed);
+		$updateVersion = $read($update);
 		return strcmp($updateVersion,$version) > 0 ? [$updateVersion, $update] : [$version, $installed];
 	};
 	[$version, $file] = $latest();
@@ -1833,15 +1838,20 @@ function caInstalledPluginSource(array $template, string $feedTime): string {
 	// A preview of CA has a URL of its own.
 	$url = trim((string)ca_plugin("pluginURL",$installed)).$feedTime;
 	// caCacheKeyForUrl() gives two branches of a repository the same name.
-	$content = caFetchCachedSource($url,hash("sha256",$url)."-$name");
+	$cacheName = hash("sha256",$url)."-$name";
+	$content = caFetchCachedSource($url,$cacheName);
 	$xml = $content === "" ? false : @simplexml_load_string($content);
-	if ( ! $xml ) return $file === $update ? $file : "";
+	if ( ! $xml || (string)$xml['version'] === "" ) {
+		// Such as an error page. Try again next time.
+		@unlink(CA_PATHS['templates-community']."/$cacheName");
+		return $file === $update ? $file : "";
+	}
 
 	// Unraid can have found an update in the meantime.
 	[$version, $file] = $latest();
 	if ( strcmp((string)$xml['version'],$version) <= 0 ) return $file;
 	@mkdir(dirname($update),0755,true);
-	ca_file_put_contents($update,$content);
+	if ( ca_file_put_contents($update,$content) === false ) return $file === $update ? $file : "";
 	dropAttributeCache();
 	return $latest()[1];
 }
