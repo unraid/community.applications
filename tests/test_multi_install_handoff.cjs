@@ -11,8 +11,9 @@ function source(name) {
   assert.ok(match, `${name} must exist`);
   return match[0].replace(/<\?tr\(["']([^"']*)["']\);?\?>/g, '$1').replace("<?=CA_PATHS['pluginProxy']?>", 'https://proxy.test/');
 }
-function harness(selected, verification = {missing: []}, conflicts = [], {category = '', sidebar = '/sidebar/path', existing = [], hold = false, checkFails = false, feedPending = false, installLogs = true} = {}) {
+function harness(selected, verification = {missing: []}, conflicts = [], {category = '', sidebar = '/sidebar/path', existing = [], hold = false, checkFails = false, feedPending = false, installLogs = true, networks = [], createResult = () => ({status: 'ok'}), order} = {}) {
   const calls = [], tasks = [], held = [];
+  const answers = networks.slice();
   let confirm;
   const alerts = [];
   const requests = [];
@@ -39,7 +40,13 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
       requests.push(options);
       if (options.action === 'checkMultiPortConflicts' && checkFails) return {fail(fn) {fn();}};
       if (options.action === 'checkMultiPortConflicts' && hold) {held.push(() => callback({conflicts, existing})); return {fail() {}};}
-      if (verification !== 'network' || options.action !== 'verifyMultiInstall') callback(options.action === 'checkMultiPortConflicts' ? feedPending ? {feedPending} : {conflicts, existing} : options.action === 'verifyMultiInstall' ? verification : {saved: true});
+      if (options.action === 'createDockerNetwork') {
+        const created = createResult(options.network);
+        if (created) callback(created);
+        return {fail(fn) {if (!created) fn();}};
+      }
+      if (options.action === 'checkMultiPortConflicts' && answers.length) {callback({conflicts: [], existing: [], networks: answers.shift(), order}); return {fail() {}};}
+      if (verification !== 'network' || options.action !== 'verifyMultiInstall') callback(options.action === 'checkMultiPortConflicts' ? feedPending ? {feedPending} : {conflicts, existing, order} : options.action === 'verifyMultiInstall' ? verification : {saved: true});
       return {fail(fn) {if (verification === 'network' && options.action === 'verifyMultiInstall') fn();}};
     },
     ca_openDocker(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['docker', command, callback]);},
@@ -56,7 +63,7 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
   }
   // finish(n) runs the completion callback of the nth started task, as the webGUI does.
   const finish = (n = tasks.length - 1) => ctx[tasks[n][0]](tasks[n][1]);
-  return {ctx, calls, alerts, requests, tasks, held, finish, accept() {assert.ok(confirm); confirm(true);}};
+  return {ctx, calls, alerts, requests, tasks, held, finish, accept() {assert.ok(confirm); confirm(true);}, decline() {assert.ok(confirm); confirm(false);}};
 }
 
 {
@@ -227,6 +234,81 @@ console.log('PASS: single plugin and container installs, failure logs, and port 
   assert.equal(h.requests.filter(r => r.action === 'hydrateFullFeed').length, 1, 'repeated clicks ask for the feed once');
 }
 console.log('PASS: double clicks, existing containers, and failed checks');
+
+{
+  const net = (network, create, ...apps) => ({network, create, apps});
+  const batch = () => ({plugin: [], docker: ['one', 'two', 'three'], language: []});
+  const checks = h => h.requests.filter(r => r.action === 'checkMultiPortConflicts').map(r => JSON.parse(r.templates));
+  const created = h => h.requests.filter(r => r.action === 'createDockerNetwork').map(r => r.network);
+  const installs = h => h.calls.filter(c => c[0] === 'docker').map(c => c[1]);
+  const start = options => {
+    const h = harness(batch(), undefined, options.conflicts, options);
+    h.ctx.installMulti(); h.accept();
+    return h;
+  };
+  const missing = [net('front', true, 'one'), net('back', true, 'one', 'two')];
+
+  let h = start({networks: [missing]});
+  assert.match(h.alerts.at(-1).text, /<tr><td>front<\/td><td>one<\/td><\/tr><tr><td>back<\/td><td>one<br>two<\/td><\/tr><\/tbody><\/table>$/);
+  assert.deepEqual([created(h), installs(h)], [[], []], 'nothing happens before the answer');
+  h.accept();
+  assert.deepEqual(created(h), ['front', 'back']);
+  assert.deepEqual(checks(h), [batch().docker, batch().docker], 'ports are checked again with the networks in place');
+  assert.deepEqual(installs(h), ['update_container one*two*three ca_docker_run_override']);
+
+  h = start({networks: [missing], conflicts: [{name: 'two'}]});
+  h.accept();
+  assert.equal(h.alerts.at(-1).title, 'Port Conflicts');
+  h.accept();
+  assert.deepEqual(installs(h), ['update_container one*three ca_docker_run_override']);
+
+  h = start({networks: [missing]});
+  h.decline();
+  assert.deepEqual(created(h), []);
+  assert.deepEqual(checks(h).at(-1), ['three']);
+  assert.deepEqual(installs(h), ['update_container three ca_docker_run_override'], 'apps without their network are skipped');
+
+  h = start({networks: [[net('br5', false, 'one'), net('back', true, 'one', 'two')], [net('back', true, 'two')]]});
+  assert.match(h.alerts.at(-1).text, /skipped because their network is not available.*<tr><td>br5<\/td><td>one<\/td><\/tr><\/tbody><\/table>$/);
+  assert.ok(!h.alerts.at(-1).showCancelButton);
+  h.accept();
+  assert.deepEqual(checks(h).at(-1), ['two', 'three']);
+  h.accept();
+  assert.deepEqual(created(h), ['back']);
+  assert.deepEqual(installs(h), ['update_container two*three ca_docker_run_override']);
+
+  for (const [result, text] of [[{error: 'no subnet'}, /^no subnet/], [null, /^The network could not be created\./]]) {
+    h = start({networks: [missing], createResult: () => result});
+    h.accept();
+    assert.equal(h.alerts.at(-1).title, 'Network not created');
+    assert.match(h.alerts.at(-1).text, text);
+    h.accept();
+    assert.deepEqual(created(h), ['front']);
+    assert.deepEqual(installs(h), ['update_container two*three ca_docker_run_override'], 'a failure only skips the apps on that network');
+  }
+
+  h = start({order: ['three', 'one', 'two'], conflicts: [{name: 'one'}]});
+  h.accept();
+  assert.deepEqual(installs(h), ['update_container three*two ca_docker_run_override'], 'the server decides the order');
+
+  h = start({networks: [missing], order: ['three', 'two', 'one']});
+  h.accept();
+  assert.deepEqual(installs(h), ['update_container three*two*one ca_docker_run_override'], 'the order is kept after networks are created');
+
+  h = start({conflicts: [{name: 'one'}, {name: 'two', container: 'one'}]});
+  assert.match(h.alerts.at(-1).text, /<strong>one<\/strong><br><strong>two<\/strong> \(container:one\)$/);
+
+  for (const create of [true, false]) {
+    h = harness(none(), undefined, [], {networks: [[net('front', create, 'container')]]});
+    h.ctx.reinstallDocker('container');
+    if (create) h.decline(); else h.accept();
+    assert.deepEqual([checks(h).length, installs(h), h.calls.includes('closeSidebar')], [1, [], false], 'a single install stops and leaves the sidebar open');
+  }
+  h = harness(none(), undefined, [], {networks: [[net('front', true, 'container')]]});
+  h.ctx.reinstallDocker('container'); h.accept();
+  assert.deepEqual([created(h), installs(h)], [['front'], ['update_container container ca_docker_run_override']]);
+}
+console.log('PASS: missing networks are created, skipped, or stop the installation');
 
 for (const [category, section] of [['prev_docker', 'docker'], ['prev_plugins', 'plugins'], ['previous_apps', '']]) {
   const selected = {plugin: ['https://example.test/one.plg'], docker: [], language: [], deletePaths: ['one']};

@@ -141,6 +141,24 @@ body:has(.sidenavShow) #footer {
 .xmlInstall:hover {
 	color: var(--brand-orange);
 }
+/* Missing Docker networks and the apps that need them, listed before an install. */
+.sweet-alert .caMissingNetworks {
+	margin-top: 1.5rem;
+	text-align: left;
+}
+.sweet-alert .caMissingNetworks td {
+	width: 50%;
+	height: auto;
+	padding: 0.6rem 0.8rem;
+	border-bottom: 1px solid var(--table-border-color);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	vertical-align: top;
+	white-space: normal;
+}
+.sweet-alert .caMissingNetworks thead td {
+	font-weight: bold;
+}
 /* Branch chooser table (displayTags): cap it at the swal width so long branch
    descriptions wrap to the next line instead of widening the table and forcing
    a horizontal scroll. width:100% lets auto-layout wrap cell text; overflow-wrap
