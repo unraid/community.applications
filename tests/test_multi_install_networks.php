@@ -23,7 +23,7 @@ function getAllInfo() { return []; }
 function getStoppedBridgePorts($all) { return []; }
 function getPortsInUse() { return $GLOBALS['portsInUse']; }
 function readXmlFile($path, $generic, $stats) { return is_file($path) ? json_decode(file_get_contents($path), true) : false; }
-caTestLoadFunctions('include/helpers.php', ['startsWith', 'caPortProto', 'caBuildTakenPorts', 'caTemplateNetwork', 'caMissingNetworkNote', 'caInstallNetwork', 'caTemplateNetworkContainer', 'caNetworkContainersFirst', 'caCanCreateNetwork', 'caMissingTemplateNetworks', 'getTemplateBridgePorts']);
+caTestLoadFunctions('include/helpers.php', ['startsWith', 'caPortProto', 'caBuildTakenPorts', 'caTemplateNetwork', 'caMissingNetworkNote', 'caExtraParameter', 'caInstallNetwork', 'caTemplateNetworkContainer', 'caNetworkContainersFirst', 'caCanCreateNetwork', 'caMissingTemplateNetworks', 'getTemplateBridgePorts']);
 caTestLoadFunctions('include/exec.php', ['checkMultiPortConflicts']);
 
 /* The driver list is cached per request in production, so read it directly here. */
@@ -77,6 +77,12 @@ foreach ([
 	eq("$network with $params", $expected, check($dir, ['app' => ['Network' => $network, 'ExtraParams' => $params]])['networks']);
 eq('a fixed IP needs a subnet CA cannot know', [missing('proxynet', false, 'fixed'), missing('proxynet', true, 'other')],
 	check($dir, ['fixed' => ['Network' => 'proxynet', 'MyIP' => '172.30.0.5'], 'other' => ['Network' => 'proxynet']])['networks']);
+foreach (['--label "note=--ip=172.30.0.5"' => true, "--label 'a,ip=1'" => true, '-e A=b,ip=1' => true, '--ipc=host' => true, '--ip=172.30.0.5' => false, '--ip6 fd00::5' => false] as $params => $create)
+	eq("a missing network with $params", [missing('proxynet', $create, 'app')], check($dir, ['app' => ['Network' => 'proxynet', 'ExtraParams' => $params]])['networks']);
+foreach ([['bridge', '', true], ['bridge', '--network=mynet', true], ['bridge', '--network=br0', false], ['bridge', '--net=container:vpn', false], ['br0', '--network=bridge', false], ['none', '--network=mynet', false]] as [$network, $params, $conflict])
+	eq("port 8080 on $network with '$params'", $conflict ? [['name' => 'app']] : [], check($dir, ['app' => ['Network' => $network, 'ExtraParams' => $params, 'port' => '8080']])['conflicts']);
+$known = check($dir, ['app' => ['Network' => 'bridge', 'ExtraNetworks' => 'proxynet', 'port' => '8080']]);
+eq('no network is offered for an app with a known port conflict', [[['name' => 'app']], []], [$known['conflicts'], $known['networks']]);
 eq('a fixed IP on an existing network is fine', [], check($dir, ['app' => ['Network' => 'mynet', 'MyIP' => '172.30.0.5']])['networks']);
 eq('an additional network CA cannot create does not block the app', [], check($dir, ['app' => ['Network' => 'bridge', 'ExtraNetworks' => 'br5,MyNet']])['networks']);
 $late = check($dir, ['other' => $bridge, 'child' => $child, 'parent' => $bridge]);

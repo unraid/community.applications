@@ -278,12 +278,15 @@ console.log('PASS: double clicks, existing containers, and failed checks');
   assert.deepEqual(installs(h), ['update_container two*three ca_docker_run_override']);
 
   for (const [result, text] of [[{error: 'no subnet'}, /^no subnet/], [null, /^The network could not be created\./]]) {
-    h = start({networks: [missing], createResult: () => result});
+    h = start({networks: [missing, [net('back', true, 'two')]], createResult: name => name === 'front' ? result : {status: 'ok'}});
     h.accept();
     assert.equal(h.alerts.at(-1).title, 'Network not created');
     assert.match(h.alerts.at(-1).text, text);
     h.accept();
-    assert.deepEqual(created(h), ['front']);
+    assert.deepEqual([created(h), installs(h)], [['front'], []], 'the other network still waits for an answer');
+    assert.equal(h.alerts.at(-1).title, 'Create missing networks?');
+    h.accept();
+    assert.deepEqual(created(h), ['front', 'back']);
     assert.deepEqual(installs(h), ['update_container two*three ca_docker_run_override'], 'a failure only skips the apps on that network');
   }
 

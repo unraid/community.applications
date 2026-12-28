@@ -3011,6 +3011,13 @@ function checkMultiPortConflicts() {
 			$conflicting[] = ["name"=>$name, "container"=>$container];
 			continue;
 		}
+		// Before the networks, so none is created for an app that cannot be installed anyway.
+		$ports = $checkPorts ? getTemplateBridgePorts($template) : [];
+		if ( array_intersect_key(array_flip($ports), $taken) ) {
+			$portSkipped[$name] = true;
+			$conflicting[] = ["name"=>$name];
+			continue;
+		}
 		$missing = caMissingTemplateNetworks($template, array_merge($accepted, array_map('strval', array_keys($waiting))));
 		$missing += $waiting[$container] ?? [];
 		foreach ($missing as $network => $create) {
@@ -3018,24 +3025,14 @@ function checkMultiPortConflicts() {
 			$networks[$key] = $networks[$key] ?? ["network"=>(string)$network, "create"=>$create, "apps"=>[]];
 			$networks[$key]["apps"][] = $name;
 		}
-		// Its ports are checked when the client asks again with the network in place.
+		// Ports on a missing network are checked when the client asks again with it in place.
 		if ( $missing ) {
 			if ( ! in_array(false, $missing, true) ) $waiting[$name] = $missing;
 			continue;
 		}
-		$ports = $checkPorts ? getTemplateBridgePorts($template) : [];
-		$hasConflict = false;
-		foreach ($ports as $port) {
-			if ( isset($taken[$port]) ) { $hasConflict = true; break; }
-		}
-		if ( $hasConflict ) {
-			$portSkipped[$name] = true;
-			$conflicting[] = ["name"=>$name];
-		} else {
-			// Accepted - reserve its ports so later apps in the batch see them.
-			foreach ($ports as $port) $taken[$port] = true;
-			$accepted[] = $name;
-		}
+		// Accepted - reserve its ports so later apps in the batch see them.
+		foreach ($ports as $port) $taken[$port] = true;
+		$accepted[] = $name;
 	}
 	postReturn(["conflicts"=>$conflicting, "existing"=>$existing, "networks"=>array_values($networks), "order"=>$order]);
 }

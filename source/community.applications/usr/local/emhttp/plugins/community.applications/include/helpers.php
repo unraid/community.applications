@@ -2475,6 +2475,20 @@ function caCanCreateNetwork($network): bool {
 }
 
 /**
+ * Value of a Docker option in a template's extra parameters, or "".
+ *
+ * @param  array<string,mixed> $template
+ * @param  string              $option  Option name without the dashes, as a regular expression.
+ * @return string
+ */
+function caExtraParameter(array $template, string $option): string {
+	$params = $template['ExtraParams'] ?? "";
+	// The first part skips other quoted values, such as a label, whose text is not an option.
+	$pattern = '/(?:"(?:\\\\.|[^"\\\\])*"|\'[^\']*\')(*SKIP)(*FAIL)|(?<!\S)--'.$option.'(?:=|\s+)([\'"]?)([^\s\'"]+)\1/';
+	return is_string($params) && preg_match($pattern, $params, $match) ? $match[2] : "";
+}
+
+/**
  * The network Docker uses when a saved template is installed without the form.
  *
  * Unraid's Docker manager ignores the template's network when the extra parameters
@@ -2484,16 +2498,10 @@ function caCanCreateNetwork($network): bool {
  * @return string
  */
 function caInstallNetwork(array $template): string {
-	$params = $template['ExtraParams'] ?? "";
-	if (is_string($params)) {
-		// The first part skips other quoted values, such as a label, whose text is not an option.
-		if (preg_match('/(?:"(?:\\\\.|[^"\\\\])*"|\'[^\']*\')(*SKIP)(*FAIL)|(?<!\S)--net(?:work)?(?:=|\s+)([\'"]?)([^\s\'"]+)\1/', $params, $match)) {
-			$network = $match[2];
-			if (strpos($network, "=") !== false) $network = preg_match('/(?:^|,)name=([^,]+)/', $network, $name) ? $name[1] : "";
-			return $network === "default" ? "bridge" : $network;
-		}
-	}
-	return caTemplateNetwork($template);
+	$network = caExtraParameter($template, 'net(?:work)?');
+	if ($network === "") return caTemplateNetwork($template);
+	if (strpos($network, "=") !== false) $network = preg_match('/(?:^|,)name=([^,]+)/', $network, $name) ? $name[1] : "";
+	return $network === "default" ? "bridge" : $network;
 }
 
 /**
@@ -2545,7 +2553,8 @@ function caMissingTemplateNetworks(array $template, array $installing = []): arr
 	$shared = in_array(caTemplateNetworkContainer($template), $installing, true);
 	if (!$shared && caMissingNetworkNote($network) !== "") {
 		// Docker only accepts a fixed IP on a network with a chosen subnet, which CA cannot know.
-		$fixedIP = !empty($template['MyIP']) || preg_match('/(?:--|,)ip6?[=\s]/', is_string($template['ExtraParams'] ?? "") ? $template['ExtraParams'] ?? "" : "");
+		$fixedIP = !empty($template['MyIP']) || caExtraParameter($template, 'ip6?') !== ""
+			|| preg_match('/(?:^|,)ip6?=/', caExtraParameter($template, 'net(?:work)?'));
 		$missing[$network] = !$fixedIP && caCanCreateNetwork($network);
 	}
 	$extra = $template['ExtraNetworks'] ?? "";
@@ -2660,6 +2669,8 @@ function getTemplateBridgePorts(array $template): array {
 	$ports = [];
 	if (!isset($template['Config'])) return $ports;
 	if (!caNetworkPublishesPorts(caTemplateNetwork($template))) return $ports;
+	// Unraid only passes ports to Docker for the template's own network, and Docker only publishes them on the one it uses.
+	if (!caNetworkPublishesPorts(caInstallNetwork($template))) return $ports;
 
 	if (isset($template['Config']['@attributes'])) {
 		$template['Config'] = [$template['Config']];
