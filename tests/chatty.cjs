@@ -65,7 +65,7 @@ function readArguments(site) {
 	for (let i = text.indexOf('('); i >= 0 && i < text.length; i++) {
 		const c = text[i];
 		if (c === '/' && text[i + 1] === '/') { i = text.indexOf('\n', i); if (i < 0) break; continue; }
-		if (c === '/' && text[i + 1] === '*') { i = text.indexOf('*/', i) + 1; continue; }
+		if (c === '/' && text[i + 1] === '*') { i = text.indexOf('*/', i + 2) + 1; if (!i) break; continue; }
 		const regex = c === '/' && (last === '' || '(,=:&|!?{};[>'.includes(last));
 		if (regex || c === "'" || c === '"' || c === '`') {
 			let inClass = false;

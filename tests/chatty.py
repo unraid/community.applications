@@ -8,6 +8,7 @@ This prints to stderr, where unittest prints too, so that the lines stay in orde
 """
 import ast
 import functools
+import inspect
 import linecache
 from pathlib import Path
 import re
@@ -20,6 +21,7 @@ LIMIT = 200
 _trees = {}
 _notes = set()
 _last_line = {}
+_expecting = 0  # inside assertRaises, where a failed assertion can be what the test wants
 
 
 def say(text):
@@ -82,7 +84,9 @@ WORDS = {
 def _announce(name, args):
 	file, line = _site()
 	_introduce(file, line)
-	code = _call(file, line, name) or [show(arg) for arg in args]
+	code = _call(file, line, name) or []
+	if len(code) < len(args):  # some were passed by name
+		code = [show(arg) for arg in args]
 	code = [part if len(part) <= 240 else part[:240] + '…' for part in code]
 	if name.startswith('assertRaises'):
 		condition = 'the next step should raise ' + ' saying '.join(code[:2])
@@ -101,6 +105,9 @@ def _passed(detail=''):
 
 
 def _failed(detail):
+	if _expecting:
+		say('    · this failed, inside a check that expects an error')
+		return
 	TestCase.failed += 1
 	say(f'    ✗ FAIL: {detail}')
 
@@ -126,9 +133,13 @@ class _Raises:
 		self.context = context
 
 	def __enter__(self):
+		global _expecting
+		_expecting += 1
 		return self.context.__enter__()
 
 	def __exit__(self, kind, error, trace):
+		global _expecting
+		_expecting -= 1
 		try:
 			handled = self.context.__exit__(kind, error, trace)
 		except AssertionError as problem:
@@ -143,13 +154,16 @@ class _Raises:
 
 def _wrap(name):
 	real = getattr(unittest.TestCase, name)
+	signature = inspect.signature(real)
 
 	@functools.wraps(real)
 	def assertion(self, *args, **kwargs):
 		# Assertions use each other. Only the one in the test is reported.
 		if self._busy:
 			return real(self, *args, **kwargs)
-		_announce(name, args)
+		# In the order of the parameters, also when the test passes them by name.
+		values = signature.bind(self, *args, **{key: value for key, value in kwargs.items() if key != 'msg'}).args[1:]
+		_announce(name, values)
 		self._busy = True
 		try:
 			result = real(self, *args, **kwargs)
@@ -160,7 +174,7 @@ def _wrap(name):
 			self._busy = False
 		if name.startswith('assertRaises') and result is not None:
 			return _Raises(result)
-		_passed('' if name.startswith('assertRaises') else f'got {show(args[0])}')
+		_passed('' if name.startswith('assertRaises') else f'got {show(values[0])}')
 		return result
 	return assertion
 
