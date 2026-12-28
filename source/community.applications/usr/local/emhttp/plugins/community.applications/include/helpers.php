@@ -1803,22 +1803,47 @@ function caFetchCachedSource(string $url, string $cacheName): string {
 }
 
 /**
- * Read the .plg in /tmp/plugins of an installed plugin, when it is later than the feed.
+ * Find the .plg that has the change log of an installed plugin.
  *
- * Unraid downloads updates to there and leaves them after installing, so nothing has to
- * be downloaded or cached for these. Versions are compared as in caSetPluginUpdate().
+ * That is the installed one, or the one in /tmp/plugins when that is an update. When the feed
+ * has a later version than both, the .plg is downloaded and saved in /tmp/plugins, where
+ * updating the plugin needs it too. Versions are compared as in caSetPluginUpdate().
  *
- * @param  string $pluginURL PluginURL of the template
- * @return string The .plg, or "" when it has to be downloaded
+ * This does not use Unraid's "plugin check". Older Unraid versions then empty the file in
+ * /tmp/plugins while it downloads, and a failed check deletes it, so updating the plugin at
+ * that moment could save an empty file. Here the file is replaced in one step, or kept.
+ *
+ * @param  array<string,mixed> $template Plugin in the feed that is installed
+ * @param  string              $feedTime Added to the URL, so it is downloaded once per feed
+ * @return string Path, or "" when there is only an update that could not be downloaded
  */
-function caLaterPluginSource(string $pluginURL): string {
-	$index = searchArray($GLOBALS['templates'], 'PluginURL', $pluginURL);
-	if ( $index === false ) return "";
-	$template = $GLOBALS['templates'][$index];
-	$file = "/tmp/plugins/".basename($pluginURL);
-	if ( ! is_file($file) || ! checkInstalledPlugin($template) ) return "";
-	if ( strcmp((string)ca_plugin("version",$file),(string)($template['pluginVersion'] ?? "")) <= 0 ) return "";
-	return (string)@file_get_contents($file);
+function caInstalledPluginSource(array $template, string $feedTime): string {
+	$name = basename($template['PluginURL']);
+	$installed = "/var/log/plugins/$name";
+	$update = "/tmp/plugins/$name";
+	$feedVersion = (string)($template['pluginVersion'] ?? "");
+	$latest = static function () use ($installed, $update): array {
+		$version = (string)ca_plugin("version",$installed);
+		$updateVersion = is_file($update) ? (string)ca_plugin("version",$update) : "";
+		return strcmp($updateVersion,$version) > 0 ? [$updateVersion, $update] : [$version, $installed];
+	};
+	[$version, $file] = $latest();
+	if ( strcmp($version,$feedVersion) >= 0 ) return $file;
+
+	// A preview of CA has a URL of its own.
+	$url = trim((string)ca_plugin("pluginURL",$installed)).$feedTime;
+	// caCacheKeyForUrl() gives two branches of a repository the same name.
+	$content = caFetchCachedSource($url,hash("sha256",$url)."-$name");
+	$xml = $content === "" ? false : @simplexml_load_string($content);
+	if ( ! $xml ) return $file === $update ? $file : "";
+
+	// Unraid can have found an update in the meantime.
+	[$version, $file] = $latest();
+	if ( strcmp((string)$xml['version'],$version) <= 0 ) return $file;
+	@mkdir(dirname($update),0755,true);
+	ca_file_put_contents($update,$content);
+	dropAttributeCache();
+	return $latest()[1];
 }
 
 /**

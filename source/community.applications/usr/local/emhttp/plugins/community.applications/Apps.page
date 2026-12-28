@@ -5682,6 +5682,8 @@ function caLoadSidebarTemplateChanges() {
 					})
 					.done(function(result) {
 						if (result && result.ok && typeof result.content === "string" && result.content !== "") {
+							/* A plugin can be newer than the feed. Show the version these changes are of. */
+							if (result.version && locateCurrent()) $("#sidenavContent .caPluginVersion").text(result.version);
 							resolve(result.content);
 						} else {
 							reject(new Error((result && result.message) ? result.message : "fetch failed"));
