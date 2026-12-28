@@ -1,5 +1,5 @@
 // Run with: node tests/test_install_comments.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -19,7 +19,7 @@ function run(comments, answer) {
 	const context = {
 		$: selector => {
 			// The sidebar may already show something else, so the comments must not be read from the page.
-			assert.equal(selector, '<div>');
+			assert.equal(selector, '<div>', 'the comments are cleaned in a new element, not in the page');
 			let content;
 			const element = {
 				find: () => ({ each() {} }),

@@ -1,5 +1,5 @@
 // Run with: node tests/test_search_focus.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -23,7 +23,7 @@ const ctx = {
   enableSearch() {enableCalls++;},
   $(selector) {
     if (selector === '.sweet-alert:visible') return {length: alertVisible ? 1 : 0};
-    assert.equal(selector, 'div.spinner, .sweet-alert');
+    assert.equal(selector, 'div.spinner, .sweet-alert', 'only the spinner and the alert are hidden');
     return {hide() {cleanupCalls++;}};
   },
 };
@@ -34,18 +34,18 @@ vm.runInContext(code[0], ctx);
 ctx.myCloseAlert(true);
 ctx.myCloseAlert(true);
 assert.equal(focused, 'search', 'refresh without an alert must preserve search focus');
-assert.equal(closeCalls, 0);
+assert.equal(closeCalls, 0, 'no alert is closed when none is open');
 assert.equal(cleanupCalls, 2, 'spinner cleanup must still run');
 assert.equal(enableCalls, 2, 'search must still be enabled');
 
 alertVisible = true;
 ctx.myCloseAlert(true);
 assert.equal(closeCalls, 1, 'an open alert must close normally');
-assert.equal(focused, 'previous alert opener');
+assert.equal(focused, 'previous alert opener', 'closing an alert gives the focus back to what opened it');
 focused = 'another control';
 ctx.myCloseAlert();
 assert.equal(focused, 'another control', 'later cleanup must not steal focus either');
-assert.equal(closeCalls, 1);
-assert.equal(cleanupCalls, 4);
-assert.equal(enableCalls, 4);
+assert.equal(closeCalls, 1, 'the alert is closed only once');
+assert.equal(cleanupCalls, 4, 'the spinner is hidden on every refresh');
+assert.equal(enableCalls, 4, 'search is enabled on every refresh');
 console.log('PASS: display refresh preserves focus without an alert; open alerts still close');

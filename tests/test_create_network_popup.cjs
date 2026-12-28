@@ -1,6 +1,6 @@
 // Run with: node tests/test_create_network_popup.cjs
 // The AddContainer popup creates a missing Docker network only after the user agrees.
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -37,21 +37,21 @@ function run(note, replies = {}) {
 	};
 	context.window = context;
 	vm.runInNewContext(script, context);
-	assert.equal(state.dialogs.length, 1);
+	assert.equal(state.dialogs.length, 1, 'the notice opens exactly one dialog');
 	return state;
 }
 
 let state = run({title: 'Ports', text: 'text'});
-assert.equal(state.dialogs[0].options.showCancelButton, false);
-assert.equal(state.dialogs[0].options.closeOnConfirm, true);
+assert.equal(state.dialogs[0].options.showCancelButton, false, 'a plain notice has no Cancel button');
+assert.equal(state.dialogs[0].options.closeOnConfirm, true, 'a plain notice closes on OK');
 state.dialogs[0].callback(true);
 assert.deepEqual(state.posts, [], 'a plain notice does nothing');
 
 const note = {title: 'Network changed', text: 'text', createNetwork: offer};
 state = run(note);
-assert.equal(state.dialogs[0].options.confirmButtonText, 'Create network');
-assert.equal(state.dialogs[0].options.cancelButtonText, 'No');
-assert.equal(state.dialogs[0].options.closeOnConfirm, false);
+assert.equal(state.dialogs[0].options.confirmButtonText, 'Create network', 'the confirm button says Create network');
+assert.equal(state.dialogs[0].options.cancelButtonText, 'No', 'the cancel button says No');
+assert.equal(state.dialogs[0].options.closeOnConfirm, false, 'the dialog stays open while the network is created');
 assert.deepEqual(state.posts, [], 'nothing is created before the user agrees');
 state.dialogs[0].callback(false);
 assert.deepEqual(state.posts, [], 'No creates nothing');
@@ -62,22 +62,22 @@ state.dialogs[0].callback(true);
 assert.deepEqual(plain(state.posts), [
 	{action: 'createDockerNetwork', network: 'proxynet'},
 	{action: 'createXML', xml: '/tmp/app.xml', type: 'second', counted: 1},
-]);
+], 'agreeing creates the network, then writes the template again');
 assert.equal(state.store.ca_port_adjustments, '{"title":"Ports"}', 'port changes on the new network are shown next');
-assert.deepEqual(state.loads, ['/Apps/AddContainer?xmlTemplate=default:/tmp/app.xml']);
+assert.deepEqual(state.loads, ['/Apps/AddContainer?xmlTemplate=default:/tmp/app.xml'], 'the page reloads with the same template');
 
 for (const [reply, text] of [[{error: 'no subnet'}, 'no subnet'], [{}, 'failed'], ['fail', 'failed']]) {
 	state = run(note, {createDockerNetwork: reply});
 	state.dialogs[0].callback(true);
 	assert.equal(state.posts.length, 1, 'the template is left alone when the network was not created');
-	assert.equal(state.dialogs[1].options.title, 'Network not created');
-	assert.equal(state.dialogs[1].options.text, text);
-	assert.deepEqual(state.loads, []);
+	assert.equal(state.dialogs[1].options.title, 'Network not created', 'a failed network opens a second dialog that says so');
+	assert.equal(state.dialogs[1].options.text, text, `the dialog explains the failure: ${text}`);
+	assert.deepEqual(state.loads, [], 'the page does not reload when the network was not created');
 }
 for (const reply of [{error: 'x'}, 'fail']) {
 	state = run(note, {createDockerNetwork: {status: 'ok'}, createXML: reply});
 	state.dialogs[0].callback(true);
-	assert.equal(state.dialogs[1].options.title, 'Network created');
-	assert.deepEqual(state.loads, []);
+	assert.equal(state.dialogs[1].options.title, 'Network created', 'the dialog says the network exists although the template was not updated');
+	assert.deepEqual(state.loads, [], 'the page does not reload when the template was not updated');
 }
 console.log('PASS: the popup creates the network only when the user agrees');

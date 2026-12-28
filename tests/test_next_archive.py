@@ -9,7 +9,8 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-import unittest
+
+import chatty
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('next_archive', REPO / 'scripts/build-next-archive.py')
@@ -21,7 +22,7 @@ def git(root, *args):
     return subprocess.check_output(['git', '-C', str(root), *args], text=True, stderr=subprocess.DEVNULL).strip()
 
 
-class ArchiveTests(unittest.TestCase):
+class ArchiveTests(chatty.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const source = fs.readFileSync('source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page','utf8') + '\n' + fs.readFileSync('source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/statistics.js','utf8');
 const extract = name => source.match(new RegExp('^function '+name+'\\(.*?^}', 'ms'))[0];
 const pending = []; let rendered = [];
@@ -16,8 +16,8 @@ env.showSidebarApp('first','First'); env.showSidebarApp('second','Second');
 rendered=[];
 pending[0]({description:'old'});
 assert.deepEqual(rendered,[], 'older response must not render');
-assert.throws(()=>pending[1]({description:'current'}), /rendered/);
-assert.deepEqual(rendered,['current']);
+assert.throws(()=>pending[1]({description:'current'}), /rendered/, 'the answer to the newest request gets as far as rendering');
+assert.deepEqual(rendered,['current'], 'only the newest app is drawn in the sidebar');
 for (const fn of ['closeSidebar','showAlternateView']) {
  const firstStatement = extract(fn).split('\n')[1];
  vm.runInContext(firstStatement,env);

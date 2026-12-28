@@ -7,6 +7,8 @@
      ...
      suite_done();   // prints summary, exits 0/1
 
+   Every check says what it tests, how, and whether it passed. See chatty.php.
+
    Translation stubs: define _() and tr() BEFORE the test file pulls in
    helpers.php, so functions that call tr() (e.g. PopulateAutoCompleteHelpers::
    buildBaseSuggestions) don't crash on the missing gettext bootstrap.
@@ -14,6 +16,8 @@
    stub is what wins. _() returns the input string verbatim so tr() ends up
    returning the input string verbatim too — fine for test assertions, since
    we're testing logic not translation. */
+
+require_once __DIR__ . "/chatty.php";
 
 if (!function_exists("_")) {
 	function _($string, $options = -1) { return $string; }
@@ -69,34 +73,6 @@ function ca_test_load_fixtures(): void {
 			$loaded = readJsonFile($path);
 			if (is_array($loaded)) $GLOBALS['templates'] = $loaded;
 		}
-	}
-}
-
-class CATest {
-	public static int $passed = 0;
-	public static int $failed = 0;
-	public static array $failures = [];
-
-	public static function ok(string $name, bool $cond, string $detail = "") {
-		if ($cond) {
-			self::$passed++;
-			echo "  ✓ {$name}\n";
-		} else {
-			self::$failed++;
-			self::$failures[] = $detail === "" ? $name : "{$name} — {$detail}";
-			echo "  ✗ {$name}" . ($detail === "" ? "" : " — {$detail}") . "\n";
-		}
-	}
-
-	public static function eq(string $name, $expected, $actual) {
-		$cond = ($expected === $actual);
-		$detail = $cond ? "" : "expected " . var_export($expected, true) . ", got " . var_export($actual, true);
-		self::ok($name, $cond, $detail);
-	}
-
-	public static function summary(): int {
-		echo "\nPassed: " . self::$passed . "    Failed: " . self::$failed . "\n";
-		return self::$failed > 0 ? 1 : 0;
 	}
 }
 

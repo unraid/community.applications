@@ -3,6 +3,8 @@
    application sidebar. skin_helpers.php only defines functions at load time,
    so a minimal translation stub is sufficient for these pure badge tests. */
 
+require_once __DIR__ . '/chatty.php';
+
 function tr($text) {
 	return $text;
 }
@@ -10,17 +12,11 @@ function tr($text) {
 require_once dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin_helpers.php";
 
 function badgeAssertContains(string $needle, array $badges, string $message): void {
-	if (strpos(implode("", $badges), $needle) === false) {
-		fwrite(STDERR, "FAIL: {$message}\n");
-		exit(1);
-	}
+	CATest::must($message, strpos(implode("", $badges), $needle) !== false, "'$needle' is missing from " . implode("", $badges));
 }
 
 function badgeAssertNotContains(string $needle, array $badges, string $message): void {
-	if (strpos(implode("", $badges), $needle) !== false) {
-		fwrite(STDERR, "FAIL: {$message}\n");
-		exit(1);
-	}
+	CATest::must($message, strpos(implode("", $badges), $needle) === false, "'$needle' is in " . implode("", $badges));
 }
 
 $update = caCollectBadges(['UpdateAvailable' => true]);

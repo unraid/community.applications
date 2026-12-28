@@ -1,5 +1,5 @@
 // Run with: node tests/test_search_links.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -44,13 +44,13 @@ const link = term => ({ link: term, click: `doSidebarSearch(${JSON.stringify(ter
 
 // Two links with a backslash between them: the "//" in an address once opened the tag and added an event handler.
 const attack = '<a href="https://x.com/a">https://x.com/a</a> \\ <a href="https://y.com/onmouseover=window.pwn=1//">z</a>';
-assert.deepEqual(render([text('https://x.com/a', true), text(' \\ '), text('z', true)], attack), ['https://x.com/a', ' \\ ', 'z']);
+assert.deepEqual(render([text('https://x.com/a', true), text(' \\ '), text('z', true)], attack), ['https://x.com/a', ' \\ ', 'z'], 'text with an address in a link is not turned into search links');
 
-assert.deepEqual(render([text('Needs //Postgres\\ and //My App\\.')]), [['Needs ', link('Postgres'), ' and ', link('My App'), '.']]);
+assert.deepEqual(render([text('Needs //Postgres\\ and //My App\\.')]), [['Needs ', link('Postgres'), ' and ', link('My App'), '.']], 'two marked terms become links and the text around them stays');
 assert.deepEqual(render([text('//A\\\\//B\\\\')]), [[link('A'), link('B')]], 'both backslashes are removed');
 assert.deepEqual(render([text('See http://tower/x then //Redis\\')]), [['See http://tower/x then ', link('Redis')]], 'an address is not a marker');
 assert.deepEqual(render([text('//x");alert(1);("\\')]), [[link('x");alert(1);("')]], 'quotes stay inside the argument');
-assert.deepEqual(render([text('//' + 'x'.repeat(201) + '\\'), text('//\\'), text('C:\\reports')]), ['//' + 'x'.repeat(201) + '\\', '//\\', 'C:\\reports']);
+assert.deepEqual(render([text('//' + 'x'.repeat(201) + '\\'), text('//\\'), text('C:\\reports')]), ['//' + 'x'.repeat(201) + '\\', '//\\', 'C:\\reports'], 'a term that is too long, an empty one and a Windows path are not links');
 
 const protect = source.match(/^function caProtectSearchMarkers\([\s\S]*?^\}/m);
 assert.ok(protect, 'search marker protection exists');

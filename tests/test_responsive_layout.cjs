@@ -1,7 +1,7 @@
 // Lay out the real CA markup and stylesheets in headless Chrome and check where things
 // end up, at each width, in both Unraid layouts and at each Unraid font size.
 // Uses the installed Chrome. Set CHROME to its path if it is somewhere unusual.
-const assert = require("node:assert/strict");
+const { assert, report, say } = require('./chatty.cjs');
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -20,7 +20,7 @@ const chrome = [
 	"/usr/bin/chromium-browser",
 ].find((file) => file && fs.existsSync(file));
 // A test that did not run is not a pass.
-assert.ok(chrome, "Chrome not found. Install it or set CHROME to its path.");
+assert.ok(chrome, "Chrome is installed, or CHROME is set to its path");
 
 // The skin without its PHP and scripts. Translated text is kept.
 const skin = fs.readFileSync(path.join(plugin, "skins/Narrow/skin.html"), "utf8")
@@ -31,7 +31,7 @@ const skin = fs.readFileSync(path.join(plugin, "skins/Narrow/skin.html"), "utf8"
 const read = (file) => fs.readFileSync(path.join(plugin, file), "utf8");
 const pick = (file, pattern) => {
 	const found = read(file).match(pattern);
-	assert.ok(found, `${pattern} is missing from ${file}`);
+	assert.ok(found, `${pattern} is in ${file}`);
 	return found[0];
 };
 const realFunction = (file, name) => pick(file, new RegExp(`function ${name}\\(\\) \\{[\\s\\S]*?\\n\\}`));
@@ -107,6 +107,7 @@ ${skin}
 // Runs in the browser.
 async function checks(html) {
 	const failures = [];
+	const results = [];
 	let count = 0;
 	// Safari draws the Unraid header and tabs taller than Chrome.
 	for (const layout of ["nav-top", "sidebar", "nav-top tall", "sidebar tall"]) {
@@ -133,6 +134,7 @@ async function checks(html) {
 				let state = "page";
 				const check = (ok, message) => {
 					count++;
+					results.push([!!ok, `${layout} ${width}x${height} font ${font}% ${state}`, message]);
 					if (!ok) failures.push(`${layout} ${width}x${height} font ${font}% ${state}: ${message}`);
 				};
 				const near = (a, b, within, message) => check(Math.abs(a - b) <= within, `${message} (${Math.round(a)} and ${Math.round(b)})`);
@@ -269,7 +271,7 @@ async function checks(html) {
 				else check(box(search).left < 100, "the search bar is not at the left");
 				for (const label of ["#sortByButton", ".dockerSearch", ".templateSearch"]) {
 					const shown = style(`${label} .caBtnLabel`).display !== "none";
-					check(shown === (width > 1280), `the ${label} label is ${shown ? "shown" : "hidden"}`);
+					check(shown === (width > 1280), `the ${label} label is ${width > 1280 ? "hidden" : "shown"}`);
 				}
 
 				// The phone menu.
@@ -364,7 +366,7 @@ async function checks(html) {
 				check(doc.querySelectorAll(".caCreditsInstallLogs.ca_hide").length === doc.querySelectorAll(".caCreditsInstallLogs").length, "an Install Logs button shows before CA knows there is a log");
 				doc.querySelectorAll(".caCreditsInstallLogs").forEach((button) => button.classList.remove("ca_hide"));
 				const logButtons = [...doc.querySelectorAll(".caCreditsActions .caCreditsInstallLogs, #sidenavContent .caCreditsInstallLogs")].filter((button) => button.getClientRects().length);
-				check(logButtons.length === 1, `the Info sidebar shows ${logButtons.length} Install Logs buttons`);
+				check(logButtons.length === 1, `the Info sidebar does not have exactly one Install Logs button (${logButtons.length})`);
 				get("#sidenavContent").innerHTML = "";
 				get(".sidenav").classList.replace("sidenavShow", "sidenavHide");
 				check(style("#footer").visibility === "visible", "the Unraid footer does not come back");
@@ -380,12 +382,12 @@ async function checks(html) {
 			}
 		}
 	}
-	return { count, failures };
+	return { count, failures, results };
 }
 
 const harness = `<!DOCTYPE html><meta charset="utf-8"><body><script>
 const html = decodeURIComponent("${encodeURIComponent(page)}");
-(${checks})(html).catch((error) => ({ count: 0, failures: [String(error.stack)] })).then((result) => {
+(${checks})(html).catch((error) => ({ count: 0, failures: [String(error.stack)], results: [] })).then((result) => {
 	document.body.innerHTML = "";
 	document.body.id = "done";
 	document.body.textContent = encodeURIComponent(JSON.stringify(result));
@@ -394,13 +396,14 @@ const html = decodeURIComponent("${encodeURIComponent(page)}");
 
 // The setting that hid the Unraid header is gone, so nothing may bring it back.
 for (const file of ["default.cfg", "Apps.page", "include/exec.php", "javascript/clickHandlers.js", "skins/Narrow/skin.html"]) {
-	assert.ok(!/useWholeDisplayWindow/i.test(fs.readFileSync(path.join(plugin, file), "utf8")), `${file} still has the "Use whole display window" setting`);
+	assert.ok(!/useWholeDisplayWindow/i.test(fs.readFileSync(path.join(plugin, file), "utf8")), `${file} no longer has the "Use whole display window" setting`);
 }
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "ca-layout-"));
 try {
 	const file = path.join(work, "layout.html");
 	fs.writeFileSync(file, harness);
+	say(`▶ Starting Chrome to measure the layout: ${chrome}`);
 	const run = spawnSync(chrome, [
 		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--disable-background-networking",
 		// The GitHub runner cannot start the Chrome sandbox. The page is our own file.
@@ -409,10 +412,17 @@ try {
 		"--dump-dom", pathToFileURL(file).href,
 	], { encoding: "utf8", timeout: 90000, maxBuffer: 64 * 1024 * 1024 });
 	const output = (run.stdout || "").match(/<body id="done">([^<]*)<\/body>/);
-	assert.ok(output, `Chrome did not finish: ${run.error || ""} ${(run.stderr || "").slice(-2000)}`);
-	const { count, failures } = JSON.parse(decodeURIComponent(output[1]));
-	assert.ok(!failures.length, `${failures.length} of ${count} layout checks failed:\n${failures.slice(0, 40).join("\n")}`);
-	assert.ok(count > 1000, `only ${count} layout checks ran`);
+	assert.ok(output, `Chrome finishes measuring the layout ${run.error || ""} ${output ? "" : (run.stderr || "").slice(-2000)}`);
+	const { count, failures, results } = JSON.parse(decodeURIComponent(output[1]));
+	// The messages name the problem, so a pass means the problem is not there.
+	let place = "";
+	for (const [ok, where, problem] of results) {
+		if (where !== place) say(`\n▶ Layout in Chrome: ${where}`);
+		place = where;
+		report(ok, ok ? `no problem with: ${problem}` : problem);
+	}
+	assert.ok(!failures.length, `all ${count} layout checks pass ${failures.length ? `(${failures.length} failed)` : ""}\n${failures.slice(0, 40).join("\n")}`);
+	assert.ok(count > 1000, `more than 1000 layout checks run (${count} did)`);
 	console.log(`${count} layout checks passed`);
 } finally {
 	fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 });

@@ -3,8 +3,8 @@ import importlib.util
 from pathlib import Path
 from datetime import date
 import re
-import unittest
 import xml.etree.ElementTree as ET
+import chatty
 import test_next_archive as fixtures
 
 git, REPO = fixtures.git, fixtures.REPO
@@ -14,7 +14,7 @@ plugin = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(plugin)
 
 
-class PluginTests(unittest.TestCase):
+class PluginTests(chatty.TestCase):
     setUp = fixtures.ArchiveTests.setUp
     save_source = fixtures.ArchiveTests.save_source
 
@@ -91,7 +91,7 @@ class PluginTests(unittest.TestCase):
         self.assertFalse((self.root / 'archive').exists())
 
 
-class ChangeLogTests(unittest.TestCase):
+class ChangeLogTests(chatty.TestCase):
     save_source = fixtures.ArchiveTests.save_source
     BRANCH = plugin.changelog.BRANCH
 

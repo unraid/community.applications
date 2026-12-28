@@ -4,6 +4,8 @@
 
 Run every test with `./scripts/run-tests.sh` after finishing a code change and again before every push. Do this without being asked, and never ask the maintainer to run tests.
 
+Tests say what they do. Each check prints what it tests, the condition, and PASS or FAIL. This comes from `tests/chatty.cjs` (take `assert` and `test` from there, not from node), `tests/lib.php` or `tests/chatty.php`, and `tests/chatty.py` (extend `chatty.TestCase`). Use these in new tests, and give each check a name that says what it tests.
+
 Every test must pass before pushing. Fix the cause of a failure. Do not skip, weaken or delete a test to get a pass. If a test could not run, for example because the Unraid server is unreachable, report it as not run and do not call the suite passed.
 
 The script includes a memory test that needs an Unraid server, set through `UNRAID_HOST` or `.unraid-host`. GitHub runs every test on every pull request (`.github/workflows/tests.yml`). It runs the memory test in a container that stands in for Unraid (`scripts/run-memory-test-container.sh`), so still run it on the real server before pushing. New test files go in `tests/` and are named `test_*.php`, `test_*.cjs`, `test_*.js` or `test_*.py` so that both the script and GitHub pick them up.

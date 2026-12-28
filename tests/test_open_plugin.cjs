@@ -1,5 +1,5 @@
 // Run with: node tests/test_open_plugin.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -23,9 +23,9 @@ for (const [args, expected] of [
 ]) {
   context.ca_openPlugin(...args);
   assert.equal(calls.length, 0, 'Opening must remain delayed');
-  assert.equal(timers.length, 1);
+  assert.equal(timers.length, 1, `${args[1]}: one timer is started`);
   const timer = timers.shift();
-  assert.equal(timer.delay, 500);
+  assert.equal(timer.delay, 500, `${args[1]}: opening waits for the delay of 500 ms`);
   timer.callback();
   assert.deepEqual(calls.shift(), expected, 'Forward start/button options and preserve the download wrapper');
 }

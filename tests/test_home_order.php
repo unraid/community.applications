@@ -1,5 +1,6 @@
 <?php
 /* Home row order: normalization, saving with the other settings, and the Featured lookup. */
+require_once __DIR__.'/chatty.php';
 require_once __DIR__.'/load_functions.php';
 $tmp = sys_get_temp_dir().'/ca-home-order-'.getmypid();
 mkdir($tmp);
@@ -9,7 +10,7 @@ function getPost($name, $default) { return $_POST[$name] ?? $default; }
 function postReturn($value) { $GLOBALS['response'] = $value; }
 function tr($text) { return $text; }
 function caIsAdmin() { return false; }
-function verify($condition, $message) { if (!$condition) throw new RuntimeException($message); }
+function verify($condition, $message) { CATest::must($message, (bool)$condition); }
 caTestLoadFunctions('include/helpers.php', ['caHomeSections', 'caHomeSectionOrder', 'caIniScalar', 'write_ini_file']);
 caTestLoadFunctions('include/exec.php', ['saveSettings', 'feedHasFeatured']);
 $default = 'featured,onlynew,spotlight,trending,topperforming,topPlugins,random';

@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -29,7 +29,7 @@ data.searchEpoch++;
 data.nextpage = 0; // the newer empty search has cleared pagination
 callback({ display_data: { cards: ['old result'], totalApps: 48 } });
 assert.equal(applied, 0, 'a page from the prior search cannot replace empty results');
-assert.equal(data.nextpage, 0);
+assert.equal(data.nextpage, 0, 'the late answer does not bring back a next page');
 
 context.changePage(1, true);
 callback({ display_data: { cards: ['current result'], totalApps: 1 } });

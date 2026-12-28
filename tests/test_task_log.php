@@ -1,13 +1,13 @@
 <?php
 // Run with: php tests/test_task_log.php
+require_once __DIR__.'/chatty.php';
 require_once __DIR__.'/load_functions.php';
 $dir = sys_get_temp_dir().'/ca-task-log-test-'.bin2hex(random_bytes(6));
 mkdir($dir);
 define('CA_PATHS', ['tasks' => $dir, 'installLogs' => "$dir/saved"]);
 require_once dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/install_log_helpers.php';
 function same($expected, $actual, $message) {
-	if ($expected !== $actual) throw new RuntimeException("$message\nexpected: ".var_export($expected, true)."\nactual:   ".var_export($actual, true));
-	echo "PASS: $message\n";
+	CATest::mustEq($message, $expected, $actual);
 }
 function task(array $messages, $type = 'plugins', $status = 'done') {
 	global $dir;
@@ -20,8 +20,7 @@ function task(array $messages, $type = 'plugins', $status = 'done') {
 try {
 	same("plugin: installing<br>plugin: downloading 100%<br>done", task(["plugin: installing\n", "x\n", "plugin: downloading 10%\r", "plugin: downloading 100%\r", "done\n", "_DONE_", ""]), 'A carriage return replaces the line before it');
 	same("<b>open</b><br>caf\u{e9} <span class=\"ok\">fine</span><br>a &lt; b", task(["<b>open\n", "caf\u{e9} <span class='ok'>fine</span>\n", "a &lt; b\n"]), 'Open tags end with their line');
-	if (strpos(task(["<!-- never closed\n", "next\n"]), '<br>next') === false) throw new RuntimeException('An open comment hides the lines after it');
-	echo "PASS: An open comment does not hide the next line\n";
+	CATest::must('An open comment does not hide the next line', strpos(task(["<!-- never closed\n", "next\n"]), '<br>next') !== false);
 	same('', task(["_DONE_", ""]), 'A task without output is still listed, with an empty log');
 	same("failed", task(["failed\n", "_ERROR_"], 'plugins', 'error'), 'A failed task keeps its output');
 
@@ -96,7 +95,7 @@ try {
 
 	$start = microtime(true);
 	same("partial", task(["partial\n"], 'plugins', 'running'), 'A task that never finishes still gives its output');
-	if (microtime(true) - $start > 4) throw new RuntimeException('Waiting for a task must be short');
+	CATest::must('Waiting for a task must be short', microtime(true) - $start <= 4);
 
 	// The messages update_container sends.
 	$html = task([
@@ -127,7 +126,8 @@ try {
 		. "The command finished successfully!<br></p></fieldset><br></p>", $html, 'Docker output reads like the task dialog');
 
 	foreach (['../abc123', "abc123\n", 'ABC', '', null, ['abc123'], 'def456'] as $id) {
-		if (caSaveInstallLog($id) || caInstallLogHtml($id) !== null) throw new RuntimeException('Bad or unknown ids have no log');
+		CATest::must('A bad or unknown id saves no log: '.CATest::show($id), !caSaveInstallLog($id));
+		CATest::mustEq('A bad or unknown id has no log: '.CATest::show($id), null, caInstallLogHtml($id));
 	}
 	echo "PASS: Bad and unknown task ids have no log\n";
 } finally {

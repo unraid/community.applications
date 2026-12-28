@@ -1,5 +1,5 @@
 // Run with: node tests/test_gallery_autoplay.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -23,7 +23,7 @@ const context = vm.createContext({
   window: {caYTApiReady: true, caYTPlayers: {}, caVideoTimes: {}, caAutoplayVideos: false},
   $: {magnificPopup: {instance: popup}},
   YT: {Player: function(id, options) {
-    assert.equal(id, iframe.id);
+    assert.equal(id, iframe.id, 'the YouTube player is attached to the video frame of the popup');
     events = options.events;
     player = {playVideo() { plays++; }, pauseVideo() { pauses++; }, getCurrentTime() { return 12; }};
     return player;

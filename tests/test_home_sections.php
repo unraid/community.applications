@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/chatty.php';
 require_once __DIR__.'/load_functions.php';
 $tmp = sys_get_temp_dir().'/ca-home-'.getmypid();
 mkdir($tmp);
@@ -10,7 +11,7 @@ function getPost($name, $default) { return $_POST[$name] ?? $default; }
 function postReturn($value) { $GLOBALS['response'] = $value; }
 function my_display_apps($display, ...$args) { return json_encode(array_column($display, 'ID')); }
 function mySort($a, $b) { return $b['FirstSeen'] <=> $a['FirstSeen']; }
-function verify($condition, $message) { if (!$condition) throw new RuntimeException($message); }
+function verify($condition, $message) { CATest::must($message, (bool)$condition); }
 caTestLoadFunctions('include/exec.php', ['appOfDay', 'checkRandomApp', 'display_home_section']);
 require_once dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/get_content_helpers.php';
 caTestLoadFunctions('include/helpers.php', ['caHomeSections']);

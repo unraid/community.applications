@@ -6,6 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
+import chatty
+
 REPO = Path(__file__).resolve().parents[1]
 PAYLOAD = Path('source/community.applications/usr/local/emhttp/plugins/community.applications')
 
@@ -14,7 +16,7 @@ def git(root, *args):
     return subprocess.check_output(['git', '-C', str(root), *args], text=True, stderr=subprocess.DEVNULL).strip()
 
 
-class PackagePullRequestTests(unittest.TestCase):
+class PackagePullRequestTests(chatty.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

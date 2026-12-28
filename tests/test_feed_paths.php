@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/chatty.php';
 error_reporting(E_ALL);
 set_error_handler(function($severity,$message) { if (error_reporting() & $severity) throw new Exception($message); });
 $dir=sys_get_temp_dir().'/ca-path-test-'.getmypid(); mkdir($dir);
@@ -11,7 +12,7 @@ function readJsonFile($p,$d=[]) {return $d;}
 function fixTemplates($o) {return $o;}
 function updatePluginSupport($templates) {}
 function tr($s) {return $s;}
-function check($v,$s) {if (!$v) throw new Exception($s); echo "PASS: $s\n";}
+function check($v,$s) {CATest::must($s, (bool)$v);}
 function runFeed($entries) {processApplicationFeed(['applist'=>$entries,'categories'=>[], 'repositories'=>[], 'blacklisted'=>[], 'deprecated'=>[]], 'test'); return array_values($GLOBALS['templates']);}
 require_once __DIR__.'/load_functions.php';
 caTestLoadFunctions('include/exec.php', ['processApplicationFeed']);

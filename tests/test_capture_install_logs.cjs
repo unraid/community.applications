@@ -1,5 +1,5 @@
 // Run with: node tests/test_capture_install_logs.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -49,9 +49,9 @@ assert.equal(tab.update([running]), 'original', 'Unraid still gets every update'
 assert.equal(tab.posts.length, 0, 'a running task is not saved');
 tab.update([done, error]);
 tab.update([done, error]);
-assert.equal(tab.updates.length, 3);
+assert.equal(tab.updates.length, 3, 'Unraid still handles all three task list updates');
 assert.deepEqual(tab.posts.map(post => post.ids), [['a1', 'b2']], 'finished and failed tasks are saved once');
-assert.equal(tab.posts[0].url, '/plugins/community.applications/include/save_install_logs.php');
+assert.equal(tab.posts[0].url, '/plugins/community.applications/include/save_install_logs.php', 'finished tasks are sent to the script that saves logs');
 tab.posts[0].ok({saved: ['a1', 'b2']});
 
 let next = open('/Main', {tasks: [done, error], storage: tab.storage});
@@ -66,21 +66,21 @@ tab.posts[0].failed();
 tab.update([done]);
 assert.equal(tab.posts.length, 2, 'a failed request is tried again');
 
-for (const url of ['/Apps', '/Apps/', '/Apps/AddContainer', '/AppsOther', '/Dashboard']) assert.equal(open(url, {tasks: [done]}).posts.length, 1, url);
+for (const url of ['/Apps', '/Apps/', '/Apps/AddContainer', '/AppsOther', '/Dashboard']) assert.equal(open(url, {tasks: [done]}).posts.length, 1, `a finished task is saved from ${url}`);
 assert.equal(open('/Docker', {tasks: [done], old: true}).posts.length, 0, 'nothing happens before Unraid 7.4');
 
 // Without logs a page has no popup. The first saved log gets it, and only then the button.
 tab = open('/Main', {tasks: [done], popup: false});
 assert.equal(tab.loads.length, 0, 'nothing is loaded before there is a log');
 tab.posts[0].ok({saved: ['a1']});
-assert.match(tab.loads[0].url, /installLogs\.js/);
+assert.match(tab.loads[0].url, /installLogs\.js/, 'the first saved log loads the popup script');
 assert.deepEqual(tab.buttons, [], 'the button waits for the script');
 tab.loads[0].failed();
 tab.update([done, error]);
 tab.posts[1].ok({saved: ['b2']});
 assert.equal(tab.loads.length, 2, 'a failed load is tried again with the next log');
 tab.loads[1].ok();
-assert.deepEqual(tab.buttons, ['styles', 'shown']);
+assert.deepEqual(tab.buttons, ['styles', 'shown'], 'the button and its styles appear once the script has loaded');
 
 // The task on screen can end before the list says so.
 for (const order of [['_DONE_'], ['_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_', '_DONE_']]) {
@@ -88,7 +88,7 @@ for (const order of [['_DONE_'], ['_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_',
 	tab.context.foregroundTaskId = 'a1';
 	tab.context.openDone('progress');
 	assert.equal(tab.posts.length, 0, 'output is not the end');
-	for (const message of order) assert.equal(tab.context[message === '_DONE_' ? 'openDone' : 'openError'](message), message === '_DONE_' ? 'done' : 'error');
+	for (const message of order) assert.equal(tab.context[message === '_DONE_' ? 'openDone' : 'openError'](message), message === '_DONE_' ? 'done' : 'error', `Unraid still gets its own return value for ${message}`);
 	tab.update([done]);
 	assert.deepEqual(tab.posts.map(post => post.ids), [['a1']], order.join() + ' saves the log exactly once');
 	assert.deepEqual(tab.shown, ['progress', ...order], 'Unraid still gets every message');
@@ -129,7 +129,7 @@ const create = 'csrf_token=x&action=create&type=plugins&cmd=plugin';
 for (const [url, tabName] of [['/Plugins', 'Plugins'], ['/Apps/AddContainer', 'Apps'], ['/Docker/', 'Docker']]) {
 	tab = open(url);
 	tab.listeners.ajaxSuccess({}, {responseJSON: {id: 'a1', status: 'running'}}, {url: endpoint, data: create});
-	assert.deepEqual(tab.posts.map(post => ({...post.data})), [{started: 'a1', tab: tabName}], url);
+	assert.deepEqual(tab.posts.map(post => ({...post.data})), [{started: 'a1', tab: tabName}], `a task started on ${url} is reported with its tab`);
 }
 tab = open('/Plugins');
 for (const [response, settings] of [
@@ -154,9 +154,9 @@ for (const [name, breakIt] of Object.entries(breaks)) {
 	tab.context.foregroundTaskId = 'a1';
 	tab.context.taskList = [done];
 	breakIt(tab);
-	assert.equal(tab.context.onTaskListUpdate(), 'original', name);
-	assert.equal(tab.context.openDone('_DONE_'), 'done', name);
-	assert.equal(tab.context.openError('_ERROR_'), 'error', name);
+	assert.equal(tab.context.onTaskListUpdate(), 'original', `${name}: Unraid still updates its task list`);
+	assert.equal(tab.context.openDone('_DONE_'), 'done', `${name}: Unraid still gets the done message`);
+	assert.equal(tab.context.openError('_ERROR_'), 'error', `${name}: Unraid still gets the error message`);
 	assert.deepEqual([tab.updates.length, tab.shown], [1, ['_DONE_', '_ERROR_']], name + ': each original runs once');
 }
 tab = open('/Docker', {tasks: [null], storage: {caInstallLogsSavedTasks: '{broken'}});
