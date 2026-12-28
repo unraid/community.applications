@@ -10,6 +10,8 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ElementTree
 
+import chatty
+
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('release', REPO / 'scripts/release.py')
 release = importlib.util.module_from_spec(spec)
@@ -35,7 +37,7 @@ INSTALLER = '''<?xml version='1.0' standalone='yes'?>
 '''.replace('\n', '\r\n').encode()
 
 
-class ReleaseTests(unittest.TestCase):
+class ReleaseTests(chatty.TestCase):
 	def setUp(self):
 		temporary = tempfile.TemporaryDirectory()
 		self.addCleanup(temporary.cleanup)

@@ -1,6 +1,7 @@
 <?php
 // Run with: php tests/test_install_log_loading.php
 // Which pages get the script and styles of the Install Logs popup.
+require_once __DIR__ . '/chatty.php';
 $page = file_get_contents(__DIR__ . '/../source/community.applications/usr/local/emhttp/plugins/community.applications/ca_captureInstallLogs.page');
 $body = explode("\n---\n", $page, 2)[1];
 $logs = sys_get_temp_dir() . '/ca-install-log-loading-' . getmypid();
@@ -8,11 +9,9 @@ mkdir($logs);
 $body = str_replace("glob('/tmp/caInstallLogs/", "glob('$logs/", $body, $replaced);
 $body = preg_replace('/<\?(?!php|=)/', '<?php ', $body);
 function autov($file) { echo $file; }
-$failed = $replaced === 2 ? 0 : 1;
+CATest::eq('both places that look for saved logs use the folder of this test', 2, $replaced);
 function check($name, $expected, $actual) {
-	global $failed;
-	if ($expected !== $actual) $failed++;
-	echo $expected === $actual ? "  ✓ $name\n" : "  ✗ $name: got " . json_encode($actual) . "\n";
+	CATest::eq($name, $expected, $actual);
 }
 // [popup files are loaded, header button is hidden]
 function render($uri) {
@@ -30,5 +29,4 @@ touch("$logs/a.json");
 foreach (['/Dashboard', '/Apps'] as $uri) check("a log, $uri: the popup and the button", [true, false], render($uri));
 unlink("$logs/a.json");
 rmdir($logs);
-echo $failed ? "Failed: $failed\n" : "PASS\n";
-exit($failed ? 1 : 0);
+exit(CATest::summary());

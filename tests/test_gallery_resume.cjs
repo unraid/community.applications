@@ -1,5 +1,5 @@
 // Run with: node tests/test_gallery_resume.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -34,14 +34,14 @@ assert.match(context.caBuildYouTubeIdParams('example', videoUrl), /&start=95(?:&
 seconds = 0;
 callbacks.beforeChange.call(popup);
 assert.equal(context.window.caVideoTimes[videoUrl], 0, 'Seeking to the beginning must replace an older timestamp');
-assert.doesNotMatch(context.caBuildYouTubeIdParams('example', videoUrl), /&start=95/);
+assert.doesNotMatch(context.caBuildYouTubeIdParams('example', videoUrl), /&start=95/, 'a video rewound to the start does not resume at the old time');
 callbacks.change.call(popup);
 assert.equal(attached, 0, 'Do not attach the player before the iframe is mounted');
 callbacks.afterChange.call(popup);
 assert.equal(attached, 0, 'The initial detached popup waits for Open');
 popup.isOpen = true;
 callbacks.open.call(popup);
-assert.equal(attached, 1);
+assert.equal(attached, 1, 'opening the popup attaches the player once');
 callbacks.afterChange.call(popup);
 assert.equal(attached, 2, 'Later slides attach after mounting');
 console.log('PASS: detached player capture, resume URL, zero-time overwrite, mounted iframe lifecycle');

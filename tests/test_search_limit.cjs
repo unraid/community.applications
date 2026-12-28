@@ -1,5 +1,5 @@
 // Run with: node tests/test_search_limit.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -71,17 +71,17 @@ function shown(state, total, settingOn = false) {
 	vm.runInNewContext(countLine[0] + '\ncaUpdateDisplayCount();', scope);
 	return output;
 }
-assert.match(shown({ searchLimitOverride: 'yes' }, 3), /ALL RESULTS/);
+assert.match(shown({ searchLimitOverride: 'yes' }, 3), /ALL RESULTS/, 'a search from a link offers ALL RESULTS');
 assert.match(shown({ searchLimitOverride: 'yes' }, 1), /ALL RESULTS/, 'also for a single match');
 assert.match(shown({ searchLimitOverride: '' }, 3, true), /ALL RESULTS/, 'also when the setting limits');
-assert.doesNotMatch(shown({ searchLimitOverride: '' }, 3), /ALL RESULTS/);
-assert.doesNotMatch(shown({ searchLimitOverride: 'no' }, 3, true), /ALL RESULTS/);
+assert.doesNotMatch(shown({ searchLimitOverride: '' }, 3), /ALL RESULTS/, 'a search that is not limited does not offer ALL RESULTS');
+assert.doesNotMatch(shown({ searchLimitOverride: 'no' }, 3, true), /ALL RESULTS/, 'a search that was widened does not offer ALL RESULTS');
 assert.doesNotMatch(shown({ searchLimitOverride: 'yes', committedSearchFilter: '' }, 3), /ALL RESULTS/, 'not on a category page');
 
 const body = name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
 assert.match(body('getContent'), /searchLimitOverride:data\.searchLimitOverride\}/, 'a category inside the search keeps the limit');
 assert.match(body('caShowInApps'), /data\.searchLimitOverride = "";/, 'one app shown by address is not a limited search');
-assert.match(body('saveState'), /state\.searchLimit\s*=\s*data\.searchLimitOverride;/);
-assert.match(body('restoreState'), /data\.searchLimitOverride = s\.searchLimit \|\| "";/);
+assert.match(body('saveState'), /state\.searchLimit\s*=\s*data\.searchLimitOverride;/, 'the limit is saved with the page');
+assert.match(body('restoreState'), /data\.searchLimitOverride = s\.searchLimit \|\| "";/, 'the limit is restored with the page');
 
 console.log('PASS: Search links limit only their own search');

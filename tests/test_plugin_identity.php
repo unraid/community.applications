@@ -1,19 +1,11 @@
 <?php
 /* Regression tests for CA plugin URL identity matching. */
 
+require_once __DIR__ . "/chatty.php";
 require_once dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/include/plugin_identity.php";
 
-$failures = 0;
-
 function expectPluginIdentity(string $label, bool $expected, string $installedUrl, string $templateUrl): void {
-	global $failures;
-	$actual = caPluginUrlMatchesTemplate($installedUrl, $templateUrl);
-	if ($actual !== $expected) {
-		$failures++;
-		fwrite(STDERR, "FAIL: {$label}: expected " . ($expected ? "true" : "false") . ", got " . ($actual ? "true" : "false") . "\n");
-		return;
-	}
-	echo "PASS: {$label}\n";
+	CATest::eq($label, $expected, caPluginUrlMatchesTemplate($installedUrl, $templateUrl));
 }
 
 $canonicalCa = "https://raw.githubusercontent.com/unraid/community.applications/master/plugins/community.applications.plg";
@@ -39,9 +31,4 @@ expectPluginIdentity("next is not another plugin", false, $next, $canonicalOther
 expectPluginIdentity("fork next rejected", false, str_replace("/unraid/", "/someone/", $next), $canonicalCa);
 expectPluginIdentity("wrong next manifest rejected", false, str_replace("community.applications.plg", "other.plg", $next), $canonicalCa);
 
-if ($failures > 0) {
-	fwrite(STDERR, "{$failures} plugin identity test(s) failed\n");
-	exit(1);
-}
-
-echo "All plugin identity tests passed\n";
+exit(CATest::summary());

@@ -1,5 +1,6 @@
 <?php
 // Run with: php tests/test_search_limit_override.php
+require_once __DIR__ . '/chatty.php';
 $source = file_get_contents(__DIR__ . '/../source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php');
 $start = strpos($source, "\nfunction get_content()");
 $content = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
@@ -7,10 +8,7 @@ $at = strpos($content, "\t\$limitOverride = ");
 $end = $at === false ? false : strpos($content, "\n\t}\n", $at);
 
 function check($condition, $message) {
-	if ( ! $condition ) {
-		fwrite(STDERR, "FAIL: $message\n");
-		exit(1);
-	}
+	CATest::must($message, (bool)$condition);
 }
 check($end !== false, "get_content reads the override");
 $block = substr($content, $at, $end + 4 - $at);

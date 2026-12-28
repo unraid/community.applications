@@ -1,5 +1,5 @@
 // Run with: node tests/test_swal_confirm.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -13,11 +13,11 @@ let dialog = {querySelector() {return button;}};
 const ctx = {swal: {}, document: {querySelector() {return dialog;}}};
 vm.createContext(ctx);
 vm.runInContext(code[0], ctx);
-assert.equal(ctx.swal.confirm(), true);
-assert.equal(clicks, 1);
+assert.equal(ctx.swal.confirm(), true, 'confirming reports that the button was clicked');
+assert.equal(clicks, 1, 'the button is clicked once');
 button.disabled = true;
-assert.equal(ctx.swal.confirm(), false);
+assert.equal(ctx.swal.confirm(), false, 'a disabled button is not confirmed');
 dialog = null;
-assert.equal(ctx.swal.confirm(), false);
-assert.equal(clicks, 1);
+assert.equal(ctx.swal.confirm(), false, 'without a dialog there is nothing to confirm');
+assert.equal(clicks, 1, 'neither of those clicked the button');
 console.log('PASS: native SweetAlert confirm clicks only an enabled button in the active dialog');

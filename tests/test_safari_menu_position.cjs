@@ -1,7 +1,7 @@
 // Safari must place the Apps menu and cards below the search box on Unraid before 7.2
 // (issue 300). Newer versions measure the Unraid header instead, and
 // test_responsive_layout.cjs covers them.
-const assert = require("node:assert/strict");
+const { assert } = require('./chatty.cjs');
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -50,12 +50,12 @@ const setting = (element, ...properties) => rules.filter((rule) => targets(rule,
 // One shared top for every browser, and one Safari offset. Any other rule could bring the overlap back.
 const tops = setting(".menuItems", "top", "inset");
 assert.equal(tops.length, 1, `only the shared rule sets the menu top: ${JSON.stringify(tops)}`);
-assert.ok(!isSafari(tops[0]) && tops[0].context.every((c) => !c.startsWith("@media")));
+assert.ok(!isSafari(tops[0]) && tops[0].context.every((c) => !c.startsWith("@media")), "the menu top is for every browser and every screen size");
 const margins = setting(".menuItems", "margin", "margin-top");
 assert.equal(margins.length, 1, `only the Safari rule sets the menu margin: ${JSON.stringify(margins)}`);
-assert.ok(isSafari(margins[0]));
+assert.ok(isSafari(margins[0]), "the menu margin is for Safari only");
 const searchTops = setting(".searchAreaHolder", "top").filter(isSafari);
-assert.equal(searchTops.length, 1);
+assert.equal(searchTops.length, 1, "one Safari rule moves the search box");
 for (const rule of [margins[0], searchTops[0]]) {
 	assert.ok(rule.selectors.every((s) => s.startsWith(".Theme--legacyOS")), `only older Unraid needs the Safari offset: ${rule.selectors}`);
 }

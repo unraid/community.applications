@@ -1,5 +1,5 @@
 // Run with: node tests/test_open_docker.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -13,7 +13,7 @@ for (const name of ['Docker', 'Plugin']) {
       const context = vm.createContext({
         ca_done_override: override,
         $: () => ({removeClass() {}}),
-        setTimeout(callback, delay) { assert.equal(delay, 500); pending = callback; },
+        setTimeout(callback, delay) { assert.equal(delay, 500, `${name}: opening waits for the delay of 500 ms`); pending = callback; },
         caTaskStartDelay: 500,
         ['open' + name](...args) { forwarded = args; },
       });
@@ -21,7 +21,7 @@ for (const name of ['Docker', 'Plugin']) {
       context['ca_open' + name]('update_container example', 'Title', 'identifier', 'refresh', ...options);
       assert.equal(forwarded, undefined, 'Opening remains delayed');
       pending();
-      assert.deepEqual(forwarded, ['update_container example', 'Title', 'identifier', 'refresh', options[0] ?? 0, options[1] ?? 0]);
+      assert.deepEqual(forwarded, ['update_container example', 'Title', 'identifier', 'refresh', options[0] ?? 0, options[1] ?? 0], `${name}: every argument is passed on, and missing options become 0`);
     }
   }
 }

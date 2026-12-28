@@ -167,11 +167,12 @@ $steps = [
 ];
 
 echo "Plugin: $pluginSource\nmemory_limit.php sets $shipped. Testing against $limit.\n\n";
-printf("%-38s %10s %8s  %s\n", "Step", "Peak", "Of limit", "Result");
-
 $failed  = 0;
 $highest = ['peak' => 0, 'name' => ""];
-foreach ( $steps as [$name, $post, $check] ) {
+foreach ( $steps as $index => [$name, $post, $check] ) {
+	echo "  → Testing step ".($index + 1)." of ".count($steps).": $name\n";
+	echo "      check: action {$post['action']} stays within $limit, keeps that limit, and returns what the page needs\n";
+	$started = microtime(true);
 	$result = request($post, $limit);
 	$problem = "";
 	if ( str_contains((string)$result['fatal'], "Allowed memory size") ) {
@@ -189,15 +190,18 @@ foreach ( $steps as [$name, $post, $check] ) {
 	}
 	if ( $problem ) $failed++;
 	if ( $result['peak'] > $highest['peak'] ) $highest = ['peak' => $result['peak'], 'name' => $name];
-	printf("%-38s %10s %7d%%  %s\n", $name, mb($result['peak']), round($result['peak'] / $limitBytes * 100), $problem ?: "ok");
+	printf("    %s — peak %s, %d%% of the limit, %.1f seconds\n", $problem ? "✗ FAIL: $problem" : "✓ PASS", mb($result['peak']), round($result['peak'] / $limitBytes * 100), microtime(true) - $started);
 }
 
 // Small feeds would make every number above meaningless.
 $templates = @unserialize((string)@file_get_contents(TEMP_FILES."/templates_new.json"), ['allowed_classes' => false]);
 $count = is_array($templates) ? count($templates) : 0;
+echo "  → Testing: the feed is large enough for the numbers above to mean something\n      check: at least 1000 templates\n";
 if ( $count < 1000 ) {
 	$failed++;
-	echo "\nFeed holds only $count templates, too few to be a real test\n";
+	echo "    ✗ FAIL: the feed holds only $count templates\n";
+} else {
+	echo "    ✓ PASS — $count templates\n";
 }
 
 echo "\nFeed: $count templates. Highest: ".mb($highest['peak'])." ({$highest['name']})\n";

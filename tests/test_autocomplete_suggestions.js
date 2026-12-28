@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -49,8 +49,8 @@ for (const [surface, options] of [['modal', modal[1]], ['inline', inline[1]]]) {
 		const li = item.call({ count: 3 }, { toString: () => label, replace: () => label }, query, 0);
 		assert.ok(!li.children.some(child => child.tagName === 'img'), `${surface} rendered feed markup`);
 		assert.equal(li.textContent, label, `${surface} preserved label text`);
-		assert.deepEqual(li.children.filter(child => child.tagName).map(child => child.tagName), marks.map(() => 'mark'));
-		assert.deepEqual(li.children.filter(child => child.tagName).map(child => child.textContent), marks);
+		assert.deepEqual(li.children.filter(child => child.tagName).map(child => child.tagName), marks.map(() => 'mark'), `${surface}: searching "${query}" in "${label}" marks ${marks.length} part(s) of the text`);
+		assert.deepEqual(li.children.filter(child => child.tagName).map(child => child.textContent), marks, `${surface}: the marked parts of "${label}" are exactly what "${query}" matched`);
 	}
 	assert.equal(typeof config.filter, 'function', `${surface} uses custom matching`);
 	for (const label of ['User Scripts', 'UserScripts', 'User   Scripts']) {
