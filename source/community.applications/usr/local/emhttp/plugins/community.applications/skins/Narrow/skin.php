@@ -429,11 +429,11 @@ function displayPopup($template) {
 	if ($Plugin && isset($installedVersion)) {
 		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Installed Version")."</td><td class='popupTableRight'>".htmlspecialchars((string)$installedVersion, ENT_QUOTES)."</td></tr>";
 		if ($UpdateAvailable) {
-			$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Upgrade Version")."</td><td class='popupTableRight'>".htmlspecialchars((string)$pluginVersion, ENT_QUOTES)."</td></tr>";
+			$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Upgrade Version")."</td><td class='popupTableRight caPluginVersion'>".htmlspecialchars((string)$pluginVersion, ENT_QUOTES)."</td></tr>";
 		}
 	}
 	if ($Plugin && ! isset($installedVersion)) {
-		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Current Version")."</td><td class='popupTableRight'>".htmlspecialchars((string)$pluginVersion, ENT_QUOTES)."</td></tr>";
+		$detailsRows[] = "<tr><td class='popupTableLeft'>".tr("Current Version")."</td><td class='popupTableRight caPluginVersion'>".htmlspecialchars((string)$pluginVersion, ENT_QUOTES)."</td></tr>";
 	}
 
 	if ($Plugin || ! ($Compatible ?? null)) {

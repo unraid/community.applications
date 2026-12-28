@@ -2734,7 +2734,10 @@ function startLiveStatsPublisher() {
  * A README.md on a repository's HEAD goes through caFetchGithubReadme instead,
  * which also remembers that a repository has none.
  *
- * Response: { ok: true, content: "<file contents>" }
+ * The changes of an installed plugin come from Unraid's own copy of the .plg, see
+ * caInstalledPluginSource(). It has a version only when it is an update.
+ *
+ * Response: { ok: true, content: "<file contents>", version: "<version of a plugin>" }
  *           { ok: false, message: "<reason>" }
  *
  * @return void
@@ -2762,6 +2765,24 @@ function caFetchSidebarSource() {
 			return;
 		}
 		postReturn(["ok"=>true, "content"=>$content]);
+		return;
+	}
+
+	$plugin = false;
+	if ($kind === "changes") {
+		// The sidebar adds the time of the feed to the URL.
+		$feedTime = preg_match('/\?v=\d+$/D', $url, $match) ? $match[0] : "";
+		$plugin = searchArray($GLOBALS['templates'], 'PluginURL', substr($url, 0, strlen($url) - strlen($feedTime)));
+	}
+	if ($plugin !== false && checkInstalledPlugin($GLOBALS['templates'][$plugin])) {
+		$file = caInstalledPluginSource($GLOBALS['templates'][$plugin], $feedTime);
+		$content = $file === "" ? "" : (string)@file_get_contents($file);
+		if ($content === "") {
+			postReturn(["ok"=>false, "message"=>tr("Could not download")." ".htmlspecialchars($url, ENT_QUOTES)]);
+			return;
+		}
+		$xml = strpos($file, "/tmp/plugins/") === 0 ? @simplexml_load_string($content) : false;
+		postReturn(["ok"=>true, "content"=>$content, "version"=>$xml ? (string)$xml['version'] : ""]);
 		return;
 	}
 
@@ -2806,7 +2827,12 @@ function caFetchSidebarSource() {
 		postReturn(["ok"=>false, "message"=>tr("Could not download")." ".htmlspecialchars($url, ENT_QUOTES)]);
 		return;
 	}
-	postReturn(["ok"=>true, "content"=>$content]);
+	$response = ["ok"=>true, "content"=>$content];
+	if ($plugin !== false) {
+		$xml = @simplexml_load_string($content);
+		$response['version'] = $xml ? (string)$xml['version'] : "";
+	}
+	postReturn($response);
 }
 
 /**
