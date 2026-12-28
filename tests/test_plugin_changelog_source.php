@@ -39,15 +39,19 @@ function plg(string $version, string $url = PLUGIN_URL): string {
 	return "<?xml version='1.0'?>\n<!DOCTYPE PLUGIN [\n<!ENTITY version \"$version\">\n<!ENTITY url \"$url\">\n]>\n<PLUGIN name=\"a\" version=\"&version;\" pluginURL=\"&url;\"></PLUGIN>\n";
 }
 /* Where the change log comes from: "tmp", or "download", which also has to be cached. */
-function source(string $feed, ?string $tmp, ?string $installed, string $kind = 'changes', string $url = PLUGIN_URL): string {
+function source(string $feed, ?string $tmp, ?string $installed, string $kind = 'changes', string $url = PLUGIN_URL, string $feedTime = '?v=123'): string {
 	global $dir;
 	array_map('unlink', glob("$dir/*/*"));
-	$GLOBALS['templates'] = [['Name' => 'Other', 'Repository' => 'a/b'], ['Name' => 'A', 'PluginURL' => $url, 'pluginVersion' => $feed]];
+	$GLOBALS['templates'] = [
+		['Name' => 'Fork', 'PluginURL' => 'https://example.com/fork/'.basename($url), 'pluginVersion' => '9999'],
+		['Name' => 'A', 'PluginURL' => $url, 'pluginVersion' => $feed],
+	];
+	if ($GLOBALS['pluginFirst'] ?? false) $GLOBALS['templates'] = array_reverse($GLOBALS['templates']);
 	$GLOBALS['online'] = 'download';
 	$name = basename($url);
 	if ($tmp !== null) file_put_contents("$dir/tmp/$name", $tmp);
 	if ($installed !== null) file_put_contents("$dir/installed/$name", $installed);
-	$_POST = ['url' => $url.'?v=123', 'repoName' => 'Ann', 'appName' => 'A', 'kind' => $kind];
+	$_POST = ['url' => $url.$feedTime, 'repoName' => 'Ann', 'appName' => 'A', 'kind' => $kind];
 	caFetchSidebarSource();
 	$content = $GLOBALS['returned']['content'];
 	$cached = count(glob("$dir/cache/*"));
@@ -72,6 +76,11 @@ eq('ReadMe', 'download', source('2026.12.21', $new, $old, 'readme'));
 $canonical = 'https://raw.githubusercontent.com/unraid/community.applications/master/plugins/community.applications.plg';
 $preview = plg('2026.12.22', 'https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/5/community.applications.plg');
 eq('CA preview counts as CA', 'tmp', source('2026.12.21', $preview, $preview, 'changes', $canonical));
+eq('feed without a time', 'tmp', source('2026.12.21', $new, $old, 'changes', PLUGIN_URL, ''));
+$query = PLUGIN_URL.'?ref=main';
+eq('URL with a query of its own', 'tmp', source('2026.12.21', plg('2026.12.22', $query), plg('2026.12.21', $query), 'changes', $query));
+$GLOBALS['pluginFirst'] = true;
+eq('first app in the feed', 'tmp', source('2026.12.21', $new, $old));
 // An app that is not in the feed, such as a container's template
 $GLOBALS['templates'] = [];
 eq('app without a plugin in the feed', '', function_exists('caLaterPluginSource') ? caLaterPluginSource('https://example.com/a.xml') : '');
