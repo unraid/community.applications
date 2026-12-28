@@ -2802,6 +2802,10 @@ function caFetchSidebarSource() {
 	$cacheName = str_replace(' ', '', $cacheName);
 
 	$content = caFetchCachedSource($url, $cacheName);
+	if ($kind === "changes" && substr($cacheName, -4) === ".plg") {
+		// The sidebar adds the time of the feed to the URL.
+		$content = caNewestPluginSource(preg_replace('/\?v=\d+$/D', '', $url), $content);
+	}
 	if ($content === "") {
 		postReturn(["ok"=>false, "message"=>tr("Could not download")." ".htmlspecialchars($url, ENT_QUOTES)]);
 		return;
