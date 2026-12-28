@@ -1,5 +1,5 @@
 // The menu offers the CA update where the Unraid update banner is hidden.
-const assert = require("node:assert/strict");
+const { assert } = require('./chatty.cjs');
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -8,7 +8,7 @@ const plugin = path.join(__dirname, "../source/community.applications/usr/local/
 const read = (file) => fs.readFileSync(path.join(plugin, file), "utf8");
 const pick = (file, pattern) => {
 	const found = read(file).match(pattern);
-	assert.ok(found, `${pattern} is missing from ${file}`);
+	assert.ok(found, `${pattern} is in ${file}`);
 	return found[0];
 };
 
@@ -32,11 +32,11 @@ vm.createContext(page);
 vm.runInContext(pick("Apps.page", /^function setupActionCentre\(\) \{[\s\S]*?^\}/m), page);
 
 page.setupActionCentre();
-assert.equal(checked.name, "community.applications.plg");
+assert.equal(checked.name, "community.applications.plg", "the update check asks about Community Applications itself");
 checked.done(JSON.stringify({ updateAvailable: false }));
 assert.deepEqual(calls, [], "no update, no menu item");
 checked.done(JSON.stringify({ updateAvailable: true, version: "2026.12.24b" }));
-assert.deepEqual(calls.splice(0), [".caInstallUpdate text Install Update", ".caInstallUpdate without ca_hide"]);
+assert.deepEqual(calls.splice(0), [".caInstallUpdate text Install Update", ".caInstallUpdate without ca_hide"], "an available update names the menu item and shows it");
 
 const menu = read("skins/Narrow/skin.html");
 const item = "<li class='caMenuItem caInstallUpdate ca_hide'></li>";
@@ -52,6 +52,6 @@ vm.runInNewContext(pick("javascript/clickHandlers.js", /^\t\$\("\.menuItems"\)\.
 	$: () => ({ on: (_event, _selector, handler) => { click = handler; } }),
 });
 click({ stopPropagation: () => { stopped = true; } });
-assert.equal(location.href, "/Plugins");
+assert.equal(location.href, "/Plugins", "clicking the menu item opens the Plugins page");
 assert.ok(stopped, "the click does not reach body");
 console.log("Install Update menu tests passed");

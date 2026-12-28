@@ -1,13 +1,13 @@
 // A new Unraid header height fits the loaded cards again. It must not fetch a page again,
 // because that would replace a restored list and lose its scroll position.
-const assert = require("node:assert/strict");
+const { assert } = require('./chatty.cjs');
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page"), "utf8");
 const block = source.match(/\tvar resizeTimer = null;\n\tvar rebaseTimer = null;[\s\S]*?\n(?=\tif \(window\.visualViewport\))/);
-assert.ok(block, "the resize handlers are missing");
+assert.ok(block, "the resize handlers exist in the source");
 
 const handlers = {};
 const timers = [];

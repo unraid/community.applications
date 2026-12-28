@@ -1,8 +1,8 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { test } = require('node:test');
+const { test } = require('./chatty.cjs');
 
 const root = path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications');
 const context = { URL, tr: text => text, $() {} };
@@ -17,7 +17,7 @@ test('repository files map to their GitHub page', () => {
 		['https://github.com/a/b/raw/main/x.plg', page + 'main/x.plg'],
 		['https://www.github.com/a/b/raw/main/x.plg', page + 'main/x.plg'],
 		['https://github.com/a/b/blob/main/my%20app.xml', page + 'main/my%20app.xml'],
-	]) assert.equal(context.caGithubBlobUrl(url), expected);
+	]) assert.equal(context.caGithubBlobUrl(url), expected, `${url} maps to its GitHub page`);
 });
 
 test('files without a GitHub page get no link', () => {
@@ -32,8 +32,8 @@ test('files without a GitHub page get no link', () => {
 		'not a url',
 		'',
 	]) {
-		assert.equal(context.caGithubBlobUrl(url), '');
-		assert.doesNotMatch(context.caRenderDevSource('', null, url), /<a /);
+		assert.equal(context.caGithubBlobUrl(url), '', `"${url}" has no GitHub page`);
+		assert.doesNotMatch(context.caRenderDevSource('', null, url), /<a /, `"${url}" is shown without a link`);
 	}
 });
 
@@ -41,6 +41,6 @@ test('both windows show the link after the address, escaped', () => {
 	const url = "https://raw.githubusercontent.com/a/b/main/it's.xml";
 	for (const right of [null, 'rows']) {
 		const html = context.caRenderDevSource('rows', right, url);
-		assert.match(html, /it&#039;s\.xml <a class='popUpLink' href='https:\/\/github\.com\/a\/b\/blob\/main\/it&#039;s\.xml' target='_blank' rel='noopener noreferrer'>View on GitHub<\/a><\/div>/);
+		assert.match(html, /it&#039;s\.xml <a class='popUpLink' href='https:\/\/github\.com\/a\/b\/blob\/main\/it&#039;s\.xml' target='_blank' rel='noopener noreferrer'>View on GitHub<\/a><\/div>/, `the ${right ? 'side by side' : 'single'} window shows an escaped View on GitHub link after the address`);
 	}
 });

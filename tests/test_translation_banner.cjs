@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -36,6 +36,6 @@ translated = false;
 update();
 update();
 assert.deepEqual(removed, [0], 'the translation warning is removed only once');
-assert.equal(data.translationBanner, undefined);
+assert.equal(data.translationBanner, undefined, 'the warning is forgotten after it was removed');
 
 console.log('PASS: search redraws do not restart banner rotation');

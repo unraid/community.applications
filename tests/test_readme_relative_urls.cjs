@@ -1,8 +1,8 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { test } = require('node:test');
+const { test } = require('./chatty.cjs');
 
 const source = fs.readFileSync(path.join(__dirname,
 	'../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/helpers.js'), 'utf8');
@@ -42,7 +42,7 @@ test('relative images load from the repository', () => {
 		['img/a.png', nested, raw + 'dev/docs/img/a.png'],
 		['../a.png', nested, raw + 'dev/a.png'],
 		['a.png?raw=true', root, raw + 'main/a.png?raw=true'],
-	]) assert.equal(resolve('img', value, from), expected, value);
+	]) assert.equal(resolve('img', value, from), expected, `the picture ${value} loads from the repository`);
 });
 
 test('relative links open on GitHub', () => {
@@ -51,12 +51,12 @@ test('relative links open on GitHub', () => {
 		['/LICENSE', nested, web + 'blob/dev/LICENSE'],
 		['#install', nested, web + 'blob/dev/docs/README.md#install'],
 		['../../issues', root, web + 'issues'],
-	]) assert.equal(resolve('a', value, from), expected, value);
+	]) assert.equal(resolve('a', value, from), expected, `the link ${value} opens on GitHub`);
 });
 
 test('absolute URLs and non-GitHub sources are left alone', () => {
 	for (const value of ['https://example.com/a', 'mailto:a@example.com', 'javascript:alert(1)']) {
-		assert.equal(resolve('a', value, root), value);
+		assert.equal(resolve('a', value, root), value, `${value} is left alone`);
 	}
-	assert.equal(resolve('img', 'a.png', 'https://example.com/o/r/main/README.md'), 'a.png');
+	assert.equal(resolve('img', 'a.png', 'https://example.com/o/r/main/README.md'), 'a.png', 'a README outside GitHub keeps its relative addresses');
 });

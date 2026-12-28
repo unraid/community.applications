@@ -1,5 +1,5 @@
 // Run with: node tests/test_install_log_visibility.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -7,7 +7,7 @@ const root = path.join(__dirname, '../source/community.applications/usr/local/em
 const page = fs.readFileSync(path.join(root, 'Apps.page'), 'utf8');
 const start = page.indexOf('\t\tif ( caCanRestore ) {');
 const end = page.indexOf('\t\t} else {\n\t\t\tpost({action:"defaultSortOrder"}', start);
-assert(start >= 0 && end > start);
+assert(start >= 0 && end > start, 'the restore code is found in Apps.page');
 const restore = (page.slice(start, end) + '\n}').replace(/<\?[\s\S]*?\?>/g, '');
 const helper = page.match(/^function caRefreshInstallLogStatus\([^]*?^}/m)?.[0] || '';
 for (const exists of [false, true]) {
@@ -18,7 +18,7 @@ for (const exists of [false, true]) {
     getCategories() {}, restoreState() {}, dockerSearch() {}, refreshDisplay() {},
     searchBoxAwesomplete: {close() {}}, downloadStatistics() {},
     postNoSpin(options, callback) { requests.push(options.action); callback({exists}); },
-    $(selector) { assert.equal(selector, '.caInstallLogs,.caCreditsInstallLogs'); return {toggleClass(name, value) {assert.equal(name, 'ca_hide'); hidden = value;}}; },
+    $(selector) { assert.equal(selector, '.caInstallLogs,.caCreditsInstallLogs', 'both Install Logs buttons are switched together'); return {toggleClass(name, value) {assert.equal(name, 'ca_hide', 'the buttons are switched with the ca_hide class'); hidden = value;}}; },
   });
   assert.deepEqual(requests, ['getInstallLogStatus'], 'Restored pages must check log availability without updateContent');
   assert.equal(hidden, !exists, 'Restored page shows only an existing log');
@@ -51,7 +51,7 @@ vm.runInNewContext(rowCode, {
 clickRow();
 selected = 'docker run';
 clickRow();
-assert.deepEqual(asked, [['get_install_log.php', '123']]);
+assert.deepEqual(asked, [['get_install_log.php', '123']], 'only the click without a text selection asks for its log');
 console.log('PASS: a click on a row opens its log');
 // What the log shows for each answer.
 for (const [args, expected] of [
@@ -81,7 +81,7 @@ for (const [args, expected] of [
   first({html: 'late'}, 'success');
   assert.equal(shown, undefined, 'the answer to an earlier click is ignored');
   answered(...args);
-  assert.equal(shown, expected);
+  assert.equal(shown, expected, `the row shows "${expected}"`);
   delete stored.caInstallLogsOpening;
   answered({html: 'late'}, 'success');
   assert.equal(shown, expected, 'and so is one after going back to the list');
@@ -95,11 +95,11 @@ const forgotten = [];
 const dialog = {data: () => 200, removeData: key => forgotten.push(key), find: () => ({removeClass() {}}), parent: () => ({scrollTop(top) {scrolled = top;}})};
 const view = {
   get length() {return viewOpen ? 1 : 0;}, not() {return this;}, closest: () => dialog,
-  addClass(name) {assert.equal(name, 'caInstallLogHidden'); viewOpen = false; return {find: () => ({empty() {}})};},
+  addClass(name) {assert.equal(name, 'caInstallLogHidden', 'the open log is hidden with its own class'); viewOpen = false; return {find: () => ({empty() {}})};},
 };
 vm.runInNewContext(backCode, {
-  document: {addEventListener(event, handler, capture) {assert.deepEqual([event, capture], ['click', true]); clickDone = handler;}},
-  $: () => ({closest(selector) {assert.equal(selector, '.sweet-alert button.confirm'); return {closest: () => ({find: () => view})};}}),
+  document: {addEventListener(event, handler, capture) {assert.deepEqual([event, capture], ['click', true], 'clicks are caught before the dialog gets them'); clickDone = handler;}},
+  $: () => ({closest(selector) {assert.equal(selector, '.sweet-alert button.confirm', 'only the confirm button of a dialog is caught'); return {closest: () => ({find: () => view})};}}),
 });
 const click = {target: {}, preventDefault() {}, stopImmediatePropagation() {stopped++;}};
 clickDone(click);
@@ -112,8 +112,8 @@ console.log('PASS: Done goes back to the list, then closes the dialog');
 const capture = fs.readFileSync(path.join(root, 'ca_captureInstallLogs.page'), 'utf8');
 const header = capture.split('\n---\n')[0];
 assert.doesNotMatch(header, /^Link=/m, 'a page with a link has no button');
-assert.match(header, /^Icon='file-text-o'$/m);
-assert.match(header, /^Title='Install Logs'$/m);
+assert.match(header, /^Icon='file-text-o'$/m, 'the header button has an icon');
+assert.match(header, /^Title='Install Logs'$/m, 'the header button has a title');
 const opened = [];
 const shared = {openChanges(...args) {opened.push(args.slice(0, 2));}, caHasInstallLogs: true, tr: text => 'CA ' + text};
 vm.runInNewContext([

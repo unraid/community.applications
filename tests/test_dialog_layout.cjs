@@ -1,7 +1,7 @@
 // Lay out the sidebar arrows, the statistics and the row order dialog in headless Chrome,
 // with the dialog and table styles of Unraid before 7.2 and of 7.2.
 // Uses the installed Chrome. Set CHROME to its path if it is somewhere unusual.
-const assert = require("node:assert/strict");
+const { assert, report, say } = require('./chatty.cjs');
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -14,16 +14,16 @@ const css = (names) => names.map((name) => read(`skins/Narrow/styles/community.a
 const apps = read("Apps.page");
 const pick = (source, name) => {
 	const found = source.match(new RegExp(`^function ${name}\\(.*?\\) \\{[\\s\\S]*?^\\}`, "m"));
-	assert.ok(found, `${name} is missing`);
+	assert.ok(found, `${name} exists in the source`);
 	return found[0];
 };
 
 // Tasks wait longer on Unraid before 7.2 for the previous dialog to finish closing.
-assert.match(apps, /const caTaskStartDelay = <\?=\$responsiveOS \? 250 : 500\?>;/);
+assert.match(apps, /const caTaskStartDelay = <\?=\$responsiveOS \? 250 : 500\?>;/, "tasks wait 500 ms before Unraid 7.2 and 250 ms from 7.2 on");
 
 // A swipe on a row must scroll the rows, so touch screens drag by the icon.
-assert.match(read("javascript/clickHandlers.js"), /matchMedia\("\(pointer: coarse\)"\)\.matches;\s*\$list\.sortable\(\{[^}]*handle: touch \? "\.fa-bars" : false/);
-assert.match(read("skins/Narrow/styles/community.applications.css"), /@media \(pointer: coarse\) \{\s*\.caHomeOrderList > li \{\s*touch-action: pan-y;/);
+assert.match(read("javascript/clickHandlers.js"), /matchMedia\("\(pointer: coarse\)"\)\.matches;\s*\$list\.sortable\(\{[^}]*handle: touch \? "\.fa-bars" : false/, "touch screens drag a row by its icon only");
+assert.match(read("skins/Narrow/styles/community.applications.css"), /@media \(pointer: coarse\) \{\s*\.caHomeOrderList > li \{\s*touch-action: pan-y;/, "a swipe on a row scrolls the list on touch screens");
 
 const chrome = [
 	process.env.CHROME,
@@ -34,7 +34,7 @@ const chrome = [
 	"/usr/bin/chromium-browser",
 ].find((file) => file && fs.existsSync(file));
 // A test that did not run is not a pass.
-assert.ok(chrome, "Chrome not found. Install it or set CHROME to its path.");
+assert.ok(chrome, "Chrome is installed, or CHROME is set to its path");
 
 // The parts of the webGUI styles that matter here.
 const common = `.sweet-alert { position: fixed; left: 50%; top: 50%; border-style: solid; border-width: thin; text-align: center; }
@@ -95,6 +95,7 @@ const pages = Object.entries(versions).map(([version, { root, inline, css }]) =>
 // Runs in the browser.
 async function checks(pages) {
 	const failures = [];
+	const results = [];
 	let count = 0;
 	for (const [version, html] of pages) {
 		for (const height of [900, 450, 350, 280, 200]) {
@@ -109,6 +110,7 @@ async function checks(pages) {
 			const box = (selector) => get(selector).getBoundingClientRect();
 			const check = (ok, message) => {
 				count++;
+				results.push([!!ok, `${version} at ${height}px`, message]);
 				if (!ok) failures.push(`${version} at ${height}px: ${message}`);
 			};
 
@@ -177,7 +179,7 @@ async function checks(pages) {
 			for (const width of [1200, 375]) {
 				frame.style.width = `${width}px`;
 				const bottom = height - box(".ca_move_to_end").bottom;
-				check(Math.abs(bottom - 24) <= 1, `the arrows are ${bottom}px from the bottom without buttons at ${width}px wide`);
+				check(Math.abs(bottom - 24) <= 1, `the arrows are not 24px from the bottom without buttons at ${width}px wide (${bottom})`);
 			}
 			frame.style.width = "1200px";
 			get(".caMemoryWarning").remove();
@@ -187,12 +189,12 @@ async function checks(pages) {
 			frame.remove();
 		}
 	}
-	return { count, failures };
+	return { count, failures, results };
 }
 
 const harness = `<!DOCTYPE html><meta charset="utf-8"><body><script>
 const pages = JSON.parse(decodeURIComponent("${encodeURIComponent(JSON.stringify(pages))}"));
-(${checks})(pages).catch((error) => ({ count: 0, failures: [String(error.stack)] })).then((result) => {
+(${checks})(pages).catch((error) => ({ count: 0, failures: [String(error.stack)], results: [] })).then((result) => {
 	document.body.innerHTML = "";
 	document.body.id = "done";
 	document.body.textContent = encodeURIComponent(JSON.stringify(result));
@@ -202,6 +204,7 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), "ca-dialog-"));
 try {
 	const file = path.join(work, "layout.html");
 	fs.writeFileSync(file, harness);
+	say(`▶ Starting Chrome to measure the layout: ${chrome}`);
 	const run = spawnSync(chrome, [
 		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--disable-background-networking",
 		// The GitHub runner cannot start the Chrome sandbox. The page is our own file.
@@ -210,10 +213,17 @@ try {
 		"--dump-dom", pathToFileURL(file).href,
 	], { encoding: "utf8", timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
 	const output = (run.stdout || "").match(/<body id="done">([^<]*)<\/body>/);
-	assert.ok(output, `Chrome did not finish: ${run.error || ""} ${(run.stderr || "").slice(-2000)}`);
-	const { count, failures } = JSON.parse(decodeURIComponent(output[1]));
-	assert.ok(!failures.length, `${failures.length} of ${count} layout checks failed:\n${failures.join("\n")}`);
-	assert.ok(count > 60, `only ${count} layout checks ran`);
+	assert.ok(output, `Chrome finishes measuring the layout ${run.error || ""} ${output ? "" : (run.stderr || "").slice(-2000)}`);
+	const { count, failures, results } = JSON.parse(decodeURIComponent(output[1]));
+	// The messages name the problem, so a pass means the problem is not there.
+	let place = "";
+	for (const [ok, where, problem] of results) {
+		if (where !== place) say(`\n▶ Layout in Chrome: ${where}`);
+		place = where;
+		report(ok, ok ? `no problem with: ${problem}` : problem);
+	}
+	assert.ok(!failures.length, `all ${count} layout checks pass ${failures.length ? `(${failures.length} failed)` : ""}\n${failures.join("\n")}`);
+	assert.ok(count > 60, `more than 60 layout checks run (${count} did)`);
 	console.log(`${count} layout checks passed`);
 } finally {
 	fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 });

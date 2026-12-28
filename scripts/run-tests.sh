@@ -11,6 +11,9 @@
 # or the main one (see install_pkg.sh). Without a server the run fails: a test that
 # did not run is not a pass.
 #
+# Every check is printed as it runs: what it tests, how, and whether it passed. The end of
+# the output lists the result of each group and repeats the failures.
+#
 # Usage: ./scripts/run-tests.sh
 set -uo pipefail
 
@@ -27,18 +30,54 @@ for file in "$root/.unraid-host" "$main_checkout/.unraid-host"; do
 	fi
 done
 
-# Print a test's output only when it fails.
+# The lines that report one check. "✓ PASSED" and "✗ FAILED" are about a whole test.
+pass_line='✓ PASS\(:\| —\|$\)'
+fail_line='✗ FAIL\(:\| —\|$\)'
+
+# Run one test, show its output while it runs, and keep what failed for the end.
 run_test() {
-	local name="$1" log
+	local name="$1" log recap left passed="" start=$SECONDS
 	shift
 	log="$(mktemp "$TMPDIR/log.XXXXXX")"
-	if "$@" >"$log" 2>&1; then
-		echo "ok    $name"
+	echo
+	echo "════ RUNNING $name"
+	if "$@" 2>&1 | tee "$log"; then
+		passed=yes
+		# A test that checked nothing is not a pass.
+		if ! grep -q "$pass_line" "$log"; then
+			echo "This test ended without checking anything" | tee -a "$log"
+			passed=""
+		fi
+	fi
+	if [ -n "$passed" ]; then
+		echo "════ PASSED  $name ($((SECONDS - start))s)"
 	else
-		echo "FAIL  $name"
-		sed 's/^/      /' "$log"
+		echo "════ FAILED  $name ($((SECONDS - start))s)"
+		{
+			echo "FAILED  $name"
+			# The failed checks with the lines that say what they test, or the end of the output if it crashed.
+			recap="$(grep -B 2 -A 2 '✗ FAIL' "$log" || tail -n 25 "$log")"
+			recap="$(head -n 200 <<<"$recap")"
+			sed 's/^/      /' <<<"$recap"
+			left=$(($(grep -c "$fail_line" "$log") - $(grep -c "$fail_line" <<<"$recap")))
+			[ "$left" -eq 0 ] || echo "      … and $left more failed checks, shown in the output above"
+		} >"$TMPDIR/failures.$(basename "$name")"
 		return 1
 	fi
+}
+
+# Show a group's log while the group runs.
+follow() {
+	local pid="$1" log="$2" shown=0 size running=yes
+	while [ -n "$running" ]; do
+		kill -0 "$pid" 2>/dev/null || running=""
+		size=$(($(wc -c <"$log")))
+		if [ "$size" -gt "$shown" ]; then
+			tail -c "+$((shown + 1))" "$log" | head -c "$((size - shown))"
+			shown=$size
+		fi
+		[ -z "$running" ] || sleep 0.2
+	done
 }
 
 php_tests() {
@@ -48,7 +87,10 @@ php_tests() {
 	mkdir -p "$include"
 	for file in MarkdownInterface Markdown MarkdownExtra; do
 		curl -fsS --retry 2 -o "$include/$file.php" \
-			"https://raw.githubusercontent.com/unraid/webgui/$ref/emhttp/plugins/dynamix/include/$file.php" || return 1
+			"https://raw.githubusercontent.com/unraid/webgui/$ref/emhttp/plugins/dynamix/include/$file.php" || {
+			echo "FAILED  could not download $file.php from unraid/webgui, so no PHP test ran" | tee "$TMPDIR/failures.download"
+			return 1
+		}
 	done
 	cp tests/fixtures/dynamix/Wrappers.php "$include/" || return 1
 	export CA_TEST_DOCROOT="$work/webgui/emhttp"
@@ -71,10 +113,32 @@ js_tests() {
 }
 
 python_tests() {
-	run_test "tests/test_*.py" python3 -m unittest discover -s tests -p 'test_*.py'
+	local status=0 test name pids=""
+	# These are the slowest tests and each works in its own temporary folder, so they run side by side.
+	for test in tests/test_*.py; do
+		name="$(basename "$test" .py)"
+		if [ "$test" = tests/test_docker_uninstall_batch.py ]; then
+			set -- python3 "$test" # a plain script without test cases
+		else
+			set -- python3 -m unittest discover -s tests -p "$name.py"
+		fi
+		run_test "$test" "$@" >"$TMPDIR/$name.out" 2>&1 &
+		pids="$pids $!"
+	done
+	set -- $pids
+	for test in tests/test_*.py; do
+		follow "$1" "$TMPDIR/$(basename "$test" .py).out"
+		wait "$1" || status=1
+		shift
+	done
+	return $status
 }
 
 memory_test() {
+	run_test "tests/unraid_memory_limit.php" send_memory_test
+}
+
+send_memory_test() {
 	if [ -z "$host" ]; then
 		echo "FAIL  no Unraid server set. Set UNRAID_HOST=user@host or create .unraid-host"
 		return 1
@@ -94,6 +158,7 @@ if [ -n "$host" ]; then
 fi
 
 # The groups do not share files, so they run side by side, each with its own TMPDIR.
+# Their output is shown one group at a time.
 groups="php_tests js_tests python_tests memory_test"
 pids=""
 for group in $groups; do
@@ -105,12 +170,27 @@ done
 failed=""
 set -- $pids
 for group in $groups; do
+	echo
+	echo "════════ $group"
+	follow "$1" "$work/$group.log"
 	wait "$1" || failed="$failed $group"
 	shift
-	echo "== $group"
-	cat "$work/$group.log"
 done
 
+echo
+echo "════════ Summary"
+for group in $groups; do
+	case " $failed " in
+		*" $group "*) result=FAILED ;;
+		*) result=passed ;;
+	esac
+	echo "$result  $group: $(grep -c "$pass_line" "$work/$group.log") checks passed, $(grep -c "$fail_line" "$work/$group.log") failed"
+done
+for group in $groups; do
+	for file in "$work/$group"/failures.*; do
+		[ ! -s "$file" ] || { echo; cat "$file"; }
+	done
+done
 echo
 if [ -n "$failed" ]; then
 	echo "FAILED:$failed"

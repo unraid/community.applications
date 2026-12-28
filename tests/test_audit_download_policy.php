@@ -1,5 +1,6 @@
 <?php
 namespace CAAuditDownloadPolicy;
+require_once __DIR__.'/chatty.php';
 // Verify the real download entry point delegates before transport; no network I/O.
 $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/helpers.php');
 preg_match('/^function download_url\(.*?^}/ms', $source, $match);
@@ -27,9 +28,9 @@ function caCurlExecPublic(&$ch,$options,$url) {
 }
 $GLOBALS['transport']=[];
 $body=download_url('https://docs.example.test/readme', '', 10);
-if ($body!=='readme' || $GLOBALS['transport']!==['checked'] || ($GLOBALS['checkedUrl']??'')!=='https://docs.example.test/readme') {
- fwrite(STDERR, 'FAIL: download_url must use the checked transport before any connection; observed '.json_encode($GLOBALS['transport'])."\n");exit(1);
-}
+\CATest::mustEq('download_url returns the downloaded body', 'readme', $body);
+\CATest::mustEq('download_url uses the checked transport before any connection', ['checked'], $GLOBALS['transport']);
+\CATest::mustEq('the checked transport gets the requested URL', 'https://docs.example.test/readme', $GLOBALS['checkedUrl']??'');
 echo "PASS: download_url uses destination-checked transport\n";
 
 $original = 'https://docs.example.test/readme';
@@ -39,8 +40,8 @@ foreach ([[false, 'readme'], [false, false]] as $responses) {
  $GLOBALS['responses']=$responses;
  $GLOBALS['checkedUrls']=[];
  $body=download_url($proxied, '', 10);
- if ($body !== $expected || $GLOBALS['checkedUrls'] !== [$proxied, $original]) {
-  fwrite(STDERR, "FAIL: proxy failure without a cURL error must retry the original through checked transport\n");exit(1);
- }
+ $case='The proxy fails and the original '.($expected===false?'fails too':'works');
+ \CATest::mustEq("$case: download_url returns the result of the original", $expected, $body);
+ \CATest::mustEq("$case: the original is retried through the checked transport", [$proxied, $original], $GLOBALS['checkedUrls']);
 }
 echo "PASS: proxy preflight failures retry checked direct transport and preserve failure results\n";

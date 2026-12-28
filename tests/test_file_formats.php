@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/chatty.php';
 $dir = sys_get_temp_dir().'/ca-format-test-'.getmypid(); mkdir($dir);
 define('CA_PATHS', ['caAdmin'=>"$dir/admin", 'jsonFormat'=>"$dir/json", 'pluginSettings'=>"$dir/settings.cfg", 'community-templates-info'=>"$dir/templates", 'community-templates-info-old'=>"$dir/legacy"]);
 function debug($s) {}
@@ -6,7 +7,7 @@ function getPost($key,$default=null) {return $_POST[$key] ?? $default;}
 function postReturn($result) {$GLOBALS['response']=$result;}
 function write_ini_file($path,$cfg) {$GLOBALS['savedCfg']=$cfg;}
 function ca_file_put_contents($path,$data) {return file_put_contents($path,$data);}
-function check($test,$message) {if (!$test) throw new Exception($message); echo "PASS: $message\n";}
+function check($test,$message) {CATest::must($message, (bool)$test);}
 require_once __DIR__.'/load_functions.php';
 caTestLoadFunctions('include/helpers.php', ['caIsAdmin','writeJsonFile','readJsonFile']);
 caTestLoadFunctions('include/exec.php', ['saveSettings']);

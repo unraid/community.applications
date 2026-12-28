@@ -1,5 +1,5 @@
 // Run with: node tests/test_open_done.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -14,22 +14,22 @@ let auto = true;
 const timers = [], classes = new Set();
 let showButton;
 let originals = 0, confirms = 0, restores = 0, hides = 0, shown = 0;
-const $ = selector => selector === context.document ? {on(name, fn) {assert.equal(name, 'caInstallLogsLogSaved'); showButton = fn;}} : ({
-  hasClass(name) {assert.equal(name, 'ca_done_override'); return auto;},
-  addClass(name) {assert.equal(selector, 'body'); classes.add(name);},
+const $ = selector => selector === context.document ? {on(name, fn) {assert.equal(name, 'caInstallLogsLogSaved', 'the page listens for the message that a log was saved'); showButton = fn;}} : ({
+  hasClass(name) {assert.equal(name, 'ca_done_override', 'the page asks whether the dialog closes itself'); return auto;},
+  addClass(name) {assert.equal(selector, 'body', 'the class is added to the page body'); classes.add(name);},
   removeClass(name) {
-    if (selector === '.caInstallLogs,.caCreditsInstallLogs') {assert.equal(name, 'ca_hide'); shown++; return;}
-    assert.equal(selector, 'body'); classes.delete(name);
+    if (selector === '.caInstallLogs,.caCreditsInstallLogs') {assert.equal(name, 'ca_hide', 'the button is shown by removing ca_hide'); shown++; return;}
+    assert.equal(selector, 'body', 'the class is removed from the page body'); classes.delete(name);
   },
-  hide() {assert.equal(selector, 'button.confirm'); hides++;},
+  hide() {assert.equal(selector, 'button.confirm', 'only the confirm button of the dialog is hidden'); hides++;},
 });
 const context = {
   caHasInstallLogs: true,
   $, swal: {confirm() {confirms++;}},
-  document: {getElementById(id) {assert.equal(id, 'swaltext'); return dialog;}},
+  document: {getElementById(id) {assert.equal(id, 'swaltext', 'the finished text is read from the dialog'); return dialog;}},
   restoreSweetAlertConfirm() {restores++; auto = false;},
   openDone() {originals++; return true;},
-  setTimeout(fn, delay) {assert.equal(delay, 3000); timers.push(fn);},
+  setTimeout(fn, delay) {assert.equal(delay, 3000, 'the dialog closes itself after three seconds'); timers.push(fn);},
 };
 vm.createContext(context);
 vm.runInContext(code, context);
@@ -39,24 +39,24 @@ assert.equal(shown, 1, 'a saved log shows the Install Logs button');
 context.openDone('progress');
 context.openDone('_DONE_');
 context.openDone('_DONE_');
-assert.equal(timers.length, 1);
+assert.equal(timers.length, 1, 'two done messages of a container start one timer');
 timers.shift()();
-assert.equal(confirms, 1);
-assert.equal(restores, 1);
+assert.equal(confirms, 1, 'the container dialog is confirmed when the timer ends');
+assert.equal(restores, 1, 'the container dialog gets its button back');
 
 dialog = {task: '<b>Plugin done</b>'};
 auto = true;
 context.openDone('_DONE_');
 context.openDone('_DONE_');
-assert.equal(timers.length, 1);
+assert.equal(timers.length, 1, 'two done messages of a plugin start one timer');
 timers.shift()();
-assert.equal(confirms, 2);
-assert.equal(restores, 2);
+assert.equal(confirms, 2, 'the plugin dialog is confirmed when the timer ends');
+assert.equal(restores, 2, 'the plugin dialog gets its button back');
 
 dialog = {task: '<b>Manual done</b>'};
 context.openDone('_DONE_');
-assert.equal(timers.length, 0);
-assert.equal(originals, 6);
+assert.equal(timers.length, 0, 'a dialog that is closed by hand starts no timer');
+assert.equal(originals, 6, 'Unraid still gets all six messages');
 assert.equal(hides, 2, 'Only automatic dialogs hide their button while waiting');
 
 // ca_openPlugin and ca_openDocker reset this when a task starts.
@@ -66,12 +66,12 @@ context.openDone('_DONE_');
 dialog = {task: 'another dialog'};
 timers.shift()();
 assert.equal(confirms, 2, 'The timer must not confirm a dialog that replaced the finished task');
-assert.equal(restores, 3);
+assert.equal(restores, 3, 'the button is given back although the dialog was replaced');
 console.log('PASS: automatic dialogs confirm after three seconds unless replaced');
 
 // A failed task may end with _ERROR_ alone, or with _DONE_ followed by _ERROR_.
 const errorStart = page.indexOf('if ( typeof openError === "function" )');
-assert.ok(errorStart > 0);
+assert.ok(errorStart > 0, 'the code for failed tasks is found in Apps.page');
 context.openError = () => true;
 vm.runInContext(page.slice(errorStart, page.indexOf('\n}\n', errorStart) + 3), context);
 context.donePending = null;
@@ -90,7 +90,7 @@ for (const message of ['_DONE_', '_ERROR_']) {
   context[message === '_DONE_' ? 'openDone' : 'openError'](message);
   if (message === '_DONE_') {
     timers.shift()();
-    assert.equal(originals, before.originals + 1);
+    assert.equal(originals, before.originals + 1, 'Unraid still gets the done message');
     assert.equal(confirms, before.confirms + 1, 'the dialog still closes itself');
   }
   assert.equal(restores, before.restores + 1, message + ' still gives back the button');
@@ -101,7 +101,7 @@ console.log('PASS: finished and failed tasks give back their button');
 const calls = [];
 context.openChanges = (...args) => { calls.push(args); return 'opened'; };
 const changesStart = page.indexOf('const originalOpenChanges = openChanges;');
-assert.ok(changesStart > 0);
+assert.ok(changesStart > 0, 'the code for release notes is found in Apps.page');
 vm.runInContext(page.slice(changesStart, page.indexOf('\n};\n', changesStart) + 4), context);
 const pick = name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
 vm.runInContext(pick('ca_openPlugin') + pick('ca_openDocker'), context);
@@ -123,7 +123,7 @@ const enders = {
 };
 auto = false;
 for (const [name, end] of Object.entries(enders)) {
-  assert.equal(context.openChanges('showchanges a.txt', 'Release Notes', '', 1), 'opened');
+  assert.equal(context.openChanges('showchanges a.txt', 'Release Notes', '', 1), 'opened', `${name}: the release notes of Unraid still open`);
   assert.deepEqual(calls.pop(), ['showchanges a.txt', 'Release Notes', '', 1], 'the arguments are passed on');
   assert.ok(classes.has('caChangesOpen'), 'release notes show the close button');
   end();

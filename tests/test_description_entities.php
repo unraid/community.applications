@@ -1,6 +1,7 @@
 <?php
 // Run with: php -d short_open_tag=1 tests/test_description_entities.php /path/to/dynamix/include [/path/to/emhttp]
 // Use the appliance's Markdown parser rather than a test replacement.
+require_once __DIR__ . '/chatty.php';
 $docroot = $argv[2] ?? '/usr/local/emhttp';
 $markdownDir = $argv[1] ?? '/usr/local/emhttp/plugins/dynamix/include';
 require_once "$markdownDir/MarkdownInterface.php";
@@ -15,9 +16,7 @@ $count = 0;
 function check($label, $actual, $expected) {
   global $count;
   $count++;
-  if ($actual !== $expected) {
-    throw new RuntimeException($label . ': ' . var_export($actual, true));
-  }
+  CATest::mustEq($label, $expected, $actual);
 }
 
 $debridOverview = 'Lightweight (<50 MB RAM) self-hosted Debrid daemon (FastAPI + aria2c + unrar) with qBittorrent Web API v2 emulation for *arr stacks and companion browser extensions.';

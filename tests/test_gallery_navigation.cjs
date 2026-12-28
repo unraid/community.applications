@@ -1,5 +1,5 @@
 // Run with: node tests/test_gallery_navigation.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -34,7 +34,7 @@ for (let i = 0; i < 500; i++) wheel(25);
 assert.equal(moves.length, 2, 'A long sustained swipe still advances once');
 for (let i = 0; i < 20; i++) wheel(1);
 wheel(-20);
-assert.deepEqual(moves, ['next', 'next', 'prev']);
+assert.deepEqual(moves, ['next', 'next', 'prev'], 'a swipe the other way goes back');
 now += 200;
 wheel(60, {ctrlKey: true});
 assert.equal(moves.length, 3, 'Pinch zoom does not navigate');
@@ -77,12 +77,12 @@ const gallery = {index: 0, items: [{}, {}, {}], st: {gallery: {loop: false}}, up
 const nav = vm.runInNewContext('({' + methods + ',' + buttons + '})', {m: gallery, M: i => (i + gallery.items.length) % gallery.items.length});
 for (const [index, left, right] of [[0, true, false], [1, false, false], [2, false, true], [0, true, false]]) {
   gallery.index = index; nav.updateGalleryButtons();
-  assert.ok(gallery.arrowPrev.visible && gallery.arrowNext.visible);
-  assert.equal(gallery.arrowPrev.disabled, left); assert.equal(gallery.arrowNext.disabled, right);
-  assert.equal(gallery.arrowPrev['aria-disabled'], String(left));
+  assert.ok(gallery.arrowPrev.visible && gallery.arrowNext.visible, `item ${index + 1} of 3: both arrows are visible`);
+  assert.equal(gallery.arrowPrev.disabled, left, `item ${index + 1} of 3: the left arrow is ${left ? 'disabled' : 'enabled'}`); assert.equal(gallery.arrowNext.disabled, right, `item ${index + 1} of 3: the right arrow is ${right ? 'disabled' : 'enabled'}`);
+  assert.equal(gallery.arrowPrev['aria-disabled'], String(left), `item ${index + 1} of 3: screen readers are told the same about the left arrow`);
 }
-nav.prev(); assert.equal(gallery.index, 0);
-gallery.index = 2; nav.next(); assert.equal(gallery.index, 2);
+nav.prev(); assert.equal(gallery.index, 0, 'previous on the first item stays there without looping');
+gallery.index = 2; nav.next(); assert.equal(gallery.index, 2, 'next on the last item stays there without looping');
 
 // Run each real initializer's beforeOpen callback with the bundled navigation.
 for (const name of ['showSidebarApp', 'showRepoPopup']) {
@@ -100,8 +100,8 @@ for (const name of ['showSidebarApp', 'showRepoPopup']) {
     nav.prev();
     assert.equal(gallery.index, count - 1, `${name}: previous wraps to last`);
     if (count > 1) {
-      assert.notEqual(gallery.arrowPrev.disabled, true);
-      assert.notEqual(gallery.arrowNext.disabled, true);
+      assert.notEqual(gallery.arrowPrev.disabled, true, `${name}: the left arrow works with ${count} items`);
+      assert.notEqual(gallery.arrowNext.disabled, true, `${name}: the right arrow works with ${count} items`);
     } else {
       assert.equal(gallery.st.gallery.loop, false, 'Single-item videos must not reload');
     }
@@ -122,11 +122,11 @@ const mediaContext = vm.createContext({$, URL, document: {baseURI: 'https://exam
 for (const name of ['caMfpPauseVideo', 'caMfpUpdateFullSizeLink']) vm.runInContext(source(name), mediaContext);
 function expand() { mediaContext.caMfpUpdateFullSizeLink(); button.click({preventDefault() {}, stopImmediatePropagation() {}}); }
 expand();
-assert.deepEqual(calls.slice(0, 2), ['pause', 'time']);
+assert.deepEqual(calls.slice(0, 2), ['pause', 'time'], 'the video is paused before its time is read');
 let opened = new URL(calls[2].url);
-assert.equal(opened.searchParams.get('t'), '83'); assert.equal(opened.searchParams.getAll('t').length, 1);
-assert.equal(opened.searchParams.get('v'), 'example'); assert.equal(opened.searchParams.get('list'), 'playlist');
-assert.equal(calls[2].target, '_blank'); assert.equal(calls[2].features, 'noopener,noreferrer');
+assert.equal(opened.searchParams.get('t'), '83', 'the video opens at the second it was paused'); assert.equal(opened.searchParams.getAll('t').length, 1, 'the address has only one start time');
+assert.equal(opened.searchParams.get('v'), 'example', 'the address keeps the video'); assert.equal(opened.searchParams.get('list'), 'playlist', 'the address keeps the playlist');
+assert.equal(calls[2].target, '_blank', 'the video opens in a new tab'); assert.equal(calls[2].features, 'noopener,noreferrer', 'the new tab cannot reach this page');
 media.currItem = {type: 'image', src: 'https://example.invalid/image.png'}; calls = []; expand();
-assert.equal(calls.length, 1); assert.equal(calls[0].url, media.currItem.src);
+assert.equal(calls.length, 1, 'opening an image only opens a tab'); assert.equal(calls[0].url, media.currItem.src, 'the new tab shows the original image');
 console.log('PASS: swipe gestures, lifecycle cleanup, gallery wrapping and single-item boundaries, pause/timestamp/new-tab actions');

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/chatty.php';
 require_once __DIR__.'/load_functions.php';
 caTestLoadFunctions('include/exec.php',['force_update_locked']);
 define('CA_PATHS',['lastUpdated-old'=>'fixture','haveTemplates'=>'fixture']);
@@ -21,7 +22,8 @@ function postReturn($result){$GLOBALS['response']=$result;}
 foreach ([1,INF] as $latest) foreach ([false,true] as $force) {
  $available=true;$downloads=0;
  force_update_locked();
- if ($downloads!==($force?1:0)) throw new RuntimeException('Mismatch reload must download despite unchanged or unavailable metadata');
- if (($response['status']??'')!=='ok') throw new RuntimeException('Refresh must complete');
+ $case=($force?'forced':'ordinary').' refresh, metadata '.($latest===1?'unchanged':'unavailable');
+ CATest::mustEq("$case: ".($force?'the feed is downloaded again':'the cached feed is kept'), $force?1:0, $downloads);
+ CATest::mustEq("$case: the refresh completes", 'ok', $response['status']??'');
 }
 echo "PASS: explicit mismatch recovery refreshes unchanged/unavailable metadata; ordinary refresh preserves cache\n";

@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -16,7 +16,7 @@ vm.runInNewContext(nav[0] + '\nfunction beginDisplay(content, append) {' + start
 
 context.beginDisplay({ cards: [], totalApps: 0, pageNumber: 1 }, false);
 assert.equal(data.nextpage, 0, 'empty search clears the previous search page');
-assert.equal(data.totalApps, 0);
+assert.equal(data.totalApps, 0, 'an empty search sets the number of apps to zero');
 
 data.nextpage = 5;
 context.beginDisplay({ cards: [], totalApps: 0, pageNumber: 1 }, true);

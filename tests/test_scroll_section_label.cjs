@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -43,18 +43,18 @@ assert.equal(label.visible, false, 'no label before the user scrolls');
 
 data.alphaWheelActive = true;
 context.caUpdateAlphaActive(6);
-assert.equal(label.text, 'A');
-assert.equal(label.visible, true);
+assert.equal(label.text, 'A', 'the label shows the letter of the first visible app');
+assert.equal(label.visible, true, 'the label appears once the user scrolls');
 assert.equal(label.css.left, '600px', 'centered across the card area');
 assert.equal(label.css.top, '280px', 'middle of the top third of the visible card area');
 
-assert.equal(timers[0].ms, 1500);
+assert.equal(timers[0].ms, 1500, 'the label stays for a second and a half');
 timers[0].fn();
 assert.equal(label.visible, false, 'fades after the delay');
 context.caUpdateAlphaActive(7);
 assert.equal(label.visible, false, 'stays hidden within the same section and page');
 context.caUpdateAlphaActive(31);
-assert.equal(label.text, 'B');
+assert.equal(label.text, 'B', 'the label shows the letter of the next section');
 assert.equal(label.visible, true, 'returns for the next section');
 
 context.caUpdateAlphaBar([{ l: '2026', i: 0, p: 'y', fl: 'Dec 2026' }, { l: 'Nov', i: 40, fl: 'Nov 2026' }]);
@@ -64,5 +64,5 @@ assert.equal(label.text, 'Nov 2026', 'dates use the full label');
 context.caUpdateAlphaBar(null);
 assert.equal(label.visible, false, 'hidden at once when the list has no index');
 context.caUpdateAlphaActive(3);
-assert.equal(label.visible, false);
+assert.equal(label.visible, false, 'the label stays hidden while the list has no index');
 console.log('scroll section label: ok');

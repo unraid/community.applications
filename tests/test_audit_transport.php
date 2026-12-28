@@ -1,14 +1,13 @@
 <?php
 namespace CAAuditTransport;
+require_once __DIR__.'/chatty.php';
 // Mock DNS and transport: these checks never connect to any destination.
 $source = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/helpers.php');
 foreach (['caShortIp','caPublicConnectTargets','caCurlExecPublic','caIsPrivateOrLoopbackHost'] as $name) {
- if (!preg_match('/^function '.$name.'\\(.*?^}/ms', $source, $match)) {
-  fwrite(STDERR, "FAIL: public destination transport is missing\n"); exit(1);
- }
+ if (!preg_match('/^function '.$name.'\\(.*?^}/ms', $source, $match)) \CATest::must("$name exists in helpers.php", false, 'public destination transport is missing');
  eval('namespace CAAuditTransport;'.$match[0]);
 }
-function check($ok,$label) {if (!$ok) throw new \RuntimeException($label); echo "PASS: $label\n";}
+function check($ok,$label) {\CATest::must($label, $ok);}
 function caServerHostnames() {return [];}
 function caIsPublicHttpUrl($url) {return in_array(parse_url($url, PHP_URL_SCHEME), ['http','https'],true);}
 function gethostbynamel($host) {return $host === 'docs.example.test' ? ($GLOBALS['addresses'] ?? ['93.184.216.34']) : false;}

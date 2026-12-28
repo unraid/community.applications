@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(__dirname + '/../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/helpers.js', 'utf8');
@@ -45,11 +45,11 @@ scroll(rows[0],2);scroll(rows[0],3);
 assert.equal(requests.length,1,'One pending request per row');
 scroll(rows[1],2);assert.equal(requests.length,2,'Rows load independently');
 respond(requests[0]);respond(requests[1]);
-assert.equal(rows[0].cards.length,12);
+assert.equal(rows[0].cards.length,12, 'the first answer fills the row to twelve cards');
 for (let first=10;first<=980;first+=10) {
  scroll(rows[0],first);respond(requests.at(-1));
  assert.ok(rows[0].cards.includes(first),'Forward scrolling renders visible card');
- assert.equal(rows[0].cards.length,12);
+ assert.equal(rows[0].cards.length,12, `the row still has twelve cards after scrolling to card ${first}`);
  const state=rows[0].data.homeWindow;
  assert.equal(parseFloat(state.before.style.flex.split(' ')[2])+parseFloat(state.after.style.flex.split(' ')[2])+state.count*100,100000,'Spacers preserve full scroll width');
 }
@@ -63,9 +63,9 @@ assert.deepEqual(rows[0].cards,Array.from({length:12},(_,i)=>i),'Can return to f
 scroll(rows[0],400);const obsolete=requests.at(-1);scroll(rows[0],800);
 const rightSpacer=rows[0].data.homeWindow.after;
 assert.equal(parseFloat(rightSpacer.style['--ca-loading-x'])+rightSpacer.getBoundingClientRect().left,250,'Loading label stays centered in visible blank area during in-flight jump');
-assert.equal(rightSpacer.style['--ca-loading-width'],'500px');
+assert.equal(rightSpacer.style['--ca-loading-width'],'500px', 'the loading label is as wide as the visible row');
 respond(obsolete);assert.ok(!rows[0].cards.includes(400),'In-flight jump drops obsolete window');
-respond(requests.at(-1));assert.ok(rows[0].cards.includes(800));
+respond(requests.at(-1));assert.ok(rows[0].cards.includes(800), 'the cards at the final position of the jump are drawn');
 scroll(rows[0],995);respond(requests.at(-1));
 assert.equal(rows[0].cards.at(-1),999,'Final cards are reachable');
 const completed=requests.length;rows[0].handler();assert.equal(requests.length,completed,'No request loop at end');
@@ -76,5 +76,5 @@ assert.deepEqual(rows[0].cards,previous,'Detached rows ignore responses');
 scroll(rows[1],100);requests.at(-1).always();const failedCount=requests.length;
 rows[1].handler();assert.equal(requests.length,failedCount+1,'Failed requests can retry');
 requests.at(-1).callback({stale:true});requests.at(-1).always();
-assert.equal(context.stale,true);const staleCount=requests.length;rows[1].handler();assert.equal(requests.length,staleCount);
+assert.equal(context.stale,true, 'a stale answer is passed to the reload notice');const staleCount=requests.length;rows[1].handler();assert.equal(requests.length,staleCount, 'a stale row asks for nothing more');
 console.log('Home virtualization assertions passed (1000-card cohort, forward/backward/jumps/resize)');

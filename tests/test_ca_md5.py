@@ -5,7 +5,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-import unittest
+
+import chatty
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('ca_md5', REPO / 'scripts/update-ca-md5.py')
@@ -17,7 +18,7 @@ def git(cwd, *args, check=True):
     return subprocess.run(['git', '-C', str(cwd), *args], check=check, text=True, capture_output=True)
 
 
-class ManifestTests(unittest.TestCase):
+class ManifestTests(chatty.TestCase):
     def test_changes_additions_removals_and_idempotence(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

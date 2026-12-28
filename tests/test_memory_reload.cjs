@@ -1,6 +1,6 @@
 /* A failed request shows the reload countdown only when the server raised the memory
    limit. Any other failure shows the error banner, which hides CA until Ignore. */
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -64,9 +64,9 @@ for (const start of [p => p.fail(raised), p => p.ajaxError({}, raised, { url: '/
 	p.fail({ status: 0 });
 	p.fail(raised);
 	assert.ok(!p.has('body', 'caFatalError'), 'the countdown replaces the error banner');
-	assert.ok(p.has('body', 'caMemoryReload'));
+	assert.ok(p.has('body', 'caMemoryReload'), 'the reload countdown is shown');
 	assert.deepEqual(p.timers.map(t => t.delay), [3000], 'one countdown of 3 seconds');
-	assert.equal(p.seen.reloads, 0);
+	assert.equal(p.seen.reloads, 0, 'the page does not reload before the countdown ends');
 	p.timers[0].run();
 	assert.equal(p.seen.reloads, 1, 'the page reloads after the countdown');
 }
@@ -97,11 +97,11 @@ for (const result of [{ status: 500 }, { status: 0 }, { status: 500, responseJSO
 	const p = page();
 	p.fail(result);
 	assert.equal(p.timers.length, 0, 'any other failure does not reload');
-	assert.equal(p.seen.closed, 1);
+	assert.equal(p.seen.closed, 1, 'the open dialog is closed once');
 	assert.equal(p.seen.bannerHiddenAtClose, true, 'an open dialog is closed before the banner shows');
 	assert.ok(p.has('body', 'caFatalError'), 'CA is hidden while the error banner shows');
 	assert.ok(p.has('#caViewportBlocker', 'ca_hide'), 'the rest of the page is not blocked');
-	assert.ok(!p.has('.ca_bottomBanner', 'ca_hide'));
+	assert.ok(!p.has('.ca_bottomBanner', 'ca_hide'), 'the error banner is shown');
 	p.handlers['.ca_fatalIgnoreBtn']();
 	assert.ok(!p.has('body', 'caFatalError'), 'Ignore shows CA again');
 	assert.ok(p.has('.ca_bottomBanner', 'ca_hide'), 'Ignore closes the banner');

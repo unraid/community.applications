@@ -1,6 +1,6 @@
 // A phone scrolls the page to keep the search box above its keyboard. Live search must
 // not undo that while the user types, and the page must go back once they leave the box.
-const assert = require("node:assert/strict");
+const { assert } = require('./chatty.cjs');
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -9,7 +9,7 @@ const scripts = path.join(__dirname, "../source/community.applications/usr/local
 const helpers = fs.readFileSync(path.join(scripts, "helpers.js"), "utf8");
 const source = ["scrollToTop", "caResetPageScrollAfterSearch"].map((name) => {
 	const found = helpers.match(new RegExp(`function ${name}\\(\\) \\{[\\s\\S]*?\\n\\}`));
-	assert.ok(found, `${name}() is missing`);
+	assert.ok(found, `${name}() exists in the source`);
 	return found[0];
 }).join("\n");
 
@@ -20,7 +20,7 @@ const context = vm.createContext({
 	$: (selector) => {
 		if (selector === ".mainArea") return [mainArea];
 		if (selector === "#caInlineSearchBox") return { is: () => page.focused };
-		assert.equal(selector, "html,body");
+		assert.equal(selector, "html,body", "only the page itself is scrolled besides the list");
 		return { animate: (to) => { page.top = to.scrollTop; }, scrollTop: (top) => { page.top = top; } };
 	},
 });

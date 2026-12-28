@@ -1,12 +1,12 @@
 // Run with: node tests/test_docker_uninstall.cjs
-const assert = require('node:assert/strict');
+const { assert } = require('./chatty.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const page = fs.readFileSync(path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
 const start = page.indexOf('function uninstallDocker(');
 const end = page.indexOf('\nfunction appStore(', start);
-assert.ok(start >= 0 && end > start);
+assert.ok(start >= 0 && end > start, 'the uninstall function is found in Apps.page');
 const source = page.slice(start, end).replace(/<\?[\s\S]*?\?>/g, 'translation');
 
 function run(category, confirm = true, name = 'test') {
@@ -16,21 +16,21 @@ function run(category, confirm = true, name = 'test') {
   let confirmOverridden = false;
   const context = {
     closeSidebar() {}, disableSearch() {}, enableSearch() {},
-    setTimeout(callback, delay) { assert.equal(delay, 1000); delayed = callback; },
+    setTimeout(callback, delay) { assert.equal(delay, 1000, 'the uninstall task waits one second for the dialog to close'); delayed = callback; },
     swal(options, callback) { if (callback) callback(confirm); else events.push(['error']); },
     sprintf(text) { return text; }, myAlert() {}, myCloseAlert() {},
     caHtmlText(value) { return String(value ?? ""); },
     $(selector) {
-      assert.equal(selector, '.selectedMenu');
+      assert.equal(selector, '.selectedMenu', 'the open section is read from the selected menu item');
       return {length: category === null ? 0 : 1, data: () => category};
     },
     overrideSweetAlertConfirm() { confirmOverridden = true; },
     post() { assert.fail('Uninstall must launch a Docker task instead of the legacy POST'); },
     ca_openDocker(command, title, plugin, callback) {
       assert.ok(confirmOverridden, "Restore the task dialog confirm behavior before opening");
-      assert.equal(command, 'uninstallDocker.php '+name+' nchan');
-      assert.equal(plugin, '');
-      assert.equal(callback, 'postUninstallDocker');
+      assert.equal(command, 'uninstallDocker.php '+name+' nchan', 'the task runs the uninstall script for this container');
+      assert.equal(plugin, '', 'no plugin name is passed for a container');
+      assert.equal(callback, 'postUninstallDocker', 'the page is refreshed through postUninstallDocker when the task ends');
       complete = () => context[callback]();
     },
     caRefreshInstalledMenuStates() { events.push(['counts']); },
@@ -42,13 +42,13 @@ function run(category, confirm = true, name = 'test') {
   vm.runInNewContext(source, context);
   context.uninstallDocker(name, 'Displayed name');
   if (/[^a-zA-Z0-9_.-]/.test(name) || !/^[a-zA-Z0-9]/.test(name)) {
-    assert.equal(complete, undefined);
+    assert.equal(complete, undefined, `the unsafe name ${JSON.stringify(name)} never starts a task`);
     return events;
   }
   assert.deepEqual(events, [], 'Do not refresh before uninstall finishes');
   if (confirm) {
     assert.equal(complete, undefined, 'Wait before opening the uninstall task');
-    assert.equal(typeof delayed, 'function');
+    assert.equal(typeof delayed, 'function', 'the uninstall task is scheduled after confirming');
     delayed();
     complete({status: 'Uninstalled'});
   }
@@ -58,14 +58,14 @@ function run(category, confirm = true, name = 'test') {
 
 for (const [category, filter] of [['installed_apps', ''], ['inst_docker', 'docker'], ['inst_plugins', 'plugins']]) {
   // Direct dispatch must work even if count refresh disables the last-container menu.
-  assert.deepEqual(run(category), [['counts'], ['installed', true, false, filter]]);
+  assert.deepEqual(run(category), [['counts'], ['installed', true, false, filter]], `uninstalling from ${category} updates the counts and shows that list again`);
 }
-assert.deepEqual(run('action_centre'), [['counts'], ['action']]);
-assert.deepEqual(run('all_apps'), [['counts'], ['refresh']]);
-assert.deepEqual(run(null), [['counts'], ['home']]);
-assert.deepEqual(run('inst_docker', false), []);
-assert.deepEqual(run('all_apps', true, 'custom-container_2.0'), [['counts'], ['refresh']]);
+assert.deepEqual(run('action_centre'), [['counts'], ['action']], 'uninstalling from the Action Center goes back to the Action Center');
+assert.deepEqual(run('all_apps'), [['counts'], ['refresh']], 'uninstalling from All Apps refreshes the cards');
+assert.deepEqual(run(null), [['counts'], ['home']], 'uninstalling without a selected menu item goes Home');
+assert.deepEqual(run('inst_docker', false), [], 'cancelling refreshes nothing');
+assert.deepEqual(run('all_apps', true, 'custom-container_2.0'), [['counts'], ['refresh']], 'a name with dots, dashes and underscores is accepted');
 for (const name of ['bad;name', 'bad name', 'bad\n', '-bad']) {
-  assert.deepEqual(run('all_apps', true, name), [['error']]);
+  assert.deepEqual(run('all_apps', true, name), [['error']], `the unsafe name ${JSON.stringify(name)} shows an error`);
 }
 console.log('Docker uninstall task and refresh tests passed');
