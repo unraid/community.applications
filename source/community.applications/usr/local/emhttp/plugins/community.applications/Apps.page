@@ -3258,7 +3258,7 @@ function caShowFeedPending() {
 }
 
 /**
- * Skip containers with port conflicts, then install the Docker part of a batch followed by its plugins.
+ * Offer to create missing networks and skip containers with port conflicts, then install the Docker part of a batch followed by its plugins.
  *
  * @param {object} batch Install batch; `single` marks one started from the sidebar
  */
@@ -3283,6 +3283,111 @@ function caStartInstallBatch(batch) {
 		} else {
 			installMultiPlugins();
 		}
+	}
+
+	function showWait() {
+		swal({
+			title: "<?tr("Install Application");?>",
+			text: "<?tr("Please Wait");?>",
+			showConfirmButton: false,
+			allowEscapeKey: false,
+			allowOutsideClick: false
+		});
+	}
+
+	/* Drop the apps that need any of these networks, then check what is left. */
+	function skipApps(networks) {
+		batch.expected.docker = batch.expected.docker.filter(function(name) {
+			return ! networks.some(function(item) { return item.apps.indexOf(name) !== -1; });
+		});
+		if ( batch.single ) {
+			myCloseAlert();
+			enableSearch();
+			return;
+		}
+		showWait();
+		check();
+	}
+
+	/* Create the networks one at a time, then check again now that their ports can be tested. */
+	function createNetworks(networks) {
+		if ( ! networks.length ) {
+			check();
+			return;
+		}
+		function failed(error) {
+			swal({
+				title: "<?tr("Network not created");?>",
+				text: (error || "<?tr("The network could not be created.");?>") + "<br><br>"+$("<div>").text(networks[0].network).html()+"<br><br><?tr("The applications that use this network will not be installed.");?>",
+				type: "error",
+				html: true,
+				showConfirmButton: true,
+				closeOnConfirm: false,
+				allowEscapeKey: false,
+				allowOutsideClick: false
+			}, function() {
+				skipApps(networks.slice(0,1));
+			});
+		}
+		post({action:'createDockerNetwork',network:networks[0].network,noSpinner:true},function(created) {
+			if ( ! created || created.status !== "ok" ) {
+				failed(created && created.error);
+				return;
+			}
+			createNetworks(networks.slice(1));
+		}).fail(function() {
+			failed();
+		});
+	}
+
+	/* Returns true when a dialog about missing networks takes over. */
+	function askNetworks(networks) {
+		function list(items) {
+			return "<table class='caMissingNetworks'><thead><tr><td><?tr("Network");?></td><td><?tr("Applications");?></td></tr></thead><tbody>" + items.map(function(item) {
+				return "<tr><td>"+$("<div>").text(item.network).html()+"</td><td>"+item.apps.map(function(name) {
+					return $("<div>").text(name).html();
+				}).join("<br>")+"</td></tr>";
+			}).join("") + "</tbody></table>";
+		}
+		var blocked = networks.filter(function(item) { return ! item.create; });
+		if ( blocked.length ) {
+			swal({
+				title: "<?tr("Network not available");?>",
+				text: (batch.single ? "<?tr("This application was not installed because its network is not available. Click Edit to change its network:");?>" : "<?tr("The following were skipped because their network is not available. To install each, click Install on the application card and then Edit from the sidebar:");?>") + list(blocked),
+				type: "warning",
+				html: true,
+				showConfirmButton: true,
+				closeOnConfirm: false,
+				allowEscapeKey: false,
+				allowOutsideClick: false
+			}, function() {
+				skipApps(blocked);
+			});
+			return true;
+		}
+		if ( ! networks.length ) return false;
+		swal({
+			title: "<?tr("Create missing networks?");?>",
+			text: "<?tr("These Docker networks do not exist on this server. If you do not create them, the applications that use them will not be installed:");?>" + list(networks),
+			type: "warning",
+			html: true,
+			showConfirmButton: true,
+			confirmButtonText: "<?tr("Create");?>",
+			showCancelButton: true,
+			cancelButtonText: "<?tr("No");?>",
+			closeOnConfirm: false,
+			closeOnCancel: false,
+			allowEscapeKey: false,
+			allowOutsideClick: false
+		}, function(agreed) {
+			if ( ! agreed ) {
+				skipApps(networks);
+				return;
+			}
+			showWait();
+			createNetworks(networks);
+		});
+		return true;
 	}
 
 	function checked(res) {
@@ -3316,6 +3421,9 @@ function caStartInstallBatch(batch) {
 			});
 			return;
 		}
+		/* Containers that share their network with others in the batch come first. */
+		if ( Array.isArray(res.order) ) batch.expected.docker = res.order;
+		if ( askNetworks(res.networks || []) ) return;
 		var conflicts = res.conflicts;
 		if ( ! conflicts.length ) {
 			proceed();
@@ -3328,6 +3436,7 @@ function caStartInstallBatch(batch) {
 			var safeName = $("<div>").text(c.name || "").html();
 			skip[c.name] = true;
 			msg += "<br><strong>"+safeName+"</strong>";
+			if ( c.container ) msg += " (container:"+$("<div>").text(c.container).html()+")";
 		});
 		batch.expected.docker = batch.expected.docker.filter(function(name){ return ! skip[name]; });
 		swal({
@@ -3341,9 +3450,12 @@ function caStartInstallBatch(batch) {
 			proceed();
 		});
 	}
-	post({action:'checkMultiPortConflicts',templates:JSON.stringify(batch.expected.docker),noSpinner:true},checked).fail(function() {
-		checked(null);
-	});
+	function check() {
+		post({action:'checkMultiPortConflicts',templates:JSON.stringify(batch.expected.docker),noSpinner:true},checked).fail(function() {
+			checked(null);
+		});
+	}
+	check();
 }
 
 /**

@@ -2944,7 +2944,7 @@ function verifyMultiInstall() {
 
 /**
  * Check a batch of stored docker templates (Previous Apps multi-install) for
- * host-port conflicts. The multi-install pushes templates straight to dockerMan
+ * host-port conflicts and missing Docker networks. The multi-install pushes templates straight to dockerMan
  * with no per-app input, so any that collide must be installed individually via
  * the sidebar instead. Returns the conflicting ones so the client can skip them.
  *
@@ -2956,7 +2956,12 @@ function verifyMultiInstall() {
  *
  * Reads POST templates (JSON array of app names, as sent by installMulti - the
  * checkbox data-name). Each resolves to its saved dockerMan template
- * (my-NAME.xml). No-op (empty list) when the "Adjust Ports" setting is off.
+ * (my-NAME.xml). No port conflicts are returned when the "Adjust Ports" setting is off.
+ * Also returns each missing network, whether CA can create it, and the apps that need
+ * it, because Unraid would silently install those apps with no network. A network
+ * shared with another container of the batch is not missing: those containers come
+ * first in the returned order, which the client installs in. If that container waits
+ * for a network CA can create, the apps sharing it are listed under that network too.
  * Also returns the names that already belong to a container, read from Docker
  * itself, because installing one of those would replace that container.
  * Every batch asks here first, plugin-only ones too, so this is also where a batch
@@ -2974,36 +2979,62 @@ function checkMultiPortConflicts() {
 	$names = json_decode(getPost("templates", "[]"), true);
 	if ( ! is_array($names) ) $names = [];
 	if ( ! $names ) {
-		postReturn(["conflicts"=>[], "existing"=>[]]);
+		postReturn(["conflicts"=>[], "existing"=>[], "networks"=>[], "order"=>[]]);
 		return;
 	}
 	$existing = array_values(array_intersect($names, array_column($DockerClient->getDockerContainers(), 'Name')));
 
 	$conflicting = [];
-	if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
-		$taken = caBuildTakenPorts(array_merge(getPortsInUse(), getStoppedBridgePorts(getAllInfo())));
-		foreach ($names as $name) {
-			// update_container resolves these names to my-NAME.xml in templates-user;
-			// match that, with a space->dash fallback for older saved filenames.
-			$path = CA_PATHS['dockerManTemplates']."/my-".$name.".xml";
-			if ( ! is_file($path) )
-				$path = CA_PATHS['dockerManTemplates']."/my-".str_replace(" ","-",$name).".xml";
-			$template = readXmlFile($path, false, false);
-			if ( ! is_array($template) ) continue;
-			$ports = getTemplateBridgePorts($template);
-			$hasConflict = false;
-			foreach ($ports as $port) {
-				if ( isset($taken[$port]) ) { $hasConflict = true; break; }
-			}
-			if ( $hasConflict ) {
-				$conflicting[] = ["name"=>$name];
-			} else {
-				// Accepted - reserve its ports so later apps in the batch see them.
-				foreach ($ports as $port) $taken[$port] = true;
-			}
-		}
+	$networks = [];
+	$accepted = [];
+	$waiting = [];
+	$portSkipped = [];
+	$templates = [];
+	foreach ($names as $name) {
+		// update_container resolves these names to my-NAME.xml in templates-user;
+		// match that, with a space->dash fallback for older saved filenames.
+		$path = CA_PATHS['dockerManTemplates']."/my-".$name.".xml";
+		if ( ! is_file($path) )
+			$path = CA_PATHS['dockerManTemplates']."/my-".str_replace(" ","-",$name).".xml";
+		$templates[$name] = readXmlFile($path, false, false) ?: [];
 	}
-	postReturn(["conflicts"=>$conflicting, "existing"=>$existing]);
+	$order = caNetworkContainersFirst($templates);
+	$checkPorts = ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes";
+	$taken = $checkPorts ? caBuildTakenPorts(array_merge(getPortsInUse(), getStoppedBridgePorts(getAllInfo()))) : [];
+	foreach ($order as $name) {
+		$template = $templates[$name];
+		if ( ! $template ) continue;
+		$container = caTemplateNetworkContainer($template);
+		// The container it shares a network with was just dropped, so this app goes with it.
+		if ( isset($portSkipped[$container]) ) {
+			$portSkipped[$name] = true;
+			$conflicting[] = ["name"=>$name, "container"=>$container];
+			continue;
+		}
+		// Before the networks, so none is created for an app that cannot be installed anyway.
+		$ports = $checkPorts ? getTemplateBridgePorts($template) : [];
+		if ( array_intersect_key(array_flip($ports), $taken) ) {
+			$portSkipped[$name] = true;
+			$conflicting[] = ["name"=>$name];
+			continue;
+		}
+		$missing = caMissingTemplateNetworks($template, array_merge($accepted, array_map('strval', array_keys($waiting))));
+		$missing += $waiting[$container] ?? [];
+		foreach ($missing as $network => $create) {
+			$key = $network.($create ? " create" : "");
+			$networks[$key] = $networks[$key] ?? ["network"=>(string)$network, "create"=>$create, "apps"=>[]];
+			$networks[$key]["apps"][] = $name;
+		}
+		// Ports on a missing network are checked when the client asks again with it in place.
+		if ( $missing ) {
+			if ( ! in_array(false, $missing, true) ) $waiting[$name] = $missing;
+			continue;
+		}
+		// Accepted - reserve its ports so later apps in the batch see them.
+		foreach ($ports as $port) $taken[$port] = true;
+		$accepted[] = $name;
+	}
+	postReturn(["conflicts"=>$conflicting, "existing"=>$existing, "networks"=>array_values($networks), "order"=>$order]);
 }
 
 /**

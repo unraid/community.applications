@@ -55,7 +55,7 @@ foreach ([['Network' => ['@attributes' => ['x' => '1'], 'value' => $name]], ['Ne
 
 /* Custom bridges publish host ports, so the port conflict checks must cover them. */
 caTestLoadFunctions('include/helpers.php', array_merge(
-	['caPortProto', 'caBuildTakenPorts', 'adjustTemplatePorts', 'findTemplatePortConflicts', 'getTemplateBridgePorts', 'getStoppedBridgePorts'],
+	['caPortProto', 'caBuildTakenPorts', 'adjustTemplatePorts', 'findTemplatePortConflicts', 'caExtraParameter', 'caInstallNetwork', 'getTemplateBridgePorts', 'getStoppedBridgePorts'],
 	strpos(file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/helpers.php'), 'function caNetworkPublishesPorts(') ? ['caNetworkPublishesPorts'] : []
 ));
 foreach (['bridge' => true, $name => true, 'br0' => false, 'host' => false, 'none' => false, 'missing' => false, '' => false] as $network => $publishes) {
