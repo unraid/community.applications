@@ -1,16 +1,30 @@
 # Community Applications: a visual walkthrough
 
-This guide walks through Community Applications (CA) in Unraid's **Apps** tab. The screenshots were taken on a running test server on 12 December 2026, using Unraid OS 7.4.1 and CA 2026.12.12f. App names, counts, rankings, and resource readings change over time. The steps and screenshots show what was actually visible during this walkthrough.
+This guide walks through Community Applications (CA) in Unraid's **Apps** tab. The screenshots were taken on running test servers in December 2026, using Unraid OS 7.4 and CA 2026.12.12f to 2026.12.27. App names, counts, rankings, and resource readings change over time. The steps and screenshots show what was actually visible during this walkthrough.
 
 ## Start here
 
- Open **Apps** in the Unraid navigation bar. CA is a catalog for Docker containers and Unraid plugins. A Docker app normally opens Unraid's container template so you can configure it. A plugin installs through CA. A batch of saved Docker apps from **Previous Apps** also runs through CA; that distinction matters when you look for CA's **Install Logs**.
+Open **Apps** in the Unraid navigation bar. CA is a catalog for Docker containers and Unraid plugins. A Docker app normally opens Unraid's container template so you can configure it. A plugin installs through CA. Saved Docker apps from **Previous Apps** can also be installed by CA itself, one at a time or in a batch.
+
+### What's new
+
+| New | Where to read about it |
+| --- | --- |
+| CA finds Docker networks an app needs that do not exist, and offers to create them | [Section 6](#6-install-one-docker-app-from-spotlight) for one app, [section 8](#8-install-several-saved-docker-apps-through-ca) for a batch |
+| **Install Logs** on every Unraid page, for every task and container | [Section 9](#9-read-cas-install-logs) |
+| CA checks that apps really installed, and names any that did not | [Section 8](#8-install-several-saved-docker-apps-through-ca) |
+| **Reinstall**, **Edit** and **Default Install** for apps you had before | [Section 8](#8-install-several-saved-docker-apps-through-ca) |
+| READMEs and release notes from GitHub in the details panel | [Section 4](#4-read-a-card-before-installing) |
+| **Running** and **Stopped** badges on containers | [Section 10](#10-check-installed-apps-and-resource-use) |
+| Your own order for the Home rows | [Section 13](#13-adjust-cas-own-settings) |
+| **Clear Cache**, and recovery when CA runs out of memory | [Section 14](#14-find-information-and-diagnostics) |
+| A new layout for phones and narrow windows | [Section 15](#15-use-ca-on-a-phone-or-in-a-narrow-window) |
 
 ## 1. Find your way around
 
-![CA home with discovery rows and left navigation](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/01-home.png)
+![CA home with discovery rows and left navigation](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/29-home.jpg)
 
-The left side has three useful groups:
+The left side has these entries:
 
 | Area | What it does |
 | --- | --- |
@@ -23,39 +37,58 @@ The left side has three useful groups:
 | **Categories** | Browse by purpose, such as Backup, Downloaders, Game Servers, Media Applications, Media Servers, Network Services, Plugins, Security, and Tools / Utilities. |
 | **All Apps** and **Repositories** | Browse the whole catalog or repository profiles. |
 
-The other visible categories are AI, Cloud, Crypto Currency, Drivers, Home Automation, Language, Other, and Productivity. The search box, sort control, **Install Logs**, **Info**, and **Settings** sit above the results. A card shows the app name, maintainer or repository, short description, actions, and badges such as **Installed**, **Stopped**, **Update Available**, **Deprecated**, **Docker Official**, or **Unraid Official**.
+The other visible categories are AI, Cloud, Crypto Currency, Drivers, Home Automation, Language, Other, and Productivity. The search box is above the results. The icons at the right end of that row are **Install Logs**, **Info**, and **Settings**. Install Logs shows only once there is a log. The sort control appears when you open a list or search. A card shows the app name, maintainer or repository, short description, actions, and badges such as **Running**, **Stopped**, **Installed**, **Update Available**, **Deprecated**, **Docker Official**, or **Unraid Official**.
 
 ## 2. Search while you type
 
-Click the CA search box and type a few letters. The cards update as the query changes; you do not have to submit a form. With `se` typed, CA showed matching cards and a horizontal row of suggested terms above them. Those suggestions are **buttons**: click one to use it as the query.
+Click the CA search box and type a few letters. The cards update as the query changes; you do not have to submit a form. With `se` typed, CA showed matching cards and a horizontal row of suggested terms above them. Those suggestions are **buttons**: click one to use it as the query. Spaces do not matter, so `userscripts` finds **User Scripts**. If the next letter you type matches nothing, the last suggestions stay on screen, so one typing mistake does not lose them.
 
-![Live CA results and autocomplete buttons for se](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/13-search-live.png)
+![Live CA results and autocomplete buttons for se](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/46-search-live.jpg)
 
 Clicking the `searxng` suggestion replaced the query and narrowed the visible results to ten in this capture. **Clear Search** in the left navigation, or the **×** in the search box, returns to browsing. The **DockerHub** button beside the result controls is available for any search and runs the same query against Docker Hub.
 
-![Search after choosing the searxng autocomplete button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/14-search-chosen.png)
+![Search after choosing the searxng autocomplete button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/47-search-chosen.jpg)
 
-The exact result count can change with the feed. In this walkthrough, the search moved from 4,734 matches for `se` to ten for `searxng`. To match only on app name, author, and repository, turn on **Limit search results** in [Settings](#13-adjust-cas-own-settings).
+The exact result count can change with the feed. In this walkthrough, the search moved from 4,995 matches for `se` to ten for `searxng`. To match only on app name, author, and repository, turn on **Limit search results** in [Settings](#13-adjust-cas-own-settings).
 
 ## 3. Browse a category without page buttons
 
-Choose **Media Servers → All**. The first visible group showed `1 - 12 of 493`. Scroll down repeatedly: CA brings later cards into the same scrolling view. The counter moved to `33 - 44 of 493` and then `101 - 112 of 493`. There is no **Next page** button to press. This is the virtual paging behavior: CA keeps a manageable set of cards on screen while the scroll position moves through the larger result set.
+Choose **Media Servers → All**. The first visible group showed `1 - 9 of 531`. Scroll down repeatedly: CA brings later cards into the same scrolling view. The counter moved to `19 - 27 of 531` and then `49 - 57 of 531`. There is no **Next page** button to press. This is the virtual paging behavior: CA keeps a manageable set of cards on screen while the scroll position moves through the larger result set.
 
-![Media Servers at the start of the result list](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/10-media-start.png)
+![Media Servers at the start of the result list](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/48-media-start.jpg)
 
-![Media Servers after scrolling down](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/11-media-scroll.png)
+![Media Servers after scrolling down](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/49-media-scroll.jpg)
 
-![Media Servers farther down the same list](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/12-media-deeper.png)
+![Media Servers farther down the same list](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/50-media-deeper.jpg)
 
-The same card controls work wherever a card appears. The number at the top tells you which part of the filtered list is in view; it is not a separate page number.
+The same card controls work wherever a card appears. The number at the top tells you which part of the filtered list is in view; it is not a separate page number. On Unraid 7.2 or newer, long lists sorted by name or by date added also show the current letter or month near the top while you scroll, like the **B** above. On a phone it shows only while you drag the scrollbar.
 
 ## 4. Read a card before installing
 
 The **Spotlight** row is a useful place to see the full app details. This walkthrough opened **SearXNG** from Spotlight. Its details panel shows the app type, description, spotlight note, links to the project, support, and image registry, the maintainer, download information, and other metadata. **Pin** saves the app to Pinned Apps; the repository/profile controls lead to more apps by that maintainer.
 
-![SearXNG Spotlight details panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/03-spotlight-details.png)
+![SearXNG Spotlight details panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/41-spotlight-details.jpg)
 
 Use **Details** when you want to check an app's description, requirements, repository, or install route. **Install** is the next action only after those details make sense for your server.
+
+The app's name stays at the top while you scroll the panel. Anything the app needs before you install it is in **Additional Requirements**, which has a red border. If there is a comment about the app, such as a note that it uses a custom network, CA also shows it before the install starts.
+
+![Details panel for frigate with Additional Requirements in a red border](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/37-requirements.jpg)
+
+### README and change log
+
+The panel shows the app's README and change log. **Show More** opens the whole text in place, and **Show Less** closes it again.
+
+- **ReadMe:** if the app does not link to a README, CA shows the one from its GitHub repository. **View ReadMe** opens it in a large popup, laid out much as it is on GitHub. The arrow at the top right opens it on GitHub itself.
+- **Change Log:** for a container, CA shows the release notes of its GitHub project. If there are none, it shows the changes listed in the template.
+
+A README or change log that cannot be loaded is left out.
+
+![MKVToolNix README in the large popup](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/36-readme-popup.jpg)
+
+![MKVToolNix change log with release notes from GitHub](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/35-change-log.jpg)
+
+**Image built** or **Last Update** in the panel's **Details** section shows how recent the container image is.
 
 ## 5. Open pictures and video in the media popup
 
@@ -81,17 +114,32 @@ For the single-container example, click **Install** on Spotlight's **SearXNG**. 
 
 ![Unraid Add Container form opened from SearXNG Spotlight](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/04-spotlight-add-container.png)
 
+### If the app's Docker network does not exist
+
+Some apps are set up to use their own Docker network, so that containers can find each other by name. If you already have that network, CA keeps it. If you do not, CA changes the app to a network you do have, normally `br0`, and tells you.
+
+![Network changed popup offering to create the immich_internal network](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/32-network-changed.jpg)
+
+In this capture, **immich-machine-learning-cpu** needs a network called `immich_internal`.
+
+- **Create network** creates it and puts the app on it. Choose this when several apps have to talk to each other, as the Immich containers do.
+- **No** keeps the replacement network. You can still pick another one in the form. If the popup says the network was changed to `none`, the app has no network until you do.
+
+CA never creates a network without asking. It uses Docker's default settings for the new network. It cannot create one that belongs to a network card, such as `eth0` or `br5`, or one with capital letters in its name. If an app shares the network of another container, install that container first.
+
+### After you click Apply
+
 The walkthrough stopped at this form; it did **not** apply the SearXNG template. This normal single-Docker path is an Unraid install handoff, so its log is added to CA's Install Logs when it finishes, if you are still on the page (Unraid 7.4 or newer). For an installed container, use its **Manage** action or Unraid's **Docker** tab to operate it.
 
 ## 7. Search Docker Hub from CA
 
 Search CA for `blah`. CA showed **No Matching Applications Found**. The **DockerHub** button is still present beside the search box; it is available on searches even when CA does have matches. Click it to run the same search against Docker Hub.
 
-![CA search for blah with no catalog matches and the DockerHub button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/25-blah-no-results.png)
+![CA search for blah with no catalog matches and the DockerHub button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/52-blah-no-results.jpg)
 
-The Docker Hub results appeared as cards in CA. In this capture the first card was **kglueck/blah**. Click **Install** on that card to let CA build a container template from the image information. The card's separate **Docker Hub** link opens the third-party registry page.
+The Docker Hub results appeared as cards in CA. In this capture the second card is **kglueck/blah**. Click **Install** on that card to let CA build a container template from the image information. The card's separate **Docker Hub** link opens the third-party registry page.
 
-![Docker Hub search results inside CA with kglueck/blah first](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/26-blah-dockerhub-results.png)
+![Docker Hub search results inside CA including kglueck/blah](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/53-blah-dockerhub-results.jpg)
 
 On **Add Container**, scroll all the way down to review what CA filled in. For `kglueck/blah`, CA automatically added the image's exposed **port 5000** and its declared variables. CA also fills in declared paths when an image exposes them; this particular image had **no Path entries** to add. Check the generated fields against the image's documentation before applying it. Opening this form did not install the container; **Apply** would do that.
 
@@ -107,35 +155,67 @@ CA then asks for confirmation. The prompt explains that it uses each app's most 
 
 ![CA installing both selected Docker apps](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/08-multi-install-progress.png)
 
-When the batch finished, both install commands reported success and the apps appeared in **Installed Apps**. That confirms the install commands completed; it does not by itself prove an app is healthy or configured the way you want. Check the app's status and settings before relying on it.
+When the batch finished, both install commands reported success and the apps appeared in **Installed Apps**. CA checks this for you: if anything is missing afterwards, **Some applications did not install** names the apps, and closing it opens the Install Logs on Unraid 7.4 or newer. The check confirms that the apps are there; it does not prove an app is healthy or configured the way you want. Check the app's status and settings before relying on it.
 
 **Saved-template check:** this batch reused saved values, including empty VNC/game password fields and published host ports. Review those settings in Unraid before exposing either service beyond your trusted network. The log includes saved paths and ports. Review those values for your own server before repeating a batch install.
+
+### Networks and ports are checked first
+
+Before it installs anything, CA checks that the Docker networks the apps use exist.
+
+- **Create missing networks?** lists each missing network and the apps that need it. **Create** makes the networks and carries on. **No** skips those apps and installs the rest.
+- **Network not available** lists apps on a network CA cannot create, or that share the network of a container you do not have. CA skips them and installs the rest.
+
+![Network not available dialog listing two apps that share the network of netdata](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/33-network-not-available.jpg)
+
+In this capture, both apps share the network of **netdata**, which was not installed. If you tick netdata as well, CA installs it first and the others can use it.
+
+With **Adjust Ports** on, CA also skips apps whose ports are already in use, and lists them. To install a skipped app, open its details and use **Edit** to change its network or ports.
+
+### Reinstall one app
+
+Open the details of an app you had before.
+
+![MKVToolNix details panel with Reinstall, Edit, Default Install and Remove buttons](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/34-previous-app-panel.jpg)
+
+| Button | What it does |
+| --- | --- |
+| **Reinstall** | Installs the app from your saved template straight away, without opening the form. It makes the same network and port checks as a batch. |
+| **Edit** | Opens your saved template in the form, so you can change it first. CA does not replace a missing network here: create it when CA asks, or choose another before you click **Apply**. |
+| **Default Install** | Opens the form with the app's original values instead of yours. |
+| **Remove** | Deletes your saved template. The app leaves Previous Apps, and your settings for it can no longer be reinstalled. |
+
+If CA says **Unavailable until feed downloads**, wait a moment and try again. CA is still downloading the full list of apps.
 
 ## 9. Read CA's Install Logs
 
 Install Logs need Unraid 7.4 or newer. Older versions do not show the button.
 
-After CA completed the batch, an **Install Logs** button appeared above the catalog. The same list opens from the Install Logs icon in Unraid's header on every page, which shows once there is a log. It lists what ran, newest first: the time, with how long it took when that is known, whether it finished or failed, the apps, and where it was started: Community Applications, Docker's **Add Container** or **Update Container** form, or the Unraid tab, such as **Plugins**. Failed ones are marked in red. Click a line to read its full output, and **Done** to go back to the list. **Done** on the list closes the dialog.
+Click **Install Logs** above the catalog. The same list opens from **Info**, and from the Install Logs icon in Unraid's header on every page, which shows once there is a log. It lists what ran, newest first: the time, with how long it took when that is known, whether it finished or failed, the apps, and where it was started: Community Applications, Docker's **Add Container** or **Update Container** form, or the Unraid tab, such as **Plugins**. Failed ones are marked in red.
 
-CA keeps each log for at least 24 hours and deletes older ones the next time it saves a log. A restart of the server also clears them. The screenshot below shows the output of one log in an earlier version, including Terraria's `docker run` command and **The command finished successfully!**
+![Install Logs list with time, result, action and source](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/30-install-logs-list.jpg)
 
-![CA Install Logs after the two-app batch finished](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/09-install-logs.png)
+Click a line to read its full output, and **Done** to go back to the list. **Done** on the list closes the dialog.
+
+CA keeps each log for at least 24 hours and deletes older ones the next time it saves a log. A restart of the server also clears them. A container's log includes its full `docker run` command, which can contain passwords. Check it before you share it.
+
+![Output of a plugin install in Install Logs](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/31-install-log-output.jpg)
 
 **What belongs in this log:** everything Unraid runs as a task, wherever you start it: installs and updates in CA, updates on the **Docker** and **Plugins** pages, and VM tasks. It also lists a single Docker app you install or edit through Unraid's **Add Container** or **Update Container** form, saved when its output ends. Leaving that page before then does not save its log. A task's log is saved while an Unraid page is open in a browser. If none is open when a task finishes, the next page you open saves it, unless the task was dismissed or finished more than 24 hours ago. **Info → Logs** is a different diagnostic view.
 
 ## 10. Check installed apps and resource use
 
-Open **Installed Apps → All** to see plugins and containers together, or choose **Docker** or **Plugins**. The screenshot shows 35 installed catalog entries after the two-app batch; binhex-makemkv is visible in the second row. Cards offer **Details** and **Manage**. A badge can also say **Stopped**, **Update Available**, or **Deprecated**, so look at the card state before acting.
+Open **Installed Apps → All** to see plugins and containers together, or choose **Docker** or **Plugins**. Cards offer **Details** and **Manage**. A container shows **Running** or **Stopped**; a plugin shows **Installed**. A badge can also say **Update Available** or **Deprecated**, so look at the card state before acting.
 
-![Installed Apps after the batch install](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/16-installed-apps.png)
+![Installed Docker apps with Running and Stopped badges](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/39-container-states.jpg)
 
-For live resource information, open **Installed Apps → Docker → LocalAI → Details**. The **Summary** tab uses four dial-style gauges for the container's CPU, Unraid host CPU, memory, and network traffic. These numbers are live readings; the screenshot's values are just one moment on the test server.
+For live resource information, open **Installed Apps → Docker → frigate → Details**. The **Summary** tab uses four dial-style gauges for the container's CPU, Unraid host CPU, memory, and network traffic. These numbers are live readings; the screenshot's values are just one moment on the test server.
 
-![LocalAI details with CPU, host CPU, memory, and network dials](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/23-localai-dials.png)
+![frigate details with CPU, host CPU, memory, and network dials](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/44-usage-dials.jpg)
 
 Choose **CPU** for a history graph comparing the container and host. **Memory** and **Network I/O** have their own tabs. The dials answer “what is happening now?” while the graph shows how the reading changed over time. If you do not see them, turn on **Display usage graphs** in [Settings](#13-adjust-cas-own-settings); it needs Unraid 7.2 or later.
 
-![LocalAI CPU history graph](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/24-localai-cpu-history.jpg)
+![frigate CPU history graph](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/45-cpu-history.jpg)
 
 ## 11. Handle updates in Action Centre
 
@@ -147,17 +227,17 @@ Open **Action Centre** to see items that need attention. In this capture it show
 
 Use **Pin** in an app's details panel when you want a shortcut in **Pinned Apps**. In a repository profile, **Favourite** adds that repository to **Favourite Repo**. The **Repositories** view shows repository cards; **Details** opens a profile with its description, links, and catalog statistics. **See All Apps** then lists that repository's apps.
 
-![Repository cards in CA](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/18-repositories.png)
+![Repository cards in CA](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/51-repositories.jpg)
 
-![Repository profile with Favourite and See All Apps](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/19-repository-details.png)
+![linuxserver repository profile with Favourite and See All Apps](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/43-repository-details.jpg)
 
 ## 13. Adjust CA's own settings
 
 Click **Settings** above the catalog. These are CA display and behavior preferences, separate from the settings of any Docker container or plugin.
 
-![Community Applications settings panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/05-settings.png)
+![Community Applications settings panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/42-settings.jpg)
 
-**Save**, **Cancel**, and **Default** are at the top of the panel. This capture also shows **File Formats**, an internal option that most users do not see.
+**Save**, **Cancel**, and **Default** are at the top of the panel.
 
 | Setting | What it does |
 | --- | --- |
@@ -195,14 +275,43 @@ The new order applies to the rows on the Home page and to the menu under **Home*
 
 ## 14. Find information and diagnostics
 
-Use **Info** above the catalog for CA's version and supporting views, including **Statistics**, **Changes**, **Logs**, and **Help**. The Statistics screen shown here reports feed and catalog information. It is separate from a repository's own statistics and from the **Install Logs** of a CA-run installation.
+Use **Info** above the catalog for CA's version and these buttons:
 
-![CA Statistics view from Info](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/06-statistics.png)
+| Button | What it opens |
+| --- | --- |
+| **ReadMe** | This guide. |
+| **Statistics** | Information about the catalog, and **Clear Cache**. |
+| **Changes** | CA's own change log. |
+| **Logs** | CA's diagnostic log, for reporting a problem with CA. |
+| **Install Logs** | The logs described in [section 9](#9-read-cas-install-logs). It shows only once there is a log. |
+| **Help** | CA's support topic on the Unraid forum. |
 
-If an install fails, start with the log for the route that actually ran it: CA **Install Logs** for a CA batch or direct plugin install, and Unraid's container/install views for a single Docker template. The card's **Support** link is the next place to check app-specific requirements.
+![Info panel with its row of buttons](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/40-info.jpg)
+
+**Clear Cache** at the bottom of **Statistics** deletes CA's temporary files, reloads the page, and downloads the catalog again. Try it when CA shows old or wrong information. It starts as soon as you click it, except while the catalog is still downloading, when it does nothing. Your settings, pinned apps, and installed apps are not affected.
+
+![CA Statistics view with the Clear Cache button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/38-statistics.jpg)
+
+If an install fails, start with **Install Logs** on Unraid 7.4 or newer. On older versions, look at the output in the install window before you close it. The **Support** link in the app's details is the next place to check app-specific requirements.
+
+### If CA runs out of memory
+
+CA raises its own memory limit, reloads, and carries on. A warning then stays on the page. Click **Download logs** on it and report the problem, because the higher limit is only a workaround. You can close the warning with **×**, but it comes back after the next catalog update for as long as the higher limit is in use. The limit goes back to normal when the server restarts or CA is updated. CA raises the limit at most twice; after that it shows an error instead.
+
+## 15. Use CA on a phone or in a narrow window
+
+On Unraid 7.2 or newer, CA changes its layout when the window is less than 1024 pixels wide:
+
+- Unraid's header is hidden to leave more room for apps.
+- Unraid's banner messages, such as an available update, show as one line at the top.
+- The left navigation becomes a menu. When there is a CA update, **Install Update** shows above **Home** and opens the **Plugins** tab.
+
+On the narrowest screens, below 768 pixels, Install Logs is not in the top row. Open it from **Info** instead.
 
 ---
 
 ### About this capture
 
-The screenshots show a test server on 12 December 2026. The two in the settings section were taken on 18 December 2026, using Unraid OS 7.4.2-rc.0.10. Names, paths, ports, and catalog data are examples. The only app installs performed for the walkthrough were the two saved Docker apps in the batch above; SearXNG and kglueck/blah were opened to their Unraid templates but not applied, and no plugin or update was installed.
+The screenshots show test servers on 12, 18, and 27 December 2026. The one from 18 December is the **Home page order** popup, using Unraid OS 7.4.2-rc.0.10. Those from 27 December use Unraid OS 7.4.2-rc.1.1 and CA 2026.12.27, and cover Home, searching, Media Servers, the repositories, the details of SearXNG and frigate, the README and change log, the network messages, the details of a previous app, Install Logs, the container badges, the usage dials and graph, the repository profile, the settings panel, Info, and Statistics. Some older screenshots show an earlier layout, with a yellow beta banner, four cards in a row, and names on the **Install Logs**, **Info**, and **Settings** buttons.
+
+Names, paths, ports, and catalog data are examples. The only apps installed for the walkthrough were the two saved Docker apps in section 8. SearXNG, kglueck/blah, and immich-machine-learning-cpu were opened to their Unraid templates but not applied, and none of these steps created a network or installed a plugin or update. The Install Logs capture also lists other installs, uninstalls and updates that were done on the test server that day.
