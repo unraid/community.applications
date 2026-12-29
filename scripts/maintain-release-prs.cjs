@@ -52,7 +52,7 @@ function listed(pr) {
 	return `- #${pr.number}: ${title}`;
 }
 
-const CHECKS = 'Marking this PR ready for review also starts the `promote-from-beta` check. If it has not started, approve its run or close and reopen this PR; GitHub holds checks on PRs opened by automation.';
+const CHECKS = 'Marking this PR ready for review also starts the tests and the `promote-from-beta` check. If they have not started, approve their runs or close and reopen this PR; GitHub holds checks on PRs opened by automation.';
 
 async function releasePr(args) {
 	const prs = await pending(args);
