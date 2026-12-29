@@ -25,6 +25,6 @@ function readXmlFile($file) { return ['Name'=>basename($file), 'Repository'=>"ac
 function fixDescription($text) { return $text; }
 function searchArray() { return false; }
 require_once dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/previous_apps_helpers.php';
-$rows = (new ReflectionMethod('PreviousAppsHelpers', 'collectLegacyDockerApplications'))->invoke(null, ['/boot/gone', '/boot/listed'], [], [['Name'=>'listed', 'Repository'=>'acme/listed:latest', 'ID'=>0]]);
+$rows = (new ReflectionMethod('PreviousAppsHelpers', 'collectLegacyDockerApplications'))->invoke(null, ['/boot/gone', '/boot/listed'], [], [['Name'=>'listed', 'Repository'=>'acme/listed:latest', 'ID'=>0]], [], []);
 eq('only an app in the feed has an ID', [false, 0], array_column($rows, 'ID'));
 suite_done();
