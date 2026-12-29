@@ -64,7 +64,7 @@ async function releasePr(args) {
 async function packagePr({installer = 'plugins/community.applications.plg', ...args}) {
 	const text = fs.readFileSync(installer, 'utf8').replace(/\r\n/g, '\n');
 	const version = text.match(/<!ENTITY version\s+"([^"]+)">/)?.[1];
-	const entry = text.match(/<CHANGES>\n###(\S+)\n([\s\S]*?)(?=\n###|\n<\/CHANGES>)/);
+	const entry = text.match(/<CHANGES>[ \t]*\n###(\S+)\n([\s\S]*?)(?=\n###|\n<\/CHANGES>)/);
 	if (!version || entry?.[1] !== version) throw new Error('The installer version and its newest change log entry differ.');
 	const changes = entry[2].trim().replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/@/g, '&#64;');
 	await upsert({...args, head: 'automation/package', title: `build: release ${version}`,

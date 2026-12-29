@@ -333,6 +333,33 @@ class ReleaseTests(unittest.TestCase):
 		self.git('commit', '-q', '-m', 'edit')
 		release.check_package(self.root, 'beta', 'master')
 
+	def test_spaces_after_the_change_log_tag_are_harmless(self):
+		self.merge(7, 'fix: one', 'one')
+		self.update_release()
+		self.merge_release()
+		self.update_package()
+		spaced = self.installer().replace(b'<CHANGES>\r\n', b'<CHANGES> \t\r\n')
+		self.assertNotEqual(spaced, self.installer())
+		self.write_installer(spaced)
+		self.git('commit', '-q', '-m', 'edit')
+		release.check_package(self.root, 'beta', 'master')
+		# Adding or removing them is not a change to what gets installed.
+		self.assertFalse(release.matters(self.root, 'HEAD'))
+		self.assertEqual(release.installer_for(spaced, INSTALLER), INSTALLER)
+		section = release.CHANGES.search(spaced)[0]
+		cases = {
+			'second section': spaced.replace(b'</PLUGIN>', b'<CHANGES>\r\nx</CHANGES>\r\n</PLUGIN>'),
+			# There its text would run as root on every server.
+			'moved into a script': spaced.replace(section, b'').replace(b'script</INLINE>', b'scr' + section + b'ipt</INLINE>'),
+		}
+		for name, tampered in cases.items():
+			with self.subTest(name):
+				self.assertNotEqual(tampered, spaced)
+				self.write_installer(tampered)
+				self.git('commit', '-q', '-m', name)
+				with self.assertRaisesRegex(ValueError, 'exactly as generated'):
+					release.check_package(self.root, 'beta', 'master')
+
 
 if __name__ == '__main__':
 	unittest.main()

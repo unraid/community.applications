@@ -100,6 +100,14 @@ test('opens the package PR with its version and change log', async () => {
 	assert.doesNotMatch(f.calls[0].body, /Old/);
 });
 
+test('accepts spaces after the change log tag', async () => {
+	const spaced = `${installer}.spaced`;
+	fs.writeFileSync(spaced, fs.readFileSync(installer, 'utf8').replace('<CHANGES>', '<CHANGES> '));
+	const f = fixture();
+	await packagePr({...f, installer: spaced});
+	assert.match(f.calls[0].body, /- Fixed: One/);
+});
+
 test('refuses an installer whose change log is for another version', async () => {
 	const other = `${installer}.other`;
 	fs.writeFileSync(other, fs.readFileSync(installer, 'utf8').replace('"2026.01.02"', '"2026.01.03"'));

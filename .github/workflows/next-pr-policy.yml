@@ -55,11 +55,12 @@ jobs:
                 }
                 const manifest = 'source/community.applications/usr/local/emhttp/plugins/community.applications/ca.md5';
                 const installer = 'plugins/community.applications.plg';
+                const notes = 'plugins/CHANGES.md';
                 const archive = /^archive\/community\.applications-(?:next-)?\d{4}\.\d{2}\.\d{2}[a-z]*-x86_64-1\.txz$/;
                 let archives = 0;
                 let installers = 0;
                 for (const file of files) {
-                  if (file.filename === manifest && file.status === 'modified') continue;
+                  if ([manifest, notes].includes(file.filename) && file.status === 'modified') continue;
                   if (file.filename === installer && file.status === 'modified') {
                     installers++;
                     continue;
