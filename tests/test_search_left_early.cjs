@@ -243,6 +243,61 @@ for (const left of [false, true]) {
 	opened.finish();
 	assert.deepEqual([opened.searches, opened.drawn], left ? [['plex'], ['plex']] : [['sonarr'], ['sonarr']], left ? 'a search left before the sort order arrived is not sent' : 'the search is sent after the sort order arrived');
 }
+/* Ignore for another request while the sort order is asked for: that search goes on, and the waiting term comes after it. */
+for (const waiting of [false, true]) {
+	const opened = openPage();
+	opened.context.unsorted = true;
+	opened.type('sonarr');
+	if (waiting) opened.type('plex');
+	opened.context.clickIgnore();
+	opened.answer('defaultSortOrder');
+	opened.context.unsorted = false;
+	opened.finish();
+	assert.deepEqual(opened.searches, waiting ? ['sonarr', 'plex'] : ['sonarr'], `no term is lost after Ignore during the sort order request${waiting ? ', with a term waiting' : ''}`);
+}
+/* When the sort order request itself failed, Ignore frees the box. */
+{
+	const opened = openPage();
+	opened.context.unsorted = true;
+	opened.type('sonarr');
+	opened.type('plex');
+	opened.fail('defaultSortOrder');
+	opened.context.unsorted = false;
+	opened.context.clickIgnore();
+	opened.finish();
+	assert.deepEqual(opened.searches, ['plex'], 'the waiting term is searched after the sort order request failed');
+}
+/* A sort order request of a search that was left does not hold back a waiting term. */
+{
+	const opened = openPage();
+	opened.context.unsorted = true;
+	opened.type('sonarr');
+	opened.context.clearSearchBox();
+	opened.context.unsorted = false;
+	opened.context.doSearch(false, 'radarr');
+	opened.type('plex');
+	opened.fail('get_content');
+	opened.context.clickIgnore();
+	opened.finish();
+	assert.deepEqual(opened.searches, ['radarr', 'plex'], 'the waiting term is searched although an older sort order request still runs');
+}
+/* The same when that older search still had the box, or gave it to a newer typed one. */
+for (const [name, start] of Object.entries({
+	'another search was started directly': opened => opened.context.doSearch(false, 'plex'),
+	'it was left and another term was typed': opened => { opened.context.clearSearchBox(); opened.type('plex'); },
+})) {
+	const opened = openPage();
+	opened.context.unsorted = true;
+	opened.type('sonarr');
+	opened.context.unsorted = false;
+	start(opened);
+	opened.fail('get_content');
+	opened.context.clickIgnore();
+	opened.answer('defaultSortOrder');
+	opened.type('radarr');
+	opened.finish();
+	assert.deepEqual(opened.searches, ['plex', 'radarr'], `the box is free after a failed search when a search waited for the sort order and ${name}`);
+}
 /* Emptying the box after a failed search leaves the search. */
 for (const during of [false, true]) {
 	const opened = openPage();

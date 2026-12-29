@@ -1376,6 +1376,8 @@ function caInitializeEventHandlers() {
 		   by clicking that menu item so the user lands back where they
 		   were instead of being dumped to home. */
 		var snapshotState = null;
+		var sortRequest = null; // last defaultSortOrder request of a typed search
+		var sortEpoch = 0;      // data.searchEpoch when it was sent
 
 		function captureSnapshotIfFresh() {
 			/* Already snapshotted for this typing session, or nothing
@@ -1434,8 +1436,8 @@ function caInitializeEventHandlers() {
 			});
 			if (!sortButton) {
 				$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-				var epoch = data.searchEpoch;
-				post({ action: "defaultSortOrder" }, function() {
+				var epoch = sortEpoch = data.searchEpoch;
+				sortRequest = post({ action: "defaultSortOrder" }, function() {
 					$("#defaultSort").addClass("enabledIcon");
 					if (data.searchEpoch !== epoch) return; /* user moved on */
 					startSearch();
@@ -1560,6 +1562,8 @@ function caInitializeEventHandlers() {
 		   term that failed can be typed again. null and not "", so that
 		   emptying the box still leaves the search. */
 		window.caInlineSearchAfterError = function() {
+			/* Another request failed, and the typed search still waits for the sort order. */
+			if (sortRequest && sortRequest.readyState === 1 && sortEpoch === data.searchEpoch) return;
 			lastCommitted = data.committedSearchFilter || null;
 			caInlineSearchOnComplete();
 		};
