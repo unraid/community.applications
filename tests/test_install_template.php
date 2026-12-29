@@ -29,7 +29,7 @@ function getAllInfo() { return []; }
 function isTailScaleInstalled() { return $GLOBALS['tailscale']; }
 function caDropInfoCache() {}
 function debug($message) {}
-caTestLoadFunctions('include/helpers.php', ['startsWith', 'searchArray', 'fixAttributes', 'fixHostPath', 'fixPathCase', 'makeXML']);
+caTestLoadFunctions('include/helpers.php', ['startsWith', 'searchArray', 'fixAttributes', 'fixHostPath', 'fixPathCase', 'makeXML', 'caExtraParameter', 'caExtraNetworkNote']);
 caTestLoadFunctions('include/exec.php', ['createXML']);
 $caSettings = ['unRaidVersion' => '7.1.0', 'adjustPorts' => 'no'];
 $tailscale = false;

@@ -286,8 +286,7 @@ function displayPopup($template) {
 
 	/* Both go at the top of the Details section, same styling: ModeratorComment
 	   (curated / moderation-derived warnings) first, then CAComment
-	   (auto-generated security/config heads-up like privileged mode, custom
-	   network). No "Note:" header, normal text size. */
+	   (auto-generated security/config heads-up like privileged mode). No "Note:" header, normal text size. */
 	$ModeratorCommentBlock = $ModeratorComment ? "<div class='modComment'>$ModeratorComment</div>" : "";
 	$CACommentBlock        = $CAComment        ? "<div class='modComment'>$CAComment</div>"        : "";
 
@@ -1325,7 +1324,6 @@ function getPopupDescriptionSkin($appNumber) {
 	}
 
 	$template['ModeratorComment'] = caApplySidebarSearchLinks($template['ModeratorComment']);
-	$template = caAddNetworkWarning($template);
 	$template['CAComment'] = caApplySidebarSearchLinks($template['CAComment']);
 	/* Requires is no longer server-rendered — emitted raw + JSON-encoded into
 	   the popup HTML (above) and processed client-side by caRenderSidebarRequires. */
