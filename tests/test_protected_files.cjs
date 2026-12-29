@@ -2,11 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const check = require('../scripts/check-protected-files.cjs');
 
-const BEFORE = {'.github/a': '1', 'scripts/a.sh': '1', 'source/a.php': '1', 'docs/a': '1'};
+const BEFORE = {'.github/a': '1', 'scripts/a.sh': '1', 'source/a.php': '1', 'docs/a': '1',
+	'tests/test_old.php': '1', 'tests/fixtures/old.json': '1', 'tests/lib.php': '1'};
 
 // prs: [{number, sha, files, base, latest, user, ref, repo}]. files maps each changed path to its new content,
-// to null when deleted, or to {mode} for a link; or it is an Error.
-async function run(prs, current = {}, {postError, truncated} = {}) {
+// to null when deleted, or to {mode} for a link; or it is an Error. target is what the target branch has on top of BEFORE.
+async function run(prs, current = {}, {postError, truncated, target = {}} = {}) {
 	const posted = {};
 	const failures = [];
 	const tree = files => Object.entries(files).filter(([, value]) => value !== null)
@@ -30,6 +31,7 @@ async function run(prs, current = {}, {postError, truncated} = {}) {
 				async getTree({tree_sha, recursive}) {
 					assert.equal(recursive, '1');
 					if (tree_sha === 'before') return {data: {tree: tree(BEFORE)}};
+					if (tree_sha === 'target') return {data: {tree: tree({...BEFORE, ...target})}};
 					const {files} = prs.find(pr => pr.sha === tree_sha);
 					if (files instanceof Error) throw files;
 					return {data: {truncated, tree: tree({...BEFORE, ...files})}};
@@ -38,7 +40,7 @@ async function run(prs, current = {}, {postError, truncated} = {}) {
 			repos: {
 				async compareCommitsWithBasehead({basehead}) {
 					assert.ok(prs.some(({sha, base = 'next'}) => basehead === `${base}...${sha}`), basehead);
-					return {data: {merge_base_commit: {sha: 'before'}}};
+					return {data: {merge_base_commit: {sha: 'before'}, base_commit: {sha: 'target'}}};
 				},
 				getCombinedStatusForRef: async ({ref}) => ({data: {statuses: current[ref] ? [{context: 'protected-files', ...current[ref]}] : []}}),
 				createCommitStatus: async ({owner, repo, sha, context, state, description}) => {
@@ -60,11 +62,50 @@ const DIRTY = {'.github/a': '2'};
 
 test('changing, adding, moving or deleting a protected file fails', async () => {
 	const cases = [DIRTY, {'.github/workflows/new.yml': '1'}, {'scripts/a.sh': null}, {'scripts/a.sh': null, 'docs/a.sh': '1'},
-		{'renovate.json': '1'}, {'.coderabbit.yaml': '1'}, {'subprocess.py': '1'}, {'re/__init__.py': '1'}, {'json.so': '1'}, {'tests/test_a.php': '1'}, {'tests/fixtures/a.json': '1'},
+		{'renovate.json': '1'}, {'.coderabbit.yaml': '1'}, {'subprocess.py': '1'}, {'re/__init__.py': '1'}, {'json.so': '1'}, {'tests/test_old.php': '2'}, {'tests/fixtures/old.json': '2'}, {'tests/lib.php': '2'},
 		{'.github/a': {mode: '120000'}}, {scripts: {mode: '120000'}}, {tests: {mode: '120000'}}];
 	const {posted} = await run(cases.map((files, i) => ({number: i, sha: `s${i}`, files: {...CLEAN, ...files}})));
 	for (const i of cases.keys()) assert.equal(posted[`s${i}`].state, 'failure', JSON.stringify(cases[i]));
 	assert.match(posted.s0.description, /changes \.github\/a$/);
+});
+
+test('new tests and fixtures pass on every main branch', async () => {
+	const files = {...CLEAN, 'tests/test_a.php': '1', 'tests/test_a.js': '1', 'tests/test_a.cjs': '1', 'tests/test_a.py': '1',
+		'tests/helper.php': '1', 'tests/helper.cjs': '1', 'tests/fixtures/new/a.json': '1'};
+	for (const base of ['master', 'beta', 'next']) {
+		assert.deepEqual((await run([{number: 1, sha: 'a', base, files}])).posted.a, {state: 'success', description: 'No protected files changed.'});
+	}
+});
+
+test('deleting, moving or changing an existing test fails, also next to a new test', async () => {
+	const added = {'tests/test_a.php': '1'};
+	const cases = [{'tests/test_old.php': null}, {'tests/test_old.php': null, 'tests/test_moved.php': '1'}, {'tests/test_old.php': '2'},
+		{'tests/test_old.php': {mode: '100755'}}, {'tests/test_old.php': {mode: '120000'}}, {'tests/fixtures/old.json': null}];
+	const {posted} = await run(cases.map((files, i) => ({number: i, sha: `s${i}`, files: {...added, ...files}})));
+	for (const [i, files] of cases.entries()) {
+		assert.deepEqual(posted[`s${i}`], {state: 'failure', description: `Needs an admin: changes ${Object.keys(files)[0]}`});
+	}
+});
+
+test('a test that only the target branch has is not new when the PR changes it', async () => {
+	const prs = [{number: 1, sha: 'a', files: {'tests/test_a.php': '2'}}];
+	assert.equal((await run(prs, {}, {target: {'tests/test_a.php': '1'}})).posted.a.description, 'Needs an admin: changes tests/test_a.php');
+	assert.equal((await run(prs, {}, {target: {'tests/test_a.php': '2'}})).posted.a.state, 'success');
+});
+
+test('a new file that is not a plain test, helper or fixture still needs an admin', async () => {
+	const cases = [{'tests/hashlib.py': '1'}, {'tests/helper.js': '1'}, {'tests/package.json': '1'}, {'tests/fixtures.py': '1'}, {'tests/container/Dockerfile': '1'},
+		{'tests/test_old.so': '1'}, {'tests/test_old.pyc': '1'}, {'tests/test_a.phpx': '1'}, {'tests/test_a.sh': '1'}, {'tests/test_old/__init__.py': '1'},
+		{'scripts/tests/test_a.php': '1'}, {'scripts/tests/fixtures/a.sh': '1'}, {'.github/tests/test_a.php': '1'},
+		{'tests/test_a.php': {mode: '120000'}}, {'tests/fixtures/a': {mode: '120000'}}, {'tests/fixtures/a': {mode: '160000'}}];
+	const {posted} = await run(cases.map((files, i) => ({number: i, sha: `s${i}`, files})));
+	for (const i of cases.keys()) assert.equal(posted[`s${i}`].state, 'failure', JSON.stringify(cases[i]));
+});
+
+test('a new fixture that is a release file still fails on beta', async () => {
+	const pr = base => [{number: 1, sha: 'a', base, files: {'tests/fixtures/a.plg': '1'}}];
+	assert.equal((await run(pr('beta'))).posted.a.description, 'Only the release action may change .plg');
+	assert.equal((await run(pr('next'))).posted.a.state, 'success');
 });
 
 test('a link in the top folder fails, because it can stand in for a protected file', async () => {
