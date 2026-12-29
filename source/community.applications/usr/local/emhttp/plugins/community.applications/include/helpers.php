@@ -450,18 +450,25 @@ function fixTemplates($template) {
 ################################################################################
 # Changes a path of a template to one that this server has. The default        #
 # appdata folder becomes the one from the Docker settings, and a disk or pool  #
-# that is not in $present becomes $newDisk. The rest of the path stays         #
+# becomes $newDisk when the path is not on one of $mounts. The rest stays      #
 ################################################################################
-function fixHostPath($path,$appdataPath,$present,$newDisk) {
+function fixHostPath($path,$appdataPath,$mounts,$newDisk) {
 	global $caPaths;
 
 	$path = trim($path);
 	$default = rtrim($caPaths['defaultAppdataPath'],"/");
-	if ( $appdataPath && ($path === $default || startsWith($path,"$default/")) )
+	if ( $appdataPath && stripos("$path/","$default/") === 0 )
 		$path = $appdataPath.substr($path,strlen($default));
 
-	if ( $newDisk && preg_match('#^/+mnt/+([^/]+)#',$path,$disk) && ! in_array($disk[1],$present) )
-		$path = "/mnt/$newDisk".substr($path,strlen($disk[0]));
+	if ( preg_match('#^/+mnt/+([^/]+)(.*)#is',$path,$parts) ) {
+		$parts[2] = preg_replace('#/+#',"/",$parts[2]);
+		$path = "/mnt/$parts[1]$parts[2]";
+		foreach (["strpos","stripos"] as $find) // the exact name first, then one with other capitals
+			foreach ($mounts as $mount)
+				if ( $find("$path/","$mount/") === 0 ) return $mount.substr($path,strlen($mount));
+
+		if ( $newDisk ) $path = "/mnt/$newDisk$parts[2]";
+	}
 
 	return $path;
 }
