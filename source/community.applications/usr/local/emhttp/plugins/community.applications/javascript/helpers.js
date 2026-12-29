@@ -445,7 +445,7 @@ function caOpenSearchModal(options) {
 			try {
 				if (typeof searchBoxAwesomplete !== "undefined" && searchBoxAwesomplete) {
 					var minChars = typeof searchBoxAwesomplete.minChars === "number" ? searchBoxAwesomplete.minChars : 2;
-					var hasEnough = $.trim(String($("#searchBox").val() || "")).length >= minChars;
+					var hasEnough = !data.docker && $.trim(String($("#searchBox").val() || "")).length >= minChars;
 					if (hasEnough && !searchBoxAwesomplete.opened) {
 						if (typeof searchBoxAwesomplete.open === "function") searchBoxAwesomplete.open();
 					} else if (!hasEnough) {
