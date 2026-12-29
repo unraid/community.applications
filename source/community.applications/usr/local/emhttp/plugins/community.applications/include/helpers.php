@@ -155,11 +155,11 @@ function readJsonFile($filename) {
   if ( $json === false ) {
     debug("$filename is not serialized.  Reading as JSON.");
     $json = json_decode(@file_get_contents($filename),true);
-      if ( $json === false ) {
-        debug("JSON Read Error ($filename)");
-        return [];
-      }
   }
+	if ( ! is_array($json) ) {
+		debug("JSON Read Error ($filename)");
+		return [];
+	}
 
   debug("Memory Usage:".round(memory_get_usage()/1048576,2)." MB");
   return $json;
@@ -447,6 +447,46 @@ function fixTemplates($template) {
   }
   return $template;
 }
+################################################################################
+# Changes a path of a template to one that this server has. The default        #
+# appdata folder becomes the one from the Docker settings, and a disk or pool  #
+# that is not in $present becomes $newDisk. The rest of the path stays         #
+################################################################################
+function fixHostPath($path,$appdataPath,$present,$newDisk) {
+	global $caPaths;
+
+	$path = trim($path);
+	$default = rtrim($caPaths['defaultAppdataPath'],"/");
+	if ( $appdataPath && ($path === $default || startsWith($path,"$default/")) )
+		$path = $appdataPath.substr($path,strlen($default));
+
+	if ( $newDisk && preg_match('#^/+mnt/+([^/]+)#',$path,$disk) && ! in_array($disk[1],$present) )
+		$path = "/mnt/$newDisk".substr($path,strlen($disk[0]));
+
+	return $path;
+}
+################################################################################
+# Linux makes a second folder when only the case is different. Use the folders #
+# that exist already                                                           #
+################################################################################
+function fixPathCase($path) {
+	$folders = explode("/",$path);
+	$parent = "";
+	foreach ($folders as &$folder) {
+		$existing = @scandir("$parent/");
+		if ( ! $existing ) break;
+		if ( ! in_array($folder,$existing,true) ) {
+			foreach ($existing as $name) {
+				if ( strtolower($name) === strtolower($folder) ) {
+					$folder = $name;
+					break;
+				}
+			}
+		}
+		$parent .= "/$folder";
+	}
+	return implode("/",$folders);
+}
 ###############################################
 # Function used to create XML's from appFeeds #
 ###############################################
@@ -462,13 +502,8 @@ function makeXML($template) {
 
 # Sanitize the Requires entry if there is any CA links within it
   if ($template['Requires'] ?? false) {
-    preg_match_all("/\/\/(.*?)&#92;/m",$template['Requires'],$searchMatches);
-
-    if ( isset($searchMatches[1]) && count($searchMatches[1]) ) {
-      foreach ($searchMatches[1] as $searchResult) {
-        $template['Requires'] = str_replace("//$searchResult\\\\",$searchResult,$template['Requires']);
-      }
-    }
+		// A link is //name\\ and the // of a web address is not the start of one
+		$template['Requires'] = preg_replace('#(?<!:)//((?:(?!//).)+?)\\\\\\\\#','$1',$template['Requires']);
   }
   $Array2XML = new Array2XML();
   $xml = $Array2XML->createXML("Container",$template);

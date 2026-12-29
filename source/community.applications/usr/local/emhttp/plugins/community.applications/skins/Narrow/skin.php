@@ -1093,7 +1093,7 @@ function displaySearchResults($pageNumber) {
     $result['Description'] = $result['Description'] ?: tr("No description present");
     $result['Compatible'] = true;
     if ( ! $caSettings['NoInstalls'] )
-      $result['actionsContext'] = [["icon"=>"ca_fa-install","text"=>tr("Install"),"action"=>"dockerConvert({$result['ID']});"]];
+			$result['actionsContext'] = [["icon"=>"ca_fa-install","text"=>tr("Install"),"action"=>"dockerConvert('{$result['ID']}');"]];
    
     $result['similarSearch'] = $result['Name'];
 
