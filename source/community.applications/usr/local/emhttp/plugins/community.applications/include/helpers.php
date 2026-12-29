@@ -2610,6 +2610,20 @@ function caInstallNetwork(array $template): string {
 }
 
 /**
+ * Explain that the network set in a template's extra parameters is not available.
+ *
+ * Docker uses that network instead of the one in the form, so the form cannot fix it.
+ *
+ * @param  array<string,mixed> $template
+ * @return string  Translated HTML, or "" when there is nothing to report.
+ */
+function caExtraNetworkNote(array $template): string {
+	if (caExtraParameter($template, 'net(?:work)?') === "") return "";
+	$note = caMissingNetworkNote(caInstallNetwork($template));
+	return $note === "" ? "" : $note." ".tr('This network is set in Extra Parameters. To use another network, change it there.');
+}
+
+/**
  * The container whose network a saved template shares, or "".
  *
  * @param  array<string,mixed> $template
@@ -2939,6 +2953,7 @@ function caNetworkWarning(): string {
 
 /**
  * Take the custom network warning out of CAComment and set CustNet to true instead.
+ * It is not displayed. The add container page reports a network that is missing.
  *
  * @param  array<string,mixed> $template
  * @return array<string,mixed>
@@ -2952,23 +2967,6 @@ function caRemoveNetworkWarning(array $template): array {
 	if ( $found ) {
 		$template['CustNet'] = true;
 		$template['CAComment'] = trim($comment);
-	}
-	return $template;
-}
-
-/**
- * Put the custom network warning into CAComment for display when CustNet is true.
- *
- * @param  array<string,mixed> $template
- * @return array<string,mixed>
- */
-function caAddNetworkWarning(array $template): array {
-	if ( $template['CustNet'] ?? false ) {
-		$comment = rtrim((string)($template['CAComment'] ?? ""));
-		/* Translated comments can come without their final period */
-		if ( $comment !== "" && ! preg_match('/[.!?。！？>]$/u',$comment) )
-			$comment .= ".";
-		$template['CAComment'] = ltrim("$comment ".tr(caNetworkWarning()));
 	}
 	return $template;
 }

@@ -36,4 +36,7 @@ check($branches[1]['Path']===$dir.'/1.xml' && $branches[1]['ID']===1 && $branche
 $warned=$fixture[0]; $warned['CAComment']=caNetworkWarning();
 $out=runFeed([$warned]);
 check($out[0]['CAComment']==='' && $out[0]['CustNet']===true, 'Feed processing takes the custom network warning out of CAComment');
+$warned['CAComment']="Runs privileged. ".caNetworkWarning();
+$out=runFeed([$warned]);
+check(trim($out[0]['CAComment'])==='Runs privileged.', 'Feed processing keeps the other comments of an app');
 unlink($assigned[0]);rmdir(dirname($assigned[0]));rmdir($dir);

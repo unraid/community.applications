@@ -71,7 +71,7 @@ The **Spotlight** row is a useful place to see the full app details. This walkth
 
 Use **Details** when you want to check an app's description, requirements, repository, or install route. **Install** is the next action only after those details make sense for your server.
 
-The app's name stays at the top while you scroll the panel. Anything the app needs before you install it is in **Additional Requirements**, which has a red border. If there is a comment about the app, such as a note that it uses a custom network, CA also shows it before the install starts.
+The app's name stays at the top while you scroll the panel. Anything the app needs before you install it is in **Additional Requirements**, which has a red border. If there is a comment about the app, such as a note that it runs in privileged mode, CA also shows it before the install starts.
 
 ![Details panel for frigate with Additional Requirements in a red border](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/37-requirements.jpg)
 

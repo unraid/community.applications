@@ -3153,6 +3153,13 @@ function createXML() {
 				$portAdjustMessage = ["title" => tr("Network changed"), "text" => $networkNote];
 			}
 		}
+		// Docker ignores the network above when the extra parameters set one.
+		if ( caExtraParameter($template,'net(?:work)?') !== "" ) {
+			unset($missingNetwork,$portAdjustMessage);
+			$networkNote = $extraNetworkNote = caExtraNetworkNote($template);
+			if ( $networkNote )
+				$portAdjustMessage = ["title" => tr("Network not available"), "text" => $networkNote];
+		}
 // Handle paths directly referencing disks / poola that aren't present in the user's system, and replace the path with the first disk present
 		// Only what is mounted is really there. disks.ini also has empty slots, the other devices of a pool, and the boot pool
 		preg_match_all('#^\S+ (/mnt/\S+)#m',(string)@file_get_contents(CA_PATHS['mounts']),$mounts);
@@ -3272,7 +3279,7 @@ function createXML() {
 			// verbatim.
 			if ( $lines )
 				$portAdjustMessage = [
-					"title" => ! empty($networkNote) ? tr("Network and ports changed") : tr("Conflicting ports adjusted"),
+					"title" => ! empty($networkNote) && empty($extraNetworkNote) ? tr("Network and ports changed") : tr("Conflicting ports adjusted"),
 					"text"  => (! empty($networkNote) ? $networkNote."<br><br>" : "").implode("<br>", $lines),
 				];
 		}
@@ -3307,6 +3314,12 @@ function createXML() {
 				else
 					$networkNote .= " ".tr("Choose another network before you click Apply.");
 				$portAdjustMessage = ["title" => tr("Network not available"), "text" => $networkNote];
+			}
+			if ( caExtraParameter($storedTemplate,'net(?:work)?') !== "" ) {
+				unset($missingNetwork,$portAdjustMessage);
+				$networkNote = $extraNetworkNote = caExtraNetworkNote($storedTemplate);
+				if ( $networkNote )
+					$portAdjustMessage = ["title" => tr("Network not available"), "text" => $networkNote];
 			}
 			if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
 				$portsInUse = array_merge(getPortsInUse(), getStoppedBridgePorts(getAllInfo()));
