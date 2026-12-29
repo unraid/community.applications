@@ -1065,7 +1065,8 @@ $(function(){
 	   so a misspelling does not wipe them out. Patched on the prototype before
 	   the instances are created because the constructor binds evaluate to typing.
 	   Only typing, or a repeat check of the same term, keeps them. A term put in
-	   the box by code starts over, as does dropping under the minimum length. */
+	   the box by code starts over, as does dropping under the minimum length.
+	   Docker Hub searches get no suggestions because the list only has CA apps. */
 	var caAwesompleteEvaluate = Awesomplete.prototype.evaluate;
 	Awesomplete.prototype.evaluate = function(event) {
 		var self = this;
@@ -1073,7 +1074,7 @@ $(function(){
 		var term = $.trim(value);
 		var keep = (event && event.type === "input") || term === this.caLastTerm;
 		this.caLastTerm = term;
-		if (term.length < this.minChars) {
+		if (data.docker || term.length < this.minChars) {
 			this.close({ reason: "nomatches" });
 			$(this.ul).empty();
 			this.status.textContent = "No results found";
@@ -2194,8 +2195,11 @@ function getContent(init,category,description,newApp,startupDisplay) {
 	/* Any app-content load (a category, Installed/Previous/Pinned, Home, etc.)
 	   leaves Docker Hub mode — the docker flow never routes through getContent
 	   (it uses dockerSearch directly), so this is always the right place to drop
-	   sticky docker when the user navigates the menu. */
+	   sticky docker when the user navigates the menu. A category keeps the search
+	   term, so bring back the suggestions that docker mode took away. */
+	var wasDocker = !!data.docker;
 	caLeaveDockerMode();
+	if (wasDocker && inlineSearchAwesomplete) inlineSearchAwesomplete.evaluate();
 	var initialize;
 	var maxHomeApps = 6;
 	data.maxPerPage = getMaxPerPage();
@@ -6105,11 +6109,14 @@ function dockerSearch() {
 	   scroll, the spacers and the random-access jump for this view. */
 	var myDockerEpoch = (data.dockerSearchEpoch || 0) + 1;
 	data.dockerSearchEpoch = myDockerEpoch;
-	if (searchBoxAwesomplete) searchBoxAwesomplete.close();
+	/* In docker mode evaluate closes and empties the suggestion lists. */
+	data.docker = "searching docker";
+	[searchBoxAwesomplete, inlineSearchAwesomplete].forEach(function(instance) {
+		if (instance) instance.evaluate();
+	});
 	scrollToTop();
 	$(".selectedMenu").removeClass("selectedMenu");
 	var filter = $('#searchBox').val();
-	data.docker = "searching docker";
 	$(".dockerSearch").addClass("ca_hide");
 	hideMultiInstall();
 	$(".templateSearch").removeClass("ca_hide");
