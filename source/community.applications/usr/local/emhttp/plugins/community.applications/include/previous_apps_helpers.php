@@ -104,7 +104,7 @@ class PreviousAppsHelpers {
 			return self::collectInstalledDockerApplications($allFiles, $info, $templates, $dockerUpdateStatus, $extraBlacklist, $extraDeprecated, $isActionCentre, $updateCount);
 		}
 
-		return self::collectLegacyDockerApplications($allFiles, $info, $templates);
+		return self::collectLegacyDockerApplications($allFiles, $info, $templates, $extraBlacklist, $extraDeprecated);
 	}
 
 	/**
@@ -128,6 +128,51 @@ class PreviousAppsHelpers {
 		}
 
 		return self::collectLegacyPluginApplications($templates);
+	}
+
+	/**
+	 * Set the moderation flags: from the feed for an app that is in it, else from the moderation lists.
+	 *
+	 * An app in the feed has flags of its own, and it can share its image with a deprecated app. It is
+	 * in the feed when its template URL or its exact image is. The image with another tag can be another
+	 * app, so the lists replace its flags. Without an entry on a list they stay: the user can have changed
+	 * the tag, and a real warning must not be lost.
+	 *
+	 * @param array<string, mixed> $template The app, which can have the details of a similar app in the feed
+	 * @param array<string, mixed> $userTemplate The template it was installed from
+	 * @param array<int, array<string, mixed>> $templates Application feed
+	 * @param array<string, mixed> $extraBlacklist Moderation overrides by repo
+	 * @param array<string, mixed> $extraDeprecated Moderation overrides by repo
+	 * @return array<string, mixed>
+	 */
+	private static function setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated) {
+		$repository = $userTemplate['Repository'];
+		if ( searchArray($templates,'Repository',$repository) !== false ) {
+			return $template;
+		}
+
+		$index = ($userTemplate['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) : false;
+		if ( $index !== false ) {
+			/* The app has moved to another image. Installed Apps looks for the image, so
+			   $template can be the user's own, without the flags from the feed. */
+			$template['Blacklist'] = $templates[$index]['Blacklist'] ?? false;
+			$template['Deprecated'] = $templates[$index]['Deprecated'] ?? false;
+			$template['ModeratorComment'] = $templates[$index]['ModeratorComment'] ?? null;
+			return $template;
+		}
+
+		$blacklisted = $extraBlacklist[$repository] ?? false;
+		$deprecated = $extraDeprecated[$repository] ?? false;
+		if ( ! $blacklisted && ! $deprecated ) {
+			return $template;
+		}
+
+		/* Set both flags: the details of a similar app include the flags of that app. */
+		$template['Blacklist'] = (bool)$blacklisted;
+		$template['Deprecated'] = (bool)$deprecated;
+		$template['ModeratorComment'] = $deprecated ?: $blacklisted;
+
+		return $template;
 	}
 
 	/**
@@ -160,8 +205,9 @@ class PreviousAppsHelpers {
 
 			$containerID = false;
 			$isRunning = false;
-			/* Default $catalogRepo to the original (catalog) Repository so
-			   moderation lookups still work when the search loop below finds a
+			$userTemplate = $template;
+			/* Default $catalogRepo to the original (catalog) Repository so the
+			   update lookup still works when the search loop below finds a
 			   running container but no catalog template, and the Repository
 			   mutation never happens. */
 			$catalogRepo = $template['Repository'];
@@ -199,10 +245,9 @@ class PreviousAppsHelpers {
 					$template['InstallPath'] = $tempPath;
 					$template['SortName'] = str_replace("-"," ",$template['Name']);
 					/* Preserve the catalog Repository before we overwrite it with the
-					   running image name — moderation overrides ($extraBlacklist /
-					   $extraDeprecated) are keyed by the canonical catalog repository,
-					   and the running image often carries a tag or registry prefix
-					   that wouldn't match those keys. */
+					   running image name — $dockerUpdateStatus is keyed by the canonical
+					   catalog repository, and the running image often carries a tag or
+					   registry prefix that wouldn't match those keys. */
 					$catalogRepo = $template['Repository'];
 					$template['Repository'] = $installedDocker['Image'];
 				}
@@ -216,6 +261,7 @@ class PreviousAppsHelpers {
 
 			$template['Uninstall'] = true;
 			$template['ID'] = $containerID;
+			$template = self::setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
 
 			if ( $isActionCentre ) {
 				/* "Already tagged" means a colon AFTER the last slash — `registry:5000/repo`
@@ -237,20 +283,6 @@ class PreviousAppsHelpers {
 					$updateCount++;
 				}
 
-				if ( ! ($template['Blacklist'] ?? false) && ! ($template['Deprecated'] ?? false) ) {
-					/* Look up overrides by $catalogRepo (saved above) — $template['Repository']
-					   here is the running image name and won't match the catalog-keyed override map. */
-					$overrideKey = $catalogRepo ?? $template['Repository'];
-					if ( $extraBlacklist[$overrideKey] ?? false ) {
-						$template['Blacklist'] = true;
-						$template['ModeratorComment'] = $extraBlacklist[$overrideKey];
-					}
-					if ( $extraDeprecated[$overrideKey] ?? false ) {
-						$template['Deprecated'] = true;
-						$template['ModeratorComment'] = $extraDeprecated[$overrideKey];
-					}
-				}
-
 				if ( ! ($template['Blacklist'] ?? false) && ! ($template['Deprecated'] ?? false) && ! ($template['actionCentre'] ?? null) ) {
 					continue;
 				}
@@ -270,9 +302,11 @@ class PreviousAppsHelpers {
 	 * Previous Apps "not running" path: user XML merged with feed metadata, excluding running containers.
 	 *
 	 * @param list<string> $allFiles
+	 * @param array<string, mixed> $extraBlacklist Moderation overrides by repo
+	 * @param array<string, mixed> $extraDeprecated Moderation overrides by repo
 	 * @return list<array<string, mixed>>
 	 */
-	private static function collectLegacyDockerApplications($allFiles, $info, $templates) {
+	private static function collectLegacyDockerApplications($allFiles, $info, $templates, $extraBlacklist, $extraDeprecated) {
 		$displayed = [];
 
 		foreach ($allFiles as $xmlfile) {
@@ -308,51 +342,38 @@ class PreviousAppsHelpers {
 				continue;
 			}
 
-			$foundflag = false;
-			$testRepo = self::stripImageTag($template['Repository']);
-
-			if ( $template['TemplateURL'] ?? false ) {
-				$search = searchArray($templates,'TemplateURL',$template['TemplateURL']);
-				if ( $search !== false ) {
-					$foundflag = true;
-
-					$tempPath = $template['InstallPath'];
-					$tempName = $template['Name'];
-					$tempOvr = $template['Overview'];
-					$template = $templates[$search];
-					$template['Overview'] = $tempOvr;
-					$template['Description'] = $tempOvr;
-					$template['CardDescription'] = $tempOvr;
-					$template['Removable'] = true;
-					$template['InstallPath'] = $tempPath;
-					$template['Name'] = $tempName;
-					$template['SortName'] = str_replace("-"," ",$template['Name']);
-				}
+			/* Find the app in the feed: by its template URL, then by its exact image,
+			   then by its image with any tag. */
+			$userTemplate = $template;
+			$search = ($template['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$template['TemplateURL']) : false;
+			if ( $search === false ) {
+				$search = searchArray($templates,'Repository',$template['Repository']);
 			}
-
-			if ( ! $foundflag ) {
-				foreach ($templates as $appTemplate) {
+			if ( $search === false ) {
+				$testRepo = self::stripImageTag($template['Repository']);
+				foreach ($templates as $index => $appTemplate) {
 					/* Match the catalog repo (sans tag) against $testRepo exactly —
 					   prefix matching previously let `space/foo` match against
 					   `space/foobar` and copy the wrong template's metadata. */
-					if ( self::stripImageTag($appTemplate['Repository'] ?? "") !== $testRepo ) {
-						continue;
+					if ( self::stripImageTag($appTemplate['Repository'] ?? "") === $testRepo ) {
+						$search = $index;
+						break;
 					}
-
-					$tempPath = $template['InstallPath'];
-					$tempName = $template['Name'];
-					$tempOvr = $template['Overview'];
-					$template = $appTemplate;
-					$template['Overview'] = $tempOvr;
-					$template['Description'] = $tempOvr;
-					$template['CardDescription'] = $tempOvr;
-					$template['Removable'] = true;
-					$template['InstallPath'] = $tempPath;
-					$template['Name'] = $tempName;
-					$template['SortName'] = str_replace("-"," ",$template['Name']);
-					break;
 				}
 			}
+
+			if ( $search !== false ) {
+				$template = $templates[$search];
+				$template['Overview'] = $userTemplate['Overview'];
+				$template['Description'] = $userTemplate['Overview'];
+				$template['CardDescription'] = $userTemplate['Overview'];
+				$template['Removable'] = true;
+				$template['InstallPath'] = $userTemplate['InstallPath'];
+				$template['Name'] = $userTemplate['Name'];
+				$template['SortName'] = str_replace("-"," ",$template['Name']);
+			}
+
+			$template = self::setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
 
 			if ( ! ($template['Blacklist'] ?? false) ) {
 				$displayed[] = $template;
