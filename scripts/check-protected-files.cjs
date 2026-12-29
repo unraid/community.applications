@@ -1,8 +1,11 @@
 const STATUS = 'protected-files';
 const BRANCHES = ['master', 'beta', 'next'];
-// The actions, the scripts they run, and the settings of the bots that act on this repository.
+// The actions, the scripts they run, the tests, and the settings of the bots that act on this repository.
 // Python started in the top folder can load modules from there instead of its own.
-const PROTECTED = /^(\.github(\/|$)|scripts(\/|$)|renovate\.json$|\.coderabbit\.yaml$|([^/]+\/__init__)?[^/]*\.(py|pyc|so)$)/;
+const PROTECTED = /^(\.github(\/|$)|scripts(\/|$)|tests(\/|$)|renovate\.json$|\.coderabbit\.yaml$|([^/]+\/__init__)?[^/]*\.(py|pyc|so)$)/;
+// The checksums, installers and packages. On beta only the PRs that the release action opens may change them.
+const RELEASE = /(^|\/)ca\.md5$|\.(plg|txz)$/i;
+const RELEASE_BRANCHES = ['automation/release', 'automation/package'];
 // Links to files and folders, and to other repositories.
 const LINKS = ['120000', '160000'];
 
@@ -11,20 +14,31 @@ module.exports = async ({github, context, core}) => {
 	const {repo} = context;
 	const target_url = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
 
-	// The protected files of a commit. A link in the top folder can stand in for any of them.
+	// A person can use the action's branch name, so its author and repository count too.
+	function fromReleaseAction(pr) {
+		return pr.user?.login === 'github-actions[bot]' && RELEASE_BRANCHES.includes(pr.head.ref)
+			&& pr.head.repo?.full_name === pr.base.repo.full_name;
+	}
+
+	// A link in the top folder can stand in for any protected file.
+	const needsAdmin = ({path, mode}) => PROTECTED.test(path) || (LINKS.includes(mode) && !path.includes('/'));
+
+	// The protected and release files of a commit.
 	async function protectedFiles(sha) {
 		const {data} = await github.rest.git.getTree({...repo, tree_sha: sha, recursive: '1'});
 		if (data.truncated) throw new Error('Too many files to check.');
 		return new Map(data.tree
-			.filter(({path, type, mode}) => type !== 'tree' && (PROTECTED.test(path) || (LINKS.includes(mode) && !path.includes('/'))))
-			.map(({path, mode, sha}) => [path, `${mode} ${sha}`]));
+			.filter(file => file.type !== 'tree' && (needsAdmin(file) || RELEASE.test(file.path)))
+			.map(file => [file.path, {id: `${file.mode} ${file.sha}`, admin: needsAdmin(file)}]));
 	}
 
 	// Compares fixed commits, because the PR's own file list changes with every push.
 	async function changedFiles(base, sha) {
 		const {data} = await github.rest.repos.compareCommitsWithBasehead({...repo, basehead: `${base}...${sha}`, per_page: 1});
 		const [before, after] = await Promise.all([data.merge_base_commit.sha, sha].map(protectedFiles));
-		return [...new Set([...before.keys(), ...after.keys()])].filter(path => before.get(path) !== after.get(path)).sort();
+		return [...new Set([...before.keys(), ...after.keys()])].sort()
+			.filter(path => before.get(path)?.id !== after.get(path)?.id)
+			.map(path => ({path, admin: before.get(path)?.admin || after.get(path)?.admin}));
 	}
 
 	// A status belongs to a commit, so PRs that share one are judged together.
@@ -38,9 +52,13 @@ module.exports = async ({github, context, core}) => {
 		let state, description;
 		try {
 			const changed = new Set();
+			const release = new Set();
 			let moved = false;
 			for (const pr of group) {
-				for (const path of await changedFiles(pr.base.ref, sha)) changed.add(path);
+				for (const {path, admin} of await changedFiles(pr.base.ref, sha)) {
+					if (admin) changed.add(path);
+					else if (pr.base.ref === 'beta' && !fromReleaseAction(pr)) release.add(path);
+				}
 				const {data: latest} = await github.rest.pulls.get({...repo, pull_number: pr.number});
 				moved ||= latest.head.sha !== sha || latest.base.ref !== pr.base.ref;
 			}
@@ -48,9 +66,15 @@ module.exports = async ({github, context, core}) => {
 				core.info(`${numbers}: changed during the check; the run for that change decides.`);
 				continue;
 			}
-			if (changed.size) {
+			if (release.size || changed.size) {
 				state = 'failure';
-				description = `Needs an admin: changes ${[...changed].join(', ')}`;
+				// Kinds only: many long paths would push the protected files out of the description.
+				const kinds = new Set([...release].map(path => path.match(RELEASE)[0].replace('/', '').toLowerCase()));
+				if (release.size) core.info(`${numbers}: release files: ${[...release].join(', ')}. If this PR did not change them, its branch started from master: git rebase --onto origin/beta origin/master`);
+				description = [
+					release.size && `Only the release action may change ${[...kinds].sort().reverse().join(', ')}`,
+					changed.size && `Needs an admin: changes ${[...changed].join(', ')}`,
+				].filter(Boolean).join('. ');
 			} else if (intoMain.length === group.length) {
 				state = 'success';
 				description = 'No protected files changed.';
