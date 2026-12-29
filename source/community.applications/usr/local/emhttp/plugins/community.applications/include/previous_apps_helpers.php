@@ -131,10 +131,12 @@ class PreviousAppsHelpers {
 	}
 
 	/**
-	 * Flag an app that is no longer in the feed when its image is on one of the moderation lists.
+	 * Set the moderation flags: from the feed for an app that is in it, else from the moderation lists.
 	 *
 	 * An app in the feed has flags of its own, and it can share its image with a deprecated app. It is
-	 * in the feed when its template URL or its exact image is. The image with another tag is another app.
+	 * in the feed when its template URL or its exact image is. The image with another tag can be another
+	 * app, so the lists replace its flags. Without an entry on a list they stay: the user can have changed
+	 * the tag, and a real warning must not be lost.
 	 *
 	 * @param array<string, mixed> $template The app, which can have the details of a similar app in the feed
 	 * @param array<string, mixed> $userTemplate The template it was installed from
@@ -143,18 +145,25 @@ class PreviousAppsHelpers {
 	 * @param array<string, mixed> $extraDeprecated Moderation overrides by repo
 	 * @return array<string, mixed>
 	 */
-	private static function flagRemovedApplication($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated) {
+	private static function setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated) {
 		$repository = $userTemplate['Repository'];
-		$blacklisted = $extraBlacklist[$repository] ?? false;
-		$deprecated = $extraDeprecated[$repository] ?? false;
-		if ( ! $blacklisted && ! $deprecated ) {
-			return $template;
-		}
-
 		if ( searchArray($templates,'Repository',$repository) !== false ) {
 			return $template;
 		}
-		if ( ($userTemplate['TemplateURL'] ?? false) && searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) !== false ) {
+
+		$index = ($userTemplate['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) : false;
+		if ( $index !== false ) {
+			/* The app has moved to another image. Installed Apps looks for the image, so
+			   $template can be the user's own, without the flags from the feed. */
+			$template['Blacklist'] = $templates[$index]['Blacklist'] ?? false;
+			$template['Deprecated'] = $templates[$index]['Deprecated'] ?? false;
+			$template['ModeratorComment'] = $templates[$index]['ModeratorComment'] ?? null;
+			return $template;
+		}
+
+		$blacklisted = $extraBlacklist[$repository] ?? false;
+		$deprecated = $extraDeprecated[$repository] ?? false;
+		if ( ! $blacklisted && ! $deprecated ) {
 			return $template;
 		}
 
@@ -252,7 +261,7 @@ class PreviousAppsHelpers {
 
 			$template['Uninstall'] = true;
 			$template['ID'] = $containerID;
-			$template = self::flagRemovedApplication($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
+			$template = self::setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
 
 			if ( $isActionCentre ) {
 				/* "Already tagged" means a colon AFTER the last slash — `registry:5000/repo`
@@ -364,7 +373,7 @@ class PreviousAppsHelpers {
 				$template['SortName'] = str_replace("-"," ",$template['Name']);
 			}
 
-			$template = self::flagRemovedApplication($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
+			$template = self::setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
 
 			if ( ! ($template['Blacklist'] ?? false) ) {
 				$displayed[] = $template;

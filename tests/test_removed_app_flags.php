@@ -110,6 +110,13 @@ try {
 		}
 		eq("$name: a deprecated app in the feed keeps its own flag and comment", [[false, true, "Its own comment."]],
 			listed($view, app("someone/app", ["TemplateURL" => $otherUrl]), [$healthy, app("someone/app", $flagged)], $onList, $onList));
+		foreach (["on the lists" => $onList, "not on the lists" => []] as $which => $list) {
+			eq("$name: a deprecated app that has moved from an image $which has its own flag and comment", [[false, true, "Its own comment."]],
+				listed($view, app("someone/app", ["TemplateURL" => $otherUrl]), [app("someone/moved", $flagged)], $list, $list));
+		}
+		eq("$name: a blacklisted app that has moved to another image " . ($view === "" ? "is left out" : "is blacklisted and has its own comment"),
+			$view === "" ? [] : [[true, false, "Its own comment."]],
+			listed($view, app("someone/app", ["TemplateURL" => $otherUrl]), [app("someone/moved", ["Blacklist" => true, "Deprecated" => false] + $flagged)], [], []));
 	}
 
 	// The menu hides Previously Installed when this count is 0, so it has to match the list.
