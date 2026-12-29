@@ -188,6 +188,34 @@ try {
 	}
 	eq('CA_postHook does not log a check', [0, ''], $called('plugin', 'check', 'a.plg', ''));
 
+	// Nothing that goes wrong with the log may reach the command
+	$script = function(string $body) use ($ca) {
+		file_put_contents("$ca/scripts/logCommand", "#!/bin/bash\n$body\n");
+		chmod("$ca/scripts/logCommand", 0700);
+	};
+	$lines = "Clearing Community Applications plugin cache";
+	$output = function() use ($dir) {
+		$start = microtime(true);
+		// Its input stays open the whole time
+		$process = proc_open(['bash', "$dir/hook", 'plugin', 'install', 'a.plg', ''], [['pipe', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes);
+		$text = trim(stream_get_contents($pipes[1]));
+		fclose($pipes[0]);
+		$code = proc_close($process);
+		return [$code, $text, microtime(true) - $start < 4];
+	};
+	$script('echo noise; echo noise >&2; exit 255');
+	eq('a log that crashes', [0, $lines, true], $output());
+	$script('cat');
+	eq('a log that waits for input gets none, and does not take until the time limit', [0, $lines, true], $output());
+	$script('kill -SEGV $$');
+	eq('a log that is killed', [0, $lines, true], $output());
+	file_put_contents("$dir/hook", str_replace('timeout -k 1 5 ', 'timeout -k 1 1 ', file_get_contents("$dir/hook"), $limits));
+	eq('the hook has a time limit', 1, $limits);
+	$script('trap "" TERM; while :; do sleep 0.1; done');
+	eq('a log that hangs and cannot be stopped nicely', [0, $lines, true], $output());
+	unlink("$ca/scripts/logCommand");
+	eq('a log that is not there', [0, $lines, true], $output());
+
 	// logCommand, with functions in the place of the real ones that print what they get
 	$copy('scripts/logCommand', "$dir/logCommand");
 	touch("$ca/include/paths.php");
@@ -196,6 +224,16 @@ try {
 		function caLogCommand($args, $chain, $task) { echo json_encode([$args, $chain, $task]); }');
 	eq('logCommand passes on the arguments, its own process and the task', [['plugin', 'install', 'a.plg', ''], 'own', 'abc123'],
 		json_decode((string)shell_exec('NCHAN_TASK=abc123 '.escapeshellarg(PHP_BINARY).' '.escapeshellarg("$dir/logCommand")." plugin install a.plg ''"), true));
+
+	$run = function(string $helpers) use ($ca, $dir) {
+		file_put_contents("$ca/include/install_log_helpers.php", $helpers);
+		exec(escapeshellarg(PHP_BINARY).' -d display_errors=1 '.escapeshellarg("$dir/logCommand").' plugin install a.plg "" 2>&1', $text, $code);
+		return [$code, trim(implode("\n", $text))];
+	};
+	$chain = '<?php function caProcessChain($pid) { return []; } function caLogCommand($args, $chain, $task) ';
+	eq('an exception is caught', [0, ''], $run($chain.'{ throw new RuntimeException("x"); }'));
+	eq('so is an error of PHP', [0, ''], $run($chain.'{ return missing_function(); }'));
+	eq('and a file that is damaged', [0, ''], $run('<?php function ('));
 
 	// The installer links the hooks
 	$installer = simplexml_load_file(dirname(__DIR__).'/plugins/community.applications.plg', null, LIBXML_NOENT);
@@ -216,6 +254,10 @@ try {
 	unlink("$manager/pre-hooks/CA_preHook");
 	symlink('/somewhere/else', "$manager/pre-hooks/CA_preHook");
 	eq('a link that exists is left as it is', ['', '/somewhere/else'], [$link(), readlink("$manager/pre-hooks/CA_preHook")]);
+	unlink("$manager/pre-hooks/CA_preHook");
+	chmod("$manager/pre-hooks", 0500);
+	eq('a link that cannot be made says nothing', '', $link());
+	chmod("$manager/pre-hooks", 0700);
 	ok('the hook can run the script', is_executable("$plugin/scripts/logCommand"));
 } finally {
 	clear();

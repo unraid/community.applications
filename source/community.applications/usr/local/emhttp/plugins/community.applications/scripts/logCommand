@@ -3,9 +3,15 @@
 // Copyright 2020-2026, Lime Technology; 2015-2026, Andrew Zawadzki.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Called by CA_postHook with what Unraid gave it.
-$docroot = '/usr/local/emhttp';
-require_once "$docroot/plugins/community.applications/include/paths.php";
-require_once "$docroot/plugins/community.applications/include/install_log_helpers.php";
+// Called by CA_postHook with what Unraid gave it. This runs during installs and while the server
+// starts, so whatever goes wrong here only means that there is no log.
+try {
+	$docroot = '/usr/local/emhttp';
+	require_once "$docroot/plugins/community.applications/include/paths.php";
+	require_once "$docroot/plugins/community.applications/include/install_log_helpers.php";
 
-caLogCommand(array_slice($argv, 1), caProcessChain(getmypid()), getenv('NCHAN_TASK'));
+	caLogCommand(array_slice($argv, 1), caProcessChain(getmypid()), getenv('NCHAN_TASK'));
+} catch (\Throwable $e) {
+	// No log then.
+}
+exit(0);

@@ -2,10 +2,12 @@
 echo "Clearing Community Applications plugin cache"
 rm -f /tmp/community.applications/tempFiles/pluginAttributesCache
 # Log what is run without a task of Unraid 7.4 and newer, for Install Logs.
+# Whatever happens to it, the command goes on: it is stopped after 5 seconds, and this always ends with 0.
 case "$2" in
 	install|update|remove)
 		if [ -f /usr/local/emhttp/plugins/dynamix/include/TaskQueue.php ]; then
-			/usr/local/emhttp/plugins/community.applications/scripts/logCommand "$@" >/dev/null 2>&1
+			# In braces, so bash does not print that it was killed either
+			{ timeout -k 1 5 /usr/local/emhttp/plugins/community.applications/scripts/logCommand "$@"; } </dev/null >/dev/null 2>&1
 		fi
 		;;
 esac

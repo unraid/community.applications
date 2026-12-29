@@ -2593,7 +2593,7 @@ rm -f /tmp/ca_memoryLimit.json /tmp/ca_memoryLimit*.log
 # Link the hooks into the plugin manager, so they also work before the Apps page is opened
 for hook in pre post; do
   link="/usr/local/emhttp/plugins/dynamix.plugin.manager/${hook}-hooks/CA_${hook}Hook"
-  if [[ -d "$(dirname "$link")" &#38;&#38; ! -e "$link" &#38;&#38; ! -L "$link" ]]; then ln -s "&plugdir;/pluginPreAndPostScripts/CA_${hook}Hook" "$link"; fi
+  if [[ -d "$(dirname "$link")" &#38;&#38; ! -e "$link" &#38;&#38; ! -L "$link" ]]; then ln -s "&plugdir;/pluginPreAndPostScripts/CA_${hook}Hook" "$link" 2>/dev/null; fi
 done
 echo ""
 # Adjust icon depending on unRaid version
