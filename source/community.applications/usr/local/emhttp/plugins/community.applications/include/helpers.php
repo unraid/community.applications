@@ -1315,21 +1315,24 @@ function fixTemplates($template) {
  *
  * @param  string   $path
  * @param  string   $appdataPath  Without a slash at the end. Empty when it is not set.
- * @param  string[] $present      The names in /mnt that have to stay.
+ * @param  string[] $mounts       The mount points in /mnt. Paths on these stay.
  * @param  string   $newDisk      The disk or pool to use instead. Empty when there is none.
  * @return string
  */
-function fixHostPath($path,$appdataPath,$present,$newDisk) {
+function fixHostPath($path,$appdataPath,$mounts,$newDisk) {
 	$path = trim($path);
 	$default = rtrim(CA_PATHS['defaultAppdataPath'],"/");
 	if ( $appdataPath && stripos("$path/","$default/") === 0 )
 		$path = $appdataPath.substr($path,strlen($default));
 
-	if ( preg_match('#^/+mnt/+([^/]+)#i',$path,$disk) && ! in_array($disk[1],$present,true) ) {
-		$sameName = array_values(array_filter($present,fn($name) => strcasecmp($name,$disk[1]) === 0));
-		$name = $sameName[0] ?? $newDisk;
-		if ( $name )
-			$path = "/mnt/$name".substr($path,strlen($disk[0]));
+	if ( preg_match('#^/+mnt/+([^/]+)(.*)#is',$path,$parts) ) {
+		$parts[2] = preg_replace('#/+#',"/",$parts[2]);
+		$path = "/mnt/$parts[1]$parts[2]";
+		foreach (["strpos","stripos"] as $find) // the exact name first, then one with other capitals
+			foreach ($mounts as $mount)
+				if ( $find("$path/","$mount/") === 0 ) return $mount.substr($path,strlen($mount));
+
+		if ( $newDisk ) $path = "/mnt/$newDisk$parts[2]";
 	}
 
 	return $path;

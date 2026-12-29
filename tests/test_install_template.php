@@ -119,6 +119,17 @@ server(['cache' => null, 'disk1' => true]);
 eq('a pool that is not mounted is not used', '/mnt/disk1/a', path('/mnt/cache/a'));
 server(['cache' => null, 'disk1' => true], mounts: "overlay /mnt/cache/system/docker/merged overlay rw 0 0\n");
 eq('also not when something in it is mounted', '/mnt/disk1/a', path('/mnt/other/a'));
+file_put_contents("$dir/mounts", "//nas/share /mnt/deep/my\\040share cifs rw 0 0\n", FILE_APPEND);
+foreach ([
+	'/mnt/cache/a'                      => '/mnt/disk1/a',
+	'/mnt/Cache/a'                      => '/mnt/disk1/a',
+	'/mnt/cache/system/docker/mergedx'  => '/mnt/disk1/system/docker/mergedx',
+	'/mnt/cache/system/docker/merged'   => '/mnt/cache/system/docker/merged',
+	'/mnt/Cache/system/docker/merged/a' => '/mnt/cache/system/docker/merged/a',
+	'/mnt/deep/my share/a'              => '/mnt/deep/my share/a',
+	'/mnt/deep//my share//a'            => '/mnt/deep/my share/a',
+	'/mnt/deep/a'                       => '/mnt/disk1/a',
+] as $asked => $expected) eq("$asked, next to a mount in a folder that is not mounted", [$expected, $expected], [path($asked), volumePath($asked)]);
 server(['disk1' => true, 'tank' => true]);
 file_put_contents("$dir/mounts", "tank/appdata /mnt/tank/appdata zfs rw 0 0\n", FILE_APPEND);
 eq('a pool with datasets is used', '/mnt/tank/a', path('/mnt/other/a'));
