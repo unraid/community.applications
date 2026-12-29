@@ -7,8 +7,13 @@ const PROTECTED = /^(\.github(\/|$)|scripts(\/|$)|tests(\/|$)|renovate\.json$|\.
 // and other file types are not listed, because a new one can replace a module or setting that existing tests load.
 const NEW_TEST = /^tests\/([^/]+\.(php|cjs)|test_[^/]+\.(js|py)|fixtures\/.+)$/;
 // The checksums, installers and packages. On beta only the PRs that the release action opens may change them.
+// On next that rule is only for installers, and the package action's PR may change them.
 const RELEASE = /(^|\/)ca\.md5$|\.(plg|txz)$/i;
-const RELEASE_BRANCHES = ['automation/release', 'automation/package'];
+const INSTALLER = /\.plg$/i;
+const RELEASE_RULES = {
+	beta: {files: RELEASE, action: 'release', branches: ['automation/release', 'automation/package']},
+	next: {files: INSTALLER, action: 'package', branches: ['automation/next-package']},
+};
 // Links to files and folders, and to other repositories.
 const LINKS = ['120000', '160000'];
 
@@ -17,9 +22,9 @@ module.exports = async ({github, context, core}) => {
 	const {repo} = context;
 	const target_url = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
 
-	// A person can use the action's branch name, so its author and repository count too.
-	function fromReleaseAction(pr) {
-		return pr.user?.login === 'github-actions[bot]' && RELEASE_BRANCHES.includes(pr.head.ref)
+	// A person can use an action's branch name, so its author and repository count too.
+	function fromAction(pr, branches) {
+		return pr.user?.login === 'github-actions[bot]' && branches.includes(pr.head.ref)
 			&& pr.head.repo?.full_name === pr.base.repo.full_name;
 	}
 
@@ -60,11 +65,16 @@ module.exports = async ({github, context, core}) => {
 		try {
 			const changed = new Set();
 			const release = new Set();
+			const actions = new Set();
 			let moved = false;
 			for (const pr of group) {
+				const rule = RELEASE_RULES[pr.base.ref];
 				for (const {path, admin} of await changedFiles(pr.base.ref, sha)) {
 					if (admin) changed.add(path);
-					else if (pr.base.ref === 'beta' && !fromReleaseAction(pr)) release.add(path);
+					else if (rule?.files.test(path) && !fromAction(pr, rule.branches)) {
+						release.add(path);
+						actions.add(rule.action);
+					}
 				}
 				const {data: latest} = await github.rest.pulls.get({...repo, pull_number: pr.number});
 				moved ||= latest.head.sha !== sha || latest.base.ref !== pr.base.ref;
@@ -77,9 +87,9 @@ module.exports = async ({github, context, core}) => {
 				state = 'failure';
 				// Kinds only: many long paths would push the protected files out of the description.
 				const kinds = new Set([...release].map(path => path.match(RELEASE)[0].replace('/', '').toLowerCase()));
-				if (release.size) core.info(`${numbers}: release files: ${[...release].join(', ')}. If this PR did not change them, its branch started from master: git rebase --onto origin/beta origin/master`);
+				if (release.size) core.info(`${numbers}: release files: ${[...release].join(', ')}. If this PR did not change them, its branch started from another one, such as master. To move a PR into beta: git rebase --onto origin/beta origin/master`);
 				description = [
-					release.size && `Only the release action may change ${[...kinds].sort().reverse().join(', ')}`,
+					release.size && `Only the ${[...actions].sort().join(' or ')} action may change ${[...kinds].sort().reverse().join(', ')}`,
 					changed.size && `Needs an admin: changes ${[...changed].join(', ')}`,
 				].filter(Boolean).join('. ');
 			} else if (intoMain.length === group.length) {
