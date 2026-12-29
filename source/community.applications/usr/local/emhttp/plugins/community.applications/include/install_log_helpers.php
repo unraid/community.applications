@@ -506,7 +506,9 @@ function caInstallLogTable(callable $formatTime): string {
 			$names = [(string)($task['name'] ?? '')];
 		} else {
 			$title = caCommandTitle($task) ?: (string)($task['title'] ?? '');
-			$names = isset($task['command']) ? [preg_replace('/\.(plg|xml)$/', '', (string)($task['name'] ?? ''))] : caTaskNames($cmd);
+			// A command without a task has the name from Unraid, because its path can hold spaces.
+			$name = isset($task['command']) ? preg_replace('/\.(plg|xml)$/', '', (string)($task['name'] ?? '')) : '';
+			$names = $name !== '' ? [$name] : caTaskNames($cmd);
 		}
 		// Titles come from translations, which hold quotes as entities.
 		$title = htmlspecialchars(html_entity_decode($title, ENT_QUOTES));

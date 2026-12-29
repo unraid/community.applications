@@ -127,6 +127,10 @@ try {
 	installed(0);
 	hook([PLUGIN, 'install', '/mnt/My Files/some.app.plg'], ['plugin', 'install', 'some.app.plg', '']);
 	ok('a path with a space has the right name', strpos(caInstallLogTable('strval'), '<b>Install Plugin</b><br>some.app<') !== false);
+	$run([PLUGIN, 'install', URL], 0, '');
+	$file = glob("$dir/saved/*.json")[0];
+	file_put_contents($file, json_encode(array_diff_key(json_decode(file_get_contents($file), true), ['name' => 1])));
+	ok('without a saved name the command gives it', strpos(caInstallLogTable('strval'), '<b>Install Plugin</b><br>some.app<') !== false);
 	eq('a removed plugin', 'done', $run([PLUGIN, 'remove', 'some.app.plg'], null, ''));
 	eq('a failed download', 'error', $run([PLUGIN, 'install', URL], 500, 'bad <b>file</b>'));
 	ok('its error is in the log, as text', strpos(caInstallLogHtml(saved()['id']), 'Error: bad &lt;b&gt;file&lt;/b&gt;') !== false);
