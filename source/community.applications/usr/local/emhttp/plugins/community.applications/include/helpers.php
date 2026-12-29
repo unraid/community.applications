@@ -1321,9 +1321,9 @@ function fixTemplates($template) {
  */
 function fixHostPath($path,$appdataPath,$mounts,$newDisk) {
 	$path = trim($path);
-	$default = rtrim(CA_PATHS['defaultAppdataPath'],"/");
-	if ( $appdataPath && stripos("$path/","$default/") === 0 )
-		$path = $appdataPath.substr($path,strlen($default));
+	$default = str_replace("/","/+",preg_quote(rtrim(CA_PATHS['defaultAppdataPath'],"/"),"#")); // also with double slashes
+	if ( $appdataPath && preg_match("#^$default(?=/|$)#i",$path,$found) )
+		$path = $appdataPath.substr($path,strlen($found[0]));
 
 	if ( preg_match('#^/+mnt/+([^/]+)(.*)#is',$path,$parts) ) {
 		$parts[2] = preg_replace('#/+#',"/",$parts[2]);
@@ -1345,6 +1345,8 @@ function fixHostPath($path,$appdataPath,$mounts,$newDisk) {
  * @return string
  */
 function fixPathCase($path) {
+	if ( strpos($path,"/") !== 0 ) return $path; // the name of a Docker volume
+
 	$folders = explode("/",$path);
 	$parent = "";
 	foreach ($folders as &$folder) {

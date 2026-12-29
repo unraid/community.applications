@@ -1552,7 +1552,8 @@ function displayRepositories($filter = "") {
 		$templates = $temp['community'] ?? [];
 	}
 
-	if ( caStartupDisplayed() ) {
+	// The last search does not count when its text was cleared
+	if ( caStartupDisplayed() || ( ! $filter && is_file(CA_PATHS['community-templates-allSearchResults']) ) ) {
 		$templates = $GLOBALS['templates'] ?? [];
 	}
 

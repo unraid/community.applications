@@ -152,6 +152,8 @@ foreach ([
 	eq("docker.cfg has $docker", [$expected, $expected, $expected], [values($xml)[0], (string) $xml->Config['Default'], volumePath('/mnt/user/appdata/app')]);
 }
 server(['cache' => true], 'DOCKER_APP_CONFIG_PATH="/mnt/cache/docker/"');
+foreach (['/mnt//user/appdata/app', '//mnt/user//appdata/app', '/mnt/user/appdata//app'] as $asked)
+	eq("$asked is in the appdata folder", ['/mnt/cache/docker/app', '/mnt/cache/docker/app'], [path($asked), volumePath($asked)]);
 eq('only that folder, with or without a slash', ['/mnt/cache/docker', '/mnt/user/appdata2/x'], [path('/mnt/user/appdata'), path('/mnt/user/appdata2/x')]);
 
 /* A folder that exists with other capitals is used, because Linux would make a second one */
@@ -163,6 +165,7 @@ eq('also in a version 1 template', "$dir/Media/TV/new", volumePath("$dir/media/t
 eq('the default keeps its capitals when there is a value', "$dir/MEDIA", (string) create(['Config' => [setting('/media', '/x', "$dir/MEDIA")]])->Config['Default']);
 mkdir("$dir/season/1", 0777, true);
 eq('a folder that is only the same as a number is another folder', "$dir/season/01/new", path("$dir/season/01/new"));
+eq('the name of a Docker volume is not a folder', ['TMP', 'TMP', 'Tmp/x'], [path('TMP'), volumePath('TMP'), path('Tmp/x')]);
 /* Only a disk where capitals matter can have these three */
 foreach (['MEDIA', 'Media', 'media'] as $name) @mkdir("$dir/three/$name", 0777, true);
 if (count(scandir("$dir/three")) === 5)

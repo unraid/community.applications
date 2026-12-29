@@ -79,6 +79,14 @@ search('emby');
 eq('the repositories of the last search', ['Two'], repositories('emby'));
 eq('other text', ["One's Repository", 'Three'], repositories('plex'));
 eq('text that nothing has', [], repositories('nothing has this'));
+/* The apps shown before the search are not all apps, for example those of a category or of Home. In a new tab there are none */
+foreach (['a category' => [$templates[1]], 'Home' => [$templates[2]], 'nothing' => null] as $before => $shown) {
+	@unlink(CA_PATHS['community-templates-displayed']);
+	if ($shown) writeJsonFile(CA_PATHS['community-templates-displayed'], ['community' => $shown]);
+	search('emby');
+	eq("all repositories when the text of a search after $before was cleared", $all, repositories(''));
+	eq("and again after $before", $all, repositories(''));
+}
 search('plex');
 $templates[1]['Displayable'] = false;
 eq('an app that is not shown does not count', [], repositories('emby'));
