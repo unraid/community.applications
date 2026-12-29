@@ -27,7 +27,9 @@ for (const name of ['closeSidebar', 'caLeaveDockerMode', 'hideMultiInstall', 'sc
 context.postNoSpin = (options, done) => {
 	if (options.action === 'get_content') posts.push([options.filter, options.searchLimitOverride]);
 	done(options.action === 'get_content' ? {} : []);
+	return { fail() {} };
 };
+context.window = context;
 vm.createContext(context);
 vm.runInContext(functions + '\nvar showAllResults = ' + allResults[1], context);
 const last = () => posts[posts.length - 1];

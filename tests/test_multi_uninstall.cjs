@@ -325,7 +325,7 @@ for (const [name, open] of Object.entries(late)) {
 }
 for (const listOpened of [true, false]) {
 	const drawn = [], posts = [];
-	const context = load(['getContent'], { data: {}, inlineSearchAwesomplete: null, post(options, callback) { posts.push(callback); }, updateDisplay(cards) { drawn.push(cards); } });
+	const context = load(['getContent'], { data: {}, inlineSearchAwesomplete: null, post(options, callback) { posts.push(callback); return { fail() {} }; }, updateDisplay(cards) { drawn.push(cards); } });
 	vm.runInContext(read(helpers, 'caNextListRequest'), context);
 	context.getContent(false, 'Backup', '', false);
 	if (listOpened) context.caNextListRequest();
@@ -338,7 +338,7 @@ for (const [name, action] of [['getContent', "'get_content'"], ['doSearch', "'ge
 	assert.match(read(page, name), new RegExp(`data\\.listPost = post(NoSpin)?\\(\\{ ?action: ?${action}`), `the next list waits for ${name}`);
 {
 	const posts = [];
-	const context = load(['getContent', 'getPrevApps'], { data: {}, inlineSearchAwesomplete: null, post(options) { const request = { readyState: 1, always(callback) { request.after = callback; } }; posts.push([options.action, request]); return request; } });
+	const context = load(['getContent', 'getPrevApps'], { data: {}, inlineSearchAwesomplete: null, post(options) { const request = { readyState: 1, always(callback) { request.after = callback; }, fail() {} }; posts.push([options.action, request]); return request; } });
 	vm.runInContext(read(helpers, 'caNextListRequest'), context);
 	context.getContent(false, 'Backup', '', false);
 	context.getPrevApps(true, '', true);
