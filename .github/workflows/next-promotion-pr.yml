@@ -15,8 +15,9 @@ jobs:
       github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pull-requests: read
+      # Changing the draft state of a PR needs both.
+      contents: write
+      pull-requests: write
     outputs:
       action: ${{ steps.merged.outputs.action }}
     steps:
@@ -24,15 +25,33 @@ jobs:
         with:
           ref: next
           persist-credentials: false
+          sparse-checkout: scripts
       - name: Classify the next merge
         id: merged
         uses: actions/github-script@v9
         with:
+          retries: 3
           script: |
             const shouldMaintain = require('./scripts/should-maintain-next.cjs');
             const action = await shouldMaintain({github, context});
             core.setOutput('action', action);
             if (action === 'none') core.info('Direct or unrelated push: skipping package and promotion updates.');
+      - name: Hold the package PR until it is rebuilt
+        # Here and not only in the next job, which can wait for earlier runs. Also when the step above
+        # failed or did not recognise the merge: next then has changes that are not in the package.
+        if: ${{ !cancelled() && github.ref == 'refs/heads/next' && steps.merged.outputs.action != 'promotion' }}
+        # A failure here must not stop the rebuild.
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          CA_EVENT_ACTION: ${{ steps.merged.outputs.action }}
+        with:
+          retries: 3
+          script: |
+            const {hold} = require('./scripts/hold-next-package-pr.cjs');
+            // The next job rebuilds only after a recognised merge. A re-run cannot recognise a direct push.
+            const why = {package: 'rebuilding', none: 'not rebuilt, re-run the action or merge another PR'}[process.env.CA_EVENT_ACTION];
+            await hold({github, context, core, why: why || 'not rebuilt, re-run the action'});
 
   maintain:
     needs: eligible
@@ -77,6 +96,16 @@ jobs:
             core.setOutput('package_sha', packageSha);
             core.setOutput('promote', String(promote));
             core.info(`Event: ${eventAction}; checked-out next head: ${currentAction}; package source: ${packageSha || 'none'}.`);
+      - name: Hold the package PR again, because an earlier run can have released it
+        if: steps.reconcile.outputs.package_sha != ''
+        # A failure here must not stop the rebuild.
+        continue-on-error: true
+        uses: actions/github-script@v9
+        with:
+          retries: 3
+          script: |
+            const {hold} = require('./scripts/hold-next-package-pr.cjs');
+            await hold({github, context, core});
       - name: Return the promotion PR to draft while packaging
         if: steps.reconcile.outputs.package_sha != ''
         uses: actions/github-script@v9
@@ -114,6 +143,26 @@ jobs:
           CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}
           CA_NEXT_PRS_FILE: ${{ runner.temp }}/next-package-prs.md
         run: bash scripts/open-next-package-pr.sh
+      - name: Release the package PR, or hold it for a newer merge
+        if: steps.reconcile.outputs.package_sha != ''
+        uses: actions/github-script@v9
+        env:
+          CA_NEXT_BASE_SHA: ${{ steps.current.outputs.base_sha }}
+        with:
+          retries: 3
+          script: |
+            const {settle} = require('./scripts/hold-next-package-pr.cjs');
+            await settle({github, context, core, builtSha: process.env.CA_NEXT_BASE_SHA});
+      - name: Say in the package PR's title that the rebuild failed
+        # Before the promotion step, whose failure says nothing about the package.
+        if: failure() || cancelled()
+        continue-on-error: true
+        uses: actions/github-script@v9
+        with:
+          retries: 3
+          script: |
+            const {hold} = require('./scripts/hold-next-package-pr.cjs');
+            await hold({github, context, core, why: 'rebuild failed, re-run the action'});
       - name: Refresh the next to beta promotion PR
         # A completed package merge is promoted even if packaging a newer source merge fails.
         if: ${{ !cancelled() && steps.reconcile.outputs.promote == 'true' }}
