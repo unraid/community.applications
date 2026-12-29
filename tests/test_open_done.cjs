@@ -82,6 +82,17 @@ context.openDone('_DONE_');
 assert.equal(timers.length, 0, 'a failed task does not close itself');
 console.log('PASS: a failed task stays open');
 
+// Unraid before 7.4 has no task system, so a failed bulk install waits for its button there.
+context.caInstallBatch = {};
+context.caTaskCallback = 'installMultiPlugins';
+context.donePending = null;
+auto = true;
+const restoresBefore = restores;
+context.openError('_ERROR_');
+assert.equal(timers.length, 0, 'without the task system a failed bulk install stays open');
+assert.equal(restores, restoresBefore + 1, 'without the task system a failed bulk install gets its button back');
+context.taskById = () => null;
+
 // A failed bulk install closes itself, so the rest of the batch carries on.
 for (const order of [['_ERROR_'], ['_ERROR_', '_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_', '_DONE_']]) {
   const name = order.join(' then ');

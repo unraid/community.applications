@@ -1665,6 +1665,8 @@ var caTaskCallback = "";
 // Only a bulk install carries on by itself after an error. The batch can be left over from an
 // install that never ran, so look at the running task too.
 function caCarriesOnAfterError() {
+	// Unraid before 7.4 has no task system. A failed task waits for its button there.
+	if ( typeof taskById !== "function" ) return false;
 	if ( caTaskCallback !== "installMultiPlugins" && caTaskCallback !== "verifyMultiInstall" ) return false;
 	return !! caInstallBatch && ! caInstallBatch.single && $("body").hasClass("ca_done_override");
 }
