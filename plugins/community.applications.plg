@@ -2,18 +2,21 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.29">
-<!ENTITY md5       "e7811940ed5f377eea7ba69dc2f6e8fe">
+<!ENTITY version   "2026.12.29a">
+<!ENTITY md5       "631310bfa080912d891ebc14c8a33960">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: 36ddd9364e5f2e45a535e1e9a23aebb52d2f748a -->
+<!-- next-merge: 48291c747684f01e3d7123dd4e805f7550b0c48d -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.29a
+- Added: Show what plugins printed during boot in Install Logs
+
 ###2026.12.29
 - Fixed: Show the right change log and version for a plugin
 - Fixed: Show deprecated and blacklisted flags on the right installed apps

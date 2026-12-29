@@ -14,10 +14,10 @@ c00a1d6f614223b44483503a2554978f  ./include/errorlog.php
 9beda32e0c70b37a910156ee0790dc82  ./include/get_content_helpers.php
 f607b9756c3eeb9a23a24abdbf7896b7  ./include/get_install_log.php
 aaf1b7258344c969fd25c6ac49eb6d19  ./include/helpers.php
-112168ea8a4df3aa69a595d00494087b  ./include/install_log_helpers.php
+a43aeda38bf65b14487db47a5e3735f2  ./include/install_log_helpers.php
 017d6e97c0a6aa2f06ab01fda33121b8  ./include/memory_limit.php
 86ba61c12d4b38dd648c8dbe6d07964b  ./include/memory_recovery.php
-82f4baf7251e91aba05b54488fcfd417  ./include/paths.php
+446c31f10ef2b548fad1607f83f1eaf9  ./include/paths.php
 ee4482bfb3c0a7f6411af18fa8db4922  ./include/pinned_apps_helpers.php
 dccaa8f266e6c285fdb1303bada76dbf  ./include/plugin_identity.php
 06d2fee3d8d85be8c267ae565e5487f2  ./include/populate_autocomplete_helpers.php
