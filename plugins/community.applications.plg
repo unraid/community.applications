@@ -15,7 +15,6 @@
 
 <CHANGES>
 ###2026.12.29a
-- Changed: Update community.applications.plg
 - Added: Show what plugins printed during boot in Install Logs
 
 ###2026.12.29
