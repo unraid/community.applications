@@ -2,8 +2,8 @@ name: Check protected files
 
 # Fails the "protected-files" status of every open PR that changes the actions, the scripts they
 # run or the existing tests, and of every PR into beta that changes ca.md5, a .plg or a .txz and
-# was not opened by the release action. New tests and fixtures pass. An admin can still merge a
-# failing PR with the bypass checkbox.
+# was not opened by the release action. Into next, only the PR of the package action may change a
+# .plg. New tests and fixtures pass. An admin can still merge a failing PR with the bypass checkbox.
 # These events use the workflow from the default branch, so a PR cannot change its own check.
 on:
   pull_request_target:

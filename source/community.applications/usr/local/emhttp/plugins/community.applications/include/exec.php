@@ -2123,35 +2123,26 @@ function createXML() {
       }
     }
 // Handle paths directly referencing disks / poola that aren't present in the user's system, and replace the path with the first disk present
-    $unRaidDisks = parse_ini_file($caPaths['disksINI'],true);
+		// Only what is mounted is really there. disks.ini also has empty slots, the other devices of a pool, and the boot pool
+		preg_match_all('#^\S+ (/mnt/\S+)#m',(string)@file_get_contents("/proc/mounts"),$mounts);
+		$mounts = array_map('stripcslashes',$mounts[1]); // a space is \040
+		$pools = $disks = [];
+		foreach (@parse_ini_file($caPaths['disksINI'],true) ?: [] as $disk) {
+			if ( ! in_array("/mnt/".($disk['name'] ?? ""),$mounts,true) ) continue;
+			if ( ($disk['type'] ?? "") === "Cache" ) $pools[] = $disk['name'];
+			if ( ($disk['type'] ?? "") === "Data" ) $disks[] = $disk['name'];
+		}
 
-    $disksPresent = array_keys(array_filter($unRaidDisks, function($k) {
-			return ($k['status'] !== "DISK_NP" && ! preg_match('/^(parity\d*|disks|flash|diskP|diskQ)$/',$k['name']));
-    }));
+		// Prefer the pool named cache, then the other pools, then the disks
+		$newDisk = in_array("cache",$pools,true) ? "cache" : ($pools[0] ?? $disks[0] ?? "");
 
-    $cachePools = array_filter($unRaidDisks, function($k) {
-			return ! preg_match('/^(disk\d+|parity\d*|disks|flash|diskP|diskQ)$/',$k['name']);
-    });
-    $cachePools = array_keys(array_filter($cachePools, function($k) {
-      return $k['status'] !== "DISK_NP";
-    }));
-
-    // always prefer the default cache pool
-    if ( in_array("cache",$cachePools) )
-      array_unshift($cachePools,"cache"); // This will be a duplicate, but it doesn't matter as we only reference item0
-
-    // Prefer cache pools over disks
-		$disksPresent = array_merge($cachePools,$disksPresent);
-		$newDisk = $disksPresent[0] ?? "";
-
-		// Paths on anything else that is mounted have to stay, such as user0 and the folders of Unassigned Devices
-		preg_match_all('#^\S+ /mnt/([^/\s]+)#m',(string)@file_get_contents("/proc/mounts"),$mounted);
-		$disksPresent = array_merge($disksPresent,$mounted[1],["disks","remotes","addons","rootshare"]);
+		// Paths on anything that is mounted have to stay, such as user0 and the folders of Unassigned Devices
+		array_push($mounts,"/mnt/disks","/mnt/remotes","/mnt/addons","/mnt/rootshare");
 
     // check to see if user shares enabled
     $unRaidVars = parse_ini_file($caPaths['unRaidVars']);
     if ( $unRaidVars['shareUser'] == "e" )
-      $disksPresent[] = "user";
+      $mounts[] = "/mnt/user";
 		$appdataPath = rtrim($dockerSettings['DOCKER_APP_CONFIG_PATH'] ?? "","/");
     if ( @is_array($template['Data']['Volume']) ) {
       $testarray = $template['Data']['Volume'];
@@ -2160,7 +2151,7 @@ function createXML() {
         if ( ! ($volume['HostDir'] ?? false) )
           continue;
 
-				$volume['HostDir'] = fixHostPath($volume['HostDir'],$appdataPath,$disksPresent,$newDisk);
+				$volume['HostDir'] = fixPathCase(fixHostPath($volume['HostDir'],$appdataPath,$mounts,$newDisk));
       }
       $template['Data']['Volume'] = $testarray;
     }
@@ -2184,8 +2175,8 @@ function createXML() {
                 $TSFallBackDir = "";
               }
             }
-						$config['value'] = fixHostPath($config['value'] ?? "",$appdataPath,$disksPresent,$newDisk);
-						$config['@attributes']['Default'] = fixHostPath($config['@attributes']['Default'] ?? "",$appdataPath,$disksPresent,$newDisk);
+						$config['value'] = fixHostPath($config['value'] ?? "",$appdataPath,$mounts,$newDisk);
+						$config['@attributes']['Default'] = fixHostPath($config['@attributes']['Default'] ?? "",$appdataPath,$mounts,$newDisk);
 
 						// Use pre-existing folders only differing by "case". Don't change the default if a value exists
 						if ( $config['value'] )

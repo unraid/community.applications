@@ -6,8 +6,8 @@ const BEFORE = {'.github/a': '1', 'scripts/a.sh': '1', 'source/a.php': '1', 'doc
 	'tests/test_old.php': '1', 'tests/fixtures/old.json': '1', 'tests/lib.php': '1'};
 
 // prs: [{number, sha, files, base, latest, user, ref, repo}]. files maps each changed path to its new content,
-// to null when deleted, or to {mode} for a link; or it is an Error. target is what the target branch has on top of BEFORE.
-async function run(prs, current = {}, {postError, truncated, target = {}} = {}) {
+// to null when deleted, or to {mode} for a link; or it is an Error. before and target are what the merge base and the target branch have on top of BEFORE.
+async function run(prs, current = {}, {postError, truncated, before = {}, target = {}} = {}) {
 	const posted = {};
 	const failures = [];
 	const tree = files => Object.entries(files).filter(([, value]) => value !== null)
@@ -30,11 +30,11 @@ async function run(prs, current = {}, {postError, truncated, target = {}} = {}) 
 			git: {
 				async getTree({tree_sha, recursive}) {
 					assert.equal(recursive, '1');
-					if (tree_sha === 'before') return {data: {tree: tree(BEFORE)}};
+					if (tree_sha === 'before') return {data: {tree: tree({...BEFORE, ...before})}};
 					if (tree_sha === 'target') return {data: {tree: tree({...BEFORE, ...target})}};
 					const {files} = prs.find(pr => pr.sha === tree_sha);
 					if (files instanceof Error) throw files;
-					return {data: {truncated, tree: tree({...BEFORE, ...files})}};
+					return {data: {truncated, tree: tree({...BEFORE, ...before, ...files})}};
 				},
 			},
 			repos: {
@@ -102,10 +102,11 @@ test('a new file that is not a plain test, helper or fixture still needs an admi
 	for (const i of cases.keys()) assert.equal(posted[`s${i}`].state, 'failure', JSON.stringify(cases[i]));
 });
 
-test('a new fixture that is a release file still fails on beta', async () => {
+test('a new fixture that is a release file still fails', async () => {
 	const pr = base => [{number: 1, sha: 'a', base, files: {'tests/fixtures/a.plg': '1'}}];
 	assert.equal((await run(pr('beta'))).posted.a.description, 'Only the release action may change .plg');
-	assert.equal((await run(pr('next'))).posted.a.state, 'success');
+	assert.equal((await run(pr('next'))).posted.a.description, 'Only the package action may change .plg');
+	assert.equal((await run(pr('master'))).posted.a.state, 'success');
 });
 
 test('a link in the top folder fails, because it can stand in for a protected file', async () => {
@@ -151,8 +152,43 @@ test('the release action still needs an admin for protected files', async () => 
 	assert.deepEqual(posted.a, {state: 'failure', description: 'Needs an admin: changes .github/a'});
 });
 
-test('release files in PRs into master and next are left to the checks of those branches', async () => {
-	for (const base of ['master', 'next']) assert.equal((await run([{number: 1, sha: 'a', base, files: RELEASE}])).posted.a.state, 'success');
+test('release files in PRs into master are left to the checks of that branch', async () => {
+	assert.equal((await run([{number: 1, sha: 'a', base: 'master', files: RELEASE}])).posted.a.state, 'success');
+});
+
+test('only the package action may change an installer in a PR into next', async () => {
+	const pr = extra => [{number: 1, sha: 'a', base: 'next', files: RELEASE, user: ACTION.user, ref: 'automation/next-package', ...extra}];
+	assert.equal((await run(pr())).posted.a.state, 'success');
+	for (const extra of [{user: 'person'}, {ref: 'topic'}, {ref: 'automation/package'}, {ref: 'automation/release'}, {ref: 'automation/next-package-2'},
+		{user: 'renovate[bot]'}, {repo: 'fork/r'}, {repo: null}]) {
+		assert.deepEqual((await run(pr(extra))).posted.a, {state: 'failure', description: 'Only the package action may change .plg'}, JSON.stringify(extra));
+	}
+	for (const files of [{'plugins/other.PLG': '1'}, {'source/a.plg': '1'}, {[INSTALLER]: '2'}, {[INSTALLER]: null}, {[INSTALLER]: {mode: '120000'}}]) {
+		assert.equal((await run([{number: 1, sha: 'a', files}], {}, {before: {[INSTALLER]: '1'}})).posted.a.state, 'failure', JSON.stringify(files));
+	}
+	const similar = {'docs/a.plg.md': '1', 'docs/plg': '1'};
+	assert.equal((await run([{number: 1, sha: 'a', files: similar}], {}, {before: {[INSTALLER]: '1'}})).posted.a.state, 'success');
+	// The action of next has no such right on beta.
+	assert.equal((await run(pr({base: 'beta'}))).posted.a.state, 'failure');
+});
+
+test('the package action still needs an admin for protected files', async () => {
+	const {posted} = await run([{number: 1, sha: 'a', files: {...RELEASE, ...DIRTY}, user: ACTION.user, ref: 'automation/next-package'}]);
+	assert.deepEqual(posted.a, {state: 'failure', description: 'Needs an admin: changes .github/a'});
+});
+
+test('a commit in PRs into several branches has to follow the rules of each', async () => {
+	const pair = (...bases) => bases.map((base, i) => ({number: i, sha: 'a', base, files: {[INSTALLER]: '2'}}));
+	for (const bases of [['master', 'next'], ['next', 'master']]) {
+		assert.equal((await run(pair(...bases))).posted.a.description, 'Only the package action may change .plg');
+	}
+	for (const bases of [['beta', 'next'], ['next', 'beta']]) {
+		assert.equal((await run(pair(...bases))).posted.a.description, 'Only the package or release action may change .plg');
+	}
+});
+
+test('checksums and packages in a PR into next are left to the checks of that branch', async () => {
+	assert.equal((await run([{number: 1, sha: 'a', files: {[CHECKSUMS]: '2', [PACKAGE]: '1'}}])).posted.a.state, 'success');
 });
 
 test('a PR with release files fails once it is pointed at beta', async () => {
