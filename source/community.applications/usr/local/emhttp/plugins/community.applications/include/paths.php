@@ -63,6 +63,7 @@ define("CA_PATHS",[
 	'creditsReadmeWebURL'                 => "https://github.com/unraid/community.applications/blob/next/README.md",
 	'tempFiles'                           => "/tmp/$CA/tempFiles",
 	'installLogs'                         => "/tmp/caInstallLogs", /* copies of finished tasks. Not in tempFiles, because a feed update empties that */
+	'syslog'                              => "/var/log/syslog", /* has the output of what is installed when the server starts */
 	'tasks'                               => "/var/local/emhttp/tasks", /* the task queue of Unraid 7.4 and newer */
 	'flashDrive'                          => "/boot/config/plugins/$CA",
 	/* User-curated list of repository names to hide from CA. Touched only by
