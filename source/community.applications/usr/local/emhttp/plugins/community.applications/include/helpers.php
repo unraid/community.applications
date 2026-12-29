@@ -457,11 +457,15 @@ function fixHostPath($path,$appdataPath,$present,$newDisk) {
 
 	$path = trim($path);
 	$default = rtrim($caPaths['defaultAppdataPath'],"/");
-	if ( $appdataPath && ($path === $default || startsWith($path,"$default/")) )
+	if ( $appdataPath && stripos("$path/","$default/") === 0 )
 		$path = $appdataPath.substr($path,strlen($default));
 
-	if ( $newDisk && preg_match('#^/+mnt/+([^/]+)#',$path,$disk) && ! in_array($disk[1],$present) )
-		$path = "/mnt/$newDisk".substr($path,strlen($disk[0]));
+	if ( preg_match('#^/+mnt/+([^/]+)#i',$path,$disk) && ! in_array($disk[1],$present,true) ) {
+		$sameName = array_values(array_filter($present,fn($name) => strcasecmp($name,$disk[1]) === 0));
+		$name = $sameName[0] ?? $newDisk;
+		if ( $name )
+			$path = "/mnt/$name".substr($path,strlen($disk[0]));
+	}
 
 	return $path;
 }

@@ -5,14 +5,19 @@ require_once __DIR__ . "/sandbox.php";
 
 /** The disks of the server, the ones that are not present with "-" in front. */
 function disks(string ...$names): void {
-	$ini = "";
+	$ini = $mounts = "";
 	foreach ($names as $name) {
-		$status = $name[0] === "-" ? "DISK_NP" : "DISK_OK";
-		$name = ltrim($name,"-");
-		$ini .= "[\"$name\"]\nname=\"$name\"\nstatus=\"$status\"\n";
+		$mark = $name[0];
+		$name = ltrim($name,"-+");
+		$type = preg_match('/^(parity|flash|disk(?=\d))\d*$/',$name,$found) ? ["parity"=>"Parity","flash"=>"Boot"][$found[1]] ?? "Data" : "Cache";
+		$ini .= "[\"$name\"]\nname=\"$name\"\ntype=\"$type\"\nstatus=\"" . ($mark === "-" ? "DISK_NP" : "DISK_OK") . "\"\n";
+		if ( $mark !== "-" && $mark !== "+" && in_array($type,["Cache","Data"]) ) $mounts .= "/dev/$name /mnt/$name xfs rw 0 0\n";
 	}
 	boxFile("/var/local/emhttp/disks.ini",$ini);
+	boxFile("/proc/mounts",$mounts);
 }
+/** Mount something else in /mnt. */
+function mounted(string $lines): void { boxFile("/proc/mounts",file_get_contents(box("/proc/mounts")) . $lines); }
 /** Create the XML of an app with these values, and return it. */
 function create(array $values, string $type = "default"): SimpleXMLElement {
 	global $caPaths, $SANDBOX;
@@ -90,11 +95,32 @@ foreach ([
 	"/mnt/user "          => "/mnt/user",
 ] as $asked => $expected) eq("$asked, in both versions of a template",[$expected,$expected],[$path($asked),$volumePath($asked)]);
 eq("user0 is not there without an array","/mnt/paritypool/a",$path("/mnt/user0/a"));
-boxFile("/proc/mounts","shfs /mnt/user0 fuse.shfs rw 0 0\n/dev/sdb1 /mnt/custom xfs rw 0 0\n//nas/share /mnt/deep/share cifs rw 0 0\n");
+mounted("shfs /mnt/user0 fuse.shfs rw 0 0\n/dev/sdb1 /mnt/custom xfs rw 0 0\n//nas/share /mnt/deep/share cifs rw 0 0\n");
 eq("what is mounted stays",["/mnt/user0/a","/mnt/custom/a","/mnt/deep/share/a"],array_map($path,["/mnt/user0/a","/mnt/custom/a","/mnt/deep/share/a"]));
 disks("parity","flash");
 eq("without any pool or disk nothing changes","/mnt/cache/a",$path("/mnt/cache/a"));
-unlink(box("/proc/mounts"));
+
+// disks.ini also has the other devices of a pool, empty slots, and the boot pool. Those are no folders in /mnt
+disks("parity","disk1","flash","+flash2");
+eq("the second device of the boot pool is not used","/mnt/disk1/a",$path("/mnt/cache/a"));
+disks("disk1","-fast","+fast2");
+mounted("/dev/x /mnt/fast btrfs rw 0 0\n");
+eq("a pool with an empty first slot",["/mnt/fast/a","/mnt/fast/a"],[$path("/mnt/cache/a"),$volumePath("/mnt/cache/a")]);
+disks("disk1","cache","+cache2");
+eq("the second device of a pool is not a folder","/mnt/cache/a",$path("/mnt/cache2/a"));
+disks("+cache","disk1");
+eq("a pool that is not mounted is not used","/mnt/disk1/a",$path("/mnt/cache/a"));
+mounted("overlay /mnt/cache/system/docker/merged overlay rw 0 0\n");
+eq("also not when something in it is mounted","/mnt/disk1/a",$path("/mnt/other/a"));
+disks("disk1","tank");
+mounted("tank/appdata /mnt/tank/appdata zfs rw 0 0\n");
+eq("a pool with datasets is used","/mnt/tank/a",$path("/mnt/other/a"));
+disks("a","cache","-disk3");
+mounted("/dev/md3p1 /mnt/disk3 xfs rw 0 0\n");
+eq("the pool named cache comes first","/mnt/cache/a",$path("/mnt/other/a"));
+eq("a missing disk that the parity emulates stays","/mnt/disk3/a",$path("/mnt/disk3/a"));
+foreach (["/mnt/User/Media"=>"/mnt/user/Media","/mnt/Disk3/tv"=>"/mnt/disk3/tv","/mnt/Disks/usb"=>"/mnt/disks/usb","/mnt/CACHE"=>"/mnt/cache"] as $asked => $expected)
+	eq("$asked only differs in capitals",[$expected,$expected],[$path($asked),$volumePath($asked)]);
 
 // The appdata folder from the Docker settings
 disks("disk1","cache");
@@ -115,6 +141,7 @@ mkdir(box("/shares/Media/TV"),0777,true);
 $xml = create(["Config"=>[pathSetting("/tv",box("/shares/media/tv/new")),["@attributes"=>["Name"=>"d","Type"=>"Path","Target"=>"/d","Default"=>box("/shares/MEDIA")],"value"=>""]]]);
 eq("a folder with other capitals",[box("/shares/Media/TV/new"),box("/shares/Media")],[$values($xml)[0],(string)$xml->Config[1]['Default']]);
 
+eq("also in a version 1 template",box("/shares/Media/TV/new"),$volumePath(box("/shares/media/tv/new")));
 mkdir(box("/shares/season/1"),0777,true);
 eq("a folder that is only the same as a number is another folder",box("/shares/season/01/new"),$path(box("/shares/season/01/new")));
 
