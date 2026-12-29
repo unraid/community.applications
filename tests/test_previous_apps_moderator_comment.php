@@ -45,6 +45,8 @@ function actionCentre(array $blacklist, array $deprecated, array $updates = []):
 	return $GLOBALS['files']['displayed']['community'];
 }
 
+// The Action Centre also asks Docker for orphaned images. Here Docker has none.
+$DockerClient = new class { function getDockerJSON() { return []; } };
 $GLOBALS['templates'] = []; // The app is not in the feed.
 $GLOBALS['caSettings'] = ["maxPerPage" => 24];
 $GLOBALS['sortOrder'] = ["sortBy" => "Name", "sortDir" => "Up"];

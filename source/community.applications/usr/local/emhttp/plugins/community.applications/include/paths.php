@@ -130,6 +130,7 @@ define("CA_PATHS",[
 	'docker_cfg'                          => "/boot/config/docker.cfg",
 	'dockerUpdateStatus'                  => "/var/lib/docker/unraid-update-status.json",
 	'pinnedV2'                            => "$flashDrive/pinned_appsV2.json",
+	'keptImages'                          => "$flashDrive/keptImages.json", /* orphaned images the user hides from the Action Centre: tags, or the ID of an image without one */
 	'appOfTheDay'                         => "$tempFiles/appOfTheDay.json",
 	'statistics'                          => "$tempFiles/statistics.json",
 	'statisticsURL'                       => "https://ca.unraid.net/assets/feed/statistics.json",

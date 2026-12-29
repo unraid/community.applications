@@ -1464,7 +1464,7 @@ body,
 		flex-shrink: 0;
 	}
 
-	.ca_settingHeader .caHomeOrderButton {
+	.ca_settingHeader .caButton {
 		flex-shrink: 0;
 		margin-right: 0;
 	}
@@ -1812,6 +1812,85 @@ body,
 		font-size: 3rem;
 		margin: auto;
 		text-align: center;
+	}
+	/* The Action Centre opens without cards when it only has orphaned images. */
+	body:has(.actionCentre.selectedMenu) #templates_content .ca_NoAppsFound {
+		display: none;
+	}
+
+	/* Orphaned Docker images, listed under the cards of the Action Centre. */
+	.caOrphans:not(:empty) {
+		margin: 0.5rem 2rem 3rem 0.5rem;
+		max-width: 120rem;
+		background-color: var(--mild-background-color);
+		border: 1px solid var(--border-color);
+		border-radius: 1rem;
+		font-size: 1.3rem;
+		line-height: 1.4;
+	}
+	.caOrphansBusy {
+		pointer-events: none;
+		opacity: 0.6;
+	}
+	.caOrphansHeader,
+	.caOrphan,
+	.caOrphansKept {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1rem 1.5rem;
+		padding: 1rem 1.5rem;
+	}
+	.caOrphansHeader {
+		justify-content: space-between;
+	}
+	.caOrphan,
+	.caOrphansKept {
+		border-top: 1px solid var(--border-color);
+	}
+	.caOrphansTitle {
+		font-size: 1.8rem;
+		font-weight: bold;
+	}
+	.caOrphans .caOrphanSelect {
+		margin: 0;
+		cursor: pointer;
+	}
+	.caOrphanIcon {
+		width: 3.2rem;
+		height: 3.2rem;
+		object-fit: contain;
+	}
+	.caOrphanText {
+		flex: 1 1 20rem;
+		min-width: 0;
+	}
+	.caOrphanName {
+		font-size: 1.4rem;
+		font-weight: bold;
+		overflow-wrap: anywhere;
+	}
+	.caOrphanNote,
+	.caOrphanSize,
+	.caOrphanCreated {
+		color: var(--alt-text-color);
+	}
+	.caOrphanSize {
+		width: 7rem;
+		text-align: right;
+	}
+	.caOrphanCreated {
+		width: 11rem;
+	}
+	.caOrphanButtons {
+		display: flex;
+		gap: 0.75rem;
+	}
+	.caOrphans .caButton {
+		margin: 0;
+		padding: 0.5rem 1.1rem;
+		font-size: 1.3rem;
+		line-height: 1.2;
 	}
 	/* Sub-line under the "No Matching Applications Found" message when the
 	   "Limit searches to name" setting is on — explains the empty result

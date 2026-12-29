@@ -835,6 +835,25 @@ function caInitializeClickHandlers() {
 	$(".multi_deleteButton").click(function() { deleteMulti(); });
 	$(".multi_uninstallButton").click(function() { uninstallMulti(); });
 	$(".multi_installAll").click(function() { selectAllPrevious(); enableMultiInstall(); });
+	/* Orphaned images in the Action Centre. Delegated because the list is redrawn. */
+	$("body").on("change",".caOrphanSelect",function() { caUpdateOrphanSelection(); });
+	$("body").on("click",".caOrphansAll",function() {
+		$(".caOrphanSelect").prop("checked",$(".caOrphanSelect:not(:checked)").length > 0);
+		caUpdateOrphanSelection();
+	});
+	$("body").on("click",".caOrphansRemove",function() { removeOrphanedImages($(".caOrphan").has(".caOrphanSelect:checked")); });
+	$("body").on("click",".caOrphanRemove",function() { removeOrphanedImages($(this).closest(".caOrphan")); });
+	$("body").on("click",".caOrphanKeep",function() {
+		post({action:"keepOrphanedImage",image:$(this).closest(".caOrphan").attr("data-image")},caShowOrphanedImages);
+	});
+	$("body").on("click",".caOrphansShowKept",function() { post({action:"showKeptImages"},caShowOrphanedImages); });
+	/* In the settings, because the Action Centre itself is hidden when every image is kept. */
+	$("body").on("click",".caClearKeptImages",function() {
+		post({action:"clearKeptImages"},function(result) {
+			caShowOrphanedImages(result);
+			setupActionCentre();
+		});
+	});
 	/**
 	 * Home/Startup button click (also the Clear Search variant of this button):
 	 * set `data.ignoreUnload` so saveState() does not run on the upcoming

@@ -60,6 +60,8 @@ function listed(string $view, array $userTemplate, array $feed, array $blacklist
 		$GLOBALS['files']['displayed']['community']);
 }
 
+// The Action Centre also asks Docker for orphaned images. Here Docker has none.
+$DockerClient = new class { function getDockerJSON() { return []; } };
 $GLOBALS['caSettings'] = ["maxPerPage" => 24, "hideIncompatible" => "true"];
 $GLOBALS['sortOrder'] = ["sortBy" => "Name", "sortDir" => "Up"];
 $url = "https://example.invalid/app.xml";

@@ -69,7 +69,7 @@ for (const [selected, state] of [['home', 'with Home selected'], [null, 'with no
 	}
 	const docker = run('postUninstallDocker', home);
 	assert.ok(docker.includes('counts'), `postUninstallDocker on Home ${state} updates the counts`);
-	assert.deepEqual(docker.filter((event) => event !== 'counts'), ['home'], `postUninstallDocker on Home ${state} loads Home once`);
+	assert.deepEqual(docker.filter((event) => event !== 'counts'), ['action centre', 'home'], `postUninstallDocker on Home ${state} loads Home once`);
 }
 assert.deepEqual(run('refreshDisplay', {selected: 'other', homeRows: false}), ['counts', 'list'], 'a refresh in a category shows its list again');
 assert.deepEqual(run('refreshDisplay', {selected: 'other', homeRows: false, currentpage: 3}), ['counts', 'display_content 36'], 'a refresh deep in a category loads every page up to that one');

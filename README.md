@@ -15,6 +15,7 @@ Open **Apps** in the Unraid navigation bar. CA is a catalog for Docker container
 | CA checks that apps really installed, and names any that did not | [Section 8](#8-install-several-saved-docker-apps-through-ca) |
 | **Reinstall**, **Edit** and **Default Install** for apps you had before | [Section 8](#8-install-several-saved-docker-apps-through-ca) |
 | READMEs and release notes from GitHub in the details panel | [Section 4](#4-read-a-card-before-installing) |
+| Docker images that no container uses, listed in **Action Centre** so you can remove them | [Section 11](#remove-orphaned-images) |
 | **Running** and **Stopped** badges on containers | [Section 10](#10-check-installed-apps-and-resource-use) |
 | Your own order for the Home rows | [Section 13](#13-adjust-cas-own-settings) |
 | **Clear Cache**, and recovery when CA runs out of memory | [Section 14](#14-find-information-and-diagnostics) |
@@ -33,7 +34,7 @@ The left side has these entries:
 | **Previous Apps** | Shows apps whose saved templates can be installed again. Its **Docker** and **Plugins** filters are useful for batch selection. |
 | **Pinned Apps** | Shows apps you pinned from a details panel. |
 | **Favourite Repo** | Shows apps from repositories you marked as favourites. |
-| **Action Centre** | Collects apps that need attention, including available updates. |
+| **Action Centre** | Collects apps that need attention, including available updates, and [Docker images that no container uses](#remove-orphaned-images). It shows only when there is something in it. |
 | **Categories** | Browse by purpose, such as Backup, Downloaders, Game Servers, Media Applications, Media Servers, Network Services, Plugins, Security, and Tools / Utilities. |
 | **All Apps** and **Repositories** | Browse the whole catalog or repository profiles. |
 
@@ -223,6 +224,20 @@ Open **Action Centre** to see items that need attention. In this capture it show
 
 ![Action Centre with update checkboxes and batch actions](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/17-action-centre.png)
 
+### Remove orphaned images
+
+An orphaned image is a Docker image that no container uses, such as one left behind by an app you removed. It takes up space, and is needed again only if something starts a container from it. **Action Centre** lists these images below the apps, and also opens when they are the only thing there.
+
+![Orphaned Images list in Action Centre with two images selected](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/54-orphaned-images.jpg)
+
+Each row shows the image's size and age, and the app it came from when CA can tell. The space you get back can be less than the total shown, because images can share parts.
+
+- **Remove** deletes one image after you confirm. To delete several, tick them or use **Select all**, then click **Remove selected**. An app that needs a removed image has to download it again.
+- **Keep** hides an image from Action Centre without deleting it. Use it for an image that a tool or script starts only when needed. For an image with a tag, such as `registry:2`, newer versions with the same tag stay hidden too.
+- **Show again**, below the list, brings back the images you kept. When everything is kept, Action Centre can be hidden, so [Settings](#13-adjust-cas-own-settings) also has a **Clear** button for them.
+
+CA does not list or remove an image that a container uses, even when that container is stopped.
+
 ## 12. Pin apps and browse repositories
 
 Use **Pin** in an app's details panel when you want a shortcut in **Pinned Apps**. In a repository profile, **Favourite** adds that repository to **Favourite Repo**. The **Repositories** view shows repository cards; **Details** opens a profile with its description, links, and catalog statistics. **See All Apps** then lists that repository's apps.
@@ -251,13 +266,14 @@ Click **Settings** above the catalog. These are CA display and behavior preferen
 | **Hide Incompatible Applications** | Hides apps marked as incompatible with your Unraid version. |
 | **Disable Featured Applications** | Removes the featured row from Home. |
 | **Home page order** | Changes the order of the rows on Home. See below. |
+| **Kept orphaned images** | **Clear** forgets every image you chose to [keep](#remove-orphaned-images), straight away. It shows only when you have kept one. |
 | **Adjust Ports** | Changes a suggested host port that is already in use when you install an app. |
 | **Enable developer mode** | Unlocks developer features. Not recommended for general use. |
-| **Delete all setting files** | Resets CA completely. This also removes your pinned apps and favourite repositories. |
+| **Delete all setting files** | Resets CA completely. This also removes your pinned apps, favourite repositories, and list of kept images. |
 
 ### Save or cancel your changes
 
-Nothing changes until you click **Save**, which saves everything in the panel and then reloads the page. **Save** is available only when you have changed something. **Cancel** closes the panel and discards your changes. Clicking outside the panel or pressing Escape does not close it.
+Apart from **Clear** for kept images, nothing changes until you click **Save**, which saves everything in the panel and then reloads the page. **Save** is available only when you have changed something. **Cancel** closes the panel and discards your changes. Clicking outside the panel or pressing Escape does not close it.
 
 **Default** puts the settings back to their defaults, and is available only when something differs from them. Click **Save** afterwards to keep the result.
 
@@ -312,6 +328,6 @@ On the narrowest screens, below 768 pixels, Install Logs is not in the top row. 
 
 ### About this capture
 
-The screenshots show test servers on 12, 18, and 27 December 2026. The one from 18 December is the **Home page order** popup, using Unraid OS 7.4.2-rc.0.10. Those from 27 December use Unraid OS 7.4.2-rc.1.1 and CA 2026.12.27, and cover Home, searching, Media Servers, the repositories, the details of SearXNG and frigate, the README and change log, the network messages, the details of a previous app, Install Logs, the container badges, the usage dials and graph, the repository profile, the settings panel, Info, and Statistics. Some older screenshots show an earlier layout, with a yellow beta banner, four cards in a row, and names on the **Install Logs**, **Info**, and **Settings** buttons.
+The screenshots show test servers on 12, 18, 27, and 29 December 2026. The one from 18 December is the **Home page order** popup, using Unraid OS 7.4.2-rc.0.10. Those from 27 December use Unraid OS 7.4.2-rc.1.1 and CA 2026.12.27, and cover Home, searching, Media Servers, the repositories, the details of SearXNG and frigate, the README and change log, the network messages, the details of a previous app, Install Logs, the container badges, the usage dials and graph, the repository profile, the settings panel, Info, and Statistics. The one from 29 December is the orphaned images list, using Unraid OS 7.4.2-rc.1.2. Some older screenshots show an earlier layout, with a yellow beta banner, four cards in a row, and names on the **Install Logs**, **Info**, and **Settings** buttons.
 
 Names, paths, ports, and catalog data are examples. The only apps installed for the walkthrough were the two saved Docker apps in section 8. SearXNG, kglueck/blah, and immich-machine-learning-cpu were opened to their Unraid templates but not applied, and none of these steps created a network or installed a plugin or update. The Install Logs capture also lists other installs, uninstalls and updates that were done on the test server that day.

@@ -149,6 +149,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 	<div class='mainArea menuAdjust'>
 
 		<div id='templates_content' class='menuAdjust'></div>
+		<div class='caOrphans'></div>
 		<div class='multi_installDiv'>
 			<? if ( $firstRun !== "true" ): ?>
 				<input class='multi_install multi_installButton' type='button' value='<?tr("Install Selected Applications");?>' disabled>
@@ -725,6 +726,15 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 							<div class='caButton caHomeOrderButton' role='button' tabindex='0' data-featured-label='<?tr("Featured Applications");?>'><?tr("Change");?></div>
 						</div>
 						<div class='ca_settingDescription'><?tr("Change the order of the rows on the Home view and in the Home menu.");?></div>
+					</div>
+
+					<?php clearstatcache(true, CA_PATHS['keptImages']); ?>
+					<div class='ca_settingCard caKeptImagesCard <?=is_file(CA_PATHS['keptImages']) ? '' : 'ca_hide'?>'>
+						<div class='ca_settingHeader'>
+							<span><?tr("Kept orphaned images");?></span>
+							<div class='caButton caClearKeptImages'><?tr("Clear");?></div>
+						</div>
+						<div class='ca_settingDescription'><?tr("Clear the list of Docker images that you chose to keep. The Action Centre then shows the unused ones again.");?></div>
 					</div>
 
 					<div class='ca_settingCard'>

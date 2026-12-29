@@ -2714,6 +2714,123 @@ function actionCentre() {
 }
 
 /**
+ * Whether the Action Centre is the selected menu item.
+ *
+ * @returns {boolean}
+ */
+function caOnActionCentre() {
+	return $(".selectedMenu").data("category") == "action_centre";
+}
+
+/**
+ * Load the orphaned images under the cards of the Action Centre, or clear them on any other view.
+ * Runs after every new display, so a new sort order or a restored page has them too.
+ */
+function caSyncOrphanedImages() {
+	if ( ! caOnActionCentre() ) {
+		$(".caOrphans").empty();
+		return;
+	}
+	postNoSpin({action:"getOrphanedImages"},caShowOrphanedImages);
+}
+
+/**
+ * Draw the list of orphaned images. Images that were ticked stay ticked.
+ *
+ * @param {object} result Server list: html, count, kept and hasKeepList
+ */
+function caShowOrphanedImages(result) {
+	$(".caKeptImagesCard").toggleClass("ca_hide",! result.hasKeepList); /* The button in the settings */
+	if ( ! caOnActionCentre() ) return;
+	var ticked = $(".caOrphanSelect:checked").map(function() { return $(this).closest(".caOrphan").attr("data-image"); }).get();
+	$(".caOrphans").html(result.html || "");
+	$(".caOrphan").each(function() {
+		$(this).find(".caOrphanSelect").prop("checked",ticked.indexOf($(this).attr("data-image")) > -1);
+	});
+	caUpdateOrphanSelection();
+	/* With nothing left the server sends the user home, as after the last update. The message
+	   is only there once the cards have loaded without finding any. */
+	if ( ! result.count && ! result.kept && $("#templates_content .ca_NoAppsFound").length )
+		actionCentre();
+}
+
+/**
+ * Match the buttons above the orphaned images to the ticked images.
+ */
+function caUpdateOrphanSelection() {
+	var total = $(".caOrphanSelect").length;
+	var count = $(".caOrphanSelect:checked").length;
+	$(".caOrphansAll").text(total && count == total ? "<?tr("Clear");?>" : "<?tr("Select all");?>");
+	$(".caOrphansRemove").toggleClass("caMenuDisabled",! count)
+		.text(count ? sprintf("<?tr("Remove %s selected");?>",count) : "<?tr("Remove selected");?>");
+}
+
+/**
+ * Confirm and remove orphaned images.
+ *
+ * @param {jQuery} $images Rows of the images to remove
+ */
+function removeOrphanedImages($images) {
+	if ( ! $images.length ) return;
+	var images = $images.map(function() {
+		return {id:$(this).attr("data-image"),name:$(this).attr("data-name")};
+	}).get();
+	var what = images.length == 1 ? caHtmlText(images[0].name) : sprintf("<?tr("%s images");?>",images.length);
+	disableSearch();
+	swal({
+		title: images.length == 1 ? "<?tr("Remove Image?");?>" : "<?tr("Remove Images?");?>",
+		text: sprintf("<?tr("Are you sure you want to remove %s?");?>","<span class='caHighlight ca_bold'>"+what+"</span>")+"<br><?tr("An app that needs a removed image has to download it again.");?>",
+		type: "warning",
+		confirmButtonText: "<?tr("Remove");?>",
+		cancelButtonText: "<?tr("Cancel");?>",
+		showCancelButton: true,
+		showConfirmButton: true,
+		allowOutsideClick: true,
+		html: true
+	}, function(isConfirm) {
+		enableSearch();
+		if ( ! isConfirm ) return;
+		$(".caOrphans").addClass("caOrphansBusy");
+		mySpinner();
+		caRemoveNextImage(images,[]);
+	});
+}
+
+/**
+ * Remove the images one request at a time, then refresh the list and report what could not be removed.
+ *
+ * @param {Array} images Images still to remove
+ * @param {Array} failed Escaped messages so far
+ */
+function caRemoveNextImage(images,failed) {
+	var image = images.shift();
+	if ( image ) {
+		post({action:"removeOrphanedImage",image:image.id},function(result) {
+			if ( result.status != "ok" )
+				failed.push(caHtmlText(image.name)+"<br>"+caHtmlText(result.message));
+			caRemoveNextImage(images,failed);
+		});
+		return;
+	}
+	post({action:"getOrphanedImages"},function(result) {
+		$(".caOrphans").removeClass("caOrphansBusy");
+		caShowOrphanedImages(result);
+		if ( failed.length ) {
+			setTimeout(function() {
+				swal({
+					title: "<?tr("Some images were not removed");?>",
+					text: failed.join("<br><br>"),
+					type: "error",
+					confirmButtonText: "<?tr("OK");?>",
+					allowOutsideClick: true,
+					html: true
+				});
+			},500);
+		}
+	});
+}
+
+/**
  * POST `previous_apps` and re-sort the grid for Installed / Previous / Action lists.
  *
  * @param {boolean|string} installed Mode flag (see {@link previousApps})
@@ -2901,6 +3018,7 @@ function uninstallDocker(containerName,humanName) {
 function postUninstallDocker() {
 	enableSearch();
 	var category = $(".selectedMenu").data("category");
+	setupActionCentre(); /* An image that could not be removed is now an orphan */
 	caRefreshInstalledMenuStates();
 	if ( $(".selectedMenu").length == 0 ) {
 		appStore();
@@ -3934,6 +4052,7 @@ function updateDisplay(content, append) {
 			caCardCache.offset = 0;
 		}
 	}
+	if (!append) caSyncOrphanedImages();
 	caInitHomeScroll();
 	data.loadingMore = false;
 	caVirtUpdateTopSpacer();
@@ -4387,6 +4506,7 @@ function getCategories() {
 		   belongs to opens up. */
 		$(menuItem).closest(".subCategory").show();
 		restoreStateMenu = false;
+		caSyncOrphanedImages();
 
 		/* Restoring a Home "Show More" section: its selection lives on a
 		   .caHomeSectionItem (data-des keyed), which the data-category match

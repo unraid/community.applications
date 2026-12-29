@@ -33,6 +33,7 @@ function run(category, confirm = true, name = 'test') {
       assert.equal(callback, 'postUninstallDocker', 'the page is refreshed through postUninstallDocker when the task ends');
       complete = () => context[callback]();
     },
+    setupActionCentre() { events.push(['menu']); },
     caRefreshInstalledMenuStates() { events.push(['counts']); },
     previousApps(...args) { events.push(['installed', ...args]); },
     refreshDisplay() { events.push(['refresh']); },
@@ -58,13 +59,13 @@ function run(category, confirm = true, name = 'test') {
 
 for (const [category, filter] of [['installed_apps', ''], ['inst_docker', 'docker'], ['inst_plugins', 'plugins']]) {
   // Direct dispatch must work even if count refresh disables the last-container menu.
-  assert.deepEqual(run(category), [['counts'], ['installed', true, false, filter]], `uninstalling from ${category} updates the counts and shows that list again`);
+  assert.deepEqual(run(category), [['menu'], ['counts'], ['installed', true, false, filter]], `uninstalling from ${category} updates the counts and shows that list again`);
 }
-assert.deepEqual(run('action_centre'), [['counts'], ['action']], 'uninstalling from the Action Center goes back to the Action Center');
-assert.deepEqual(run('all_apps'), [['counts'], ['refresh']], 'uninstalling from All Apps refreshes the cards');
-assert.deepEqual(run(null), [['counts'], ['home']], 'uninstalling without a selected menu item goes Home');
+assert.deepEqual(run('action_centre'), [['menu'], ['counts'], ['action']], 'uninstalling from the Action Center goes back to the Action Center');
+assert.deepEqual(run('all_apps'), [['menu'], ['counts'], ['refresh']], 'uninstalling from All Apps refreshes the cards');
+assert.deepEqual(run(null), [['menu'], ['counts'], ['home']], 'uninstalling without a selected menu item goes Home');
 assert.deepEqual(run('inst_docker', false), [], 'cancelling refreshes nothing');
-assert.deepEqual(run('all_apps', true, 'custom-container_2.0'), [['counts'], ['refresh']], 'a name with dots, dashes and underscores is accepted');
+assert.deepEqual(run('all_apps', true, 'custom-container_2.0'), [['menu'], ['counts'], ['refresh']], 'a name with dots, dashes and underscores is accepted');
 for (const name of ['bad;name', 'bad name', 'bad\n', '-bad']) {
   assert.deepEqual(run('all_apps', true, name), [['error']], `the unsafe name ${JSON.stringify(name)} shows an error`);
 }
