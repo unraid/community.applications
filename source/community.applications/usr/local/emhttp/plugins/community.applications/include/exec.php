@@ -93,6 +93,7 @@ function caRequireSkin(): void {
  */
 function caLoadGlobals(string $action): void {
 	$withoutTemplates = [
+		'clearKeptImages',
 		'areAppsPinned',
 		'closeMemoryWarning',
 		'defaultSortOrder',
@@ -103,10 +104,14 @@ function caLoadGlobals(string $action): void {
 		'getCaUpdateTasks',
 		'getFavourite',
 		'getInstallLogStatus',
+		'getOrphanedImages',
 		'getSortOrder',
 		'hydrateFullFeed',
+		'keepOrphanedImage',
 		'onStartupScreen',
 		'registerTab',
+		'removeOrphanedImage',
+		'showKeptImages',
 	];
 	if ( in_array($action, $withoutTemplates, true) ) {
 		getSettings();
@@ -396,6 +401,21 @@ switch ($_POST['action']) {
 		break;
 	case 'enableActionCentre':
 		enableActionCentre();
+		break;
+	case 'getOrphanedImages':
+		getOrphanedImages();
+		break;
+	case 'keepOrphanedImage':
+		keepOrphanedImage();
+		break;
+	case 'showKeptImages':
+		showKeptImages();
+		break;
+	case 'clearKeptImages':
+		clearKeptImages();
+		break;
+	case 'removeOrphanedImage':
+		removeOrphanedImage();
 		break;
 	case 'checkRequirements':
 		checkRequirements();
@@ -1081,7 +1101,7 @@ function clearTempForReload() {
 function saveSettings() {
 	/* Complete factory reset (the Settings panel "Delete all setting files"
 	   toggle): drop the saved settings cfg plus the pinned apps, the accepted-
-	   warning marker, the admin marker, and the ignored-repositories list, wipe
+	   warning marker, the admin marker, the ignored-repositories list and the kept images, wipe
 	   the /tmp cache tree, and skip writing the toggles. The page reload that
 	   follows then comes up on stock defaults. */
 	if ( getPost("caFactoryReset", "") === "1" ) {
@@ -1091,6 +1111,7 @@ function saveSettings() {
 		@unlink(CA_PATHS['caAdmin']);
 		@unlink(CA_PATHS['jsonFormat']);
 		@unlink(CA_PATHS['ignoredRepos']);
+		@unlink(CA_PATHS['keptImages']);
 		/* hideFromCA (from ignored repos) is baked into cached templates during
 		   feed processing, so clear the /tmp cache dir too, otherwise ignored
 		   repos stay hidden after the reset until the next feed refresh. */
@@ -1970,6 +1991,8 @@ function closeMemoryWarning() {
  * Aggregates Docker and plugin sections through PreviousAppsHelpers, writes
  * the per-tab displayed JSON, and either returns whether any rows were emitted
  * (Action Centre mode) or calls postReturn() with the action centre badge count.
+ * Orphaned Docker images also count as rows for the Action Centre. The page asks for
+ * their list on its own, with getOrphanedImages.
  *
  * @param  bool  $enableActionCentre  When true, only return whether rows exist; do not echo.
  * @return bool|void Returns bool in Action Centre mode, otherwise void.
@@ -1977,6 +2000,7 @@ function closeMemoryWarning() {
 function previous_apps($enableActionCentre=false) {
 
 	require_once __DIR__ . '/previous_apps_helpers.php';
+	require_once __DIR__ . '/orphaned_images.php';
 
 	changeMax(getPost("maxPerPage",$GLOBALS['caSettings']['maxPerPage']));
 
@@ -2006,7 +2030,7 @@ function previous_apps($enableActionCentre=false) {
 	);
 
 	if ( $enableActionCentre ) {
-		return ! empty($displayed);
+		return ! empty($displayed) || OrphanedImages::needAction();
 	}
 
 	if ( isset($displayed) && is_array($displayed) ) {
@@ -2014,7 +2038,7 @@ function previous_apps($enableActionCentre=false) {
 	}
 	$displayedApplications['community'] = $displayed;
 	writeJsonFile(CA_PATHS['community-templates-displayed'],$displayedApplications);
-	if ( $installed == "action" && empty($displayed) ) {
+	if ( $installed == "action" && empty($displayed) && ! OrphanedImages::needAction() ) {
 		postReturn(['status'=>"ok",'script'=>'$(".actionCentre").hide();$(".startupButton").trigger("click");']);
 	} else {
 		postReturn(['status'=>"ok",'updateCount'=>$updateCount]);
@@ -3969,12 +3993,74 @@ function changeMax($max) {
 		write_ini_file(CA_PATHS['pluginSettings'],$GLOBALS['caSettings']);
 	}
 }
+
+/**
+ * Return the list of orphaned Docker images for the Action Centre.
+ *
+ * @return void
+ */
+function getOrphanedImages() {
+	require_once __DIR__ . '/orphaned_images.php';
+
+	postReturn(OrphanedImages::display());
+}
+
+/**
+ * Hide the orphaned image in POST['image'] from the Action Centre, and return the new list.
+ *
+ * @return void
+ */
+function keepOrphanedImage() {
+	require_once __DIR__ . '/orphaned_images.php';
+
+	OrphanedImages::keep(getPost("image",""));
+	postReturn(OrphanedImages::display());
+}
+
+/**
+ * List the kept orphaned images again, and return the new list.
+ *
+ * @return void
+ */
+function showKeptImages() {
+	require_once __DIR__ . '/orphaned_images.php';
+
+	OrphanedImages::showKept();
+	postReturn(OrphanedImages::display());
+}
+
+/**
+ * Clear the list of kept orphaned images, and return the new list of orphaned images.
+ *
+ * @return void
+ */
+function clearKeptImages() {
+	require_once __DIR__ . '/orphaned_images.php';
+
+	OrphanedImages::clearKept();
+	postReturn(OrphanedImages::display());
+}
+
+/**
+ * Remove the orphaned image in POST['image'].
+ *
+ * One image per request, because removing a large one can take a while.
+ *
+ * @return void
+ */
+function removeOrphanedImage() {
+	require_once __DIR__ . '/orphaned_images.php';
+
+	$result = OrphanedImages::remove(getPost("image",""));
+	postReturn($result === true ? ['status'=>"ok"] : ['status'=>"failed",'message'=>$result]);
+}
+
 /**
  * Decide whether the Action Centre badge should be shown for the user.
  *
  * Waits for any in-flight update / template download to finish, then runs
  * previous_apps(true) which checks for updates/deprecated/blacklisted installed
- * apps. Calls postReturn() with "action"/"noaction".
+ * apps, and for orphaned Docker images. Calls postReturn() with "action"/"noaction".
  *
  * @return void
  */
