@@ -217,7 +217,8 @@ try {
 	$syslog(str_replace("rc.local: plugin: some.app.plg installed\nrc.local: Executing hook script: CA_postHook\n", '', $some).$other);
 	eq('without its end nothing is shown, and nothing of the plugin after it', [[], [], []], [$boot(), $boot('some.app.plg', 'error'), $boot('some.app.plg', 'unknown')]);
 	$syslog(str_replace("rc.local: plugin: some.app.plg installed", $other."rc.local: plugin: failed after all", $some));
-	eq('one that installs another and then fails ends at its own hook', ['of the other', 'plugin: failed after all'], array_values(array_intersect($boot('some.app.plg', 'error'), ['of the other', 'plugin: failed after all'])));
+	$failed = array_merge(array_slice($printed, 0, 5), ['plugin: installing: other.plg', 'of the other', 'plugin: other.plg installed', 'Executing hook script: CA_postHook', 'plugin: failed after all']);
+	eq('one that installs another and then fails ends at its own hook', $failed, $boot('some.app.plg', 'error'));
 	$syslog(str_replace('plugin: some.app.plg installed', 'script: some.app.plg executed', $some));
 	eq('a plugin that is only a script ends when it was executed', 'script: some.app.plg executed', array_slice($boot(), -1)[0] ?? '');
 	eq('also when it is not known how it ended, as with a minimum version', 'script: some.app.plg executed', array_slice($boot('some.app.plg', 'unknown'), -1)[0] ?? '');
@@ -250,8 +251,13 @@ try {
 	rename("$dir/syslog", "$dir/syslog.1");
 	$syslog($other);
 	eq('or twice', $printed, $boot());
-	unlink("$dir/syslog.2");
+	$syslog($first."rc.local: in the middle\n", 'syslog.2');
+	$syslog("rc.local: also in the middle\n", 'syslog.1');
+	$syslog($second.$other);
+	eq('or that is in all three', count($printed) + 2, count($boot()));
 	unlink("$dir/syslog.1");
+	eq('but not when the one in the middle is gone', [], $boot());
+	unlink("$dir/syslog.2");
 	$syslog($second.$other);
 	eq('and is not shown when the start of it is gone', [], $boot());
 	$syslog(str_replace('kernel: something else', "rc.local: language: installing language pack\nrc.local: Executing hook script: CA_postHook", $some));

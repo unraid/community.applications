@@ -318,12 +318,13 @@ function caBootOutput(array $task): array {
 	$lines = null; // Since the start of this plugin, or null outside of it
 	$inner = 0;    // How many commands that it runs itself still have to get to their CA_postHook
 	// The syslog can be rotated. The older files have a number, and the oldest has the highest.
-	$files = glob(CA_PATHS['syslog'] . ".[0-9]") ?: [];
-	rsort($files);
-	$files[] = CA_PATHS['syslog'];
-	foreach ($files as $path) {
+	foreach (['.9', '.8', '.7', '.6', '.5', '.4', '.3', '.2', '.1', ''] as $number) {
+		$path = CA_PATHS['syslog'] . $number;
 		$file = is_file($path) ? @fopen($path, 'rb') : false;
-		if (!$file) continue;
+		if (!$file) {
+			$lines = null; // What was started before it is not whole
+			continue;
+		}
 		while (($line = fgets($file)) !== false) {
 			if (!preg_match('/^(?:\w{3} +\d+ [\d:]+|\S+) \S+ rc\.local: (.*)$/', rtrim($line, "\r\n"), $match)) continue;
 			if ($match[1] === "plugin: installing: $name") {
