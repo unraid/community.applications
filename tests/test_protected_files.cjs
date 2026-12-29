@@ -4,7 +4,7 @@ const check = require('../scripts/check-protected-files.cjs');
 
 const BEFORE = {'.github/a': '1', 'scripts/a.sh': '1', 'source/a.php': '1', 'docs/a': '1'};
 
-// prs: [{number, sha, files, base, latest}]. files maps each changed path to its new content,
+// prs: [{number, sha, files, base, latest, user, ref, repo}]. files maps each changed path to its new content,
 // to null when deleted, or to {mode} for a link; or it is an Error.
 async function run(prs, current = {}, {postError, truncated} = {}) {
 	const posted = {};
@@ -19,7 +19,8 @@ async function run(prs, current = {}, {postError, truncated} = {}) {
 		},
 		rest: {
 			pulls: {
-				list: async () => ({data: prs.map(({number, sha, base = 'next'}) => ({number, head: {sha}, base: {ref: base}}))}),
+				list: async () => ({data: prs.map(({number, sha, base = 'next', user = 'person', ref = 'topic', repo = 'o/r'}) => ({number, user: {login: user},
+					head: {sha, ref, repo: repo && {full_name: repo}}, base: {ref: base, repo: {full_name: 'o/r'}}}))}),
 				async get({pull_number}) {
 					const {sha, base = 'next', latest} = prs.find(pr => pr.number === pull_number);
 					return {data: {head: {sha}, base: {ref: base}, ...latest}};
@@ -59,8 +60,8 @@ const DIRTY = {'.github/a': '2'};
 
 test('changing, adding, moving or deleting a protected file fails', async () => {
 	const cases = [DIRTY, {'.github/workflows/new.yml': '1'}, {'scripts/a.sh': null}, {'scripts/a.sh': null, 'docs/a.sh': '1'},
-		{'renovate.json': '1'}, {'.coderabbit.yaml': '1'}, {'subprocess.py': '1'}, {'re/__init__.py': '1'}, {'json.so': '1'},
-		{'.github/a': {mode: '120000'}}, {scripts: {mode: '120000'}}];
+		{'renovate.json': '1'}, {'.coderabbit.yaml': '1'}, {'subprocess.py': '1'}, {'re/__init__.py': '1'}, {'json.so': '1'}, {'tests/test_a.php': '1'}, {'tests/fixtures/a.json': '1'},
+		{'.github/a': {mode: '120000'}}, {scripts: {mode: '120000'}}, {tests: {mode: '120000'}}];
 	const {posted} = await run(cases.map((files, i) => ({number: i, sha: `s${i}`, files: {...CLEAN, ...files}})));
 	for (const i of cases.keys()) assert.equal(posted[`s${i}`].state, 'failure', JSON.stringify(cases[i]));
 	assert.match(posted.s0.description, /changes \.github\/a$/);
@@ -74,11 +75,68 @@ test('a link in the top folder fails, because it can stand in for a protected fi
 });
 
 test('other files pass, also when their names look alike', async () => {
-	const files = {...CLEAN, 'source/scripts/a.js': '1', 'docs/.github/a': '1', 'tests/renovate.json': '1', 'scripts.md': '1',
-		'tests/test_a.py': '1', 'source/a/__init__.py': '1', 'source/link': {mode: '120000'}, 'docs/a': null};
+	const files = {...CLEAN, 'source/scripts/a.js': '1', 'docs/.github/a': '1', 'docs/renovate.json': '1', 'scripts.md': '1',
+		'source/tests/a.php': '1', 'docs/test_a.py': '1', 'source/a/__init__.py': '1', 'source/link': {mode: '120000'}, 'docs/a': null};
 	const {posted, failures} = await run([{number: 1, sha: 'a', files}]);
 	assert.equal(posted.a.state, 'success');
 	assert.deepEqual(failures, []);
+});
+
+const CHECKSUMS = 'source/community.applications/usr/local/emhttp/plugins/community.applications/ca.md5';
+const INSTALLER = 'plugins/community.applications.plg';
+const PACKAGE = 'archive/community.applications-2026.12.24-x86_64-1.txz';
+const RELEASE = {[CHECKSUMS]: '2', [INSTALLER]: '2', [PACKAGE]: '1'};
+const ACTION = {user: 'github-actions[bot]', ref: 'automation/package'};
+
+test('a PR into beta fails when it changes a release file', async () => {
+	const cases = [{[CHECKSUMS]: '2'}, {[INSTALLER]: '2'}, {[PACKAGE]: '1'}, {'plugins/other.PLG': '1'}, {[INSTALLER]: {mode: '120000'}}];
+	const {posted} = await run(cases.map((files, i) => ({number: i, sha: `s${i}`, base: 'beta', files: {...CLEAN, ...files}})));
+	for (const i of cases.keys()) assert.equal(posted[`s${i}`].state, 'failure', JSON.stringify(cases[i]));
+	assert.equal(posted.s0.description, 'Only the release action may change ca.md5');
+	const {posted: similar} = await run([{number: 1, sha: 'a', base: 'beta', files: {'docs/ca.md5.txt': '1', 'docs/not-ca.md5': '1', 'docs/plg': '1'}}]);
+	assert.equal(similar.a.state, 'success');
+});
+
+test('release files pass in a PR into beta only when the release action opened it', async () => {
+	const pr = extra => [{number: 1, sha: 'a', base: 'beta', files: RELEASE, ...ACTION, ...extra}];
+	for (const ref of ['automation/package', 'automation/release']) assert.equal((await run(pr({ref}))).posted.a.state, 'success');
+	for (const extra of [{user: 'person'}, {ref: 'topic'}, {ref: 'next'}, {repo: 'fork/r'}, {repo: null}]) {
+		assert.equal((await run(pr(extra))).posted.a.state, 'failure', JSON.stringify(extra));
+	}
+});
+
+test('the release action still needs an admin for protected files', async () => {
+	const {posted} = await run([{number: 1, sha: 'a', base: 'beta', files: {...RELEASE, ...DIRTY}, ...ACTION}]);
+	assert.deepEqual(posted.a, {state: 'failure', description: 'Needs an admin: changes .github/a'});
+});
+
+test('release files in PRs into master and next are left to the checks of those branches', async () => {
+	for (const base of ['master', 'next']) assert.equal((await run([{number: 1, sha: 'a', base, files: RELEASE}])).posted.a.state, 'success');
+});
+
+test('a PR with release files fails once it is pointed at beta', async () => {
+	const {posted} = await run([{number: 1, sha: 'a', base: 'master', files: RELEASE}]);
+	assert.equal((await run([{number: 1, sha: 'a', base: 'beta', files: RELEASE}], posted)).posted.a.state, 'failure');
+});
+
+test('a PR that breaks both rules names both, however many release files it has', async () => {
+	const packages = Object.fromEntries([...'abcdefgh'].map(letter => [PACKAGE.replace('-x86', `${letter}-x86`), '1']));
+	const {posted} = await run([{number: 1, sha: 'a', base: 'beta', files: {...RELEASE, ...packages, ...DIRTY}}]);
+	assert.equal(posted.a.description, 'Only the release action may change ca.md5, .txz, .plg. Needs an admin: changes .github/a');
+});
+
+test('a link in the top folder that is named like a release file still needs an admin', async () => {
+	for (const base of ['master', 'beta', 'next']) {
+		const {posted} = await run([{number: 1, sha: 'a', base, files: {'x.plg': {mode: '120000'}}, ...ACTION}]);
+		assert.deepEqual(posted.a, {state: 'failure', description: 'Needs an admin: changes x.plg'});
+	}
+});
+
+test('a person cannot pass release files by sharing a commit with another PR', async () => {
+	const person = {number: 1, sha: 'a', base: 'beta', files: RELEASE};
+	for (const other of [{...person, number: 2, ...ACTION}, {...person, number: 2, base: 'next'}]) {
+		for (const prs of [[person, other], [other, person]]) assert.equal((await run(prs)).posted.a.state, 'failure');
+	}
 });
 
 test('a PR that cannot be checked does not pass, and the others are still checked', async () => {
