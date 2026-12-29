@@ -3520,16 +3520,17 @@ function installMulti() {
 	batch.expected = {docker: docker, plugin: selected.plugin.slice()};
 	disableSearch();
 
-	if ( (dockerCount + batch.pluginCount) > 1 ) {
+	var totalCount = dockerCount + batch.pluginCount;
+	if ( totalCount > 1 ) {
 		var buttonText = "<?tr("Yes, install them");?>";
 	} else {
 		var buttonText = "<?tr("Yes, install it");?>";
 	}
-	var text = sprintf("<?tr("Are you sure you want to install %s docker and %s plugin application(s)?")?>",dockerCount,batch.pluginCount);
+	var text = sprintf(totalCount == 1 ? "<?tr("Are you sure you want to install %s application?");?>" : "<?tr("Are you sure you want to install %s applications?");?>",totalCount);
 	text = text.concat(dockerCount ? "<br><span class='ca_italic'><?tr("Docker applications will be installed utilizing the most recently saved template with no user input on your part");?></span>" : "");
 	text = text.concat(cookieWarning ? "<br><span class='caHighlight>"+cookieWarning+"</span>" : "");
 	swal({
-		title: dockerCount+batch.pluginCount > 1 ? tr("Install Applications") : tr("Install Application"),
+		title: totalCount > 1 ? tr("Install Applications") : tr("Install Application"),
 		text: text,
 		type: "info",
 		showCancelButton: true,
