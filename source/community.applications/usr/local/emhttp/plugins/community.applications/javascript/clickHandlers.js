@@ -1434,12 +1434,20 @@ function caInitializeEventHandlers() {
 			});
 			if (!sortButton) {
 				$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
+				var epoch = data.searchEpoch;
 				post({ action: "defaultSortOrder" }, function() {
 					$("#defaultSort").addClass("enabledIcon");
-					doSearch(false, val);
+					if (data.searchEpoch !== epoch) return; /* user moved on */
+					startSearch();
 				});
 			} else {
+				startSearch();
+			}
+
+			/* doSearch starts nothing when the term is already shown. Do not wait for an answer then. */
+			function startSearch() {
 				doSearch(false, val);
+				if ( ! data.searchInProgress && ! data.docker) caInlineSearchOnComplete();
 			}
 		}
 
@@ -1547,6 +1555,14 @@ function caInitializeEventHandlers() {
 			}
 		};
 
+		/* After a failed request the box may be waiting for a search that never
+		   ends. Only a term whose results are shown counts as searched, so the
+		   term that failed can be typed again. null and not "", so that
+		   emptying the box still leaves the search. */
+		window.caInlineSearchAfterError = function() {
+			lastCommitted = data.committedSearchFilter || null;
+			caInlineSearchOnComplete();
+		};
 
 		$("body").on("input", "#caInlineSearchBox", function() {
 			var $in = $(this);
@@ -1571,10 +1587,11 @@ function caInitializeEventHandlers() {
 				if (typeof data !== "undefined" && data && data.docker && val.length < 2) {
 					return;
 				}
-				/* In-flight? Stash latest only. Older queued values get
-				   dropped. caInlineSearchOnComplete will flush whatever is
+				/* In-flight, also when it was not started from this box? Stash
+				   latest only. Older queued values get dropped.
+				   caInlineSearchOnComplete will flush whatever is
 				   parked here once the in-flight chain settles. */
-				if (inFlightVal !== null) {
+				if (inFlightVal !== null || data.searchInProgress) {
 					pendingVal = val;
 					return;
 				}

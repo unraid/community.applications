@@ -2128,28 +2128,51 @@ function doSearch(button,newSearch,limitToName) {
 	   inline-pill collapse + unselected-subs hide are both skipped — so
 	   typing doesn't fold the input away or fight menu state. Nested
 	   getCategoriesPresent uses the same route. */
-	data.listPost = postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchLimitOverride:data.searchLimitOverride},function(result) {
-		if (myEpoch !== data.searchEpoch) return; // user moved on
-		enableButtons();
-		$(".selectedMenu").removeClass("selectedMenu");
-		$(".subCategory").hide();
-		$(".allApps").addClass("selectedMenu");
-		updateDisplay(result.display_data || result.display);
-		caSyncSearchFilterCollapsed();
-		data.section = "AppStore";
-		postNoSpin({action:'getCategoriesPresent'},function(result) {
-			if (myEpoch !== data.searchEpoch) return; // user moved on
-			$(".categoryMenu").removeClass("caMenuEnabled").addClass("caMenuDisabled");
-			result.forEach(function(category) {
-				var menuItem = $.find(".caMenuItem[data-category='"+category+"']");
-				$(menuItem).removeClass("caMenuDisabled").addClass("caMenuEnabled");
-			});
+	var request = data.listRequest;
+	(function send() {
+		if (myEpoch !== data.searchEpoch || window.ca_memoryReload) return; // user moved on, or the page is about to reload
+		/* A category was opened while this waited. It asks for the same term itself, so do not replace it. */
+		if (data.listRequest !== request) {
+			$(".categoryMenu").removeClass("caMenuDisabled").addClass("caMenuEnabled"); // the menu still belongs to the search before
 			data.searchInProgress = false;
-			/* Tell the inline-search input we're free again so it can flush
-			   any keystrokes the user typed while this search was in flight. */
 			if (typeof caInlineSearchOnComplete === "function") caInlineSearchOnComplete();
+			return;
+		}
+		/* The server keeps one list for each tab, so wait for a running request, the same as getPrevApps. */
+		if (data.listPost && data.listPost.readyState === 1) {
+			data.listPost.always(send);
+			return;
+		}
+		data.listPost = postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchLimitOverride:data.searchLimitOverride},function(result) {
+			if (myEpoch !== data.searchEpoch) return; // user moved on
+			enableButtons();
+			$(".selectedMenu").removeClass("selectedMenu");
+			$(".subCategory").hide();
+			$(".allApps").addClass("selectedMenu");
+			updateDisplay(result.display_data || result.display);
+			caSyncSearchFilterCollapsed();
+			data.section = "AppStore";
+			postNoSpin({action:'getCategoriesPresent'},function(result) {
+				if (myEpoch !== data.searchEpoch) return; // user moved on
+				$(".categoryMenu").removeClass("caMenuEnabled").addClass("caMenuDisabled");
+				result.forEach(function(category) {
+					var menuItem = $.find(".caMenuItem[data-category='"+category+"']");
+					$(menuItem).removeClass("caMenuDisabled").addClass("caMenuEnabled");
+				});
+				data.searchInProgress = false;
+				/* Tell the inline-search input we're free again so it can flush
+				   any keystrokes the user typed while this search was in flight. */
+				if (typeof caInlineSearchOnComplete === "function") caInlineSearchOnComplete();
+			}).fail(function() {
+				if (myEpoch === data.searchEpoch) data.searchInProgress = false;
+			});
 		});
-	});
+		data.listPost.fail(function() {
+			if (myEpoch !== data.searchEpoch) return;
+			data.searchInProgress = false;
+			data.committedSearchFilter = ""; // nothing was found, so the same term can be searched again
+		});
+	})();
 }
 
 /**
@@ -2276,11 +2299,17 @@ function getContent(init,category,description,newApp,startupDisplay) {
 		}
 		var request = data.listRequest;
 		data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchLimitOverride:data.searchLimitOverride},function(result) {
-			if (data.listRequest === request) updateDisplay(result.display_data || result.display);
+			if (data.listRequest === request) {
+				if (filter && ! data.committedSearchFilter) data.committedSearchFilter = $.trim(filter); // a category that failed had cleared it
+				updateDisplay(result.display_data || result.display);
+			}
 			if ( initialize ) {
 				populateAutoComplete();
 				downloadStatistics();
 			}
+		});
+		data.listPost.fail(function() {
+			if (data.listRequest === request) data.committedSearchFilter = ""; // so the same term can be searched again
 		});
 	}
 }
@@ -2411,6 +2440,8 @@ function clearSearchBox() {
 	   can't repaint App Store state over whatever view the caller is
 	   about to show (Installed / Previous / Pinned / a category / etc.). */
 	data.searchEpoch = (data.searchEpoch || 0) + 1;
+	/* That callback no longer ends the search, so end it here. Otherwise doSearch refuses every later search. */
+	data.searchInProgress = false;
 	$(".categoryMenu").removeClass("caMenuDisabled").addClass("caMenuEnabled");
 	$("#searchBox").val("");
 	/* Mirror to the desktop inline input (skin.html .caDesktopSearchInline) so
@@ -6388,6 +6419,7 @@ function caShowInApps(templateURL, name) {
 	   via getCategoriesPresent so only the displayed template categories stay
 	   enabled. */
 	var myEpoch = ++data.searchEpoch;
+	data.searchInProgress = false; // a search that was still running is given up
 	data.listPost = post({ action: 'showInApps', templateURL: templateURL }, function(result) {
 		if (myEpoch !== data.searchEpoch) return; // user moved on
 		if (typeof enableButtons === "function") enableButtons();
@@ -6472,7 +6504,12 @@ function dockerSearch() {
 	post({action:'search_dockerhub',filter:filter,page:1},function(result) {
 		/* Stale response guard: a newer docker search ran, or the user left
 		   docker (Apps / Show in Apps / a category click cleared data.docker). */
-		if (myDockerEpoch !== data.dockerSearchEpoch || !data.docker) return;
+		if (myDockerEpoch !== data.dockerSearchEpoch) return;
+		if (!data.docker) {
+			/* The search box may still wait for this answer. */
+			if ( ! data.searchInProgress && typeof caInlineSearchOnComplete === "function") caInlineSearchOnComplete();
+			return;
+		}
 		/* The Clear Search line always tracks the docker input field, so drop
 		   any caShowInApps URL override carried in from the single result view. */
 		data.committedSearchSubtitle = "";
@@ -6485,6 +6522,8 @@ function dockerSearch() {
 		/* Free the inline-search concurrency gate so live typing in sticky
 		   docker mode flushes any keystrokes queued while this was in flight. */
 		if (typeof caInlineSearchOnComplete === "function") caInlineSearchOnComplete();
+	}).fail(function() {
+		if (myDockerEpoch === data.dockerSearchEpoch && data.docker) data.committedSearchFilter = ""; // so the same term can be searched again
 	});
 }
 

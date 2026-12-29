@@ -916,7 +916,10 @@ function caShowFatalErrorBanner(message) {
 			$(".ca_fatalReloadBtn").off("click.caFatal").on("click.caFatal", function() {
 				window.location.reload();
 			});
-			$(".ca_fatalIgnoreBtn").off("click.caFatal").on("click.caFatal", caDismissFatalReloadBanner);
+			$(".ca_fatalIgnoreBtn").off("click.caFatal").on("click.caFatal", function() {
+				caDismissFatalReloadBanner();
+				if ( ! data.searchInProgress && typeof caInlineSearchAfterError === "function") caInlineSearchAfterError();
+			});
 			$(".ca_fatalDownloadBtn").off("click.caFatal").on("click.caFatal", caDownloadFatalLogs);
 			$buttons.removeClass("ca_hide");
 			$banner.removeClass("ca_hide");

@@ -74,7 +74,7 @@ ctx.caForgetSuggestions();assert.equal(A.opened,false, 'forgetting the suggestio
 
 /* Docker Hub searches show no suggestions, and starting one keeps the typed term. */
 for(const name of ['scrollToTop','hideMultiInstall'])ctx[name]=()=>{};
-boxes['#searchBox']=new El('input');ctx.post=()=>{};
+boxes['#searchBox']=new El('input');ctx.post=()=>({fail(){}});
 vm.runInContext(fn('dockerSearch'),ctx);
 for(const other of ['inlineSearchAwesomplete','searchBoxAwesomplete']){
  Object.assign(ctx,{data:{searchActive:true},inlineSearchAwesomplete:null,searchBoxAwesomplete:null});ctx[other]=A;
