@@ -1,0 +1,50 @@
+name: Lint
+
+# Checks the syntax of every PHP, JavaScript, Python and Bash file on every PR, whatever branch it targets.
+# Branch rules require the "lint" check by name, so renaming the job blocks merging until the rules are changed too.
+# Keep this file the same on every branch.
+on:
+  pull_request:
+    # edited covers a PR moved to another target branch. A person marking a draft release or package
+    # PR ready starts the check, which GitHub holds for automation.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          # The PHP of Unraid 6.12, the oldest version CA supports. It rejects syntax that newer versions accept.
+          php-version: '8.2'
+      - name: Check the syntax of every file
+        # Unlike the default shell, this also fails when the file list cannot be read.
+        shell: bash
+        run: |
+          git ls-files -z | {
+            failed=0
+            while IFS= read -r -d '' file; do
+              [[ -f "$file" ]] || continue
+              type="${file##*.}"
+              # Some scripts have no extension. Their first line says what runs them.
+              [[ "${file##*/}" == *.* ]] || type="$(head -n 1 "$file")"
+              case "$type" in
+                php|page|html|'#!'*php*) php -d short_open_tag=1 -l "$file" ;;
+                js|cjs|mjs|'#!'*node*) node --check "$file" ;;
+                py|'#!'*python*) python3 -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' "$file" ;;
+                sh|'#!'*sh*) bash -n "$file" ;;
+                *) continue ;;
+              esac || { echo "::error::Syntax error in $file"; failed=1; }
+            done
+            exit "$failed"
+          }

@@ -42,20 +42,21 @@ test('the title promises a rebuild only when one follows', async () => {
   }
 });
 
-test('every pull request runs the required lint, test and memory checks, whatever its target', () => {
+test('every pull request runs the required test and memory checks, whatever its target', () => {
   const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/tests.yml'), 'utf8');
   // No branch or path filter: it would leave a required check waiting forever.
   assert.match(yaml, /^on:\n  pull_request:\n(?:    #.*\n)*    types: \[opened, synchronize, reopened, edited\]\n\npermissions:\n  contents: read\n/m, 'the checks run for every pull request, whatever its base or files');
-  // The installer rule is skipped only where promotions and releases change installers. Only the package PR has a package to check.
+  // Only the package PR has a package to check.
+  const packagePr = "github.base_ref == 'next' && github.head_ref == 'automation/next-package' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'github-actions[bot]'";
   assert.deepEqual(yaml.match(/^ +- name: .+\n +if: .+$/gm), [
-    "      - name: Restrict plugin installers to the generated package PR\n        if: github.base_ref != 'beta' && github.base_ref != 'master'",
-    "      - name: Check that the package holds the newest source\n        if: github.base_ref == 'next' && github.head_ref == 'automation/next-package' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'github-actions[bot]'",
-  ], 'only the installer rule and the package check have a condition');
+    `      - name: Check that the package PR changes only its own files\n        if: ${packagePr}`,
+    `      - name: Check that the package holds the newest source\n        if: ${packagePr}`,
+  ], 'only the package checks have a condition');
   assert.equal(yaml.match(/^ +(?:- )?if:/gm).length, 2, 'nothing else has a condition');
   // Both jobs use the same Unraid web files.
   const dockerfile = fs.readFileSync(path.join(__dirname, 'container/Dockerfile'), 'utf8');
   assert.equal(yaml.match(/repository: unraid\/webgui\n +ref: (\w+)/)[1], dockerfile.match(/WEBGUI_COMMIT=(\w+)/)[1], 'the tests and the container use the same webgui commit');
-  for (const job of ['lint', 'test', 'memory']) assert.match(yaml, new RegExp(`^  ${job}:\\n    runs-on:`, 'm'), `the ${job} job exists under the name that is required`);
+  for (const job of ['test', 'memory']) assert.match(yaml, new RegExp(`^  ${job}:\\n    runs-on:`, 'm'), `the ${job} job exists under the name that is required`);
   assert.doesNotMatch(yaml, /continue-on-error|^    (if|name):/m, 'no job can fail unnoticed, be skipped or be renamed');
 });
 
