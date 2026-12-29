@@ -1960,7 +1960,46 @@ function caResolveCheckboxType(string $appType): string {
 }
 
 /**
- * Render the multi-select checkbox used for bulk install/update flows.
+ * Whether an Action Centre card can only be uninstalled: it has a warning and no update.
+ *
+ * The warning is checked again here, so an app that is only listed for an update is never
+ * offered for uninstall when that update is gone by the time the card is drawn.
+ *
+ * @param  array<string,mixed> $template Template entry, after its update state is set.
+ * @return bool
+ */
+function caActionCentreUninstallOnly(array $template): bool {
+	if (empty($template['actionCentre']) || !empty($template['UpdateAvailable']) || !empty($template['Language'])) {
+		return false;
+	}
+	if (!empty($template['Plugin'])) {
+		return basename($template['PluginURL'] ?? "") !== "community.applications.plg"
+			&& (!empty($template['Blacklist']) || !empty($template['Deprecated']) || empty($template['Compatible']));
+	}
+	return !empty($template['Blacklist']) || !empty($template['Deprecated']);
+}
+
+/**
+ * Whether the checkbox of a card is ticked when the card is drawn again.
+ *
+ * Apps ticked for uninstall are in lists of their own, so an app ticked for an update never comes back ticked for uninstall.
+ *
+ * @param  array<string,mixed>             $template       Template entry, after its update state is set.
+ * @param  string                          $name           Identifier the checkbox sends.
+ * @param  array<string,bool>              $checkedOffApps Apps ticked for an install or update.
+ * @param  array<string,array<int,string>> $selectedApps   The whole selection, with the uninstall lists.
+ * @return string `checked` or an empty string.
+ */
+function caCheckedState(array $template, string $name, array $checkedOffApps, array $selectedApps): string {
+	if (caActionCentreUninstallOnly($template)) {
+		$list = $selectedApps[!empty($template['Plugin']) ? 'uninstallPlugin' : 'uninstallDocker'] ?? [];
+		return in_array($name, (array)$list, true) ? "checked" : "";
+	}
+	return !empty($checkedOffApps[$name]) ? "checked" : "";
+}
+
+/**
+ * Render the multi-select checkbox used for bulk install/update/uninstall flows.
  *
  * @param  array<string,mixed> $template        Template entry.
  * @param  string              $previousAppName Identifier for previous-apps reinstall (Path/PluginURL).
@@ -1977,6 +2016,10 @@ function caRenderCheckbox(array $template, string $previousAppName, string $name
 
 	if (!empty($template['actionCentre']) && !empty($template['UpdateAvailable'])) {
 		return "<input class='ca_multiselect' title='".tr("Check off to select multiple updates")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-language='".caHtml((string)($template['LanguagePack'] ?? ""))."' {$checked}>";
+	}
+
+	if (caActionCentreUninstallOnly($template)) {
+		return "<input class='ca_multiselect' title='".tr("Check off to select multiple uninstalls")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-uninstall='true' {$checked}>";
 	}
 
 	return "";

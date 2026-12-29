@@ -2670,7 +2670,8 @@ function selectAllPrevious() {
 }
 
 /**
- * Merge checkbox state into `data.selected` JSON (plugin, docker, language, deletePaths) and return the parsed object.
+ * Merge checkbox state into `data.selected` JSON (plugin, docker, language, deletePaths, uninstallDocker, uninstallPlugin) and return the parsed object.
+ * The uninstall lists hold the Action Centre apps that have no update. An app is only ever in the list its checkbox is for.
  *
  * @returns {object} Selected ids grouped by type
  */
@@ -2696,13 +2697,22 @@ function getSelectedApps() {
 		var plugin = new Array();
 		var language = new Array();
 	}
+	var uninstall = {docker: selected.uninstallDocker || [], plugin: selected.uninstallPlugin || []};
 	$(".ca_multiselect").each(function() {
 		var name = $(this).attr("data-name");
+		var type = $(this).attr("data-type");
+		var forUninstall = $(this).attr("data-uninstall") === "true";
+		if ( uninstall[type] ) {
+			uninstall[type] = uninstall[type].filter(function(app) { return app !== name; });
+		}
+		if ( forUninstall && $(this).is(":checked") ) {
+			uninstall[type].push(name);
+		}
 		var lingo = $(this).attr("data-language");
 		var deletechecked = $(this).attr("data-deletepath");
-		if ( $(this).is(':checked') ) {
+		if ( $(this).is(':checked') && ! forUninstall ) {
 			deletePaths.push(deletechecked);
-			switch ( $(this).attr("data-type") ) {
+			switch ( type ) {
 				case 'plugin':
 					plugin.push(name);
 					break;
@@ -2732,6 +2742,8 @@ function getSelectedApps() {
 			}
 		}
 	});
+	selected.uninstallDocker = uninstall.docker;
+	selected.uninstallPlugin = uninstall.plugin;
 	selected.docker = docker.uniqueArrayElements();
 	selected.plugin = plugin.uniqueArrayElements();
 	selected.language = language.uniqueArrayElements();

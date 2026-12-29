@@ -153,6 +153,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 		<div class='multi_installDiv'>
 			<? if ( $firstRun !== "true" ): ?>
 				<input class='multi_install multi_installButton' type='button' value='<?tr("Install Selected Applications");?>' disabled>
+				<input type='button' class='multi_uninstallButton' style='display:none' value='<?tr("Uninstall");?>'>
 			<? endif; ?>
 			<input type='button' class='multi_installAll' value='<?tr("Select all");?>'>
 			<input type='button' class='multi_installClear' value='<?tr("Clear");?>' disabled>

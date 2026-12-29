@@ -833,6 +833,7 @@ function caInitializeClickHandlers() {
 	});
 	$(".multi_installClear").click(function() { clearMultiInstall(); });
 	$(".multi_deleteButton").click(function() { deleteMulti(); });
+	$(".multi_uninstallButton").click(function() { uninstallMulti(); });
 	$(".multi_installAll").click(function() { selectAllPrevious(); enableMultiInstall(); });
 	/* Orphaned images in the Action Centre. Delegated because the list is redrawn. */
 	$("body").on("change",".caOrphanSelect",function() { caUpdateOrphanSelection(); });
