@@ -3194,9 +3194,9 @@ function multiUpdatePlugins() {
 function uninstallMulti() {
 	var selected = getSelectedApps();
 	var docker = selected.uninstallDocker;
-	var titles = {};
+	var titles = {docker:{},plugin:{}};
 	$(".ca_multiselect[data-uninstall]").each(function() {
-		titles[$(this).attr("data-name").basename()] = $(this).attr("data-humanName");
+		titles[$(this).attr("data-type")][$(this).attr("data-name")] = $(this).attr("data-humanName");
 	});
 	var plugins = selected.uninstallPlugin.map(function(url) { return url.basename(); });
 	var count = docker.length + plugins.length;
@@ -3236,7 +3236,8 @@ function uninstallMulti() {
 			});
 			return;
 		}
-		var names = docker.concat(plugins).map(function(name) { return titles[name] || name; });
+		var names = docker.map(function(name) { return titles.docker[name] || name; })
+			.concat(selected.uninstallPlugin.map(function(url) { return titles.plugin[url] || url.basename(); }));
 		swal({
 			title: count == 1 ? "<?tr("Uninstall Application?");?>" : "<?tr("Uninstall Applications?");?>",
 			text: "<?tr("Are you sure you want to uninstall the following?");?><br><br><span class='ca_bold caHighlight'>"+names.map(caHtmlText).join("<br>")+"</span>",

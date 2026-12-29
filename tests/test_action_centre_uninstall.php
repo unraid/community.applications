@@ -46,16 +46,15 @@ foreach ($cases as [$what, $template, $type, $expected]) {
 $elsewhere = caRenderCheckbox(['Deprecated' => true, 'Installed' => true], "app", "App", "docker");
 CATest::must('a deprecated app outside the Action Centre gets no checkbox', $elsewhere === "", $elsewhere);
 
-[, $updates, $uninstalls] = caNormalizeSelectedApps(['docker' => ['web'], 'plugin' => [], 'uninstallDocker' => ['old'], 'uninstallPlugin' => ['https://example.com/old.plg']]);
-CATest::must('an app ticked for an update is not ticked for uninstall', isset($updates['web']) && !isset($uninstalls['web']), json_encode($uninstalls));
-CATest::must('apps ticked for uninstall stay ticked', isset($uninstalls['old'], $uninstalls['https://example.com/old.plg']) && !isset($updates['old']), json_encode($uninstalls));
-[, , $none] = caNormalizeSelectedApps(null);
-CATest::must('no selection ticks nothing', $none === [], json_encode($none));
-
-$old = ['actionCentre' => true, 'Deprecated' => true];
-$ticked = ['app' => true];
-CATest::must('a redrawn card keeps its uninstall tick', caCheckedState($old, 'app', [], $ticked) === "checked", "not ticked");
-CATest::must('an update tick does not become an uninstall tick when the update is gone', caCheckedState($old, 'app', $ticked, []) === "", "ticked");
-CATest::must('a redrawn card keeps its update tick', caCheckedState($old + ['UpdateAvailable' => true], 'app', $ticked, []) === "checked", "not ticked");
+[$selected, $updates] = caNormalizeSelectedApps(['docker' => ['web'], 'plugin' => [], 'uninstallDocker' => ['old'], 'uninstallPlugin' => ['https://example.com/old.plg']]);
+$container = ['actionCentre' => true, 'Deprecated' => true];
+$oldPlugin = ['actionCentre' => true, 'Deprecated' => true] + $plugin;
+CATest::must('a redrawn container keeps its uninstall tick', caCheckedState($container, 'old', $updates, $selected) === "checked", "not ticked");
+CATest::must('a redrawn plugin keeps its uninstall tick', caCheckedState($oldPlugin, 'https://example.com/old.plg', $updates, $selected) === "checked", "not ticked");
+CATest::must('an update tick does not become an uninstall tick when the update is gone', caCheckedState($container, 'web', $updates, $selected) === "", "ticked");
+CATest::must('an uninstall tick does not become an update tick', caCheckedState($container + ['UpdateAvailable' => true], 'old', $updates, $selected) === "", "ticked");
+CATest::must('a redrawn card keeps its update tick', caCheckedState($container + ['UpdateAvailable' => true], 'web', $updates, $selected) === "checked", "not ticked");
+[$selected, $updates] = caNormalizeSelectedApps(null);
+CATest::must('no selection ticks nothing', caCheckedState($container, 'old', $updates, $selected) === "", "ticked");
 
 echo "Action Centre uninstall checkbox tests passed\n";

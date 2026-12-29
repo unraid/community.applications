@@ -817,9 +817,7 @@ function caDockerContext(): array {
  * Coerces falsy input to an empty array and ensures `docker` / `plugin` sub-keys exist.
  *
  * @param  mixed $selectedApps Raw selected-apps payload (array with docker/plugin sub-arrays, or falsy).
- * Apps ticked for uninstall have a map of their own, so an app ticked for an update never comes back ticked for uninstall.
- *
- * @return array{0: array<string,array<int,string>>, 1: array<string,bool>, 2: array<string,bool>} Tuple of [normalized payload, checkedOffApps map, checkedOffUninstalls map].
+ * @return array{0: array<string,array<int,string>>, 1: array<string,bool>} Tuple of [normalized payload, checkedOffApps map].
  */
 function caNormalizeSelectedApps($selectedApps): array {
 	if (! $selectedApps) {
@@ -831,9 +829,7 @@ function caNormalizeSelectedApps($selectedApps): array {
 
 	$checkedOffApps = arrayEntriesToObject(@array_merge(@array_values($selectedApps['docker']), @array_values($selectedApps['plugin'])));
 
-	$checkedOffUninstalls = arrayEntriesToObject(array_merge(array_values((array)($selectedApps['uninstallDocker'] ?? [])), array_values((array)($selectedApps['uninstallPlugin'] ?? []))));
-
-	return [$selectedApps, $checkedOffApps, $checkedOffUninstalls];
+	return [$selectedApps, $checkedOffApps];
 }
 
 /**
@@ -1986,15 +1982,20 @@ function caActionCentreUninstallOnly(array $template): bool {
 /**
  * Whether the checkbox of a card is ticked when the card is drawn again.
  *
- * @param  array<string,mixed> $template             Template entry, after its update state is set.
- * @param  string              $name                 Identifier the checkbox sends.
- * @param  array<string,bool>  $checkedOffApps       Apps ticked for an install or update.
- * @param  array<string,bool>  $checkedOffUninstalls Apps ticked for an uninstall.
+ * Apps ticked for uninstall are in lists of their own, so an app ticked for an update never comes back ticked for uninstall.
+ *
+ * @param  array<string,mixed>             $template       Template entry, after its update state is set.
+ * @param  string                          $name           Identifier the checkbox sends.
+ * @param  array<string,bool>              $checkedOffApps Apps ticked for an install or update.
+ * @param  array<string,array<int,string>> $selectedApps   The whole selection, with the uninstall lists.
  * @return string `checked` or an empty string.
  */
-function caCheckedState(array $template, string $name, array $checkedOffApps, array $checkedOffUninstalls): string {
-	$checkedOff = caActionCentreUninstallOnly($template) ? $checkedOffUninstalls : $checkedOffApps;
-	return !empty($checkedOff[$name]) ? "checked" : "";
+function caCheckedState(array $template, string $name, array $checkedOffApps, array $selectedApps): string {
+	if (caActionCentreUninstallOnly($template)) {
+		$list = $selectedApps[!empty($template['Plugin']) ? 'uninstallPlugin' : 'uninstallDocker'] ?? [];
+		return in_array($name, (array)$list, true) ? "checked" : "";
+	}
+	return !empty($checkedOffApps[$name]) ? "checked" : "";
 }
 
 /**

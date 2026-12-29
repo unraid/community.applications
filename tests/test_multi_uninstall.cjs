@@ -44,7 +44,10 @@ function run(uninstallDocker, uninstallPlugin, { confirm = true, busy = false, a
 		getSelectedApps: () => ({ docker: ['web'], plugin: ['a/new.plg'], language: [], uninstallDocker, uninstallPlugin }),
 		/* Resolves only for requests that were really passed in, like jQuery. */
 		$: Object.assign(target => typeof target === 'string'
-			? { each: fn => [{ 'data-name': 'a/old.plg', 'data-humanName': 'Old <Plugin>' }].forEach(item => fn.call(item)) }
+			? { each: fn => [
+				{ 'data-type': 'docker', 'data-name': 'old.plg', 'data-humanName': 'Container card' },
+				{ 'data-type': 'plugin', 'data-name': 'a/old.plg', 'data-humanName': 'Old <Plugin>' },
+			].forEach(item => fn.call(item)) }
 			: { attr: name => target[name] }, {
 			when(...requests) {
 				const ready = requests.length === uninstallPlugin.length && requests.every(request => request && request.sent);
@@ -81,6 +84,8 @@ const command = 'uninstallDocker.php old older nchan';
 const mixed = run(...both);
 assert.deepEqual(mixed.events, [['docker', command, 'Uninstall Applications', 'multiUninstallPlugins']], 'the containers are uninstalled first, without the apps selected for an update');
 for (const name of ['old', 'older', 'Old &lt;Plugin>', 'gone.plg']) assert.ok(mixed.dialogs[0].text.includes(name), `the question names ${name}`);
+const sameName = run(['old.plg'], ['a/old.plg']).dialogs[0].text;
+assert.ok(sameName.includes('Container card') && sameName.includes('Old &lt;Plugin>'), 'a container and a plugin file with the same name keep their own names');
 assert.ok(!mixed.dialogs[0].text.includes('web'), 'the question does not name an app that gets an update');
 const removePlugins = ['plugin', 'multiplugin remove old.plg*gone.plg', 'Uninstall Plugins', 'postUninstallPlugin'];
 assert.deepEqual(mixed.finish(), [['post', 'verifyMultiInstall', 'old,older'], removePlugins], 'the plugins follow once Docker says that the containers are gone');
