@@ -3,7 +3,7 @@
 // Plugin and language commands that are run without a task, see caLogCommand().
 require_once __DIR__.'/lib.php';
 $dir = sys_get_temp_dir().'/ca-command-log-test-'.bin2hex(random_bytes(6));
-define('CA_PATHS', ['tasks' => "$dir/tasks", 'installLogs' => "$dir/saved", 'dynamixUpdates' => "$dir/tmp"]);
+define('CA_PATHS', ['tasks' => "$dir/tasks", 'installLogs' => "$dir/saved", 'dynamixUpdates' => "$dir/tmp", 'syslog' => "$dir/syslog"]);
 $plugin = dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications';
 require_once "$plugin/include/install_log_helpers.php";
 
@@ -187,6 +187,81 @@ try {
 		eq("CA_postHook logs $method, with every argument", [0, "plugin|$method|a b.plg|an error|"], $called('plugin', $method, 'a b.plg', 'an error'));
 	}
 	eq('CA_postHook does not log a check', [0, ''], $called('plugin', 'check', 'a.plg', ''));
+
+	// What a plugin printed at the start of the server is in the syslog
+	$syslog = function(string $lines, string $file = 'syslog') use ($dir) {
+		file_put_contents("$dir/$file", preg_replace('/^(?=.)/m', 'Dec  9 07:13:56 my-server ', $lines));
+	};
+	$boot = fn(string $name = 'some.app.plg', string $status = 'done') => caBootOutput(['command' => 'plugin', 'action' => 'install', 'name' => $name, 'boot' => true, 'status' => $status]);
+	$task = ['id' => '6b33a4083fcde', 'type' => 'plugins', 'command' => 'plugin', 'action' => 'install', 'cmd' => 'plugin install /boot/config/plugins/some.app.plg', 'name' => 'some.app.plg', 'boot' => true, 'status' => 'done', 'started' => 1, 'finished' => 1];
+	$save = function(array $task) {
+		file_put_contents(CA_PATHS['installLogs']."/{$task['id']}.json", json_encode($task));
+		file_put_contents(CA_PATHS['installLogs']."/{$task['id']}.log", CA_NO_COMMAND_OUTPUT."\n\x1e\n\x1eStarted by: Boot\n\x1e");
+	};
+	$save($task);
+	eq('without a syslog there is no output', [], $boot());
+	ok('and the log stays as it is', strpos(caInstallLogHtml($task['id']), CA_NO_COMMAND_OUTPUT) !== false);
+	$some = "rc.local: plugin: installing: some.app.plg\nrc.local: Executing hook script: CA_preHook\nkernel: something else\nrc.local: a <b>bold</b> line\nrc.local: \nrc.local: plugin: downloading: x ... 1%#015plugin: downloading: x ... done#015\nrc.local: plugin: some.app.plg installed\nrc.local: Executing hook script: CA_postHook\n";
+	$other = "rc.local: plugin: installing: other.plg\nrc.local: of the other\nrc.local: plugin: other.plg installed\nrc.local: Executing hook script: CA_postHook\n";
+	$printed = ['plugin: installing: some.app.plg', 'Executing hook script: CA_preHook', 'a <b>bold</b> line', '', 'plugin: downloading: x ... done', 'plugin: some.app.plg installed'];
+	$syslog($other.$some.str_replace('other', 'another', $other));
+	eq('only the lines of that plugin are taken, from start to end', $printed, $boot());
+	eq('a plugin that is not in it has none', [], $boot('app.plg'));
+	eq('nor has a command of a language', [], caBootOutput(['command' => 'language'] + $task));
+	eq('or a removal', [], caBootOutput(['action' => 'remove'] + $task));
+	$html = caInstallLogHtml($task['id']);
+	ok('it is in the log, as text', strpos($html, 'a &lt;b&gt;bold&lt;/b&gt; line') !== false && strpos($html, 'Started by: Boot') !== false);
+	ok('which no longer says that there is none', strpos($html, CA_NO_COMMAND_OUTPUT) === false);
+	$save(['boot' => false] + $task);
+	ok('one that was not run at the start of the server does not get it', strpos(caInstallLogHtml($task['id']), 'bold') === false);
+	$syslog(str_replace("rc.local: plugin: some.app.plg installed\nrc.local: Executing hook script: CA_postHook\n", '', $some).$other);
+	eq('without its end nothing is shown, and nothing of the plugin after it', [[], [], []], [$boot(), $boot('some.app.plg', 'error'), $boot('some.app.plg', 'unknown')]);
+	$syslog(str_replace("rc.local: plugin: some.app.plg installed", $other."rc.local: plugin: failed after all", $some));
+	eq('one that installs another and then fails ends at its own hook', ['of the other', 'plugin: failed after all'], array_values(array_intersect($boot('some.app.plg', 'error'), ['of the other', 'plugin: failed after all'])));
+	$syslog(str_replace('plugin: some.app.plg installed', 'script: some.app.plg executed', $some));
+	eq('a plugin that is only a script ends when it was executed', 'script: some.app.plg executed', array_slice($boot(), -1)[0] ?? '');
+	eq('also when it is not known how it ended, as with a minimum version', 'script: some.app.plg executed', array_slice($boot('some.app.plg', 'unknown'), -1)[0] ?? '');
+	$syslog("rc.local: plugin: installing: some.app.plg\nrc.local: language: downloading: de.xml ...#015language: downloading: de.xml ... done\nrc.local: plugin: some.app.plg installed\n");
+	eq('the progress of a language is one step too', 'language: downloading: de.xml ... done', $boot()[1] ?? '');
+	$syslog("rc.local: plugin: installing: some.app.plg\nrc.local: plugin: updating: old.plg\n"."rc.local: plugin: installing: some.app.plg\nrc.local: plugin: bad file\nrc.local: Executing hook script: CA_postHook\n");
+	eq('a new start does not wait for hooks of the one before', ['plugin: installing: some.app.plg', 'plugin: bad file'], $boot('some.app.plg', 'error'));
+	$syslog("rc.local: plugin: installing: some.app.plg\nrc.local: plugin: bad file\nrc.local: Executing hook script: CA_postHook\n".$other);
+	eq('one that failed ends at the hook', ['plugin: installing: some.app.plg', 'plugin: bad file'], $boot('some.app.plg', 'error'));
+	eq('also when it is not known how it ended', ['plugin: installing: some.app.plg', 'plugin: bad file'], $boot('some.app.plg', 'unknown'));
+	eq('but that is not shown for one that worked', [], $boot());
+	$again = "rc.local: plugin: installing: some.app.plg\nrc.local: plugin: not re-installing same plugin\nrc.local: Executing hook script: CA_postHook\n";
+	foreach (['before' => $again.$some, 'after' => $some.$again] as $when => $lines) {
+		$syslog($lines);
+		eq("a refusal $when it is not mixed up with it", [$printed, ['plugin: installing: some.app.plg', 'plugin: not re-installing same plugin']], [$boot(), $boot('some.app.plg', 'error')]);
+	}
+	$syslog($some.str_replace('bold', 'last', $some));
+	eq('the last one is used', 'a <b>last</b> line', $boot()[2] ?? '');
+	$syslog("rc.local: plugin: installing: some.app.plg\nrc.local: Fixes #0154 and #015 too\nrc.local: plugin: some.app.plg installed\n");
+	eq('a text that looks like a carriage return stays', 'Fixes #0154 and #015 too', $boot()[1] ?? '');
+	file_put_contents("$dir/syslog", preg_replace('/^(?=.)/m', '2026-12-09T07:13:56.123456-05:00 my-server ', $some));
+	eq('a syslog with full dates works too', $printed, $boot());
+	$syslog("rc.local: plugin: installing: some.app.plg\nrc.local: half\n");
+	eq('one without an end is not shown', [], $boot());
+	[$first, $second] = [substr($some, 0, strpos($some, 'kernel')), substr($some, strpos($some, 'kernel'))];
+	$syslog($first, 'syslog.1');
+	$syslog($second.$other);
+	eq('it is found in a syslog that was rotated half way', $printed, $boot());
+	rename("$dir/syslog.1", "$dir/syslog.2");
+	rename("$dir/syslog", "$dir/syslog.1");
+	$syslog($other);
+	eq('or twice', $printed, $boot());
+	unlink("$dir/syslog.2");
+	unlink("$dir/syslog.1");
+	$syslog($second.$other);
+	eq('and is not shown when the start of it is gone', [], $boot());
+	$syslog(str_replace('kernel: something else', "rc.local: language: installing language pack\nrc.local: Executing hook script: CA_postHook", $some));
+	eq('one that installs a language goes on after the hook of that', 'plugin: some.app.plg installed', array_slice($boot(), -1)[0] ?? '');
+	foreach (['language: installing language pack', 'language: removing language pack: de_DE', 'plugin: removing: old.plg', 'plugin: updating: old.plg', 'plugin: checking: old.plg'] as $inside) {
+		$syslog("rc.local: plugin: installing: some.app.plg\nrc.local: $inside\nrc.local: Executing hook script: CA_postHook\nrc.local: plugin: bad file\nrc.local: Executing hook script: CA_postHook\n");
+		eq("also one that fails after: $inside", 'plugin: bad file', array_slice($boot('some.app.plg', 'error'), -1)[0] ?? '');
+	}
+	unlink("$dir/syslog");
+	clear();
 
 	// Nothing that goes wrong with the log may reach the command
 	$script = function(string $body) use ($ca) {

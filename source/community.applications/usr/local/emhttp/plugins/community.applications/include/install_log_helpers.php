@@ -17,11 +17,15 @@
  * it starts one. That is saved as <id>.tab, on its own because the task is still running.
  *
  * The plugin and language commands can also be run without a task, such as from a terminal or
- * a script. CA_postHook logs those, see caLogCommand().
+ * a script. CA_postHook logs those, see caLogCommand(). The output of the ones at the start of the
+ * server comes from the syslog, see caBootOutput().
  */
 
 /** Seconds a saved log is kept. */
 const CA_INSTALL_LOG_AGE = 24 * 3600;
+
+/** The first line of the log of a command that was run without a task. */
+const CA_NO_COMMAND_OUTPUT = "This was not started as a task of Unraid, so its output could not be saved.";
 
 /** Same ID rules as Unraid's task endpoint. */
 function caValidTaskId($id): bool {
@@ -269,7 +273,7 @@ function caLogCommand(array $args, array $chain, $taskId, string $links = '/var/
 		if (basename($process['args'][0]) === 'bash' && ($process['args'][1] ?? '') === '/etc/rc.d/rc.local') $boot = true;
 	}
 	$cmd = "$type " . implode(' ', $words);
-	$lines = ["This was not started as a task of Unraid, so its output could not be saved.", "Command: $cmd", "Started by: " . ($boot ? "Boot" : "Unknown")];
+	$lines = [CA_NO_COMMAND_OUTPUT, "Command: $cmd", "Started by: " . ($boot ? "Boot" : "Unknown")];
 	if ($error !== '') $lines[] = "Error: $error";
 	elseif ($status === 'error') $lines[] = "Unraid did not carry it out. The same or a newer version can be installed already, a plugin to update may not be installed, or it is not for this version of Unraid.";
 
@@ -294,6 +298,58 @@ function caLogCommand(array $args, array $chain, $taskId, string $links = '/var/
 	], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 	// The list goes by the json file, so that one is written last.
 	return caReplaceFile("$dir/$id.log", $log, time()) && caReplaceFile("$dir/$id.json", $json, time());
+}
+
+/**
+ * What a plugin printed when it was installed at the start of the server, from the syslog.
+ * Empty when it is not there, or not whole.
+ *
+ * Unraid only writes it there after the command and its hooks are done, so CA_postHook cannot
+ * save it. It is looked up when the log is opened.
+ *
+ * One that worked ends where it says that it is installed. One that failed never says that, so it
+ * ends at its CA_postHook. A plugin can be run twice, so only a run that ended like this one counts.
+ */
+function caBootOutput(array $task): array {
+	$name = (string)($task['name'] ?? '');
+	if (($task['command'] ?? '') !== 'plugin' || ($task['action'] ?? '') !== 'install' || $name === '') return [];
+	$status = $task['status'] ?? '';
+	$output = [];
+	$lines = null; // Since the start of this plugin, or null outside of it
+	$inner = 0;    // How many commands that it runs itself still have to get to their CA_postHook
+	// The syslog can be rotated. The older files have a number, and the oldest has the highest.
+	$files = glob(CA_PATHS['syslog'] . ".[0-9]") ?: [];
+	rsort($files);
+	$files[] = CA_PATHS['syslog'];
+	foreach ($files as $path) {
+		$file = is_file($path) ? @fopen($path, 'rb') : false;
+		if (!$file) continue;
+		while (($line = fgets($file)) !== false) {
+			if (!preg_match('/^(?:\w{3} +\d+ [\d:]+|\S+) \S+ rc\.local: (.*)$/', rtrim($line, "\r\n"), $match)) continue;
+			if ($match[1] === "plugin: installing: $name") {
+				$lines = [];
+				$inner = 0;
+			} elseif (preg_match('/^(?:plugin|language): (?:installing|updating|removing|checking)(?:: | language pack(?::|$))/', $match[1])) {
+				$inner++;
+			}
+			if ($lines === null) continue;
+			if ($status !== 'done' && $match[1] === 'Executing hook script: CA_postHook' && --$inner < 0) {
+				$output = $lines;
+				$lines = null;
+				continue;
+			}
+			// The syslog has #015 for a carriage return. A download has one after each step of its
+			// progress, and only the last step matters.
+			$text = preg_replace('/(?:#015)+$/', '', $match[1]);
+			$lines[] = preg_replace('/^(?:plugin|language): downloading: .*#015/', '', $text);
+			if (in_array($match[1], ["plugin: $name installed", "script: $name executed"], true)) {
+				if ($status !== 'error') $output = $lines;
+				$lines = null;
+			}
+		}
+		fclose($file);
+	}
+	return $output;
 }
 
 /** What a command that was run without a task did, or empty for anything else. */
@@ -341,6 +397,10 @@ function caInstallLogHtml($id): ?string {
 	if (!is_array($task)) return null;
 	if (($task['type'] ?? '') === 'container') return caContainerLogHtml($id);
 	$messages = caInstallLogMessages($id);
+	if (!empty($task['boot']) && ($output = caBootOutput($task))) {
+		$messages = array_filter($messages, fn($message) => rtrim($message) !== CA_NO_COMMAND_OUTPUT);
+		$messages = array_merge($messages, ["\n", "\n"], array_map(fn($line) => htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE) . "\n", $output));
+	}
 	return ($task['type'] ?? '') === 'plugins' ? caPluginLogHtml($messages) : caDockerLogHtml($messages, ($task['type'] ?? '') === 'docker');
 }
 
