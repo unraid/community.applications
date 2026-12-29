@@ -208,6 +208,8 @@ CA keeps each log for at least 24 hours and deletes older ones the next time it 
 
 Open **Installed Apps → All** to see plugins and containers together, or choose **Docker** or **Plugins**. Cards offer **Details** and **Manage**. A container shows **Running** or **Stopped**; a plugin shows **Installed**. A badge can also say **Update Available** or **Deprecated**, so look at the card state before acting.
 
+To uninstall several apps at once, tick their checkboxes and click **Uninstall Selected Applications** below the cards. Your selection is kept while you switch between **All**, **Docker**, and **Plugins**, and you see the names of the selected apps before anything is uninstalled. An app without a checkbox cannot be uninstalled from its card either, such as Community Applications itself or the language in use.
+
 ![Installed Docker apps with Running and Stopped badges](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/39-container-states.jpg)
 
 For live resource information, open **Installed Apps → Docker → frigate → Details**. The **Summary** tab uses four dial-style gauges for the container's CPU, Unraid host CPU, memory, and network traffic. These numbers are live readings; the screenshot's values are just one moment on the test server.

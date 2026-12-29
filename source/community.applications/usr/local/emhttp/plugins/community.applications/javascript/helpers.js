@@ -2662,7 +2662,7 @@ function clearCategory() {
 }
 
 /**
- * Check every `.ca_multiselect` on Previous/Action views and sync {@link getSelectedApps}.
+ * Check every `.ca_multiselect` on Installed/Previous/Action views and sync {@link getSelectedApps}.
  */
 function selectAllPrevious() {
 	$(".ca_multiselect").prop("checked",true);
@@ -2670,8 +2670,9 @@ function selectAllPrevious() {
 }
 
 /**
- * Merge checkbox state into `data.selected` JSON (plugin, docker, language, deletePaths, uninstallDocker, uninstallPlugin) and return the parsed object.
- * The uninstall lists hold the Action Centre apps that have no update. An app is only ever in the list its checkbox is for.
+ * Merge checkbox state into `data.selected` JSON (plugin, docker, language, deletePaths, uninstallDocker, uninstallPlugin, uninstallLanguage, uninstallNames) and return the parsed object.
+ * The uninstall lists hold the Installed Apps, and the Action Centre apps that have no update. An app is only ever in the list its checkbox is for.
+ * uninstallNames keeps the names to show, because the card of a selected app is not always on the page.
  *
  * @returns {object} Selected ids grouped by type
  */
@@ -2697,7 +2698,8 @@ function getSelectedApps() {
 		var plugin = new Array();
 		var language = new Array();
 	}
-	var uninstall = {docker: selected.uninstallDocker || [], plugin: selected.uninstallPlugin || []};
+	var uninstall = {docker: selected.uninstallDocker || [], plugin: selected.uninstallPlugin || [], language: selected.uninstallLanguage || []};
+	var uninstallNames = selected.uninstallNames || {};
 	$(".ca_multiselect").each(function() {
 		var name = $(this).attr("data-name");
 		var type = $(this).attr("data-type");
@@ -2707,6 +2709,7 @@ function getSelectedApps() {
 		}
 		if ( forUninstall && $(this).is(":checked") ) {
 			uninstall[type].push(name);
+			uninstallNames[type + ":" + name] = $(this).attr("data-humanName");
 		}
 		var lingo = $(this).attr("data-language");
 		var deletechecked = $(this).attr("data-deletepath");
@@ -2744,12 +2747,73 @@ function getSelectedApps() {
 	});
 	selected.uninstallDocker = uninstall.docker;
 	selected.uninstallPlugin = uninstall.plugin;
+	selected.uninstallLanguage = uninstall.language;
+	selected.uninstallNames = uninstallNames;
 	selected.docker = docker.uniqueArrayElements();
 	selected.plugin = plugin.uniqueArrayElements();
 	selected.language = language.uniqueArrayElements();
 	selected.deletePaths = deletePaths.uniqueArrayElements();
 	data.selected = JSON.stringify(selected);
 	return selected;
+}
+
+/**
+ * Tick the cards on the page that are selected, and no others.
+ * Cards that were scrolled out of view come back as the server first drew them, with the ticks of that moment.
+ */
+function caSyncSelection() {
+	var selected = {};
+	try {
+		selected = JSON.parse(data.selected || "{}");
+	} catch(e) { /* Nothing is selected */ }
+	var lists = {
+		update: {docker: selected.docker, plugin: selected.plugin, language: selected.language},
+		uninstall: {docker: selected.uninstallDocker, plugin: selected.uninstallPlugin, language: selected.uninstallLanguage}
+	};
+	$(".ca_multiselect").each(function() {
+		var type = $(this).attr("data-type");
+		var forUninstall = $(this).attr("data-uninstall") === "true";
+		var id = $(this).attr(type === "language" && ! forUninstall ? "data-language" : "data-name");
+		var list = lists[forUninstall ? "uninstall" : "update"][type] || [];
+		/* Two saved templates in Previous Apps can have the same name, so go by the file. */
+		var path = $(this).attr("data-deletepath");
+		if ( path ) {
+			id = path;
+			list = selected.deletePaths || [];
+		}
+		$(this).prop("checked",list.indexOf(id) > -1);
+	});
+}
+
+/**
+ * Give every card of the same installed app the tick of the card that was clicked.
+ * A container with two saved templates has two cards, and both stand for that one container.
+ *
+ * @param {HTMLElement} box Checkbox that was clicked
+ */
+function caTickSameApp(box) {
+	if ( $(box).attr("data-uninstall") !== "true" ) return;
+	$(".ca_multiselect").each(function() {
+		if ( $(this).attr("data-uninstall") === "true" && $(this).attr("data-type") === $(box).attr("data-type") && $(this).attr("data-name") === $(box).attr("data-name") )
+			$(this).prop("checked",$(box).is(":checked"));
+	});
+}
+
+/**
+ * Take apps off the uninstall selection once their uninstall starts. The rest stays selected.
+ *
+ * @param {string} type "docker", "plugin" or "language"
+ * @param {string[]} names Container names, plugin file names or language codes
+ */
+function caDropUninstallSelection(type,names) {
+	var list = {docker:"uninstallDocker",plugin:"uninstallPlugin",language:"uninstallLanguage"}[type];
+	var selected = getSelectedApps();
+	selected[list] = selected[list].filter(function(app) {
+		return names.indexOf(type === "plugin" ? app.basename() : app) === -1;
+	});
+	data.selected = JSON.stringify(selected);
+	caSyncSelection();
+	enableMultiInstall();
 }
 
 /**
@@ -2767,11 +2831,12 @@ function clearMultiInstall() {
 /**
  * Hide the multi-install chrome and drop any remembered selection.
  *
- * The multi-install row is only ever shown for the Previous Apps subs and
- * Action Centre, so hiding it means we are leaving that context. Selection
- * is intentionally kept while moving between the Previous Apps All/Docker/
- * Plugins subs (that path shows the row again without hiding it first), so
- * clearing here only fires when the user navigates to any other view.
+ * The multi-install row is only ever shown for the Installed Apps and
+ * Previous Apps subs and Action Centre, so hiding it means we are leaving
+ * that context. Selection is intentionally kept while moving between the
+ * All/Docker/Plugins subs of one of them (that path shows the row again
+ * without hiding it first), so clearing here only fires when the user
+ * navigates to any other view.
  */
 function hideMultiInstall() {
 	$(".multi_installDiv").hide();

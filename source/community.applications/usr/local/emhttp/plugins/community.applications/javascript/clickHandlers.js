@@ -398,7 +398,7 @@ function caInitializeClickHandlers() {
 			doSearch(false);
 		}
 	});
-	$(".mainArea").on("click", ".ca_multiselect", function() { enableMultiInstall(); });
+	$(".mainArea").on("click", ".ca_multiselect", function() { caTickSameApp(this); enableMultiInstall(); });
 	/* body-delegated rather than #sidenavContent-delegated because the pin
 	   button gets relocated into .popupCloseAreaButtons (sibling of
 	   #sidenavContent, not descendant) by caRelocatePopupActions(). */
@@ -749,9 +749,9 @@ function caInitializeClickHandlers() {
 		var section = $(this).attr("data-category");
 		showSortIcons();
 		switch (section) {
-			case "installed_apps": previousApps(true); break;
-			case "inst_docker": previousApps(true, false, "docker"); break;
-			case "inst_plugins": previousApps(true, false, "plugins"); break;
+			case "installed_apps": previousApps(true, true); break;
+			case "inst_docker": previousApps(true, true, "docker"); break;
+			case "inst_plugins": previousApps(true, true, "plugins"); break;
 			case "previous_apps": previousApps(false, true); break;
 			case "prev_docker": previousApps(false, true, "docker"); break;
 			case "prev_plugins": previousApps(false, true, "plugins"); break;

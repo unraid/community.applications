@@ -141,6 +141,12 @@ body:has(.sidenavShow) #footer {
 .xmlInstall:hover {
 	color: var(--brand-orange);
 }
+/* Names of the apps in a bulk uninstall. A long list scrolls, so the buttons stay on the screen. */
+.sweet-alert .caUninstallNames {
+	display: block;
+	max-height: 40vh;
+	overflow-y: auto;
+}
 /* Missing Docker networks and the apps that need them, listed before an install. */
 .sweet-alert .caMissingNetworks {
 	margin-top: 1.5rem;
