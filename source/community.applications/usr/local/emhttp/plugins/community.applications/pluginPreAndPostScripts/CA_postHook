@@ -1,4 +1,12 @@
 #!/bin/bash
 echo "Clearing Community Applications plugin cache"
 rm -f /tmp/community.applications/tempFiles/pluginAttributesCache
+# Log what is run without a task of Unraid 7.4 and newer, for Install Logs.
+case "$2" in
+	install|update|remove)
+		if [ -f /usr/local/emhttp/plugins/dynamix/include/TaskQueue.php ]; then
+			/usr/local/emhttp/plugins/community.applications/scripts/logCommand "$@" >/dev/null 2>&1
+		fi
+		;;
+esac
 exit 0
