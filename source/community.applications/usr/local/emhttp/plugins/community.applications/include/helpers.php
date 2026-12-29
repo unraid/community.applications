@@ -1310,6 +1310,57 @@ function fixTemplates($template) {
 	return $template;
 }
 /**
+ * Correct a host path of a template: use the appdata folder of the Docker settings, and move a
+ * path on a disk or pool that is not there to one that is.
+ *
+ * @param  string   $path
+ * @param  string   $appdataPath  Without a slash at the end. Empty when it is not set.
+ * @param  string[] $present      The names in /mnt that have to stay.
+ * @param  string   $newDisk      The disk or pool to use instead. Empty when there is none.
+ * @return string
+ */
+function fixHostPath($path,$appdataPath,$present,$newDisk) {
+	$path = trim($path);
+	$default = rtrim(CA_PATHS['defaultAppdataPath'],"/");
+	if ( $appdataPath && stripos("$path/","$default/") === 0 )
+		$path = $appdataPath.substr($path,strlen($default));
+
+	if ( preg_match('#^/+mnt/+([^/]+)#i',$path,$disk) && ! in_array($disk[1],$present,true) ) {
+		$sameName = array_values(array_filter($present,fn($name) => strcasecmp($name,$disk[1]) === 0));
+		$name = $sameName[0] ?? $newDisk;
+		if ( $name )
+			$path = "/mnt/$name".substr($path,strlen($disk[0]));
+	}
+
+	return $path;
+}
+
+/**
+ * Linux makes a second folder when only the capitals are different. Use the folders that exist.
+ *
+ * @param  string $path
+ * @return string
+ */
+function fixPathCase($path) {
+	$folders = explode("/",$path);
+	$parent = "";
+	foreach ($folders as &$folder) {
+		$existing = @scandir("$parent/");
+		if ( ! $existing ) break;
+		if ( ! in_array($folder,$existing,true) ) {
+			foreach ($existing as $name) {
+				if ( strtolower($name) === strtolower($folder) ) {
+					$folder = $name;
+					break;
+				}
+			}
+		}
+		$parent .= "/$folder";
+	}
+	return implode("/",$folders);
+}
+
+/**
  * Build a dockerMan-compatible XML string from a CA template array.
  *
  * Promotes Overview into Description, normalizes Network/Config attributes,
@@ -1331,13 +1382,8 @@ function makeXML($template) {
 
 # Sanitize the Requires entry if there is any CA links within it
 	if ($template['Requires'] ?? false) {
-		preg_match_all("/\/\/(.*?)&#92;/m",$template['Requires'],$searchMatches);
-
-		if ( isset($searchMatches[1]) && count($searchMatches[1]) ) {
-			foreach ($searchMatches[1] as $searchResult) {
-				$template['Requires'] = str_replace("//$searchResult\\\\",$searchResult,$template['Requires']);
-			}
-		}
+		// The marks are the ones that caProtectSearchMarkers and caApplySidebarSearchLinksJs know: //name\\, //**name**\\ and //URL:address\\
+		$template['Requires'] = preg_replace('~(?<!:)//(?:\*\*([^*\\\\\r\n]{1,200})\*\*|(URL:[^\\\\\s]{1,196}?)|((?:(?!//)[^\\\\\x00-\x1f]){1,200}?))(?:\\\\|&#92;){2}~i','$1$2$3',$template['Requires']);
 	}
 	$Array2XML = new Array2XML();
 	try {

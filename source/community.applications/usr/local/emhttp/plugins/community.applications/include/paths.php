@@ -142,6 +142,7 @@ define("CA_PATHS",[
 	'pluginTempDownload'                  => "$tempFiles/pluginTempFile.plg",
 	'dockerManTemplates'                  => $dockerManPaths['templates-user'],
 	'disksINI'                            => "/var/local/emhttp/disks.ini",
+	'mounts'                              => "/proc/mounts",
 	'dynamixSettings'                     => "/boot/config/plugins/dynamix/dynamix.cfg",
 	'dockerSettings'                      => "/boot/config/docker.cfg",
 	'defaultAppdataPath'                  => "/mnt/user/appdata/",
