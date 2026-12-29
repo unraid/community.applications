@@ -34,6 +34,9 @@ jobs:
               ...context.repo, pull_number: context.issue.number, per_page: 100,
             });
             require('./scripts/check-next-pr-files.cjs')(context.payload.pull_request, files);
+      - name: Check that the package holds the newest source
+        if: github.base_ref == 'next' && github.head_ref == 'automation/next-package' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'github-actions[bot]'
+        run: python3 scripts/check-next-package.py
       - uses: shivammathur/setup-php@v2
         with:
           # Older than the tests use: CA supports Unraid versions with an older PHP,

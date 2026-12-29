@@ -65,9 +65,9 @@ async function returnToDraft(github, core, pr) {
     convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
   }`, {id: pr.node_id});
   if (!converted.convertPullRequestToDraft?.pullRequest?.isDraft) {
-    throw new Error('GitHub did not confirm draft state for the promotion PR.');
+    throw new Error('GitHub did not confirm draft state for the PR.');
   }
-  core.info(`Returned promotion PR #${pr.number} to draft.`);
+  core.info(`Returned PR #${pr.number} to draft.`);
 }
 
 // next has source that is not packaged yet, so a ready promotion PR is no longer ready.
@@ -137,3 +137,4 @@ module.exports.replaceSection = replaceSection;
 module.exports.overview = overview;
 module.exports.plain = plain;
 module.exports.draftPromotion = draftPromotion;
+module.exports.returnToDraft = returnToDraft;

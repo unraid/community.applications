@@ -12,9 +12,9 @@ A source PR merge opens or refreshes a generated package PR against `next`.
 The package PR merge then refreshes the draft `next` → `beta` promotion PR.
 A `push` to `next` starts the workflow, which checks GitHub's associated PRs for
 that exact pushed SHA. Maintenance requires a merged PR targeting this repository's
-`next` whose `merge_commit_sha` equals the pushed SHA. A separate read-only
-eligibility job checks this before entering publication concurrency. Direct
-pushes skip publication. Waiting runs queue (`queue: max`) instead of replacing
+`next` whose `merge_commit_sha` equals the pushed SHA. A separate eligibility
+job checks this before entering publication concurrency, and puts the open package PR
+on hold. Direct pushes skip publication. Waiting runs queue (`queue: max`) instead of replacing
 each other. Maintenance also checks the current `next` head. If
 another merge arrived while a run was queued, it reconciles the original
 event and the newer merge. The newest source merge supplies the package marker,
@@ -103,6 +103,22 @@ merge: only the optional `ca.md5` change, one new TXZ, the installer, and
 `plugins/CHANGES.md` may appear. An unexpected path fails before the bot branch is pushed. Updates use
 a lease on the branch as it was when the job started, so an edit or a merge of
 the package PR during the run fails the job instead of being lost. Re-run the job then.
+
+From a source merge until the new package is pushed, the open package PR is on hold: its
+title starts with `DON'T MERGE YET (rebuilding):` and it is a draft, which nobody can merge,
+not even with the bypass. The hold starts once the first job runs, a few seconds after the
+merge. It is lifted after the new package is published, unless `next` moved during the build;
+then the run for the newer merge lifts it. If a run fails, the PR stays on hold and its title
+says `DON'T MERGE YET (rebuild failed, re-run the action):`, or `not rebuilt` when the first
+job could not tell which PR was merged. After a direct push to `next` a re-run does not help;
+the next merged PR rebuilds the package. To lift the hold by hand, remove
+the prefix from the title and mark the PR ready. Every rebuild ends with the PR ready, also
+when a person had made it a draft.
+
+On the package PR, `lint` also compares the contents of the TXZ with the source on `next`
+(`scripts/check-next-package.py`). It fails after "Update branch" when the package was built
+before the newest source change.
+
 The PR's `lint`, `test` and `memory` checks must pass before a maintainer merges
 it. Nothing merges automatically.
 
