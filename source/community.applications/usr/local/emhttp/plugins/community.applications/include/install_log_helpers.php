@@ -15,6 +15,9 @@
  *
  * Unraid does not record where a task was started, so that page also reports the tab when
  * it starts one. That is saved as <id>.tab, on its own because the task is still running.
+ *
+ * The plugin and language commands can also be run without a task, such as from a terminal or
+ * a script. CA_postHook logs those, see caLogCommand().
  */
 
 /** Seconds a saved log is kept. */
@@ -153,6 +156,157 @@ function caSaveContainerLog($html, $url, $name): bool {
 	// The list goes by the json file, so that one is written last.
 	return @file_put_contents("$dir/$id.html", $html, LOCK_EX) === strlen($html)
 		&& @file_put_contents("$dir/$id.json", $json, LOCK_EX) === strlen($json);
+}
+
+/** A running process: its parent, session, start time and arguments. Null when there is no such process. */
+function caProcess(int $pid, string $proc = '/proc'): ?array {
+	$stat = (string)@file_get_contents("$proc/$pid/stat");
+	// The name of the process comes first and can hold spaces and brackets.
+	$end = strrpos($stat, ')');
+	if ($end === false) return null;
+	$fields = explode(' ', trim(substr($stat, $end + 1)));
+	if (count($fields) < 20) return null;
+	// The start is in hundredths of a second since the server started.
+	$booted = microtime(true) - (float)@file_get_contents("$proc/uptime");
+	return [
+		'pid' => $pid,
+		'parent' => (int)$fields[1],
+		'session' => (int)$fields[3],
+		'started' => (int)($booted + $fields[19] / 100),
+		'args' => explode("\0", rtrim((string)@file_get_contents("$proc/$pid/cmdline"), "\0")),
+	];
+}
+
+/** A process and everything that started it, nearest first and without init. */
+function caProcessChain(int $pid, string $proc = '/proc'): array {
+	$chain = [];
+	while ($pid > 1 && count($chain) < 50 && ($process = caProcess($pid, $proc))) {
+		$chain[] = $process;
+		$pid = $process['parent'];
+	}
+	return $chain;
+}
+
+/**
+ * Whether a process belongs to the running task with this ID.
+ *
+ * Unraid gives a task its ID in NCHAN_TASK and a session of its own. The ID alone is not
+ * enough: a service that was started by a task keeps it long after that task ended, and so
+ * does everything the service runs.
+ */
+function caInTask($id, int $session): bool {
+	if (!caValidTaskId($id)) return false;
+	$task = json_decode((string)@file_get_contents(CA_PATHS['tasks'] . "/$id.json"), true);
+	return is_array($task) && in_array($task['status'] ?? '', ['running', 'aborting'], true) && (int)($task['session'] ?? 0) === $session;
+}
+
+/**
+ * How an install or update of a plugin ended, when Unraid gave the hook no error: done, error or unknown.
+ *
+ * Unraid also gives no error when it refuses a plugin, such as a version that is already installed.
+ * Only when it is carried out, Unraid makes the link of the plugin again. A plugin with noInstall
+ * only runs a script and never gets a link. When it has no min, Unraid has an error left from looking
+ * for that and gives it to the hook with any refusal, so then no error means that it ran.
+ */
+function caCommandResult(string $method, string $name, string $source, int $started, string $links): string {
+	$link = @lstat("$links/$name");
+	if ($link && $link['mtime'] >= $started) return 'done';
+	if ($method !== 'install') return 'error';
+	$file = preg_match('#^https?://#', $source) ? CA_PATHS['dynamixUpdates'] . "/$name" : $source;
+	$errors = libxml_use_internal_errors(true);
+	$xml = is_file($file) ? @simplexml_load_file($file) : false;
+	libxml_clear_errors();
+	libxml_use_internal_errors($errors);
+	if (!$xml || !(string)$xml['noInstall']) return 'error';
+	return isset($xml['min']) ? 'unknown' : 'done';
+}
+
+/**
+ * Log a plugin or language command that was run without a task.
+ *
+ * That includes the plugins Unraid installs again when the server starts, from CA itself on:
+ * the ones before it are installed when there is no hook yet.
+ *
+ * Unraid runs the hook at the end of such a command. A hook cannot see the output of the
+ * command, so the log tells what ran and how it ended. The parents of the command do not
+ * reliably tell what really started it, so the log does not name them. Only the start of the
+ * server is certain: rc.local installs the plugins then, and ends when that is done.
+ *
+ * $args are those of the hook: plugin or language, the method, the name and an error.
+ */
+function caLogCommand(array $args, array $chain, $taskId, string $links = '/var/log/plugins'): bool {
+	[$type, $method] = array_pad($args, 2, '');
+	if (!in_array($type, ['plugin', 'language'], true) || !in_array($method, ['install', 'update', 'remove'], true)) return false;
+	if (!$chain || caInTask($taskId, $chain[0]['session'])) return false;
+	$command = null;
+	foreach ($chain as $process) {
+		// The hook has these arguments too, but only the command has them after its own path.
+		foreach ($process['args'] as $at => $arg) {
+			if (strpos($arg, '/') === false || basename($arg) !== $type || ($process['args'][$at + 1] ?? '') !== $method) continue;
+			$command = $process;
+			$words = array_slice($process['args'], $at + 1);
+			break 2;
+		}
+	}
+	if (!$command) return false;
+	if (end($words) === 'nchan') array_pop($words);
+	// Unraid drops these too, such as the end of a line in a script that was written on Windows.
+	$words = preg_replace('/[\x00-\x1F]/', '', $words);
+	// The name as Unraid uses it. The argument can be an address or a path.
+	$name = basename((string)($args[2] ?? ''));
+
+	// The language command does not quote the error, so it can be more than one argument.
+	$error = trim(implode(' ', array_slice($args, 3)));
+	// When Unraid refuses a plugin, the error can be left from looking for an optional attribute.
+	$leftover = $type === 'plugin' && preg_match('/^(min|max|Unraid) attribute not present$/', $error) === 1;
+	if ($leftover) $error = '';
+	if ($leftover || $error !== '') $status = 'error';
+	elseif ($type === 'plugin' && $method !== 'remove') $status = caCommandResult($method, $name, $words[1] ?? '', $command['started'], $links);
+	else $status = 'done';
+	$boot = false;
+	foreach ($chain as $process) {
+		// Only when it runs as a script, not when it is open in an editor
+		if (basename($process['args'][0]) === 'bash' && ($process['args'][1] ?? '') === '/etc/rc.d/rc.local') $boot = true;
+	}
+	$cmd = "$type " . implode(' ', $words);
+	$lines = ["This was not started as a task of Unraid, so its output could not be saved.", "Command: $cmd", "Started by: " . ($boot ? "Boot" : "Unknown")];
+	if ($error !== '') $lines[] = "Error: $error";
+	elseif ($status === 'error') $lines[] = "Unraid did not carry it out. The same or a newer version can be installed already, a plugin to update may not be installed, or it is not for this version of Unraid.";
+
+	if ($status === 'unknown') $lines[] = "This only runs a script, and Unraid does not tell whether it did.";
+
+	caPruneInstallLogs();
+	$dir = CA_PATHS['installLogs'];
+	if (!is_dir($dir)) @mkdir($dir, 0700, true);
+	$id = uniqid();
+	$log = implode("\n\x1e", array_map(fn($line) => htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE), $lines));
+	$json = json_encode([
+		'id' => $id,
+		'type' => 'plugins',
+		'command' => $type,
+		'action' => $method,
+		'cmd' => $cmd,
+		'name' => $name,
+		'boot' => $boot,
+		'status' => $status,
+		'started' => $command['started'],
+		'finished' => time(),
+	], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+	// The list goes by the json file, so that one is written last.
+	return caReplaceFile("$dir/$id.log", $log, time()) && caReplaceFile("$dir/$id.json", $json, time());
+}
+
+/** What a command that was run without a task did, or empty for anything else. */
+function caCommandTitle(array $task): string {
+	$titles = [
+		'plugin install' => tr("Install Plugin"),
+		'plugin update' => tr("Update Plugin"),
+		'plugin remove' => tr("Uninstall Plugin"),
+		'language install' => tr("Install Language Pack"),
+		'language update' => tr("Update Language Pack"),
+		'language remove' => tr("Remove Language Pack"),
+	];
+	return $titles[($task['command'] ?? '') . " " . ($task['action'] ?? '')] ?? "";
 }
 
 /** The saved tasks, newest first. */
@@ -308,6 +462,7 @@ function caTaskSource(array $task): string {
 		$form = basename($path) === 'UpdateContainer' ? tr("Docker Update Container") : tr("Docker Add Container");
 		return tr("Via") . " " . (strpos($path, '/Apps/') === 0 ? tr("Apps") . " → " : "") . $form;
 	}
+	if (caCommandTitle($task) !== "") return !empty($task['boot']) ? tr("Boot") : tr("Not started as a task");
 	$tab = caValidTab($task['tab'] ?? '');
 	if ($tab !== "" && $tab !== 'Apps') return tr("Via") . " " . tr($tab);
 	if ($tab === 'Apps') return tr("Via Community Applications");
@@ -350,8 +505,10 @@ function caInstallLogTable(callable $formatTime): string {
 			$title = ($task['action'] ?? '') === 'edit' ? tr("Edit Container") : tr("Install Container");
 			$names = [(string)($task['name'] ?? '')];
 		} else {
-			$title = (string)($task['title'] ?? '');
-			$names = caTaskNames($cmd);
+			$title = caCommandTitle($task) ?: (string)($task['title'] ?? '');
+			// A command without a task has the name from Unraid, because its path can hold spaces.
+			$name = isset($task['command']) ? preg_replace('/\.(plg|xml)$/', '', (string)($task['name'] ?? '')) : '';
+			$names = $name !== '' ? [$name] : caTaskNames($cmd);
 		}
 		// Titles come from translations, which hold quotes as entities.
 		$title = htmlspecialchars(html_entity_decode($title, ENT_QUOTES));
