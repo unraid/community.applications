@@ -16,13 +16,42 @@ test('trigger works from next without a default-branch workflow', () => {
   assert.match(yaml, /!cancelled\(\) && steps\.reconcile\.outputs\.promote == 'true'/, 'the promotion is updated even when an earlier step failed');
 });
 
+test('the package PR is on hold from the first job until its new package is published', () => {
+  const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/next-promotion-pr.yml'), 'utf8');
+  const [eligible, maintain] = yaml.split('  eligible:')[1].split('  maintain:');
+  assert.match(eligible, /if: \$\{\{ !cancelled\(\) && steps\.merged\.outputs\.action != 'promotion' \}\}\n(?: +#.*\n)* +continue-on-error: true\n[\s\S]*await hold\(/, 'the first job holds it after every merge except its own, and a failure there does not stop the rebuild');
+  assert.ok(maintain.indexOf('await hold(') < maintain.indexOf('run: bash scripts/refresh-ca-md5.sh'), 'the second job holds it again before it builds');
+  const publish = maintain.indexOf('run: bash scripts/open-next-package-pr.sh');
+  const settle = maintain.indexOf('await settle(');
+  assert.ok(publish > 0 && settle > publish, 'the hold is lifted only after the new package is published');
+  assert.match(maintain.slice(publish, settle), /\n        if: steps\.reconcile\.outputs\.package_sha != ''\n/, 'a failed step before it leaves the hold in place');
+  const failed = maintain.indexOf("why: 'rebuild failed");
+  assert.match(maintain.slice(settle, failed), /\n        if: failure\(\) \|\| cancelled\(\)\n/, 'a failed or stopped build is shown in the title');
+  assert.ok(failed < maintain.indexOf('await maintain('), 'a failed promotion does not put a good package on hold');
+});
+
+test('the title promises a rebuild only when one follows', async () => {
+  const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/next-promotion-pr.yml'), 'utf8');
+  const script = yaml.split('- name: Hold the package PR until it is rebuilt')[1].split('script: |\n')[1].split('\n\n  maintain:')[0];
+  const AsyncFunction = (async () => {}).constructor;
+  for (const [action, why] of [['package', 'rebuilding'], ['none', 'not rebuilt, re-run the action'], ['', 'not rebuilt, re-run the action']]) {
+    const held = [];
+    await new AsyncFunction('github', 'context', 'core', 'require', 'process', script)(
+      {}, {}, {}, () => ({hold: async args => held.push(args.why)}), {env: {CA_EVENT_ACTION: action}});
+    assert.deepEqual(held, [why], `the title for the action "${action}" says ${why}`);
+  }
+});
+
 test('every pull request runs the required lint, test and memory checks, whatever its target', () => {
   const yaml = fs.readFileSync(path.join(__dirname, '../.github/workflows/tests.yml'), 'utf8');
   // No branch or path filter: it would leave a required check waiting forever.
   assert.match(yaml, /^on:\n  pull_request:\n(?:    #.*\n)*    types: \[opened, synchronize, reopened, edited\]\n\npermissions:\n  contents: read\n/m, 'the checks run for every pull request, whatever its base or files');
-  // Only the installer rule is skipped, and only where promotions and releases change installers.
-  assert.deepEqual(yaml.match(/^ +if: .+$/gm), ["        if: github.base_ref != 'beta' && github.base_ref != 'master'"], 'the only condition is the one for installers on beta and master');
-  assert.match(yaml, /- name: Restrict plugin installers to the generated package PR\n        if: /, 'that condition belongs to the installer rule');
+  // The installer rule is skipped only where promotions and releases change installers. Only the package PR has a package to check.
+  assert.deepEqual(yaml.match(/^ +- name: .+\n +if: .+$/gm), [
+    "      - name: Restrict plugin installers to the generated package PR\n        if: github.base_ref != 'beta' && github.base_ref != 'master'",
+    "      - name: Check that the package holds the newest source\n        if: github.base_ref == 'next' && github.head_ref == 'automation/next-package'",
+  ], 'only the installer rule and the package check have a condition');
+  assert.equal(yaml.match(/^ +(?:- )?if:/gm).length, 2, 'nothing else has a condition');
   // Both jobs use the same Unraid web files.
   const dockerfile = fs.readFileSync(path.join(__dirname, 'container/Dockerfile'), 'utf8');
   assert.equal(yaml.match(/repository: unraid\/webgui\n +ref: (\w+)/)[1], dockerfile.match(/WEBGUI_COMMIT=(\w+)/)[1], 'the tests and the container use the same webgui commit');
