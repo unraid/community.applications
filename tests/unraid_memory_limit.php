@@ -13,7 +13,8 @@
  * Steps run in a private mount namespace where every disk and folder of the server is
  * read-only. Only an empty /tmp, a copy of the CA settings folder and a copy of
  * include/memory_limit.php can be written. There is no nginx socket, so open browser
- * tabs are not notified. The real feed is downloaded.
+ * tabs are not notified, and no log socket, so nothing is added to the server's syslog.
+ * The real feed is downloaded.
  *
  *   --source=DIR   test the plugin in DIR instead of the installed one
  *   --limit=512M   test this limit instead of the one memory_limit.php sets
@@ -26,6 +27,8 @@ const EXEC_FILE   = PLUGIN_DIR."/include/exec.php";
 const LIMIT_FILE  = PLUGIN_DIR."/include/memory_limit.php";
 const CONFIG_DIR  = "/boot/config/plugins/community.applications";
 const SOCKET      = "/var/run/nginx.socket";
+const LOG_SOCKET  = "/dev/log";
+const SYSLOG      = "/var/log/syslog";
 const TEMP_FILES  = "/tmp/community.applications/tempFiles";
 const WORK        = "/tmp/ca_memory_test";
 const TAB_ID      = "memory-limit-test";
@@ -97,6 +100,15 @@ mkdir(WORK);
 run("cp -r ".CONFIG_DIR." ".WORK."/config");
 run("mount --bind ".WORK."/config ".CONFIG_DIR);
 if ( file_exists(SOCKET) ) run("mount --bind /dev/null ".SOCKET);
+// Without the nginx socket every publish fails, and Unraid logs each failure: thousands of lines per run.
+if ( file_exists(LOG_SOCKET) ) run("mount --bind /dev/null ".LOG_SOCKET);
+if ( is_file(SYSLOG) ) {
+	$marker = "ca_memory_test ".bin2hex(random_bytes(8));
+	exec("logger -t ca_memory_test -- ".escapeshellarg($marker)." 2>&1");
+	sleep(1); // rsyslogd writes the line a moment later
+	exec("grep -qF -- ".escapeshellarg($marker)." ".SYSLOG, $output, $status);
+	if ( $status !== 1 ) stop("Refusing to run, the server's syslog can still be written to");
+}
 // CA sets its own limit, so changing the limit means changing the file that sets it.
 file_put_contents(WORK."/memory_limit.php", $source);
 run("mount --bind ".WORK."/memory_limit.php ".LIMIT_FILE);

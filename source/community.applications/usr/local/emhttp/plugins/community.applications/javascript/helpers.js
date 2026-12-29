@@ -205,6 +205,13 @@ function refreshDisplay() {
 	   states from server-side counts. Guard for skin variants that don't
 	   ship the Apps.page helper. */
 	if (typeof caRefreshInstalledMenuStates === "function") caRefreshInstalledMenuStates();
+	/* Home has several rows, but the server's displayed list holds only the last
+	   one (Random), so display_content would replace Home with those few apps.
+	   A late menu refresh can leave Home on screen with nothing selected. */
+	if (!$(".selectedMenu").not(".startupButton").length && $("#templates_content .ca_homeTemplates").length) {
+		appStore();
+		return;
+	}
 	var savedPage    = parseInt(data.currentpage, 10) || 1;
 	var savedPerPage = parseInt(data.maxPerPage, 10) || (typeof getMaxPerPage === "function" ? getMaxPerPage() : 12);
 	if (savedPage <= 1) {

@@ -2852,7 +2852,7 @@ function uninstallApp(application,humanName) {
 function postUninstallPlugin() {
 	myCloseAlert();
 	enableSearch();
-	$(".selectedMenu").trigger("click");
+	$(".selectedMenu").not(".startupButton").trigger("click");
 	setupActionCentre();
 	refreshDisplay(); /* chains caRefreshInstalledMenuStates */
 }
@@ -3010,7 +3010,8 @@ function pins() {
 	$(".dockerSearch,.templateSearch").addClass("ca_hide");
 	hideMultiInstall();
 	post({action:'pinnedApps'},function(result) {
-		refreshDisplay();
+		setPageOne();
+		changeSortOrder(null,null,null);
 		myCloseAlert();
 	});
 }
@@ -4395,7 +4396,7 @@ function postLanguageRefresh() {
  */
 function postLanguageRemove() {
 	enableSearch();
-	$(".selectedMenu").trigger("click");
+	$(".selectedMenu").not(".startupButton").trigger("click");
 	setupActionCentre();
 	refreshDisplay(); /* chains caRefreshInstalledMenuStates */
 }
