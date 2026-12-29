@@ -2829,6 +2829,18 @@ function clearMultiInstall() {
 }
 
 /**
+ * Number the view that is opened. An answer with an older number belongs to a
+ * view that was left, and is ignored.
+ * Not data.searchEpoch: changing that during a live search would never end it.
+ *
+ * @returns {number} The number of the new view
+ */
+function caNextListRequest() {
+	data.listRequest = (data.listRequest || 0) + 1;
+	return data.listRequest;
+}
+
+/**
  * Hide the multi-install chrome and drop any remembered selection.
  *
  * The multi-install row is only ever shown for the Installed Apps and
@@ -2839,6 +2851,7 @@ function clearMultiInstall() {
  * navigates to any other view.
  */
 function hideMultiInstall() {
+	caNextListRequest();
 	$(".multi_installDiv").hide();
 	clearMultiInstall();
 }

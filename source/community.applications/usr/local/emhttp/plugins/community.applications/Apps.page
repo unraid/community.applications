@@ -1820,6 +1820,7 @@ function updateContent(button,skipAppfeed=true) {
 	   snapshot can't leak through. (A feed update path already wipes the
 	   whole tempFiles dir, so we don't double-fire there.) */
 	if (skipAppfeed && typeof caDropInfoCache === "function") caDropInfoCache();
+	var request = data.listRequest;
 	post({action:postAction, forceFeedRefresh:window.caForceFeedReload === true}, function(result) {
 		if (result.status === "ok") {
 			window.caForceFeedReload = false;
@@ -1841,6 +1842,12 @@ function updateContent(button,skipAppfeed=true) {
 				populateAutoComplete();
 				startupSearch = "";
 				$(".dockerSearch,.templateSearch").addClass("ca_hide");
+			} else if ( data.listRequest !== request ) {
+				/* Another view was opened meanwhile. Leave it and its menu item alone. */
+				restoreStateMenu = $(".selectedMenu").data("category");
+				enableSearch();
+				populateAutoComplete();
+				downloadStatistics();
 			} else {
 				getContent(true,'INITIALIZE',"","",startupScreen);
 			}
@@ -1872,7 +1879,9 @@ function showSpecialCategory(button) {
 	});
 	if ( !sortButton) {
 		$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-		post({action:"defaultSortOrder"},function(data) {
+		var request = caNextListRequest();
+		post({action:"defaultSortOrder"},function() {
+			if (data.listRequest !== request) return; // user moved on
 			$("#defaultSort").addClass("enabledIcon");
 			showSpecials(button)
 		});
@@ -2119,7 +2128,7 @@ function doSearch(button,newSearch,limitToName) {
 	   inline-pill collapse + unselected-subs hide are both skipped — so
 	   typing doesn't fold the input away or fight menu state. Nested
 	   getCategoriesPresent uses the same route. */
-	postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchLimitOverride:data.searchLimitOverride},function(result) {
+	data.listPost = postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchLimitOverride:data.searchLimitOverride},function(result) {
 		if (myEpoch !== data.searchEpoch) return; // user moved on
 		enableButtons();
 		$(".selectedMenu").removeClass("selectedMenu");
@@ -2178,8 +2187,9 @@ function changeSortOrder(button,buttonClass,previousApps,callback) {
 	   interaction that should fold the pill away. */
 	var postFn = data.searchInProgress ? postNoSpin : post;
 	var reqEpoch = data.searchEpoch || 0;
+	var reqList = data.listRequest;
 	postFn(postOpts,function(result) {
-		if ((data.searchEpoch || 0) !== reqEpoch) return;
+		if ((data.searchEpoch || 0) !== reqEpoch || data.listRequest !== reqList) return;
 		updateDisplay(result.display_data || result.display);
 		/* A sort change refetches only page 1, so the user expects to land at
 		   the top. Without this, a deep-scrolled viewport stays put over the new
@@ -2264,8 +2274,9 @@ function getContent(init,category,description,newApp,startupDisplay) {
 		if ( description && ! filter ) {
 		// $(".category").html(description);
 		}
-		post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchLimitOverride:data.searchLimitOverride},function(result) {
-			updateDisplay(result.display_data || result.display);
+		var request = data.listRequest;
+		data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchLimitOverride:data.searchLimitOverride},function(result) {
+			if (data.listRequest === request) updateDisplay(result.display_data || result.display);
 			if ( initialize ) {
 				populateAutoComplete();
 				downloadStatistics();
@@ -2687,7 +2698,9 @@ function previousApps(installed,dontClear=false,filter="",callback) {
 
 	if ( !sortButton) {
 		$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-		post({action:"defaultSortOrder"},function(data) {
+		var request = caNextListRequest();
+		post({action:"defaultSortOrder"},function() {
+			if (data.listRequest !== request) return; // user moved on
 			$("#defaultSort").addClass("enabledIcon");
 			getPrevApps(installed,filter,dontClear,callback);
 			enableMultiInstall();
@@ -2742,7 +2755,9 @@ function actionCentre() {
 	});
 	if ( !sortButton) {
 		$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-		post({action:"defaultSortOrder"},function(data) {
+		var request = caNextListRequest();
+		post({action:"defaultSortOrder"},function() {
+			if (data.listRequest !== request) return; // user moved on
 			$("#defaultSort").addClass("enabledIcon");
 			getPrevApps("action");
 		});
@@ -2877,8 +2892,23 @@ function caRemoveNextImage(images,failed) {
  * @param {Function} [callback] Called once the list is on screen
  */
 function getPrevApps(installed,filter,dontClear,callback) {
+	var request = caNextListRequest();
+	// The server keeps one list for each tab, also for a category or a search. Wait for a running request, so that its list is not stored last.
+	if (data.listPost && data.listPost.readyState === 1) {
+		data.listPost.always(function() {
+			if (data.listRequest === request) getPrevApps(installed,filter,dontClear,callback);
+		});
+		return;
+	}
 	data.maxPerPage = getMaxPerPage();
-	post({action:'previous_apps',installed:installed,filter:filter,maxPerPage:data.maxPerPage},function(result) {
+	data.listPost = post({action:'previous_apps',installed:installed,filter:filter,maxPerPage:data.maxPerPage},function(result) {
+		if (data.listRequest !== request) return; // user moved on
+		// Nothing is left in the Action Centre.
+		if (result.goHome) {
+			$(".actionCentre").hide();
+			$(".startupButton").trigger("click");
+			return;
+		}
 		var view = installed === true ? "installed" : installed == "action" ? "action" : "previous";
 		var sameView = data.selectionView === view;
 		data.selectionView = view;
@@ -3145,7 +3175,9 @@ function pinnedApps() {
 	});
 	if ( !sortButton) {
 		$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-		post({action:"defaultSortOrder"},function(data) {
+		var request = caNextListRequest();
+		post({action:"defaultSortOrder"},function() {
+			if (data.listRequest !== request) return; // user moved on
 			$("#defaultSort").addClass("enabledIcon");
 			pins();
 		});
@@ -3166,7 +3198,7 @@ function pins() {
 //  $(".category").html("<?tr("Pinned Apps");?>");
 	$(".dockerSearch,.templateSearch").addClass("ca_hide");
 	hideMultiInstall();
-	post({action:'pinnedApps'},function(result) {
+	data.listPost = post({action:'pinnedApps'},function(result) {
 		setPageOne();
 		changeSortOrder(null,null,null);
 		myCloseAlert();
@@ -4516,7 +4548,10 @@ function setFavRepoSearch() {
  * Repaint category HTML from server, re-enable standard menu rows, sync favourite + pinned states, restore menu selection from cookies when applicable.
  */
 function getCategories() {
+	var request = data.listRequest;
 	post({action:'get_categories'},function(result) {
+		/* A view that was opened meanwhile keeps its menu item. */
+		if (data.listRequest !== request) restoreStateMenu = $(".selectedMenu").data("category");
 		$("#category_list").html(result.categories);
 		$(".subCategory").hide();
 		$(".caMenuItem").each(function() {
@@ -6353,7 +6388,7 @@ function caShowInApps(templateURL, name) {
 	   via getCategoriesPresent so only the displayed template categories stay
 	   enabled. */
 	var myEpoch = ++data.searchEpoch;
-	post({ action: 'showInApps', templateURL: templateURL }, function(result) {
+	data.listPost = post({ action: 'showInApps', templateURL: templateURL }, function(result) {
 		if (myEpoch !== data.searchEpoch) return; // user moved on
 		if (typeof enableButtons === "function") enableButtons();
 		$(".selectedMenu").removeClass("selectedMenu");

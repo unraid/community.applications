@@ -16,7 +16,7 @@ console.log('PASS: mismatch uses existing reload notice, stops stale callbacks, 
 const update=page.match(/^function updateContent\(.*?^}/ms)[0];
 let request;
 const chain=new Proxy({}, {get:()=>()=>chain});
-const boot={window:{caForceFeedReload:true},$:()=>chain,clearSearchBox(){},clearCategory(){},caLocalGet(){return '';},caLocalSet(){},disableSearch(){},post:o=>request=o};
+const boot={data:{},window:{caForceFeedReload:true},$:()=>chain,clearSearchBox(){},clearCategory(){},caLocalGet(){return '';},caLocalSet(){},disableSearch(){},post:o=>request=o};
 vm.createContext(boot);vm.runInContext(update,boot);boot.updateContent(false,true);
 assert.equal(request.action,'force_update', 'the reloaded page starts with a feed update');assert.equal(request.forceFeedRefresh,true, 'the feed update is forced');
 console.log('PASS: mismatch recovery sends an explicit forced-feed refresh through normal bootstrap');

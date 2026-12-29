@@ -661,7 +661,12 @@ function caInitializeClickHandlers() {
 		$(".sortIcons").each(function() { if ($(this).hasClass("enabledIcon") && (!$(this).hasClass("startupMore"))) sortButton = true; });
 		if (!sortButton) {
 			$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-			post({ action: "defaultSortOrder" }, function() { $("#defaultSort").addClass("enabledIcon"); changeCategory(menu, false); });
+			var request = caNextListRequest();
+			post({ action: "defaultSortOrder" }, function() {
+				if (data.listRequest !== request) return; /* user moved on */
+				$("#defaultSort").addClass("enabledIcon");
+				changeCategory(menu, false);
+			});
 		} else changeCategory(menu, false);
 	});
 	/* Exclude .caLiveStatsTab: those tabs also carry .chartMenu but belong to the
@@ -790,7 +795,11 @@ function caInitializeClickHandlers() {
 		caSyncSearchFilterCollapsed();
 		caSyncHomeSearchSubtitle();
 		scrollToTop();
-		post({ action: "changeSortOrder", sortOrder: sortOrder }, function() { getContent(false, category, description, false); });
+		hideMultiInstall();
+		var request = data.listRequest;
+		post({ action: "changeSortOrder", sortOrder: sortOrder }, function() {
+			if (data.listRequest === request) getContent(false, category, description, false);
+		});
 	}
 	/* Partial "Show more" card at the end of a Home section. */
 	$(".mainArea").on("click keydown", ".homeMore", function(e) {

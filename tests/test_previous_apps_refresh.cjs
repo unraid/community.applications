@@ -44,6 +44,8 @@ function harness(selected, sorted = true) {
     'enableMultiInstall', 'clearMultiInstall', 'hideMultiInstall', 'getMaxPerPage', 'enableSearch', 'disableSearch',
     'closeSidebar', 'restoreSweetAlertConfirm', 'caRefreshInstalledMenuStates']) ctx[name] = noop;
   vm.runInContext('var caInstallBatch = {expected: {docker: [], plugin: []}};', ctx);
+  const helpers = fs.readFileSync(path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/helpers.js'), 'utf8');
+  vm.runInContext(/^function caNextListRequest\([^]*?^}/m.exec(helpers)[0], ctx);
   for (const name of ['changeSortOrder', 'previousApps', 'getPrevApps', 'verifyMultiInstall', 'caPreviousAppsSection', 'removeApp']) {
     vm.runInContext(source(name), ctx);
   }
