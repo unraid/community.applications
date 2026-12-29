@@ -24,7 +24,7 @@ const $ = selector => selector === context.document ? {on(name, fn) {assert.equa
   hide() {assert.equal(selector, 'button.confirm', 'only the confirm button of the dialog is hidden'); hides++;},
 });
 const context = {
-  caHasInstallLogs: true,
+  caHasInstallLogs: true, caInstallBatch: null,
   $, swal: {confirm() {confirms++;}},
   document: {getElementById(id) {assert.equal(id, 'swaltext', 'the finished text is read from the dialog'); return dialog;}},
   restoreSweetAlertConfirm() {restores++; auto = false;},
@@ -72,7 +72,8 @@ console.log('PASS: automatic dialogs confirm after three seconds unless replaced
 // A failed task may end with _ERROR_ alone, or with _DONE_ followed by _ERROR_.
 const errorStart = page.indexOf('if ( typeof openError === "function" )');
 assert.ok(errorStart > 0, 'the code for failed tasks is found in Apps.page');
-context.openError = () => true;
+let errors = 0;
+context.openError = () => {errors++; return true;};
 vm.runInContext(page.slice(errorStart, page.indexOf('\n}\n', errorStart) + 3), context);
 context.donePending = null;
 auto = true;
@@ -80,6 +81,56 @@ context.openError('_ERROR_');
 context.openDone('_DONE_');
 assert.equal(timers.length, 0, 'a failed task does not close itself');
 console.log('PASS: a failed task stays open');
+
+// Unraid before 7.4 has no task system, so a failed bulk install waits for its button there.
+context.caInstallBatch = {};
+context.caTaskCallback = 'installMultiPlugins';
+context.donePending = null;
+auto = true;
+const restoresBefore = restores;
+context.openError('_ERROR_');
+assert.equal(timers.length, 0, 'without the task system a failed bulk install stays open');
+assert.equal(restores, restoresBefore + 1, 'without the task system a failed bulk install gets its button back');
+context.taskById = () => null;
+
+// A failed bulk install closes itself, so the rest of the batch carries on.
+for (const order of [['_ERROR_'], ['_ERROR_', '_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_', '_DONE_']]) {
+  const name = order.join(' then ');
+  const before = {confirms, restores, errors};
+  context.caInstallBatch = {};
+  context.caTaskCallback = 'installMultiPlugins';
+  context.donePending = null;
+  auto = true;
+  dialog = {task: name};
+  for (const message of order) context[message === '_DONE_' ? 'openDone' : 'openError'](message);
+  assert.equal(errors, before.errors + order.filter(message => message === '_ERROR_').length, name + ' still lets Unraid show the error');
+  assert.equal(timers.length, 1, name + ' starts one timer');
+  assert.equal(restores, before.restores, name + ' keeps the button hidden while waiting');
+  timers.shift()();
+  assert.equal(confirms, before.confirms + 1, name + ' closes the dialog of a bulk install');
+  assert.equal(restores, before.restores + 1, name + ' gives back the button for the next dialog');
+}
+// One app installed from the sidebar has nothing to carry on with.
+context.caInstallBatch = {single: true};
+context.donePending = null;
+auto = true;
+context.openError('_ERROR_');
+assert.equal(timers.length, 0, 'a failed single install stays open');
+// The button was already given back, for example because the log could not be read.
+context.caInstallBatch = {};
+context.donePending = null;
+auto = false;
+context.openError('_ERROR_');
+assert.equal(timers.length, 0, 'a bulk install that already has its button stays open');
+// The update banner starts its task by itself, so the callback of a finished install is still there.
+context.caInstallBatch = null;
+context.donePending = null;
+auto = true;
+const errorsBefore = errors;
+context.openError('_ERROR_');
+assert.equal(errors, errorsBefore + 1, 'without a batch Unraid still shows the error');
+assert.equal(timers.length, 0, 'without a batch a failed task stays open');
+console.log('PASS: a failed bulk install closes itself and carries on');
 
 // Each ending gives back the button.
 for (const message of ['_DONE_', '_ERROR_']) {
@@ -105,8 +156,25 @@ assert.ok(changesStart > 0, 'the code for release notes is found in Apps.page');
 vm.runInContext(page.slice(changesStart, page.indexOf('\n};\n', changesStart) + 4), context);
 const pick = name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
 vm.runInContext(pick('ca_openPlugin') + pick('ca_openDocker'), context);
-context.setTimeout = () => {};
 context.caTaskStartDelay = 250;
+// An install that never ran leaves its batch behind. A later task must not count as part of it.
+for (const [open, callback, count] of [
+  // Each result differs from the one before it, so a callback that is not updated shows up.
+  ['ca_openDocker', 'installMultiPlugins', 1], ['ca_openPlugin', 'actionCentre', 0],
+  ['ca_openPlugin', 'verifyMultiInstall', 1], ['ca_openDocker', 'multiUpdatePlugins', 0],
+  ['ca_openDocker', 'installMultiPlugins', 1], ['ca_openPlugin', 'postUninstallPlugin', 0],
+  ['ca_openPlugin', 'verifyMultiInstall', 1], ['ca_openDocker', 'multiUninstallPlugins', 0],
+]) {
+  context.caInstallBatch = {};
+  context.setTimeout = () => {};
+  context[open]('command', 'title', '', callback);
+  context.setTimeout = fn => timers.push(fn);
+  auto = true;
+  context.openError('_ERROR_');
+  assert.equal(timers.splice(0).length, count, `a failed task that ends in ${callback} ${count ? 'closes itself' : 'stays open'}`);
+}
+context.setTimeout = () => {};
+context.caInstallBatch = null;
 const clickOn = {};
 const clicks = fs.readFileSync(path.join(__dirname,
   '../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/clickHandlers.js'), 'utf8');
