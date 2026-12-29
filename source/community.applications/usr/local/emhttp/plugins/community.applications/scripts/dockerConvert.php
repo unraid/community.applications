@@ -33,7 +33,11 @@ echo "<script>$javascript</script>";
 if ( $_GET['ID'] !== false) {
   $dockerID = $_GET['ID'];
   $file = readJsonFile($caPaths['dockerSearchResults']);
-  $dockerIndex = searchArray($file['results'],"ID",$dockerID);
+	$dockerIndex = array_search($dockerID,array_column($file['results'] ?? [],"ID"),true);
+	if ( $dockerIndex === false ) {
+		$error = json_encode(tr("An error occurred - Could not determine configuration"));
+		exit("<script>alert($error);window.parent.location = '/Apps';</script>");
+	}
   $docker = $file['results'][$dockerIndex];
   $docker['Description'] = str_replace("&", "&amp;", $docker['Description']);
 

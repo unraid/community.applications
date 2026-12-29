@@ -3244,6 +3244,10 @@ function dockerConvert(dockerID) {
       openBox('/plugins/<?=$plugin?>/scripts/dockerConvert.php?ID='+dockerID,"<?tr('Docker Test Install')?>",600,1100,true);
     } else {
       post({action:'convert_docker',ID:dockerID},function(result) {
+				if ( result.error ) {
+					swal({title: result.error,type: 'error'});
+					return;
+				}
         myCloseAlert();
         templateURL = "/Apps/AddContainer?xmlTemplate=default:" + $.trim(result.xml);
         openNewWindow(templateURL);

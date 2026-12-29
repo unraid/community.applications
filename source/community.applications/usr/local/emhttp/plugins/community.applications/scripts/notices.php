@@ -94,6 +94,7 @@ switch ($action) {
 
     if ( ! is_array($notices) ) $notices = array();
     $dismissed = readJsonFile($paths['dismiss']);
+		$unRaidNotifications = [];
     foreach ( $notices as $app => $notice ) {
       if ( in_array($notice['ID'],$dismissed) )
         continue;
@@ -111,9 +112,10 @@ switch ($action) {
 
         foreach($info as $container) {
           if ( ($search[1] ?? "") == "*" ) {
-            if ( explode(":",$container['Image'])[0] == $search[0])
-              $found = true;
-              break;
+						if ( explode(":",$container['Image'])[0] == $search[0] ) {
+							$found = true;
+							break;
+						}
           }
           if ($container['Image'] == $app) {
             $found = true;
@@ -174,14 +176,15 @@ switch ($action) {
             case "lt":
               $condition[0] = "<";
               break;
-            case ">=":
-              $condition[0] = ">=";
-              break;
+						case "=>":
+							$condition[0] = ">=";
+							break;
             case "ge":
               $condition[0] = ">=";
               break;
             case "gt":
               $condition[0] = ">";
+							break;
             case "ne":
               $condition[0] = "!";
               break;
@@ -206,7 +209,7 @@ switch ($action) {
             case "<=":
               conditionsMet($cmp < 1);
               break;
-            case "=>":
+						case ">=":
               conditionsMet($cmp > -1);
               break;
             case "!":
@@ -221,7 +224,6 @@ switch ($action) {
         conditionsMet(eval($notice['Conditions']['code']));
       }
 
-      $unRaidNotifications = [];
       if ($conditionsMet) {
         debug1("Conditions Met.  Send the notification!\n");
         if ( $sendNotification ) {
@@ -235,7 +237,7 @@ switch ($action) {
       }
       debug1("\n");
     }
-    echo json_encode($unRaidNotifications ?? [],JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+		echo json_encode($unRaidNotifications,JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
     break;
   case 'dismiss':
     $notifications = readJsonFile($paths['dismiss']);
