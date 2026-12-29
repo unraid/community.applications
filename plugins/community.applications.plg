@@ -2635,6 +2635,12 @@ removepkg &name;-&version;-x86_64-1
 rm -rf &plugdir;
 rm -rf /boot/config/plugins/&name;
 rm -rf /var/lib/docker/unraid/templates-community
+# Files that CA made outside its own folder
+rm -f /usr/local/emhttp/CA-Logging-*.zip
+rm -rf /tmp/&name; /tmp/caInstallLogs /tmp/CA_logs /tmp/ca_notices /tmp/ca-logdl-*
+rm -f /tmp/ca_haveTemplates /tmp/ca_gettingTemplates /tmp/ca_gettingTemplates.lock /tmp/ca_fullFeed.lock
+rm -f /tmp/ca_downloadLocks.json /tmp/ca_json_format /tmp/ca_memoryLimit*
+rm -f /var/run/caLiveStats_*.lock
 /usr/local/sbin/update_cron
 </INLINE>
 </FILE> 
