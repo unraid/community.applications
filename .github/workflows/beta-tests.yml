@@ -1,0 +1,109 @@
+name: Beta tests
+
+# Runs every test on every PR into beta. The PR's own copy of the tests runs, so new tests count.
+# The next branch has different tests, which need a different setup, and runs them in its own
+# tests.yml. Once that file reaches beta, the steps below are skipped and this file can go.
+on:
+  pull_request:
+    branches: [beta]
+    # edited covers a PR moved to beta from another target branch.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  beta-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Leave the tests to tests.yml if it is there
+        if: hashFiles('.github/workflows/tests.yml') != ''
+        run: echo '::notice::Nothing ran here, because tests.yml runs the tests of this branch.'
+      - uses: actions/setup-node@v7
+        if: hashFiles('.github/workflows/tests.yml') == ''
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        if: hashFiles('.github/workflows/tests.yml') == ''
+        with:
+          php-version: '8.4'
+          extensions: dom, mbstring
+      # The description and page tests use Unraid's own Markdown parser.
+      - uses: actions/checkout@v7
+        if: hashFiles('.github/workflows/tests.yml') == ''
+        with:
+          repository: unraid/webgui
+          ref: 9c1f69f51c7bbe28a061e00196c8b0233aea45b2
+          path: webgui
+          persist-credentials: false
+          sparse-checkout: |
+            emhttp/plugins/dynamix/include/MarkdownInterface.php
+            emhttp/plugins/dynamix/include/Markdown.php
+            emhttp/plugins/dynamix/include/MarkdownExtra.php
+          sparse-checkout-cone-mode: false
+      - name: Run all PHP tests
+        if: ${{ !cancelled() && hashFiles('.github/workflows/tests.yml') == '' }}
+        shell: bash
+        env:
+          CA_TEST_DOCROOT: ${{ github.workspace }}/webgui/emhttp
+        run: |
+          failed=0
+          for test in tests/test_*.php; do
+            args=()
+            case "$test" in
+              tests/test_description_entities.php)
+                args=("$CA_TEST_DOCROOT/plugins/dynamix/include")
+                ;;
+              tests/test_plugin_identity.php)
+                # Beta does not have the file that this test checks. The test runs again once it does.
+                if [[ ! -e source/community.applications/usr/local/emhttp/plugins/community.applications/include/plugin_identity.php ]]; then
+                  echo "::warning file=$test::Not run: include/plugin_identity.php is not in this branch."
+                  continue
+                fi
+                ;;
+            esac
+            echo "::group::$test"
+            status=0
+            php -d short_open_tag=1 "$test" "${args[@]}" || status=$?
+            echo '::endgroup::'
+            if [[ "$status" != 0 ]]; then
+              echo "::error file=$test::$test failed with exit code $status."
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Run all JavaScript tests
+        if: ${{ !cancelled() && hashFiles('.github/workflows/tests.yml') == '' }}
+        shell: bash
+        run: |
+          failed=0
+          shopt -s nullglob
+          tests=(tests/test_*.cjs tests/test_*.js)
+          [[ ${#tests[@]} -gt 0 ]] || { echo '::error::No JavaScript tests found.'; exit 1; }
+          for test in "${tests[@]}"; do
+            echo "::group::$test"
+            status=0
+            node "$test" || status=$?
+            echo '::endgroup::'
+            if [[ "$status" != 0 ]]; then
+              echo "::error file=$test::$test failed with exit code $status."
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Run all Python tests
+        if: ${{ !cancelled() && hashFiles('.github/workflows/tests.yml') == '' }}
+        shell: bash
+        run: |
+          # Ubuntu's default may be uutils, whose escaped-filename parser differs.
+          if command -v gnumd5sum >/dev/null; then
+            export CA_MD5SUM=gnumd5sum
+          else
+            export CA_MD5SUM=md5sum
+          fi
+          "$CA_MD5SUM" --version | grep -F 'GNU coreutils'
+          python3 -m unittest discover -s tests -p 'test_*.py'
