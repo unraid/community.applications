@@ -2,9 +2,9 @@ const STATUS = 'pr-title';
 // Keep this list the same as the one in CONTRIBUTING.md.
 const TYPES = ['feat', 'fix', 'docs', 'test', 'refactor', 'perf', 'style', 'ci', 'build', 'chore', 'revert'];
 const FORMAT = new RegExp(`^(?:${TYPES.join('|')})(?:\\([^()]+\\))?!?: +(\\S.*)$`);
-// scripts/release.py leaves these out of the release note, so they do not count as words here.
+// PR numbers and then a branch name at the end. They do not say what changes, so they do not count as words.
 // Anyone can write a title. Without (?!\d) a crafted one takes hours to match.
-const DROPPED = [/\s*\((?:beta|next)\)\s*$/, /\s*\((?:(?:[\w.-]+\/[\w.-]+)?#\d+(?!\d)(?:,\s*)?)+\)/g];
+const DROPPED = [/\s*\((?:(?:[\w.-]+\/[\w.-]+)?#\d+(?!\d)(?:,\s*)?)+\)/g, /\s*\((?:beta|next)\)\s*$/];
 
 // Says what is wrong with a title, or nothing when it is fine.
 function problem(title) {

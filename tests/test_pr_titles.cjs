@@ -61,8 +61,8 @@ test('a title without a known type fails', () => {
 });
 
 test('a title that is cut off or says nothing fails', () => {
-	for (const title of ['fix: delete source/communi…', 'fix: delete source/communi… (#12)']) assert.match(check.problem(title) || '', /cut off/, title);
-	for (const title of ['fix: bug', 'chore: updates ', 'fix: bug (#12)', 'fix: bug (beta)', 'fix: bug (o/r#1, #2)', 'fix: (#12) (#13)']) assert.match(check.problem(title) || '', /more than one word/, title);
+	for (const title of ['fix: delete source/communi…', 'fix: delete source/communi… (#12)', 'fix: delete source/communi… (beta) (#12)']) assert.match(check.problem(title) || '', /cut off/, title);
+	for (const title of ['fix: bug', 'chore: updates ', 'fix: bug (#12)', 'fix: bug (beta)', 'fix: bug (beta) (#12)', 'fix: bug (#12) (beta)', 'fix: bug (o/r#1, #2)', 'fix: (#12) (#13)']) assert.match(check.problem(title) || '', /more than one word/, title);
 });
 
 test('a title made to slow the check down is judged at once', () => {
