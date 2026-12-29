@@ -208,7 +208,7 @@ CA keeps each log for at least 24 hours and deletes older ones the next time it 
 
 Open **Installed Apps → All** to see plugins and containers together, or choose **Docker** or **Plugins**. Cards offer **Details** and **Manage**. A container shows **Running** or **Stopped**; a plugin shows **Installed**. A badge can also say **Update Available** or **Deprecated**, so look at the card state before acting.
 
-To uninstall several apps at once, tick their checkboxes and click **Uninstall Selected Applications** below the cards. Your selection is kept while you switch between **All**, **Docker**, and **Plugins**, and you see the names of the selected apps before anything is uninstalled. An app without a checkbox cannot be uninstalled from its card either, such as Community Applications itself or the language in use.
+To uninstall several apps at once, tick their checkboxes and click **Uninstall Selected Applications** below the cards. Your selection is kept while you switch between **All**, **Docker**, and **Plugins**, and you see the names of the selected apps before anything is uninstalled. An app without a checkbox cannot be uninstalled from its card either, such as Community Applications itself, Tailscale, or the language in use. Community Applications and Tailscale can only be uninstalled from Unraid's own **Plugins** page.
 
 ![Installed Docker apps with Running and Stopped badges](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/39-container-states.jpg)
 
@@ -222,7 +222,7 @@ Choose **CPU** for a history graph comparing the container and host. **Memory** 
 
 ## 11. Handle updates in Action Centre
 
-Open **Action Centre** to see items that need attention. In this capture it showed one deprecated plugin and two Docker apps with **Update Available** badges. Tick the update checkboxes and use **Update Selected Applications** when you are ready, or use **Select All** and **Clear** to manage the selection. Deprecated, blacklisted, and incompatible apps without an update have a checkbox too: tick them and use **Uninstall** to remove them together. The screenshot documents the controls; no update was run during this walkthrough.
+Open **Action Centre** to see items that need attention. In this capture it showed one deprecated plugin and two Docker apps with **Update Available** badges. Tick the update checkboxes and use **Update Selected Applications** when you are ready, or use **Select All** and **Clear** to manage the selection. Deprecated, blacklisted, and incompatible apps without an update have a checkbox too: tick them and use **Uninstall** to remove them together. Community Applications and Tailscale never get an uninstall checkbox. The screenshot documents the controls; no update was run during this walkthrough.
 
 ![Action Centre with update checkboxes and batch actions](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/17-action-centre.png)
 

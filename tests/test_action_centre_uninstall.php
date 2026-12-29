@@ -36,6 +36,9 @@ $cases = [
 	['a deprecated plugin with an update', ['Deprecated' => true, 'UpdateAvailable' => true] + $plugin, 'plugin', 'update'],
 	['a plugin whose update is gone, without a warning', $plugin, 'plugin', 'none'],
 	['Community Applications itself', ['Compatible' => false, 'PluginURL' => 'https://example.com/community.applications.plg'] + $plugin, 'plugin', 'none'],
+	['Tailscale', ['Compatible' => false, 'PluginURL' => 'https://example.com/tailscale.plg'] + $plugin, 'plugin', 'none'],
+	['the Tailscale preview', ['Deprecated' => true, 'PluginURL' => 'https://example.com/tailscale-preview.plg'] + $plugin, 'plugin', 'none'],
+	['Tailscale with an update', ['Deprecated' => true, 'UpdateAvailable' => true, 'PluginURL' => 'https://example.com/tailscale.plg'] + $plugin, 'plugin', 'update'],
 	['a language pack', ['Language' => true, 'Deprecated' => true], 'language', 'none'],
 ];
 foreach ($cases as [$what, $template, $type, $expected]) {
