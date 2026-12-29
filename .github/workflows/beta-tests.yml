@@ -1,13 +1,15 @@
 name: Beta tests
 
-# Runs every test on every PR into beta. The PR's own copy of the tests runs, so new tests count.
+# Runs every test on every PR into beta or master. The PR's own copy of the tests runs, so new tests count.
 # The next branch has different tests, which need a different setup, and runs them in its own
-# tests.yml. Once that file reaches beta, the steps below are skipped and this file can go.
+# tests.yml. Once that file reaches beta, the steps below are skipped. This file can go when
+# tests.yml also runs on ready_for_review, which release and package PRs need.
 on:
   pull_request:
-    branches: [beta]
-    # edited covers a PR moved to beta from another target branch.
-    types: [opened, synchronize, reopened, edited]
+    branches: [beta, master]
+    # edited covers a PR moved here from another target branch. A person marking a draft release or
+    # package PR ready starts the tests, which GitHub holds for automation.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
   contents: read
@@ -22,7 +24,16 @@ jobs:
           persist-credentials: false
       - name: Leave the tests to tests.yml if it is there
         if: hashFiles('.github/workflows/tests.yml') != ''
-        run: echo '::notice::Nothing ran here, because tests.yml runs the tests of this branch.'
+        env:
+          ACTION: ${{ github.event.action }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          # Without this, a release PR would look tested while nothing ran.
+          if [[ "$BASE" == master && "$ACTION" == ready_for_review ]] && ! grep -q '^ *types:.*ready_for_review' .github/workflows/tests.yml; then
+            echo '::error::No tests ran. Add ready_for_review to the types in tests.yml.'
+            exit 1
+          fi
+          echo '::notice::Nothing ran here, because tests.yml runs the tests of this branch.'
       - uses: actions/setup-node@v7
         if: hashFiles('.github/workflows/tests.yml') == ''
         with:
