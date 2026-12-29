@@ -2,9 +2,8 @@
 
 `next-promotion-pr.yml` runs maintenance only after a PR merges into `next`
 (or a manual dispatch). Opening/updating a PR runs validation, not publication.
-`tests.yml` runs the `lint`, `test` and `memory` jobs on every PR, whatever branch it
-targets. On PRs into `beta` and `master`, `lint` skips only its rule against `.plg`
-changes, because promotions and releases change the installers.
+`lint.yml` runs the `lint` job, and `tests.yml` the `test` and `memory` jobs, on every PR,
+whatever branch it targets. `lint` only checks syntax.
 Repository rules decide which checks a branch requires.
 GitHub reads the workflows from the PR's merge commit, so a PR gets these jobs
 only once its base or head branch includes them.
@@ -115,25 +114,23 @@ the next merged PR rebuilds the package. To lift the hold by hand, remove
 the prefix from the title and mark the PR ready. Every rebuild ends with the PR ready, also
 when a person had made it a draft.
 
-On the package PR, `lint` also compares the contents of the TXZ with the source on `next`
+On the package PR, `test` also compares the contents of the TXZ with the source on `next`
 (`scripts/check-next-package.py`). It fails after "Update branch" when the package was built
 before the newest source change.
 
-The PR's `lint`, `test` and `memory` checks must pass before a maintainer merges
-it. Nothing merges automatically.
+The PR's `lint`, `test`, `memory` and `protected-files` checks must pass before a
+maintainer merges it. Nothing merges automatically.
 
-The required `lint` check rejects `.plg` changes in ordinary PRs to `next`, and
-in stacked PRs so the problem shows before they reach `next`.
+The required `protected-files` check rejects `.plg` changes in ordinary PRs to `next`. A
+stacked PR gets this rule once it targets `next`.
 Only the same-repository `automation/next-package` PR opened by
-`github-actions[bot]` may change a `.plg`; that PR must contain exactly one
-new TXZ, the modified main installer, and optionally the modified `ca.md5` and
-`plugins/CHANGES.md`.
-The check reads every changed path from the PR file API and fails if the list
-is incomplete. Because this workflow runs from the PR merge commit, a PR that
-also changes the workflow or policy script can bypass this lint step. A `lint` pass
-from a PR into `beta` or `master` can also count for the same commit in a PR into `next`,
-although it skipped this rule. A trusted
-policy check would need a workflow sourced outside the PR branch.
+`github-actions[bot]` may change a `.plg`. This check runs from the default branch, so a
+PR cannot change it.
+
+On that package PR, `test` also checks (`scripts/check-next-pr-files.cjs`) that it contains
+exactly one new TXZ, the modified main installer, and optionally the modified `ca.md5` and
+`plugins/CHANGES.md`. It reads every changed path from the PR file API and fails if the list
+is incomplete.
 
 A source merge also returns an open promotion PR to draft before packaging. A
 completed package merge is still promoted if packaging newer source fails.
@@ -164,7 +161,7 @@ CI selects GNU `md5sum` (named `gnumd5sum` on newer Ubuntu runners) to verify
 compatibility with the appliance reader, including escaped filenames. It checks
 the validator version rather than silently substituting an incompatible tool.
 
-Validation: `tests.yml` runs every PHP, JavaScript, and Python test,
+Validation: `lint.yml` checks the syntax of every file, and `tests.yml` runs every PHP, JavaScript, and Python test,
 including `test_next_trigger.cjs`, `test_next_package_pr.py`,
 `test_ca_md5.py`, `test_next_archive.py`, and `test_next_plugin.py`.
 Regenerate locally with `python3 scripts/update-ca-md5.py`; validate without

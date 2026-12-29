@@ -1,4 +1,4 @@
-// Lint policy for PRs targeting next, and for PRs stacked on another branch.
+// The files that the generated package PR into next may change. The protected-files check keeps installers out of other PRs.
 module.exports = function checkNextPrFiles(pr, files) {
   if (pr.changed_files !== files.length) {
     throw new Error('Could not inspect every changed PR file.');
