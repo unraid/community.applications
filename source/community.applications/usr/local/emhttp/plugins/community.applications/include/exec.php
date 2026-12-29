@@ -1377,7 +1377,7 @@ function previous_apps($enableActionCentre=false) {
                 }
                 if ( $extraDeprecated[$o['Repository']] ?? false ) {
                   $o['Deprecated'] = true;
-                  $o['ModeratorComment'] = $extraDeprecated[$o['Deprecated']];
+                  $o['ModeratorComment'] = $extraDeprecated[$o['Repository']];
                 }
               }
 

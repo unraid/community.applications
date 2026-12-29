@@ -578,7 +578,7 @@ function getPopupDescriptionSkin($appNumber) {
   }
   if ( ! $template['Deprecated'] && isset($extraDeprecated[$template['Repository']]) ) {
     $template['Deprecated'] = true;
-    $template['ModeratorComment'] = isset($extraDeprecated[$template['Repository']]);
+    $template['ModeratorComment'] = $extraDeprecated[$template['Repository']];
   }
 
   $ID = $template['ID']??false;
