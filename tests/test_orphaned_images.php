@@ -129,12 +129,12 @@ $templates = [];
 $caSettings = ["maxPerPage" => 24];
 eq("no apps, and every orphan is kept: the Action Centre is hidden", false, previous_apps(true));
 previous_apps();
-ok("no apps, and every orphan is kept: opening it sends the user home", isset($reply['script']));
+ok("no apps, and every orphan is kept: opening it sends the user home", isset($reply['goHome']));
 OrphanedImages::showKept();
 ok("showing the last kept image deletes the file", !is_file($keep));
 eq("no apps, but an orphan: the Action Centre is shown", true, previous_apps(true));
 previous_apps();
-ok("no apps, but an orphan: opening it stays there, without counting an update", !isset($reply['script']) && $reply['updateCount'] === 0);
+ok("no apps, but an orphan: opening it stays there, without counting an update", !isset($reply['goHome']) && $reply['updateCount'] === 0);
 
 // Remove
 $docker->images = [image("1", ["me/one:latest"]), image("2", ["me/two:1", "me/two:2"]), image("3", [])];

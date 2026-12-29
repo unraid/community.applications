@@ -2039,7 +2039,7 @@ function previous_apps($enableActionCentre=false) {
 	$displayedApplications['community'] = $displayed;
 	writeJsonFile(CA_PATHS['community-templates-displayed'],$displayedApplications);
 	if ( $installed == "action" && empty($displayed) && ! OrphanedImages::needAction() ) {
-		postReturn(['status'=>"ok",'script'=>'$(".actionCentre").hide();$(".startupButton").trigger("click");']);
+		postReturn(['status'=>"ok",'goHome'=>true]);
 	} else {
 		postReturn(['status'=>"ok",'updateCount'=>$updateCount]);
 	}

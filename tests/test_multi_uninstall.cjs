@@ -213,7 +213,7 @@ const shown = [];
 const list = { data: {}, cleared: 0, getMaxPerPage: () => 12, post(options, callback) { callback({}); }, clearMultiInstall() { list.cleared++; }, enableMultiInstall() {}, changeSortOrder() {},
 	$: selector => ({ show() { shown.push(selector); }, addClass() {}, removeClass() {} }) };
 vm.createContext(list);
-vm.runInContext(read(page, 'getPrevApps'), list);
+vm.runInContext(read(page, 'getPrevApps') + read(helpers, 'caNextListRequest'), list);
 const open = (installed, dontClear) => { list.cleared = 0; list.getPrevApps(installed, '', dontClear); return list.cleared > 0; };
 open(true, true);
 assert.deepEqual(shown, ['.multi_installDiv'], 'the buttons are shown under Installed Apps');
@@ -239,6 +239,122 @@ function load(names, context) {
 	return known;
 }
 
+/* A list that was left before its answer arrived changes nothing in the newer view. */
+function lists(sorted) {
+	const page_ = { waiting: [], sent: [], drawn: [], events: [], cleared: 0 };
+	const context = { data: { selectionView: 'before' }, getMaxPerPage: () => 12, clearMultiInstall() { page_.cleared++; }, updateDisplay(cards) { page_.drawn.push(cards); },
+		post(options, callback) {
+			const after = [], request = { readyState: 1, always(callback) { after.push(callback); } };
+			page_.fail = () => { page_.waiting.shift(); request.readyState = 0; after.forEach(callback => callback()); };
+			page_.sent.push(options.action === 'previous_apps' ? `${options.installed}${options.filter ? ' ' + options.filter : ''}` : options.action);
+			page_.waiting.push(result => { request.readyState = 4; callback(result || {}); after.forEach(callback => callback()); });
+			return request;
+		} };
+	for (const other of ['clearCategory', 'setPageOne', 'caLeaveDockerMode', 'showSortIcons', 'enableMultiInstall', 'clearSearchBox', 'scrollToTop', 'getContent', 'showSpecials']) context[other] = () => {};
+	context.$ = selector => { const element = { each(callback) { callback.call(element); return element; }, hasClass: className => className === 'enabledIcon' && sorted, addClass: () => element, removeClass: () => element, text: () => '', attr: () => 'Backup',
+		show() { if (selector === '.multi_installDiv') page_.bar = true; return element; }, hide() { if (selector === '.multi_installDiv') page_.bar = false; return element; }, trigger(name) { page_.events.push(name); return element; } }; return element; };
+	vm.createContext(context);
+	vm.runInContext(['previousApps', 'actionCentre', 'getPrevApps', 'changeSortOrder', 'changeCategory'].map(name => read(page, name)).join('\n') + read(helpers, 'hideMultiInstall') + read(helpers, 'caNextListRequest'), context);
+	return Object.assign(page_, { context, answer: result => page_.waiting.shift()(result) });
+}
+const openers = [['Installed Apps', 'true', 'installed', context => context.previousApps(true, true)], ['Previous Apps', 'false', 'previous', context => context.previousApps(false, true)], ['the Action Centre', 'action', 'action', context => context.actionCentre()]];
+for (const sorted of [true, false]) {
+	for (const [name, , view, start] of openers) {
+		const label = `${name}${sorted ? '' : ' without a sort order'}`;
+		const steps = sorted ? 2 : 3;
+		for (let answered = 0; answered < steps; answered++) {
+			const left = lists(sorted);
+			start(left.context);
+			for (let step = 0; step < answered; step++) left.answer();
+			left.context.changeCategory();
+			left.answer({ display: 'old', goHome: true });
+			assert.deepEqual([left.bar, left.drawn, left.waiting.length, left.events], [false, [], 0, []], `a category opened after ${answered} answers for ${label} is not changed by the late one`);
+		}
+		const kept = lists(sorted);
+		start(kept.context);
+		for (let step = 0; step < steps; step++) kept.answer({ display: view });
+		assert.deepEqual([kept.context.data.selectionView, kept.bar, kept.drawn, kept.waiting.length], [view, true, [view], 0], `${label} is shown when it is still open`);
+
+		for (const [other, asked, otherView, open] of openers.filter(opener => opener[0] !== name)) {
+			const both = lists(true);
+			start(both.context);
+			openers[0][3](both.context);
+			open(both.context);
+			assert.equal(both.sent.length, 1, `${other} waits while the server works on ${name}`);
+			both.answer({ goHome: true });
+			assert.deepEqual([both.context.data.selectionView, both.cleared, both.events, both.sent.length, both.sent[1]], ['before', 0, [], 2, asked], `after ${name} only ${other}, the last one opened, is requested`);
+			both.answer();
+			both.answer({ display: otherView });
+			assert.deepEqual([both.context.data.selectionView, both.drawn], [otherView, [otherView]], `${other} is shown after ${name} was left`);
+		}
+	}
+}
+/* A request that fails does not hold back the next list. */
+const failed = lists(true);
+failed.context.previousApps(true, true);
+failed.fail();
+failed.context.previousApps(false, true);
+assert.deepEqual(failed.sent, ['true', 'false'], 'after a failed request the next list is requested');
+const held = lists(true);
+held.context.previousApps(true, true);
+const fail = held.fail;
+held.context.previousApps(false, true);
+fail();
+assert.deepEqual(held.sent, ['true', 'false'], 'a list that waited for a failed request is requested');
+
+/* A view that takes a second step does not take it once a list was opened. */
+const categoryClick = clicks.match(/"\.categoryMenu", (function\(\) \{[^]*?\n\t\})\);/)[1];
+const homeSection = clicks.match(/\tfunction caOpenHomeSection\([^]*?\n\t\}\n/)[0];
+const late = { 'a category': 'categoryClick.call({})', 'the pinned apps': 'pinnedApps()', 'a category from a link': 'showSpecialCategory({})', 'a section of the first screen': 'caOpenHomeSection("", "", "", "")', 'the first screen': 'appStore()' };
+for (const [name, open] of Object.entries(late)) {
+	for (const listOpened of [true, false]) {
+		const opened = [], posts = [];
+		const context = load(['pinnedApps', 'showSpecialCategory', 'updateContent', 'appStore', 'initializeAppStore'], { data: {}, window: {}, startupTemplateURL: '', startupSearch: '', restoreStateMenu: false,
+			post(options, callback) { posts.push(callback); }, pins() { opened.push('view'); }, showSpecials() { opened.push('view'); }, changeCategory() { opened.push('view'); }, getContent() { opened.push('view'); },
+			populateAutoComplete() { opened.push('suggestions'); }, downloadStatistics() { opened.push('statistics'); }, clearMultiInstall() {}, scrollToTop() {}, showSortIcons() {}, console,
+			$: () => { const element = { length: 0, each: () => element, find: () => element, filter: () => element, hasClass: () => false, next: () => element, closest: () => element, addClass: () => element, removeClass: () => element, hide: () => element, show: () => element, val: () => element, data: () => 'inst_docker' }; return element; } });
+		vm.runInContext(read(helpers, 'hideMultiInstall') + read(helpers, 'caNextListRequest') + homeSection + `var categoryClick = ${categoryClick};`, context);
+		for (const word of homeSection.match(/\bca[A-Z]\w*\b/g)) if (!(word in context)) context[word] = () => {};
+		vm.runInContext(open, context);
+		if (listOpened) context.caNextListRequest();
+		posts.shift()({});
+		const first = name === 'the first screen';
+		assert.deepEqual(opened, listOpened ? (first ? ['suggestions', 'statistics'] : []) : ['view'], `${name} is ${listOpened ? 'not shown over a list that was opened meanwhile' : 'shown when nothing else was opened'}`);
+		if (first && listOpened) assert.equal(context.restoreStateMenu, 'inst_docker', 'the menu keeps the list that was opened');
+	}
+}
+for (const listOpened of [true, false]) {
+	const drawn = [], posts = [];
+	const context = load(['getContent'], { data: {}, inlineSearchAwesomplete: null, post(options, callback) { posts.push(callback); }, updateDisplay(cards) { drawn.push(cards); } });
+	vm.runInContext(read(helpers, 'caNextListRequest'), context);
+	context.getContent(false, 'Backup', '', false);
+	if (listOpened) context.caNextListRequest();
+	posts.shift()({ display: 'Backup' });
+	assert.deepEqual(drawn, listOpened ? [] : ['Backup'], `the cards of a category are ${listOpened ? 'not drawn over a list that was opened meanwhile' : 'drawn when it is still open'}`);
+}
+
+/* Every request that stores a list on the server is one that the next list waits for. */
+for (const [name, action] of [['getContent', "'get_content'"], ['doSearch', "'get_content'"], ['pins', "'pinnedApps'"], ['caShowInApps', "'showInApps'"], ['getPrevApps', "'previous_apps'"]])
+	assert.match(read(page, name), new RegExp(`data\\.listPost = post(NoSpin)?\\(\\{ ?action: ?${action}`), `the next list waits for ${name}`);
+{
+	const posts = [];
+	const context = load(['getContent', 'getPrevApps'], { data: {}, inlineSearchAwesomplete: null, post(options) { const request = { readyState: 1, always(callback) { request.after = callback; } }; posts.push([options.action, request]); return request; } });
+	vm.runInContext(read(helpers, 'caNextListRequest'), context);
+	context.getContent(false, 'Backup', '', false);
+	context.getPrevApps(true, '', true);
+	assert.deepEqual(posts.map(([action]) => action), ['get_content'], 'a list waits while the server works on a category');
+	posts[0][1].readyState = 4;
+	posts[0][1].after();
+	assert.deepEqual(posts.map(([action]) => action), ['get_content', 'previous_apps'], 'the list is requested after the category');
+}
+
+const empty = lists(true);
+empty.context.actionCentre();
+empty.answer({ goHome: true });
+assert.deepEqual([empty.events, empty.sent.length], [['click'], 1], 'an empty Action Centre goes to the first screen');
+assert.ok(/function caOpenHomeSection\([^]*?hideMultiInstall\(\);[^}]*?post\(/.test(clicks), 'opening a section of the first screen leaves the list');
+
+
 /* A restored page knows which list it shows, before the first click. */
 for (const [category, view] of [['installed_apps', 'installed'], ['inst_docker', 'installed'], ['inst_plugins', 'installed'], ['previous_apps', 'previous'],
 	['prev_docker', 'previous'], ['prev_plugins', 'previous'], ['action_centre', 'action'], ['Backup', '']]) {
@@ -247,6 +363,18 @@ for (const [category, view] of [['installed_apps', 'installed'], ['inst_docker',
 		enableMultiInstall() { bars.push(known.data.selectionView); } });
 	known.getCategories();
 	assert.deepEqual(bars, [view], `a page restored on ${category} sets its buttons for ${view || 'no list'}`);
+}
+
+/* A list that was opened while the menu was loading keeps its menu item and its buttons. */
+for (const opened of [true, false]) {
+	let answer;
+	const known = load(['caSelectionView', 'getCategories'], { restoreStateMenu: false, restoreStateHomeSection: '', data: { listRequest: 1 }, caLocalGet: () => 'onlynew', post: (options, callback) => { if (options.action === 'get_categories') answer = callback; else if (options.action !== 'getCategoriesPresent') callback({}); },
+		$: Object.assign(() => element, { find: () => [] }) });
+	const element = new Proxy({}, { get: (target, key) => key === 'length' ? 0 : key === 'data' ? () => 'inst_docker' : () => element });
+	known.getCategories();
+	if (opened) known.data.listRequest++;
+	answer({});
+	assert.equal(known.data.selectionView, opened ? 'installed' : '', opened ? 'a list that was opened while the menu loaded keeps its buttons' : 'the first screen has no list');
 }
 
 /* One app that is uninstalled from its card leaves the selection. */
