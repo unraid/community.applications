@@ -3,6 +3,9 @@ const BRANCHES = ['master', 'beta', 'next'];
 // The actions, the scripts they run, the tests, and the settings of the bots that act on this repository.
 // Python started in the top folder can load modules from there instead of its own.
 const PROTECTED = /^(\.github(\/|$)|scripts(\/|$)|tests(\/|$)|renovate\.json$|\.coderabbit\.yaml$|([^/]+\/__init__)?[^/]*\.(py|pyc|so)$)/;
+// New files that only add tests need no admin. Changing, moving or deleting one does. Python needs the test_ prefix,
+// and other file types are not listed, because a new one can replace a module or setting that existing tests load.
+const NEW_TEST = /^tests\/([^/]+\.(php|cjs)|test_[^/]+\.(js|py)|fixtures\/.+)$/;
 // The checksums, installers and packages. On beta only the PRs that the release action opens may change them.
 const RELEASE = /(^|\/)ca\.md5$|\.(plg|txz)$/i;
 const RELEASE_BRANCHES = ['automation/release', 'automation/package'];
@@ -29,16 +32,20 @@ module.exports = async ({github, context, core}) => {
 		if (data.truncated) throw new Error('Too many files to check.');
 		return new Map(data.tree
 			.filter(file => file.type !== 'tree' && (needsAdmin(file) || RELEASE.test(file.path)))
-			.map(file => [file.path, {id: `${file.mode} ${file.sha}`, admin: needsAdmin(file)}]));
+			.map(file => [file.path, {id: `${file.mode} ${file.sha}`, admin: needsAdmin(file), link: LINKS.includes(file.mode)}]));
 	}
 
 	// Compares fixed commits, because the PR's own file list changes with every push.
 	async function changedFiles(base, sha) {
 		const {data} = await github.rest.repos.compareCommitsWithBasehead({...repo, basehead: `${base}...${sha}`, per_page: 1});
-		const [before, after] = await Promise.all([data.merge_base_commit.sha, sha].map(protectedFiles));
+		const [before, after, target] = await Promise.all([data.merge_base_commit.sha, sha, data.base_commit.sha].map(protectedFiles));
+		// After merges in both directions the merge base can lack a test that the target branch already has.
+		const isNewTest = path => NEW_TEST.test(path) && !before.has(path) && !after.get(path).link
+			&& (!target.has(path) || target.get(path).id === after.get(path).id);
 		return [...new Set([...before.keys(), ...after.keys()])].sort()
 			.filter(path => before.get(path)?.id !== after.get(path)?.id)
-			.map(path => ({path, admin: before.get(path)?.admin || after.get(path)?.admin}));
+			.map(path => ({path, admin: !isNewTest(path) && (before.get(path)?.admin || after.get(path)?.admin)}))
+			.filter(({path, admin}) => admin || RELEASE.test(path));
 	}
 
 	// A status belongs to a commit, so PRs that share one are judged together.
