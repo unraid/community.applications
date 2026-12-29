@@ -3,7 +3,7 @@ c0c012d9220ae53c230717f4433c7f46  ./Apps.page
 71f911a818d88d3d567f8a2898094ee2  ./README.md
 8b3a54b0c255b1871070ec483b0907d9  ./ca_settings.page
 d341938f49a31fbd5332a3e9a4c2ee5a  ./default.cfg
-4ea69ec06bb887fcfd455eb92ba2271c  ./include/exec.php
+266d7bae24aa050edcaa50433d96048c  ./include/exec.php
 20a9aad70832502d30c8254105610a8a  ./include/helpers.php
 c825f491a0fa8bb3fccc226ce88a4338  ./include/paths.php
 2831ef9ebe48832c2daf86aef848d737  ./javascript/helpers.js
@@ -26,7 +26,7 @@ dc4d447c0314597e1e8febe19ea26b4f  ./scripts/pluginInstall.php
 4425f8fd4ef662a7dc65cee01de3e419  ./scripts/updatePLG.sh
 a9fe91cd323a12ef6806232df86da952  ./scripts/updatePluginSupport.php
 fa6ccd7b7f5332e3d21cb16c14ec4474  ./skins/Narrow/skin.html
-176d8700b64f7dfde7b16b76c3a0f364  ./skins/Narrow/skin.php
+2bc982d9c7efb69221af6366082bcca1  ./skins/Narrow/skin.php
 f946dabb679cf88b6195532096b10134  ./skins/Narrow/styles/community.applications.colors.css
 d5efc9f6d21c12e58f6f63a5dbf936c7  ./skins/Narrow/styles/community.applications.css
 9c982610b15aa2d0c4701e522377ef37  ./skins/Narrow/styles/community.applications.responsive.css
