@@ -1541,7 +1541,7 @@ function checkRandomApp($test) {
  *
  * @return void
  */
-function displayRepositories() {
+function displayRepositories($filter = "") {
 
 	$repositories = readJsonFile(CA_PATHS['repositoryList']);
 	if ( is_file(CA_PATHS['community-templates-allSearchResults']) ) {
@@ -1552,8 +1552,20 @@ function displayRepositories() {
 		$templates = $temp['community'] ?? [];
 	}
 
-	if ( caStartupDisplayed() ) {
+	// The last search does not count when its text was cleared
+	if ( caStartupDisplayed() || ( ! $filter && is_file(CA_PATHS['community-templates-allSearchResults']) ) ) {
 		$templates = $GLOBALS['templates'] ?? [];
+	}
+
+	// The last search or category can be for other text than what is in the search box now
+	if ( $filter && ($temp['filter'] ?? null) !== $filter ) {
+		$searchResults = [];
+		$displayFlags = ['displayDeprecated' => false, 'displayIncompatible' => false, 'displayPrivates' => false];
+		foreach ($GLOBALS['templates'] ?? [] as $template) {
+			if ( ! GetContentHelpers::shouldSkipTemplate($template,$displayFlags) )
+				GetContentHelpers::handleFilteredTemplate($template,$filter,$searchResults);
+		}
+		$templates = array_merge(...array_values($searchResults));
 	}
 
 	if ( ! is_array($templates) ) {
@@ -1625,7 +1637,7 @@ function get_content() {
 
 	require_once __DIR__ . '/get_content_helpers.php';
 
-	$filter       = getPost("filter",false);
+	$filter       = trim(preg_replace('/\s+/'," ",(string)getPost("filter","")));
 	$categoryRaw  = getPost("category",false);
 	$newApp       = filter_var(getPost("newApp",false),FILTER_VALIDATE_BOOLEAN);
 	$mobileDevice = filter_var(getPost("mobileDevice",false),FILTER_VALIDATE_BOOLEAN);
@@ -1658,7 +1670,7 @@ function get_content() {
 	}
 
 	if ( $categoryContext['action'] === 'repos' ) {
-			displayRepositories(); // writes repositoriesDisplayed cache
+			displayRepositories($filter); // writes repositoriesDisplayed cache
 			$o['display_data'] = display_apps(1, false, false, true);
 			postReturn($o);
 		return;
@@ -1696,12 +1708,7 @@ function get_content() {
 	];
 	$noInstallComment = $categoryContext['noInstallComment'];
 
-	if ( $categoryRegex && strpos($categoryRegex,":") !== false && $filter ) {
-		$disp = readJsonFile(CA_PATHS['community-templates-allSearchResults']);
-		$file = &$disp['community'];
-	} else {
-		$file = &$GLOBALS['templates'];
-	}
+	$file = &$GLOBALS['templates'];
 
 	if ( empty($file)) {
 		postReturn([
@@ -3147,30 +3154,27 @@ function createXML() {
 			}
 		}
 // Handle paths directly referencing disks / poola that aren't present in the user's system, and replace the path with the first disk present
-		$unRaidDisks = parse_ini_file(CA_PATHS['disksINI'],true);
+		// Only what is mounted is really there. disks.ini also has empty slots, the other devices of a pool, and the boot pool
+		preg_match_all('#^\S+ (/mnt/\S+)#m',(string)@file_get_contents(CA_PATHS['mounts']),$mounts);
+		$mounts = array_map('stripcslashes',$mounts[1]); // a space is \040
+		$pools = $disks = [];
+		foreach (@parse_ini_file(CA_PATHS['disksINI'],true) ?: [] as $disk) {
+			if ( ! in_array("/mnt/".($disk['name'] ?? ""),$mounts,true) ) continue;
+			if ( ($disk['type'] ?? "") === "Cache" ) $pools[] = $disk['name'];
+			if ( ($disk['type'] ?? "") === "Data" ) $disks[] = $disk['name'];
+		}
 
-		$disksPresent = array_keys(array_filter($unRaidDisks, function($k) {
-			return ($k['status'] !== "DISK_NP" && ! preg_match("/(parity|parity2|disks|diskP|diskQ)/",$k['name']));
-		}));
+		// Prefer the pool named cache, then the other pools, then the disks
+		$newDisk = in_array("cache",$pools,true) ? "cache" : ($pools[0] ?? $disks[0] ?? "");
 
-		$cachePools = array_filter($unRaidDisks, function($k) {
-			return ! preg_match("/disk\d(\d|$)|(parity|parity2|disks|flash|diskP|diskQ)/",$k['name']);
-		});
-		$cachePools = array_keys(array_filter($cachePools, function($k) {
-			return $k['status'] !== "DISK_NP";
-		}));
-
-		// always prefer the default cache pool
-		if ( in_array("cache",$cachePools) )
-			array_unshift($cachePools,"cache"); // This will be a duplicate, but it doesn't matter as we only reference item0
-
-		// Prefer cache pools over disks
-		$disksPresent = array_merge($cachePools,$disksPresent,["disks"]);
+		// Paths on anything that is mounted have to stay, such as user0 and the folders of Unassigned Devices
+		array_push($mounts,"/mnt/disks","/mnt/remotes","/mnt/addons","/mnt/rootshare");
 
 		// check to see if user shares enabled
 		$unRaidVars = parse_ini_file(CA_PATHS['unRaidVars']);
 		if ( $unRaidVars['shareUser'] == "e" )
-			$disksPresent[] = "user";
+			$mounts[] = "/mnt/user";
+		$appdataPath = rtrim($dockerSettings['DOCKER_APP_CONFIG_PATH'] ?? "","/");
 		if ( @is_array($template['Data']['Volume']) ) {
 			$testarray = $template['Data']['Volume'];
 			if ( ( ! isset($testarray[0]) ) || ( ! is_array($testarray[0]) ) ) $testarray = [$testarray];
@@ -3178,10 +3182,7 @@ function createXML() {
 				if ( ! ($volume['HostDir'] ?? false) )
 					continue;
 
-				$diskReferenced = array_values(array_filter(explode("/",$volume['HostDir'])));
-				if ( $diskReferenced[0] == "mnt" && $diskReferenced[1] && ! in_array($diskReferenced[1],$disksPresent) ) {
-					$volume['HostDir'] = str_replace("/mnt/{$diskReferenced[1]}/","/mnt/{$disksPresent[0]}/",$volume['HostDir']);
-				}
+				$volume['HostDir'] = fixPathCase(fixHostPath($volume['HostDir'],$appdataPath,$mounts,$newDisk));
 			}
 			$template['Data']['Volume'] = $testarray;
 		}
@@ -3205,69 +3206,19 @@ function createXML() {
 								$TSFallBackDir = "";
 							}
 						}
-						$config['value'] = str_replace(CA_PATHS['defaultAppdataPath'],$dockerSettings['DOCKER_APP_CONFIG_PATH'],$config['value']);
-						$config['@attributes']['Default'] = str_replace(CA_PATHS['defaultAppdataPath'],$dockerSettings['DOCKER_APP_CONFIG_PATH'],$config['@attributes']['Default']);
-						$defaultReferenced = array_values(array_filter(explode("/",$config['@attributes']['Default'])));
+						$config['value'] = fixHostPath($config['value'] ?? "",$appdataPath,$mounts,$newDisk);
+						$config['@attributes']['Default'] = fixHostPath($config['@attributes']['Default'] ?? "",$appdataPath,$mounts,$newDisk);
 
-						if ( isset($defaultReferenced[0]) && isset($defaultReferenced[1]) ) {
-							if ( $defaultReferenced[0] == "mnt" && $defaultReferenced[1] && ! in_array($defaultReferenced[1],$disksPresent) )
-								$config['@attributes']['Default'] = str_replace("/mnt/{$defaultReferenced[1]}/","/mnt/{$disksPresent[0]}/",$config['@attributes']['Default']);
-							}
-
-						$valueReferenced = array_values(array_filter(explode("/",$config['value'])));
-						if ( isset($valueReferenced[0]) && isset($valueReferenced[1]) ) {
-							if ( $valueReferenced[0] == "mnt" && $valueReferenced[1] && ! in_array($valueReferenced[1],$disksPresent) )
-								$config['value'] = str_replace("/mnt/{$valueReferenced[1]}/","/mnt/{$disksPresent[0]}/",$config['value']);
-						}
-
-						// Check for pre-existing folders only differing by "case" and adjust accordingly
-
-						// Default path
-						if ( ! $config['value'] ) { // Don't override default if value exists
-							$configPath = explode("/",$config['@attributes']['Default']);
-							$testPath = "/";
-							foreach ($configPath as &$entry) {
-								$directories = @scandir($testPath);
-								if ( ! $directories ) {
-									break;
-								}
-								foreach ($directories as $testDir) {
-									if ( strtolower($testDir) == strtolower($entry) ) {
-										if ( $testDir == $entry )
-											break;
-
-										$entry = $testDir;
-									}
-								}
-								$testPath .= $entry."/";
-							}
-							$config['@attributes']['Default'] = implode("/",$configPath);
-						}
-
-						// entered path
-						if ( $config['value'] ) {
-							$configPath = explode("/",$config['value']);
-							$testPath = "/";
-							foreach ($configPath as &$entry) {
-								$directories = @scandir($testPath);
-								if ( ! $directories ) {
-									break;
-								}
-								foreach ($directories as $testDir) {
-									if ( strtolower($testDir) == strtolower($entry) ) {
-										if ( $testDir == $entry )
-											break;
-
-										$entry = $testDir;
-									}
-								}
-								$testPath .= $entry."/";
-							}
-							$config['value'] = implode("/",$configPath);
-						}
+						// Use pre-existing folders only differing by "case". Don't change the default if a value exists
+						if ( $config['value'] )
+							$config['value'] = fixPathCase($config['value']);
+						else
+							$config['@attributes']['Default'] = fixPathCase($config['@attributes']['Default']);
 					}
 				}
 			}
+			unset($config);
+			$template['Config'] = $testarray;
 		}
 		$template['Name'] = str_replace(" ","-",$template['Name']);
 		$alreadyInstalled = getAllInfo();

@@ -1310,6 +1310,62 @@ function fixTemplates($template) {
 	return $template;
 }
 /**
+ * Correct a host path of a template: use the appdata folder of the Docker settings, and move a
+ * path on a disk or pool that is not there to one that is.
+ *
+ * @param  string   $path
+ * @param  string   $appdataPath  Without a slash at the end. Empty when it is not set.
+ * @param  string[] $mounts       The mount points in /mnt. Paths on these stay.
+ * @param  string   $newDisk      The disk or pool to use instead. Empty when there is none.
+ * @return string
+ */
+function fixHostPath($path,$appdataPath,$mounts,$newDisk) {
+	$path = trim($path);
+	$default = str_replace("/","/+",preg_quote(rtrim(CA_PATHS['defaultAppdataPath'],"/"),"#")); // also with double slashes
+	if ( $appdataPath && preg_match("#^$default(?=/|$)#i",$path,$found) )
+		$path = $appdataPath.substr($path,strlen($found[0]));
+
+	if ( preg_match('#^/+mnt/+([^/]+)(.*)#is',$path,$parts) ) {
+		$parts[2] = preg_replace('#/+#',"/",$parts[2]);
+		$path = "/mnt/$parts[1]$parts[2]";
+		foreach (["strpos","stripos"] as $find) // the exact name first, then one with other capitals
+			foreach ($mounts as $mount)
+				if ( $find("$path/","$mount/") === 0 ) return $mount.substr($path,strlen($mount));
+
+		if ( $newDisk ) $path = "/mnt/$newDisk$parts[2]";
+	}
+
+	return $path;
+}
+
+/**
+ * Linux makes a second folder when only the capitals are different. Use the folders that exist.
+ *
+ * @param  string $path
+ * @return string
+ */
+function fixPathCase($path) {
+	if ( strpos($path,"/") !== 0 ) return $path; // the name of a Docker volume
+
+	$folders = explode("/",$path);
+	$parent = "";
+	foreach ($folders as &$folder) {
+		$existing = @scandir("$parent/");
+		if ( ! $existing ) break;
+		if ( ! in_array($folder,$existing,true) ) {
+			foreach ($existing as $name) {
+				if ( strtolower($name) === strtolower($folder) ) {
+					$folder = $name;
+					break;
+				}
+			}
+		}
+		$parent .= "/$folder";
+	}
+	return implode("/",$folders);
+}
+
+/**
  * Build a dockerMan-compatible XML string from a CA template array.
  *
  * Promotes Overview into Description, normalizes Network/Config attributes,
@@ -1331,13 +1387,8 @@ function makeXML($template) {
 
 # Sanitize the Requires entry if there is any CA links within it
 	if ($template['Requires'] ?? false) {
-		preg_match_all("/\/\/(.*?)&#92;/m",$template['Requires'],$searchMatches);
-
-		if ( isset($searchMatches[1]) && count($searchMatches[1]) ) {
-			foreach ($searchMatches[1] as $searchResult) {
-				$template['Requires'] = str_replace("//$searchResult\\\\",$searchResult,$template['Requires']);
-			}
-		}
+		// The marks are the ones that caProtectSearchMarkers and caApplySidebarSearchLinksJs know: //name\\, //**name**\\ and //URL:address\\
+		$template['Requires'] = preg_replace('~(?<!:)//(?:\*\*([^*\\\\\r\n]{1,200})\*\*|(URL:[^\\\\\s]{1,196}?)|((?:(?!//)[^\\\\\x00-\x1f]){1,200}?))(?:\\\\|&#92;){2}~i','$1$2$3',$template['Requires']);
 	}
 	$Array2XML = new Array2XML();
 	try {
