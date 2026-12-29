@@ -59,7 +59,7 @@ Do not edit, rebuild or commit these files. The release process and the maintain
 | `plugins/CHANGES.md` | The release notes, filled in from PR titles |
 | `plugins/*.plg` | The installers. The main one holds the version, MD5 and change log |
 | `archive/*.txz` | The built packages |
-| `source/community.applications/usr/local/emhttp/plugins/community.applications/ca.md5` | The checksums of the plugin's files |
+| `source/.../community.applications/ca.md5` | The checksums of the plugin's files |
 
 If a tool or a reviewer says that one of these is out of date, leave it. If your change needs different code in an installer, open an issue first.
 
