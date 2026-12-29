@@ -219,7 +219,7 @@ Choose **CPU** for a history graph comparing the container and host. **Memory** 
 
 ## 11. Handle updates in Action Centre
 
-Open **Action Centre** to see items that need attention. In this capture it showed one deprecated plugin and two Docker apps with **Update Available** badges. Tick the update checkboxes and use **Update Selected Applications** when you are ready, or use **Select All** and **Clear** to manage the selection. The screenshot documents the controls; no update was run during this walkthrough.
+Open **Action Centre** to see items that need attention. In this capture it showed one deprecated plugin and two Docker apps with **Update Available** badges. Tick the update checkboxes and use **Update Selected Applications** when you are ready, or use **Select All** and **Clear** to manage the selection. Deprecated, blacklisted, and incompatible apps without an update have a checkbox too: tick them and use **Uninstall** to remove them together. The screenshot documents the controls; no update was run during this walkthrough.
 
 ![Action Centre with update checkboxes and batch actions](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/17-action-centre.png)
 

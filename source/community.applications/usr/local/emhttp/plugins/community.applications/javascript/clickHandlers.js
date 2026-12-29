@@ -833,6 +833,7 @@ function caInitializeClickHandlers() {
 	});
 	$(".multi_installClear").click(function() { clearMultiInstall(); });
 	$(".multi_deleteButton").click(function() { deleteMulti(); });
+	$(".multi_uninstallButton").click(function() { uninstallMulti(); });
 	$(".multi_installAll").click(function() { selectAllPrevious(); enableMultiInstall(); });
 	/**
 	 * Home/Startup button click (also the Clear Search variant of this button):

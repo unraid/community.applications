@@ -1072,7 +1072,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 	$dockerContext = caDockerContext();
 	$displayHeader = "";
 
-	[$selectedApps, $checkedOffApps] = caNormalizeSelectedApps($selectedApps);
+	[$selectedApps, $checkedOffApps, $checkedOffUninstalls] = caNormalizeSelectedApps($selectedApps);
 	$displayedTemplates = caSliceDisplayedTemplates($file, max(1, (int)$pageNumber));
 
 	foreach ($displayedTemplates as $template) {
@@ -1142,9 +1142,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 		}
 
 		$previousAppName = $template['Plugin'] ? $template['PluginURL'] : $template['Name'];
-		if (isset($checkedOffApps[$previousAppName])) {
-			$template['checked'] = $checkedOffApps[$previousAppName] ? "checked" : "";
-		}
+		$template['checked'] = caCheckedState($template, (string)$previousAppName, $checkedOffApps, $checkedOffUninstalls);
 
 		if (! $template['Plugin']) {
 			/* Same detection the card's Install/Manage button uses

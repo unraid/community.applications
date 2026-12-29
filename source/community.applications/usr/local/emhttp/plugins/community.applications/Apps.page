@@ -3049,9 +3049,12 @@ function displayTags(leadTemplate,rename=false) {
 function enableMultiInstall() {
 	var selected = getSelectedApps();
 	var count = selected.plugin.length + selected.docker.length + selected.language.length;
+	var uninstallCount = selected.uninstallDocker.length + selected.uninstallPlugin.length;
 	var actionText = $(".multi_installButton").hasClass("actionCenter") ? "Update" : "Install";
+	$(".multi_uninstallButton").toggle(uninstallCount > 0).val("<?tr("Uninstall");?> "+uninstallCount);
 	if ( count == 0 ) {
-		$(".multi_install,.multi_installClear").attr("disabled",true);
+		$(".multi_install").attr("disabled",true);
+		$(".multi_installClear").attr("disabled",uninstallCount == 0);
 		$(".multi_deleteButton").hide();
 		$(".multi_installButton").val(tr(actionText + " Selected Applications"));
 	} else {
@@ -3061,6 +3064,8 @@ function enableMultiInstall() {
 		var buttonText = (count == 1) ? sprintf(tr(actionText + " <?tr("%s Selected Application")?>"),count) : sprintf(tr(actionText + " <?tr("%s Selected Applications")?>"),count);
 		$(".multi_installButton").val(buttonText);
 	}
+	/* Short labels, so that both buttons fit next to each other. */
+	if ( uninstallCount ) $(".multi_installButton").val("<?tr("Update");?>"+(count ? " "+count : ""));
 	getSelectedApps();
 }
 
@@ -3180,6 +3185,134 @@ function multiUpdatePlugins() {
 		overrideSweetAlertConfirm();
 		ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
 		enableSearch();
+	},500);
+}
+
+/**
+ * Confirm and uninstall the checked Action Centre apps that have no update: Docker containers first, then plugins.
+ */
+function uninstallMulti() {
+	var selected = getSelectedApps();
+	var docker = selected.uninstallDocker;
+	var titles = {};
+	$(".ca_multiselect[data-uninstall]").each(function() {
+		titles[$(this).attr("data-name").basename()] = $(this).attr("data-humanName");
+	});
+	var plugins = selected.uninstallPlugin.map(function(url) { return url.basename(); });
+	var count = docker.length + plugins.length;
+	if ( ! count ) return;
+
+	// Only Docker name characters may enter the task command.
+	var invalid = docker.filter(function(name) { return !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name) || /[\r\n]/.test(name); });
+	if ( invalid.length ) {
+		swal({title:"<?tr('Unable to uninstall application');?>",text:"<?tr('Invalid container name');?>",type:'error'});
+		return;
+	}
+	disableSearch();
+
+	var busy = false;
+	var unchecked = plugins.length;
+	var checks = plugins.map(function(plugin) {
+		return post({action:"checkPluginInProgress",pluginPath:plugin,noSpinner:true},function(result) {
+			unchecked--;
+			if ( result.inProgress ) busy = true;
+		});
+	});
+	$.when.apply($,checks).fail(function() {
+		enableSearch();
+	}).done(function() {
+		// Not every check was answered: another tab updated the feed and this page has to reload first.
+		if ( unchecked ) {
+			enableSearch();
+			return;
+		}
+		if ( busy ) {
+			swal({
+				title: "<?tr('Installation already in progress');?>",
+				text: "<?tr('One of these plugins is currently being installed or uninstalled.  Wait until the current operation is completed and try again');?>",
+				type: "error"
+			},function() {
+				enableSearch();
+			});
+			return;
+		}
+		var names = docker.concat(plugins).map(function(name) { return titles[name] || name; });
+		swal({
+			title: count == 1 ? "<?tr("Uninstall Application?");?>" : "<?tr("Uninstall Applications?");?>",
+			text: "<?tr("Are you sure you want to uninstall the following?");?><br><br><span class='ca_bold caHighlight'>"+names.map(caHtmlText).join("<br>")+"</span>",
+			type: "warning",
+			showCancelButton: true,
+			showConfirmButton: true,
+			cancelButtonText: "<?tr("Cancel");?>",
+			confirmButtonText: count == 1 ? "<?tr("Yes uninstall it");?>" : "<?tr("Yes uninstall them");?>",
+			closeOnConfirm: false,
+			showLoaderOnConfirm: true,
+			allowOutsideClick: true,
+			html: true
+		}, function(isConfirm) {
+			if ( ! isConfirm ) {
+				enableSearch();
+				return;
+			}
+			myCloseAlert();
+			if ( ! docker.length ) {
+				caUninstallPlugins(plugins);
+				return;
+			}
+			/* The task gives this back to the callback, so every bulk uninstall keeps its own list. */
+			var batch = encodeURIComponent(JSON.stringify({docker:docker,plugins:plugins}));
+			setTimeout(function() {
+				overrideSweetAlertConfirm();
+				ca_openDocker(caUninstallDockerCommand(docker),docker.length == 1 ? "<?tr("Uninstall Application");?>" : "<?tr("Uninstall Applications");?>",batch,'multiUninstallPlugins');
+			},1000);
+		});
+	});
+}
+/** Task command that uninstalls these containers. */
+function caUninstallDockerCommand(docker) {
+	return 'uninstallDocker.php '+docker.join(' ')+' nchan';
+}
+/**
+ * Uninstall the plugins of a bulk uninstall, but only when its containers are gone and the user did not stop that task.
+ *
+ * @param {string} batch Encoded lists from uninstallMulti
+ */
+function multiUninstallPlugins(batch) {
+	batch = JSON.parse(decodeURIComponent(batch));
+	if ( ! batch.plugins.length ) {
+		postUninstallDocker();
+		return;
+	}
+	function stopped() {
+		restoreSweetAlertConfirm();
+		swal({
+			title: "<?tr("Plugins not uninstalled");?>",
+			text: "<?tr("The containers were not all uninstalled, so the selected plugins were left alone.");?>",
+			type: "warning"
+		},postUninstallDocker);
+	}
+	/* Unraid 7.4 records that the user stopped a task. The same task can be in the list twice, so use the last one. */
+	var command = caUninstallDockerCommand(batch.docker);
+	var last = (typeof taskList === "undefined" ? [] : taskList).filter(function(task) {
+		return task.cmd == command;
+	}).sort(function(a,b) { return a.created - b.created; }).pop();
+	if ( last && last.abort_requested ) {
+		stopped();
+		return;
+	}
+	/* Ask Docker how it ended. The task also fails when only an image is left, but every container must be missing now. */
+	post({action:"verifyMultiInstall",apps:JSON.stringify({docker:batch.docker,plugin:[]}),noSpinner:true},function(result) {
+		if ( result && Array.isArray(result.missing) && result.missing.length == batch.docker.length )
+			caUninstallPlugins(batch.plugins);
+		else
+			stopped();
+	}).fail(stopped);
+}
+/** Start the task that uninstalls these plugins. */
+function caUninstallPlugins(plugins) {
+	setTimeout(function() {
+		overrideSweetAlertConfirm();
+		ca_openPlugin('multiplugin remove '+plugins.join('*'),plugins.length == 1 ? "<?tr("Uninstall Plugin");?>" : "<?tr("Uninstall Plugins");?>",'','postUninstallPlugin');
 	},500);
 }
 

@@ -817,7 +817,9 @@ function caDockerContext(): array {
  * Coerces falsy input to an empty array and ensures `docker` / `plugin` sub-keys exist.
  *
  * @param  mixed $selectedApps Raw selected-apps payload (array with docker/plugin sub-arrays, or falsy).
- * @return array{0: array<string,array<int,string>>, 1: array<string,bool>} Tuple of [normalized payload, checkedOffApps map].
+ * Apps ticked for uninstall have a map of their own, so an app ticked for an update never comes back ticked for uninstall.
+ *
+ * @return array{0: array<string,array<int,string>>, 1: array<string,bool>, 2: array<string,bool>} Tuple of [normalized payload, checkedOffApps map, checkedOffUninstalls map].
  */
 function caNormalizeSelectedApps($selectedApps): array {
 	if (! $selectedApps) {
@@ -829,7 +831,9 @@ function caNormalizeSelectedApps($selectedApps): array {
 
 	$checkedOffApps = arrayEntriesToObject(@array_merge(@array_values($selectedApps['docker']), @array_values($selectedApps['plugin'])));
 
-	return [$selectedApps, $checkedOffApps];
+	$checkedOffUninstalls = arrayEntriesToObject(array_merge(array_values((array)($selectedApps['uninstallDocker'] ?? [])), array_values((array)($selectedApps['uninstallPlugin'] ?? []))));
+
+	return [$selectedApps, $checkedOffApps, $checkedOffUninstalls];
 }
 
 /**
@@ -1960,7 +1964,41 @@ function caResolveCheckboxType(string $appType): string {
 }
 
 /**
- * Render the multi-select checkbox used for bulk install/update flows.
+ * Whether an Action Centre card can only be uninstalled: it has a warning and no update.
+ *
+ * The warning is checked again here, so an app that is only listed for an update is never
+ * offered for uninstall when that update is gone by the time the card is drawn.
+ *
+ * @param  array<string,mixed> $template Template entry, after its update state is set.
+ * @return bool
+ */
+function caActionCentreUninstallOnly(array $template): bool {
+	if (empty($template['actionCentre']) || !empty($template['UpdateAvailable']) || !empty($template['Language'])) {
+		return false;
+	}
+	if (!empty($template['Plugin'])) {
+		return basename($template['PluginURL'] ?? "") !== "community.applications.plg"
+			&& (!empty($template['Blacklist']) || !empty($template['Deprecated']) || empty($template['Compatible']));
+	}
+	return !empty($template['Blacklist']) || !empty($template['Deprecated']);
+}
+
+/**
+ * Whether the checkbox of a card is ticked when the card is drawn again.
+ *
+ * @param  array<string,mixed> $template             Template entry, after its update state is set.
+ * @param  string              $name                 Identifier the checkbox sends.
+ * @param  array<string,bool>  $checkedOffApps       Apps ticked for an install or update.
+ * @param  array<string,bool>  $checkedOffUninstalls Apps ticked for an uninstall.
+ * @return string `checked` or an empty string.
+ */
+function caCheckedState(array $template, string $name, array $checkedOffApps, array $checkedOffUninstalls): string {
+	$checkedOff = caActionCentreUninstallOnly($template) ? $checkedOffUninstalls : $checkedOffApps;
+	return !empty($checkedOff[$name]) ? "checked" : "";
+}
+
+/**
+ * Render the multi-select checkbox used for bulk install/update/uninstall flows.
  *
  * @param  array<string,mixed> $template        Template entry.
  * @param  string              $previousAppName Identifier for previous-apps reinstall (Path/PluginURL).
@@ -1977,6 +2015,10 @@ function caRenderCheckbox(array $template, string $previousAppName, string $name
 
 	if (!empty($template['actionCentre']) && !empty($template['UpdateAvailable'])) {
 		return "<input class='ca_multiselect' title='".tr("Check off to select multiple updates")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-language='".caHtml((string)($template['LanguagePack'] ?? ""))."' {$checked}>";
+	}
+
+	if (caActionCentreUninstallOnly($template)) {
+		return "<input class='ca_multiselect' title='".tr("Check off to select multiple uninstalls")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-uninstall='true' {$checked}>";
 	}
 
 	return "";
