@@ -1980,6 +1980,30 @@ function caActionCentreUninstallOnly(array $template): bool {
 }
 
 /**
+ * Whether the checkbox of a card is for an uninstall.
+ *
+ * An Installed Apps card has one when its own menu can uninstall it. That leaves out Community
+ * Applications itself, the language in use and anything with an operation that is still running.
+ *
+ * @param  array<string,mixed> $template Template entry, after its update state and actionsContext are set.
+ * @return bool
+ */
+function caUninstallCheckbox(array $template): bool {
+	if (!empty($template['actionCentre'])) {
+		return caActionCentreUninstallOnly($template);
+	}
+	if (empty($template['Uninstall'])) {
+		return false;
+	}
+	foreach ((array)($template['actionsContext'] ?? []) as $context) {
+		if (preg_match('/^(uninstallDocker|uninstallApp|removeLanguage)\(/', (string)($context['action'] ?? ""))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Whether the checkbox of a card is ticked when the card is drawn again.
  *
  * Apps ticked for uninstall are in lists of their own, so an app ticked for an update never comes back ticked for uninstall.
@@ -1991,8 +2015,13 @@ function caActionCentreUninstallOnly(array $template): bool {
  * @return string `checked` or an empty string.
  */
 function caCheckedState(array $template, string $name, array $checkedOffApps, array $selectedApps): string {
-	if (caActionCentreUninstallOnly($template)) {
-		$list = $selectedApps[!empty($template['Plugin']) ? 'uninstallPlugin' : 'uninstallDocker'] ?? [];
+	if (caUninstallCheckbox($template)) {
+		if (!empty($template['Language'])) {
+			$name = (string)($template['LanguagePack'] ?? "");
+			$list = $selectedApps['uninstallLanguage'] ?? [];
+		} else {
+			$list = $selectedApps[!empty($template['Plugin']) ? 'uninstallPlugin' : 'uninstallDocker'] ?? [];
+		}
 		return in_array($name, (array)$list, true) ? "checked" : "";
 	}
 	return !empty($checkedOffApps[$name]) ? "checked" : "";
@@ -2018,7 +2047,11 @@ function caRenderCheckbox(array $template, string $previousAppName, string $name
 		return "<input class='ca_multiselect' title='".tr("Check off to select multiple updates")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-language='".caHtml((string)($template['LanguagePack'] ?? ""))."' {$checked}>";
 	}
 
-	if (caActionCentreUninstallOnly($template)) {
+	if (caUninstallCheckbox($template)) {
+		/* A language pack is uninstalled by its code. */
+		if (!empty($template['Language'])) {
+			$previousAppName = (string)($template['LanguagePack'] ?? "");
+		}
 		return "<input class='ca_multiselect' title='".tr("Check off to select multiple uninstalls")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-uninstall='true' {$checked}>";
 	}
 

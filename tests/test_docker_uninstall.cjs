@@ -14,8 +14,10 @@ function run(category, confirm = true, name = 'test') {
   let complete;
   let delayed;
   let confirmOverridden = false;
+  let dropped = null;
   const context = {
     closeSidebar() {}, disableSearch() {}, enableSearch() {},
+    caDropUninstallSelection(type, names) { dropped = [type, names.join()]; },
     setTimeout(callback, delay) { assert.equal(delay, 1000, 'the uninstall task waits one second for the dialog to close'); delayed = callback; },
     swal(options, callback) { if (callback) callback(confirm); else events.push(['error']); },
     sprintf(text) { return text; }, myAlert() {}, myCloseAlert() {},
@@ -44,9 +46,11 @@ function run(category, confirm = true, name = 'test') {
   context.uninstallDocker(name, 'Displayed name');
   if (/[^a-zA-Z0-9_.-]/.test(name) || !/^[a-zA-Z0-9]/.test(name)) {
     assert.equal(complete, undefined, `the unsafe name ${JSON.stringify(name)} never starts a task`);
+    assert.equal(dropped, null, 'an app that cannot be uninstalled stays selected');
     return events;
   }
   assert.deepEqual(events, [], 'Do not refresh before uninstall finishes');
+  assert.deepEqual(dropped, confirm ? ['docker', name] : null, confirm ? 'only this container leaves the bulk selection' : 'cancelling keeps the bulk selection');
   if (confirm) {
     assert.equal(complete, undefined, 'Wait before opening the uninstall task');
     assert.equal(typeof delayed, 'function', 'the uninstall task is scheduled after confirming');
@@ -59,7 +63,7 @@ function run(category, confirm = true, name = 'test') {
 
 for (const [category, filter] of [['installed_apps', ''], ['inst_docker', 'docker'], ['inst_plugins', 'plugins']]) {
   // Direct dispatch must work even if count refresh disables the last-container menu.
-  assert.deepEqual(run(category), [['menu'], ['counts'], ['installed', true, false, filter]], `uninstalling from ${category} updates the counts and shows that list again`);
+  assert.deepEqual(run(category), [['menu'], ['counts'], ['installed', true, true, filter]], `uninstalling from ${category} updates the counts and shows that list again, with the other apps still selected`);
 }
 assert.deepEqual(run('action_centre'), [['menu'], ['counts'], ['action']], 'uninstalling from the Action Center goes back to the Action Center');
 assert.deepEqual(run('all_apps'), [['menu'], ['counts'], ['refresh']], 'uninstalling from All Apps refreshes the cards');

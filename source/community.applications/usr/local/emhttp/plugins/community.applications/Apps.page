@@ -2685,6 +2685,20 @@ function caPreviousAppsSection() {
 }
 
 /**
+ * Which list a menu category belongs to. A selection is kept inside one of these lists only.
+ *
+ * @param {string} category Menu category
+ * @returns {string} "installed", "previous", "action", or "" for any other view
+ */
+function caSelectionView(category) {
+	return {
+		installed_apps:"installed", inst_docker:"installed", inst_plugins:"installed",
+		previous_apps:"previous", prev_docker:"previous", prev_plugins:"previous",
+		action_centre:"action"
+	}[category] || "";
+}
+
+/**
  * Load the Action Centre template list (same sort gating as {@link previousApps}).
  */
 function actionCentre() {
@@ -2835,24 +2849,23 @@ function caRemoveNextImage(images,failed) {
  *
  * @param {boolean|string} installed Mode flag (see {@link previousApps})
  * @param {string} filter Passed through to PHP
- * @param {boolean} dontClear When false, clears multi-select for previous/action views
+ * @param {boolean} dontClear When false, clears multi-select. It is always cleared when another list was shown before
  * @param {Function} [callback] Called once the list is on screen
  */
 function getPrevApps(installed,filter,dontClear,callback) {
 	data.maxPerPage = getMaxPerPage();
 	post({action:'previous_apps',installed:installed,filter:filter,maxPerPage:data.maxPerPage},function(result) {
-		if ( installed == true ) {
-			hideMultiInstall();
-		} else {
-			$(".multi_installDiv").show();
-			if ( ! dontClear ) {
-				clearMultiInstall();
-			}
-			if ( installed == "action" )
-				$(".multi_deleteButton,.multi_installButton").addClass("actionCenter");
-			else
-				$(".multi_deleteButton,.multi_installButton").removeClass("actionCenter");
+		var view = installed === true ? "installed" : installed == "action" ? "action" : "previous";
+		var sameView = data.selectionView === view;
+		data.selectionView = view;
+		$(".multi_installDiv").show();
+		if ( ! dontClear || ! sameView ) {
+			clearMultiInstall();
 		}
+		if ( installed == "action" )
+			$(".multi_deleteButton,.multi_installButton").addClass("actionCenter");
+		else
+			$(".multi_deleteButton,.multi_installButton").removeClass("actionCenter");
 		switch(installed) {
 			case true:
 				var msg = "<?tr("Installed Apps");?>";
@@ -2952,6 +2965,7 @@ function uninstallApp(application,humanName) {
 			}, function(isConfirm) {
 				if (isConfirm) {
 					application = application.basename();
+					caDropUninstallSelection("plugin",[application]);
 					hidePluginPending(application);
 					overrideSweetAlertConfirm();
 					ca_openPlugin('plugin remove '+application,"<?tr('Uninstall Plugin');?>",'','postUninstallPlugin');
@@ -3003,6 +3017,7 @@ function uninstallDocker(containerName,humanName) {
 				swal({title:"<?tr('Unable to uninstall application');?>",text:"<?tr('Invalid container name');?>",type:'error'});
 				return;
 			}
+			caDropUninstallSelection("docker",[containerName]);
 			myCloseAlert();
 			overrideSweetAlertConfirm();
 			setTimeout(function() {
@@ -3030,7 +3045,7 @@ function postUninstallDocker() {
 		/* Rebuild membership: refreshDisplay only repaints the cached list.
 		   Dispatch directly so removing the last container still refreshes
 		   a submenu that the count update has disabled. */
-		previousApps(true, false, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
+		previousApps(true, true, category == "inst_docker" ? "docker" : category == "inst_plugins" ? "plugins" : "");
 	} else {
 		myCloseAlert();
 		refreshDisplay();
@@ -3167,7 +3182,18 @@ function displayTags(leadTemplate,rename=false) {
 function enableMultiInstall() {
 	var selected = getSelectedApps();
 	var count = selected.plugin.length + selected.docker.length + selected.language.length;
-	var uninstallCount = selected.uninstallDocker.length + selected.uninstallPlugin.length;
+	var uninstallCount = selected.uninstallDocker.length + selected.uninstallPlugin.length + selected.uninstallLanguage.length;
+	var onInstalledApps = data.selectionView === "installed";
+	$(".multi_installButton").toggle(! onInstalledApps);
+	$(".multi_uninstallButton").attr("disabled",uninstallCount == 0);
+	if ( onInstalledApps ) {
+		/* Uninstalling is the only thing to do here, so its button is always there. */
+		$(".multi_deleteButton").hide();
+		$(".multi_installClear").attr("disabled",uninstallCount == 0);
+		$(".multi_uninstallButton").show().val(uninstallCount == 0 ? "<?tr("Uninstall Selected Applications");?>"
+			: sprintf(uninstallCount == 1 ? "<?tr("Uninstall %s Selected Application");?>" : "<?tr("Uninstall %s Selected Applications");?>",uninstallCount));
+		return;
+	}
 	var actionText = $(".multi_installButton").hasClass("actionCenter") ? "Update" : "Install";
 	$(".multi_uninstallButton").toggle(uninstallCount > 0).val("<?tr("Uninstall");?> "+uninstallCount);
 	if ( count == 0 ) {
@@ -3307,16 +3333,14 @@ function multiUpdatePlugins() {
 }
 
 /**
- * Confirm and uninstall the checked Action Centre apps that have no update: Docker containers first, then plugins.
+ * Confirm and uninstall the checked Installed Apps, or the checked Action Centre apps that have no update.
+ * Docker containers go first, then plugins and language packs.
  */
 function uninstallMulti() {
 	var selected = getSelectedApps();
 	var docker = selected.uninstallDocker;
-	var titles = {docker:{},plugin:{}};
-	$(".ca_multiselect[data-uninstall]").each(function() {
-		titles[$(this).attr("data-type")][$(this).attr("data-name")] = $(this).attr("data-humanName");
-	});
-	var plugins = selected.uninstallPlugin.map(function(url) { return url.basename(); });
+	/* The plugin manager removes a language pack too, when it gets the language code instead of a plugin file. */
+	var plugins = selected.uninstallPlugin.map(function(url) { return url.basename(); }).concat(selected.uninstallLanguage);
 	var count = docker.length + plugins.length;
 	if ( ! count ) return;
 
@@ -3354,11 +3378,13 @@ function uninstallMulti() {
 			});
 			return;
 		}
-		var names = docker.map(function(name) { return titles.docker[name] || name; })
-			.concat(selected.uninstallPlugin.map(function(url) { return titles.plugin[url] || url.basename(); }));
+		var names = [["docker",docker],["plugin",selected.uninstallPlugin],["language",selected.uninstallLanguage]].map(function(list) {
+			return list[1].map(function(app) { return selected.uninstallNames[list[0]+":"+app] || app.basename(); });
+		});
+		names = names[0].concat(names[1],names[2]);
 		swal({
 			title: count == 1 ? "<?tr("Uninstall Application?");?>" : "<?tr("Uninstall Applications?");?>",
-			text: "<?tr("Are you sure you want to uninstall the following?");?><br><br><span class='ca_bold caHighlight'>"+names.map(caHtmlText).join("<br>")+"</span>",
+			text: "<?tr("Are you sure you want to uninstall the following?");?><br><br><span class='ca_bold caHighlight caUninstallNames'>"+names.map(caHtmlText).join("<br>")+"</span>",
 			type: "warning",
 			showCancelButton: true,
 			showConfirmButton: true,
@@ -3373,6 +3399,10 @@ function uninstallMulti() {
 				enableSearch();
 				return;
 			}
+			/* The list is final now, so nothing in it can still look selected. */
+			caDropUninstallSelection("docker",docker);
+			caDropUninstallSelection("plugin",plugins);
+			caDropUninstallSelection("language",plugins);
 			myCloseAlert();
 			if ( ! docker.length ) {
 				caUninstallPlugins(plugins);
@@ -3427,7 +3457,7 @@ function multiUninstallPlugins(batch) {
 			stopped();
 	}).fail(stopped);
 }
-/** Start the task that uninstalls these plugins. */
+/** Start the task that uninstalls these plugins and language packs. */
 function caUninstallPlugins(plugins) {
 	setTimeout(function() {
 		overrideSweetAlertConfirm();
@@ -4052,6 +4082,7 @@ function updateDisplay(content, append) {
 			caCardCache.offset = 0;
 		}
 	}
+	caSyncSelection();
 	if (!append) caSyncOrphanedImages();
 	caInitHomeScroll();
 	data.loadingMore = false;
@@ -4496,6 +4527,8 @@ function getCategories() {
 			$(this).removeClass("selectedMenu");
 		});
 		$(menuItem).addClass("selectedMenu");
+		data.selectionView = caSelectionView(restoreStateMenu);
+		enableMultiInstall();
 		$(menuItem).parent().show();
 		$(menuItem).next().show();
 		/* If the restored item is a sub-item nested inside a `<li class='subCategory'>`
@@ -4620,6 +4653,7 @@ function postUpdateLanguage() {
  * @param {string} language Pack id
  */
 function removeLanguage(language) {
+	caDropUninstallSelection("language",[language]);
 	hideLanguagePending(language);
 	closeSidebar();
 	ca_openPlugin('language remove '+language,"<?tr('Remove Language Pack');?>",'','postLanguageRemove');
@@ -6944,6 +6978,7 @@ function caVirtUpdate() {
 			}
 			caCardCache.firstInDom -= cardsToRestore;
 			caVirtSpacer().after(html);
+			caSyncSelection();
 			caVirtUpdateTopSpacer();
 			return;
 		}
@@ -6969,6 +7004,7 @@ function caVirtUpdate() {
 				}
 				caCardCache.lastInDom += cardsRestoreB;
 				caVirtBottomSpacer().before(htmlB);
+				caSyncSelection();
 				caVirtUpdateBottomSpacer();
 			}
 		}
