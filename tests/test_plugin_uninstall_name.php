@@ -9,7 +9,7 @@ define("CA_PATHS", [
 	"pluginPending" => "/tmp/ca-uninstall-name-pending/",
 ]);
 function checkInstalledPlugin($template) { return true; }
-function ca_plugin($field, $path) { return $field === "version" ? "1.0" : false; }
+function ca_plugin($field, $path) { return ["version" => "1.0", "launch" => $GLOBALS["launch"] ?? false][$field] ?? false; }
 
 require_once dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin_helpers.php";
 
@@ -48,6 +48,24 @@ $expectedAction = "uninstallApp({$expectedPath},{$expectedName});";
 foreach (["sidebar" => $sidebar, "card" => $card] as $source => $actions) {
 	$uninstall = array_values(array_filter($actions, fn($action) => ($action["text"] ?? "") === "Uninstall"));
 	eq("{$source} keeps a hostile plugin path inside one argument", $expectedAction, $uninstall[0]["action"] ?? null);
+}
+
+/* Community Applications and Tailscale are only uninstalled from the Plugins tab. The rest of their menu stays. */
+$GLOBALS["launch"] = "Settings/Sample";
+$menus = [
+	"community.applications.plg" => ["Update", "Settings"],
+	"tailscale.plg" => ["Update", "Settings"],
+	"tailscale-preview.plg" => ["Update", "Settings"],
+	"tailscale-extra.plg" => ["Update", "Settings", "Uninstall"],
+];
+foreach ($menus as $pluginName => $expected) {
+	$template["PluginURL"] = "https://example.com/{$pluginName}";
+	$template["pluginVersion"] = "2.0";
+	$sidebar = caBuildActionsContext($template, [], [], false, null, $pluginName);
+	[$cardTemplate, $card] = caProcessPluginTemplate($template);
+	foreach (["sidebar" => $sidebar, "card" => $card] as $source => $actions) {
+		eq("{$source} menu of {$pluginName}", $expected, array_column($actions, "text"));
+	}
 }
 
 suite_done();

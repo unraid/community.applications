@@ -2,6 +2,8 @@
 /* The sidebar offers a plugin update only when the feed or the staged copy is
    newer than the installed version. */
 require_once __DIR__.'/lib.php';
+require_once __DIR__.'/load_functions.php';
+caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caPluginCanUninstall']);
 $staging = sys_get_temp_dir().'/ca-plugin-update-'.getmypid();
 mkdir($staging);
 define('CA_PATHS', ['pluginTempDownload'=>"$staging/missing", 'pluginPending'=>"$staging/pending/"]);

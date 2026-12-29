@@ -533,6 +533,19 @@ function caPrepareLanguagePack(array &$template, array &$language) {
 	}
 
 /**
+ * Whether Community Applications may offer to uninstall a plugin.
+ *
+ * Community Applications itself and the Tailscale plugin (release and preview) can only be
+ * uninstalled from the Plugins tab.
+ *
+ * @param  string $pluginName File name of the plugin, such as `tailscale.plg`.
+ * @return bool
+ */
+function caPluginCanUninstall(string $pluginName): bool {
+	return !in_array($pluginName, ["community.applications.plg", "tailscale.plg", "tailscale-preview.plg"], true);
+}
+
+/**
  * Build the context menu for template actions (install/update/manage).
  *
  * Reads filesystem state (installed plugins, pending plugins, template XML files),
@@ -670,7 +683,7 @@ function caBuildActionsContext(array &$template, array $info, array $dockerUpdat
 				if ($pluginSettings) {
 					$actionsContext[] = ["icon"=>"ca_fa-pluginSettings","text"=>tr("Settings"),"action"=>"openNewWindow('/Apps/$pluginSettings');"];
 				}
-				if ($pluginName != "community.applications.plg") {
+				if (caPluginCanUninstall($pluginName)) {
 					if (!empty($actionsContext)) {
 						$actionsContext[] = ["divider"=>true];
 					}
@@ -1035,7 +1048,7 @@ function caProcessPluginTemplate(array $template): array {
 			$actionsContext[] = ["icon" => "ca_fa-pluginSettings", "text" => tr("Settings"), "action" => "openNewWindow('/Apps/$pluginSettings');"];
 		}
 
-		if ($pluginName != "community.applications.plg") {
+		if (caPluginCanUninstall($pluginName)) {
 			if (! empty($actionsContext)) {
 				$actionsContext[] = ["divider" => true];
 			}
@@ -1973,7 +1986,7 @@ function caActionCentreUninstallOnly(array $template): bool {
 		return false;
 	}
 	if (!empty($template['Plugin'])) {
-		return basename($template['PluginURL'] ?? "") !== "community.applications.plg"
+		return caPluginCanUninstall(basename($template['PluginURL'] ?? ""))
 			&& (!empty($template['Blacklist']) || !empty($template['Deprecated']) || empty($template['Compatible']));
 	}
 	return !empty($template['Blacklist']) || !empty($template['Deprecated']);
@@ -1983,7 +1996,7 @@ function caActionCentreUninstallOnly(array $template): bool {
  * Whether the checkbox of a card is for an uninstall.
  *
  * An Installed Apps card has one when its own menu can uninstall it. That leaves out Community
- * Applications itself, the language in use and anything with an operation that is still running.
+ * Applications itself, Tailscale, the language in use and anything with an operation that is still running.
  *
  * @param  array<string,mixed> $template Template entry, after its update state and actionsContext are set.
  * @return bool

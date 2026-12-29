@@ -19,6 +19,7 @@ $load = function(string $file, string $name, string $indent = '') use ($root, $s
 	return str_replace('/tmp/plugins/', "$staging/", $match[0]);
 };
 eval($load('include/helpers.php', 'caSetPluginUpdate'));
+eval($load('skins/Narrow/skin_helpers.php', 'caPluginCanUninstall'));
 eval($load('skins/Narrow/skin_helpers.php', 'caBuildActionsContext'));
 eval($load('skins/Narrow/skin_helpers.php', 'caProcessPluginTemplate'));
 eval('class ActionCentre {'.$load('include/previous_apps_helpers.php', 'collectInstalledPluginApplications', "\t").'
