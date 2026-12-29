@@ -1663,13 +1663,10 @@ var donePending = null;
 var caTaskCallback = "";
 
 // Only a bulk install carries on by itself after an error. The batch can be left over from an
-// install that never ran, so look at the running task too. A task that the user stopped waits.
+// install that never ran, so look at the running task too.
 function caCarriesOnAfterError() {
 	if ( caTaskCallback !== "installMultiPlugins" && caTaskCallback !== "verifyMultiInstall" ) return false;
-	if ( ! caInstallBatch || caInstallBatch.single || ! $("body").hasClass("ca_done_override") ) return false;
-	// Before 7.4 there is no task list.
-	var task = typeof taskById === "function" ? taskById(foregroundTaskId) : null;
-	return ! (task && task.abort_requested);
+	return !! caInstallBatch && ! caInstallBatch.single && $("body").hasClass("ca_done_override");
 }
 
 // Close the dialog of a finished task after three seconds, as if its button was clicked.

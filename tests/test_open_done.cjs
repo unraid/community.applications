@@ -111,16 +111,6 @@ context.donePending = null;
 auto = false;
 context.openError('_ERROR_');
 assert.equal(timers.length, 0, 'a bulk install that already has its button stays open');
-// A task that the user stopped must not start the rest of the batch.
-context.foregroundTaskId = '1';
-for (const [stopped, count] of [[true, 0], [false, 1]]) {
-  context.taskById = id => {assert.equal(id, '1', 'the task in the window is looked up'); return {abort_requested: stopped};};
-  context.donePending = null;
-  auto = true;
-  context.openError('_ERROR_');
-  assert.equal(timers.splice(0).length, count, stopped ? 'a stopped bulk install stays open' : 'a failed task in the task list closes itself');
-}
-delete context.taskById;
 // The update banner starts its task by itself, so the callback of a finished install is still there.
 context.caInstallBatch = null;
 context.donePending = null;
