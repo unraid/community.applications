@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.28-pr331-57741b5">
-<!ENTITY md5       "78f9dfd715247dd063af12aebd2e2015">
+<!ENTITY version   "2026.12.29-pr331-0b6cb40">
+<!ENTITY md5       "482d11c07e791f29d08e3037aa038b56">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -13,24 +13,6 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
-###2026.12.24
-- Fixed: Properly support 7.4.x dialogs
-- Fixed: Guard missing application metadata and logging version
-- Fixed: Preserve entities and safely render angle brackets
-- Fixed: Coordinate automatic completion dialog dismissal
-- Fixed: Refresh installed Docker state after uninstall
-- Changed: Render all-apps view from memory instead of re-reading displayed.json
-- Fixed: Validate configured page sizes
-- Changed: Compute searchArray upper bound once
-- Added: Offer beta installation from the feed
-- Fixed: Wait for refreshed feed before offering beta
-- Fixed: Block ESC on open dialogs and hide the task tray on the Apps page
-- Fixed: Stop PHP warnings when a spotlight has no translation
-- Fixed: Stop debug() looping when the log folder is missing
-- Fixed: Remove moderation and feed links, fix out-of-memory error
-- Fixed: Make the whole Install, Support and Donate buttons clickable
-- Fixed: Stop PHP warnings when debug logging runs without the CA paths
-
 ###2026.11.22
 - Changed: Raised the PHP memory limit to 512M to prevent out of memory errors
 
@@ -2506,7 +2488,7 @@ if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/c
 The 'source' file.
 -->
 <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/331/community.applications-2026.12.28-pr331-57741b5-x86_64-1.txz</URL>
+<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/331/community.applications-2026.12.29-pr331-0b6cb40-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>
 </FILE>
 
