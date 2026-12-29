@@ -110,7 +110,8 @@ not even with the bypass. The hold starts once the first job runs, a few seconds
 merge. It is lifted after the new package is published, unless `next` moved during the build;
 then the run for the newer merge lifts it. If a run fails, the PR stays on hold and its title
 says `DON'T MERGE YET (rebuild failed, re-run the action):`, or `not rebuilt` when the first
-job could not tell which PR was merged. To lift the hold by hand, remove
+job could not tell which PR was merged. After a direct push to `next` a re-run does not help;
+the next merged PR rebuilds the package. To lift the hold by hand, remove
 the prefix from the title and mark the PR ready. Every rebuild ends with the PR ready, also
 when a person had made it a draft.
 

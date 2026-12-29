@@ -39,7 +39,7 @@ jobs:
       - name: Hold the package PR until it is rebuilt
         # Here and not only in the next job, which can wait for earlier runs. Also when the step above
         # failed or did not recognise the merge: next then has changes that are not in the package.
-        if: ${{ !cancelled() && steps.merged.outputs.action != 'promotion' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/next' && steps.merged.outputs.action != 'promotion' }}
         # A failure here must not stop the rebuild.
         continue-on-error: true
         uses: actions/github-script@v9
@@ -49,9 +49,9 @@ jobs:
           retries: 3
           script: |
             const {hold} = require('./scripts/hold-next-package-pr.cjs');
-            // The next job rebuilds only after a recognised merge.
-            const why = process.env.CA_EVENT_ACTION === 'package' ? 'rebuilding' : 'not rebuilt, re-run the action';
-            await hold({github, context, core, why});
+            // The next job rebuilds only after a recognised merge. A re-run cannot recognise a direct push.
+            const why = {package: 'rebuilding', none: 'not rebuilt, re-run the action or merge another PR'}[process.env.CA_EVENT_ACTION];
+            await hold({github, context, core, why: why || 'not rebuilt, re-run the action'});
 
   maintain:
     needs: eligible

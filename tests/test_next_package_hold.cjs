@@ -8,18 +8,19 @@ const packagePr = (extra = {}) => ({number: 328, node_id: 'PR_328', title: TITLE
 	head: {ref: 'automation/next-package', repo: repository}, ...extra});
 
 // Behaves like GitHub: every change is kept, and listed in the order it was made.
-function fixture(pr, {next = 'built', deny = ''} = {}) {
+function fixture(pr, {next = 'built', deny = '', during = {}} = {}) {
 	const changes = [];
 	const change = (name, apply) => {
 		if (name === deny) throw new Error(`GitHub refused: ${name}`);
 		changes.push(name);
 		apply();
+		during[name]?.(f);
 	};
 	const github = {
 		rest: {
 			repos: {async getBranch({branch}) {
 				assert.equal(branch, 'next', 'only next is compared with the package');
-				return {data: {commit: {sha: next}}};
+				return {data: {commit: {sha: f.next}}};
 			}},
 			pulls: {
 				async list({base, head, state}) {
@@ -41,7 +42,8 @@ function fixture(pr, {next = 'built', deny = ''} = {}) {
 		},
 		async paginate(list, args) { return list(args); },
 	};
-	return {github, context: {repo: {owner: 'example', repo: 'ca'}}, core: {info() {}}, builtSha: 'built', changes};
+	const f = {github, context: {repo: {owner: 'example', repo: 'ca'}}, core: {info() {}}, builtSha: 'built', changes, next};
+	return f;
 }
 
 test('a source merge puts the package PR on hold, and the finished rebuild releases it', async () => {
@@ -122,6 +124,35 @@ test('a hold and a release at the same moment are put right by the run that foll
 			assert.deepEqual([pr.title, pr.draft], [TITLE, false], `${second.name} before change ${stop} of ${first.name}: ready with its own title in the end`);
 		}
 	}
+});
+
+test('an older run keeps the reason that a newer run gave', async () => {
+	const pr = packagePr();
+	const f = fixture(pr, {next: 'newer'});
+	await hold({...f, why: 'not rebuilt, re-run the action'});
+	await settle(f);
+	assert.equal(pr.title, `DON'T MERGE YET (not rebuilt, re-run the action): ${TITLE}`, 'the title does not promise a rebuild');
+	assert.equal(pr.draft, true, 'the pull request is still a draft');
+});
+
+test('a merge while the PR is released puts it back on hold', async () => {
+	for (const step of ['ready', 'title']) {
+		const pr = packagePr({title: PREFIX + TITLE, draft: true});
+		await settle(fixture(pr, {during: {[step]: f => { f.next = 'newer'; }}}));
+		assert.deepEqual([pr.title, pr.draft], [PREFIX + TITLE, true], `a merge during the "${step}" change: the pull request is on hold`);
+	}
+});
+
+test('a title edited while the PR is released is kept', async () => {
+	const pr = packagePr({title: PREFIX + TITLE, draft: true});
+	await settle(fixture(pr, {during: {ready() { pr.title = `${PREFIX}chore(next): edited`; }}}));
+	assert.equal(pr.title, 'chore(next): edited', 'the edit is there, without the warning');
+});
+
+test('a refused title still makes the PR a draft', async () => {
+	const pr = packagePr();
+	await assert.rejects(hold(fixture(pr, {deny: 'title'})), /refused: title/, 'the refused title change is reported');
+	assert.equal(pr.draft, true, 'the pull request cannot be merged');
 });
 
 test('a refused change leaves the PR on hold, and the next try finishes the work', async () => {
