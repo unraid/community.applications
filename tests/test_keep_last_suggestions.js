@@ -16,7 +16,7 @@ function stub$(u){const el=typeof u==='string'?boxes[u]:u;const chain=new Proxy(
  if(k==='val'&&el&&a.length)el.value=a[0];
  return chain}});return chain}
 stub$.trim=v=>String(v).trim();
-const ctx={document,Document:El,Element:El,console,$:stub$};ctx.self=ctx;ctx.window=ctx;vm.createContext(ctx);
+const ctx={data:{},document,Document:El,Element:El,console,$:stub$};ctx.self=ctx;ctx.window=ctx;vm.createContext(ctx);
 vm.runInContext(lib,ctx);
 const f=Math.min(...['var caAwesompleteEvaluate','function caSuggestionItem('].map(s=>src.indexOf(s)).filter(n=>n>0)),g=src.indexOf('searchBoxInput = $("#searchBox")',f);
 assert.ok(f>0&&g>f,'suggestion setup exists');
@@ -71,6 +71,47 @@ type('ple');ctx.clearSearchBox();assert.equal(input.value,'', 'clearing the sear
 /* A menu click during a search closes the strip with a blank box, so nothing reopens it. */
 type('ple');let atClose=null;input.addEventListener('awesomplete-close',()=>{atClose=input.value});
 ctx.caForgetSuggestions();assert.equal(A.opened,false, 'forgetting the suggestions closes the list');assert.equal(A.ul.children.length,0, 'forgetting the suggestions empties the list');assert.equal(atClose,'', 'the box was already blank when the list closed');
+
+/* Docker Hub searches show no suggestions, and starting one keeps the typed term. */
+for(const name of ['scrollToTop','hideMultiInstall'])ctx[name]=()=>{};
+boxes['#searchBox']=new El('input');ctx.post=()=>{};
+vm.runInContext(fn('dockerSearch'),ctx);
+for(const other of ['inlineSearchAwesomplete','searchBoxAwesomplete']){
+ Object.assign(ctx,{data:{searchActive:true},inlineSearchAwesomplete:null,searchBoxAwesomplete:null});ctx[other]=A;
+ type('ple');assert.equal(shown(),'Plex,Plexamp',`${other}: an app search shows suggestions`);
+ let dockerAtClose=null;input.addEventListener('awesomplete-close',()=>{if(dockerAtClose===null)dockerAtClose=!!ctx.data.docker});
+ ctx.dockerSearch();assert.equal(shown(),'',`${other}: starting a Docker Hub search closes the suggestions`);
+ assert.equal(dockerAtClose,true,`${other}: Docker Hub mode is on before the list closes, so the strip does not reopen`);
+ assert.equal(input.value,'ple',`${other}: starting a Docker Hub search keeps the typed term`);
+ type('plex');assert.equal(shown(),'',`${other}: typing during a Docker Hub search shows no suggestions`);
+ A.evaluate();assert.equal(shown(),'',`${other}: checking the term again during a Docker Hub search shows no suggestions`);
+ ctx.data.docker='';A.evaluate();assert.equal(shown(),'Plex,Plexamp',`${other}: the suggestions return once Docker Hub mode is off`);
+}
+
+/* Both ways back to an app search with the term kept, the Apps button and a category, refill the strip. */
+const clickSrc=fs.readFileSync(root+'/javascript/clickHandlers.js','utf8').replace(/\r/g,'');
+const appsClick=clickSrc.match(/\$\("body"\)\.on\("click", "\.templateSearch", (function\(\) \{\n[\s\S]*?\n\t\})\);/);assert.ok(appsClick,'the Apps button handler exists');
+const getContent=src.match(/^function getContent\([^)]*\) \{\n[\s\S]*?\n\}/m);assert.ok(getContent,'getContent exists');
+for(const name of ['getMaxPerPage','enableSearch','caRefreshSortMenu','doSearch'])ctx[name]=()=>{};
+stub$.find=()=>null;ctx.cssVar=()=>'';
+vm.runInContext(fn('caLeaveDockerMode')+'\n'+getContent[0].replace(/<\?=.*?\?>/g,'')+'\nvar appsClick='+appsClick[1],ctx);
+for(const [name,leave] of [['the Apps button',()=>ctx.appsClick()],['a category',()=>ctx.getContent(false,'Media','Media',false)]]){
+ Object.assign(ctx,{data:{searchActive:true,searchFlag:true},inlineSearchAwesomplete:A,searchBoxAwesomplete:null});
+ type('ple');ctx.dockerSearch();type('plex');assert.equal(shown(),'',`${name}: no suggestions before leaving Docker Hub`);
+ leave();assert.ok(!ctx.data.docker,`${name} leaves Docker Hub`);assert.equal(shown(),'Plex,Plexamp',`${name} brings the suggestions back`);
+}
+
+/* Opening the narrow screen search during a Docker Hub search does not open an empty list. */
+const helpers=fs.readFileSync(root+'/javascript/helpers.js','utf8').replace(/\r/g,'');
+const openModal=helpers.match(/^function caOpenSearchModal\(options\) \{\n[\s\S]*?\n\}/m);assert.ok(openModal,'caOpenSearchModal exists');
+for(const name of ['caRestoreCommittedSearchTermIntoBoxIfEmpty','caInitSearchModalSuggestionInputMode','caKickSearchModalAwesomplete','caSyncSearchModalClearButton'])ctx[name]=()=>{};
+ctx.requestAnimationFrame=ctx.setTimeout=cb=>cb();
+const plain$=ctx.$;ctx.$=Object.assign(s=>s==='#searchBox'?{val:()=>'plex',trigger(){}}:plain$(s),{trim:plain$.trim});
+vm.runInContext(openModal[0],ctx);
+Object.assign(ctx,{data:{docker:'searching docker'},inlineSearchAwesomplete:null,searchBoxAwesomplete:A});A.evaluate();
+ctx.caOpenSearchModal();assert.equal(A.opened,false,'the narrow screen list stays closed during a Docker Hub search');
+ctx.data={};ctx.caOpenSearchModal();assert.equal(A.opened,true,'the narrow screen list opens for an app search');
+ctx.$=plain$;
 
 /* The menu paths that blank the box without clearSearchBox forget them too. */
 const clicks=fs.readFileSync(root+'/javascript/clickHandlers.js','utf8');
