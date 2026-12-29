@@ -2,18 +2,23 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.27">
-<!ENTITY md5       "d4be84da5a6da27c25cf51751ab3ab4f">
+<!ENTITY version   "2026.12.29">
+<!ENTITY md5       "e7811940ed5f377eea7ba69dc2f6e8fe">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: 526e5a717a130b6fe70d9c3c96be57591c82a416 -->
+<!-- next-merge: 36ddd9364e5f2e45a535e1e9a23aebb52d2f748a -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.29
+- Fixed: Show the right change log and version for a plugin
+- Fixed: Show deprecated and blacklisted flags on the right installed apps
+- Added: Show plugin commands run outside of tasks in Install Logs
+
 ###2026.12.27
 - Fixed: Give background scripts the same 512M memory limit as the Apps page, and keep a higher limit set on the server
 - Chore: Run every test and lint on every pull request, and give next's packages their own names
@@ -2604,8 +2609,8 @@ if [[ ! -e /usr/local/emhttp/plugins/dynamix/styles/font-cases.ttf ]]; then sed 
 echo ""
 echo "----------------------------------------------------"
 echo " &name; has been installed."
-echo " Copyright 2015-2025, Andrew Zawadzki"
-echo " Copyright 2024-2025, Lime Technology"
+echo " Copyright 2015-2026, Andrew Zawadzki"
+echo " Copyright 2024-2026, Lime Technology"
 echo " Version: &version;"
 echo "----------------------------------------------------"
 echo ""
