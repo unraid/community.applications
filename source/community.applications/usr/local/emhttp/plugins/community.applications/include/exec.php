@@ -2124,11 +2124,11 @@ function createXML() {
     }
 // Handle paths directly referencing disks / poola that aren't present in the user's system, and replace the path with the first disk present
 		// Only what is mounted is really there. disks.ini also has empty slots, the other devices of a pool, and the boot pool
-		$mounts = (string)@file_get_contents("/proc/mounts");
-		preg_match_all('#^\S+ /mnt/([^/\s]+)#m',$mounts,$mounted);
+		preg_match_all('#^\S+ (/mnt/\S+)#m',(string)@file_get_contents("/proc/mounts"),$mounts);
+		$mounts = array_map('stripcslashes',$mounts[1]); // a space is \040
 		$pools = $disks = [];
 		foreach (@parse_ini_file($caPaths['disksINI'],true) ?: [] as $disk) {
-			if ( ! preg_match('#^\S+ /mnt/'.preg_quote($disk['name'] ?? "",'#').' #m',$mounts) ) continue;
+			if ( ! in_array("/mnt/".($disk['name'] ?? ""),$mounts,true) ) continue;
 			if ( ($disk['type'] ?? "") === "Cache" ) $pools[] = $disk['name'];
 			if ( ($disk['type'] ?? "") === "Data" ) $disks[] = $disk['name'];
 		}
@@ -2137,12 +2137,12 @@ function createXML() {
 		$newDisk = in_array("cache",$pools,true) ? "cache" : ($pools[0] ?? $disks[0] ?? "");
 
 		// Paths on anything that is mounted have to stay, such as user0 and the folders of Unassigned Devices
-		$disksPresent = array_merge($mounted[1],["disks","remotes","addons","rootshare"]);
+		array_push($mounts,"/mnt/disks","/mnt/remotes","/mnt/addons","/mnt/rootshare");
 
     // check to see if user shares enabled
     $unRaidVars = parse_ini_file($caPaths['unRaidVars']);
     if ( $unRaidVars['shareUser'] == "e" )
-      $disksPresent[] = "user";
+      $mounts[] = "/mnt/user";
 		$appdataPath = rtrim($dockerSettings['DOCKER_APP_CONFIG_PATH'] ?? "","/");
     if ( @is_array($template['Data']['Volume']) ) {
       $testarray = $template['Data']['Volume'];
@@ -2151,7 +2151,7 @@ function createXML() {
         if ( ! ($volume['HostDir'] ?? false) )
           continue;
 
-				$volume['HostDir'] = fixPathCase(fixHostPath($volume['HostDir'],$appdataPath,$disksPresent,$newDisk));
+				$volume['HostDir'] = fixPathCase(fixHostPath($volume['HostDir'],$appdataPath,$mounts,$newDisk));
       }
       $template['Data']['Volume'] = $testarray;
     }
@@ -2175,8 +2175,8 @@ function createXML() {
                 $TSFallBackDir = "";
               }
             }
-						$config['value'] = fixHostPath($config['value'] ?? "",$appdataPath,$disksPresent,$newDisk);
-						$config['@attributes']['Default'] = fixHostPath($config['@attributes']['Default'] ?? "",$appdataPath,$disksPresent,$newDisk);
+						$config['value'] = fixHostPath($config['value'] ?? "",$appdataPath,$mounts,$newDisk);
+						$config['@attributes']['Default'] = fixHostPath($config['@attributes']['Default'] ?? "",$appdataPath,$mounts,$newDisk);
 
 						// Use pre-existing folders only differing by "case". Don't change the default if a value exists
 						if ( $config['value'] )
