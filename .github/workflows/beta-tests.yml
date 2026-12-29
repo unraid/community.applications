@@ -2,7 +2,7 @@ name: Beta tests
 
 # Runs every test on every PR into beta. The PR's own copy of the tests runs, so new tests count.
 # The next branch has different tests, which need a different setup, and runs them in its own
-# tests.yml. Once that file reaches beta, the steps below do nothing and this file can go.
+# tests.yml. Once that file reaches beta, the steps below are skipped and this file can go.
 on:
   pull_request:
     branches: [beta]
@@ -24,14 +24,17 @@ jobs:
         if: hashFiles('.github/workflows/tests.yml') != ''
         run: echo '::notice::Nothing ran here, because tests.yml runs the tests of this branch.'
       - uses: actions/setup-node@v7
+        if: hashFiles('.github/workflows/tests.yml') == ''
         with:
           node-version: '22'
       - uses: shivammathur/setup-php@v2
+        if: hashFiles('.github/workflows/tests.yml') == ''
         with:
           php-version: '8.4'
           extensions: dom, mbstring
       # The description and page tests use Unraid's own Markdown parser.
       - uses: actions/checkout@v7
+        if: hashFiles('.github/workflows/tests.yml') == ''
         with:
           repository: unraid/webgui
           ref: 9c1f69f51c7bbe28a061e00196c8b0233aea45b2
