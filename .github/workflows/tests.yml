@@ -1,7 +1,7 @@
 name: Tests
 
-# Runs lint and every test on every pull request, whatever branch it targets.
-# Branch rules require the "lint", "test" and "memory" checks by name, so renaming a job
+# Runs every test on every pull request, whatever branch it targets. lint.yml checks the syntax.
+# Branch rules require the "test" and "memory" checks by name, so renaming a job
 # here blocks merging until the rules are changed too.
 on:
   pull_request:
@@ -12,8 +12,9 @@ permissions:
   contents: read
 
 jobs:
-  lint:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: read
@@ -21,12 +22,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-      # PRs into beta and master carry the installers of a promotion or release.
-      - name: Restrict plugin installers to the generated package PR
-        if: github.base_ref != 'beta' && github.base_ref != 'master'
+      - name: Check that the package PR changes only its own files
+        if: github.base_ref == 'next' && github.head_ref == 'automation/next-package' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'github-actions[bot]'
         uses: actions/github-script@v9
         with:
           script: |
@@ -37,36 +34,6 @@ jobs:
       - name: Check that the package holds the newest source
         if: github.base_ref == 'next' && github.head_ref == 'automation/next-package' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'github-actions[bot]'
         run: python3 scripts/check-next-package.py
-      - uses: shivammathur/setup-php@v2
-        with:
-          # Older than the tests use: CA supports Unraid versions with an older PHP,
-          # which rejects some syntax that PHP 8.4 accepts.
-          php-version: '8.3'
-      - name: Check PHP syntax
-        run: git ls-files -z -- '*.php' '*.page' | xargs -0 -n1 php -d short_open_tag=1 -l
-      - name: Check JavaScript syntax
-        run: git ls-files -z -- '*.js' '*.cjs' | xargs -0 -n1 node --check
-      - name: Check Python syntax
-        run: |
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          from subprocess import check_output
-
-          files = check_output(['git', 'ls-files', '*.py'], text=True).splitlines()
-          for file in files:
-              compile(Path(file).read_bytes(), file, 'exec')
-          print(f'Checked {len(files)} Python files')
-          PYTHON
-      - name: Check Bash syntax
-        run: git ls-files -z -- '*.sh' | xargs -0 -n1 bash -n
-
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
