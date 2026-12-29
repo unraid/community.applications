@@ -787,7 +787,7 @@ function get_content() {
 
   getGlobals();
 
-  $filter      = getPost("filter",false);
+	$filter      = trim(preg_replace('/\s+/'," ",(string)getPost("filter","")));
   $category    = getPost("category",false);
   $newApp      = filter_var(getPost("newApp",false),FILTER_VALIDATE_BOOLEAN);
   $mobileDevice = filter_var(getPost("mobileDevice",false),FILTER_VALIDATE_BOOLEAN);
@@ -827,10 +827,13 @@ function get_content() {
       $noInstallComment = tr("While highly not recommended to do, incompatible applications can be installed by enabling Display Incompatible Applications within CA's General Settings")."<br><br>";
       break;
     case "repos":
+			// The repositories come from the last search. Show all of them when that was for another text
+			$otherSearch = $filter && (readJsonFile($caPaths['community-templates-allSearchResults'])['filter'] ?? $filter) !== $filter;
+			if ( $otherSearch ) $filter = "";
       $cachedRepos = is_file($caPaths['repositoriesDisplayed']) ? readJsonFile($caPaths['repositoriesDisplayed']) : [];
       if ( ! is_array($cachedRepos) ) $cachedRepos = [];
-      $fromHome = is_file($caPaths['startupDisplayed']) || ($cachedRepos['fullTemplates'] ?? false);
-      if ( is_file($caPaths['startupDisplayed']) || ! array_key_exists('filter',$cachedRepos) || $cachedRepos['filter'] !== $filter )
+			$fromHome = $otherSearch || is_file($caPaths['startupDisplayed']) || ($cachedRepos['fullTemplates'] ?? false);
+			if ( $otherSearch || is_file($caPaths['startupDisplayed']) || ! array_key_exists('filter',$cachedRepos) || $cachedRepos['filter'] !== $filter )
         displayRepositories($fromHome,$filter);
       @unlink($caPaths['startupDisplayed']);
       $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false)."</div>";
@@ -842,8 +845,8 @@ function get_content() {
   }
   $category = $category ? "/$category/i" : false;
 
-  if ( strpos($category,":") && $filter ) {
-    $disp = readJsonFile($caPaths['community-templates-allSearchResults']);
+	$disp = strpos($category,":") && $filter ? readJsonFile($caPaths['community-templates-allSearchResults']) : [];
+	if ( $disp && ($disp['filter'] ?? null) === $filter ) { // the last search can be for another text
     $file = &$disp['community'];
   } else
     $file = &$GLOBALS['templates'];
@@ -1132,6 +1135,7 @@ function get_content() {
     $displayApplications['community'] = $display;
   }
   if ( ! $category && $filter ) {
+		$displayApplications['filter'] = $filter;
     writeJsonFile($caPaths['community-templates-allSearchResults'],$displayApplications);
     writeJsonFile($caPaths['community-templates-catSearchResults'],$displayApplications);
   }
@@ -1141,7 +1145,7 @@ function get_content() {
   if ( ! $filter ) {
     writeJsonFile($caPaths['community-templates-displayed'],$displayApplications);
 
-    @unlink($caPaths['community-templates-allsearchResults']);
+		@unlink($caPaths['community-templates-allSearchResults']);
     @unlink($caPaths['community-templates-catSearchResults']);
   }
   $o['display'] = "<div class='ca_templatesDisplay'>".display_apps(1,false,false,$filter ? null : $displayApplications)."</div>";
@@ -1615,7 +1619,13 @@ function uninstall_docker() {
   $containerName  = stripslashes($doc->getElementsByTagName( "Name" )->item(0)->nodeValue);
 
   $dockerRunning = $DockerClient->getDockerContainers();
-  $container = searchArray($dockerRunning,"Name",$containerName);
+	$container = array_search($containerName,array_column($dockerRunning,"Name"),true);
+	if ( $container === false ) {
+		// Already removed outside of CA. Without this, index false is the first container
+		@unlink($caPaths['info']);
+		postReturn(['status'=>"Uninstalled"]);
+		return;
+	}
 
   if ( $dockerRunning[$container]['Running'] )
     myStopContainer($dockerRunning[$container]['Id']);
@@ -2116,11 +2126,11 @@ function createXML() {
     $unRaidDisks = parse_ini_file($caPaths['disksINI'],true);
 
     $disksPresent = array_keys(array_filter($unRaidDisks, function($k) {
-      return ($k['status'] !== "DISK_NP" && ! preg_match("/(parity|parity2|disks|diskP|diskQ)/",$k['name']));
+			return ($k['status'] !== "DISK_NP" && ! preg_match('/^(parity\d*|disks|flash|diskP|diskQ)$/',$k['name']));
     }));
 
     $cachePools = array_filter($unRaidDisks, function($k) {
-      return ! preg_match("/disk\d(\d|$)|(parity|parity2|disks|flash|diskP|diskQ)/",$k['name']);
+			return ! preg_match('/^(disk\d+|parity\d*|disks|flash|diskP|diskQ)$/',$k['name']);
     });
     $cachePools = array_keys(array_filter($cachePools, function($k) {
       return $k['status'] !== "DISK_NP";
@@ -2131,12 +2141,18 @@ function createXML() {
       array_unshift($cachePools,"cache"); // This will be a duplicate, but it doesn't matter as we only reference item0
 
     // Prefer cache pools over disks
-    $disksPresent = array_merge($cachePools,$disksPresent,["disks"]);
+		$disksPresent = array_merge($cachePools,$disksPresent);
+		$newDisk = $disksPresent[0] ?? "";
+
+		// Paths on anything else that is mounted have to stay, such as user0 and the folders of Unassigned Devices
+		preg_match_all('#^\S+ /mnt/([^/\s]+)#m',(string)@file_get_contents("/proc/mounts"),$mounted);
+		$disksPresent = array_merge($disksPresent,$mounted[1],["disks","remotes","addons","rootshare"]);
 
     // check to see if user shares enabled
     $unRaidVars = parse_ini_file($caPaths['unRaidVars']);
     if ( $unRaidVars['shareUser'] == "e" )
       $disksPresent[] = "user";
+		$appdataPath = rtrim($dockerSettings['DOCKER_APP_CONFIG_PATH'] ?? "","/");
     if ( @is_array($template['Data']['Volume']) ) {
       $testarray = $template['Data']['Volume'];
       if ( ( ! isset($testarray[0]) ) || ( ! is_array($testarray[0]) ) ) $testarray = [$testarray];
@@ -2144,10 +2160,7 @@ function createXML() {
         if ( ! ($volume['HostDir'] ?? false) )
           continue;
 
-        $diskReferenced = array_values(array_filter(explode("/",$volume['HostDir'])));
-        if ( $diskReferenced[0] == "mnt" && $diskReferenced[1] && ! in_array($diskReferenced[1],$disksPresent) ) {
-          $volume['HostDir'] = str_replace("/mnt/{$diskReferenced[1]}/","/mnt/{$disksPresent[0]}/",$volume['HostDir']);
-        }
+				$volume['HostDir'] = fixHostPath($volume['HostDir'],$appdataPath,$disksPresent,$newDisk);
       }
       $template['Data']['Volume'] = $testarray;
     }
@@ -2171,69 +2184,19 @@ function createXML() {
                 $TSFallBackDir = "";
               }
             }
-            $config['value'] = str_replace($caPaths['defaultAppdataPath'],$dockerSettings['DOCKER_APP_CONFIG_PATH'],$config['value']);
-            $config['@attributes']['Default'] = str_replace($caPaths['defaultAppdataPath'],$dockerSettings['DOCKER_APP_CONFIG_PATH'],$config['@attributes']['Default']);
-            $defaultReferenced = array_values(array_filter(explode("/",$config['@attributes']['Default'])));
+						$config['value'] = fixHostPath($config['value'] ?? "",$appdataPath,$disksPresent,$newDisk);
+						$config['@attributes']['Default'] = fixHostPath($config['@attributes']['Default'] ?? "",$appdataPath,$disksPresent,$newDisk);
 
-            if ( isset($defaultReferenced[0]) && isset($defaultReferenced[1]) ) {
-              if ( $defaultReferenced[0] == "mnt" && $defaultReferenced[1] && ! in_array($defaultReferenced[1],$disksPresent) )
-                $config['@attributes']['Default'] = str_replace("/mnt/{$defaultReferenced[1]}/","/mnt/{$disksPresent[0]}/",$config['@attributes']['Default']);
-              }
-
-            $valueReferenced = array_values(array_filter(explode("/",$config['value'])));
-            if ( isset($valueReferenced[0]) && isset($valueReferenced[1]) ) {
-              if ( $valueReferenced[0] == "mnt" && $valueReferenced[1] && ! in_array($valueReferenced[1],$disksPresent) )
-                $config['value'] = str_replace("/mnt/{$valueReferenced[1]}/","/mnt/{$disksPresent[0]}/",$config['value']);
-            }
-
-            // Check for pre-existing folders only differing by "case" and adjust accordingly
-
-            // Default path
-            if ( ! $config['value'] ) { // Don't override default if value exists
-              $configPath = explode("/",$config['@attributes']['Default']);
-              $testPath = "/";
-              foreach ($configPath as &$entry) {
-                $directories = @scandir($testPath);
-                if ( ! $directories ) {
-                  break;
-                }
-                foreach ($directories as $testDir) {
-                  if ( strtolower($testDir) == strtolower($entry) ) {
-                    if ( $testDir == $entry )
-                      break;
-
-                    $entry = $testDir;
-                  }
-                }
-                $testPath .= $entry."/";
-              }
-              $config['@attributes']['Default'] = implode("/",$configPath);
-            }
-
-            // entered path
-            if ( $config['value'] ) {
-              $configPath = explode("/",$config['value']);
-              $testPath = "/";
-              foreach ($configPath as &$entry) {
-                $directories = @scandir($testPath);
-                if ( ! $directories ) {
-                  break;
-                }
-                foreach ($directories as $testDir) {
-                  if ( strtolower($testDir) == strtolower($entry) ) {
-                    if ( $testDir == $entry )
-                      break;
-
-                    $entry = $testDir;
-                  }
-                }
-                $testPath .= $entry."/";
-              }
-              $config['value'] = implode("/",$configPath);
-            }
+						// Use pre-existing folders only differing by "case". Don't change the default if a value exists
+						if ( $config['value'] )
+							$config['value'] = fixPathCase($config['value']);
+						else
+							$config['@attributes']['Default'] = fixPathCase($config['@attributes']['Default']);
           }
         }
       }
+			unset($config);
+			$template['Config'] = $testarray;
     }
     $template['Name'] = str_replace(" ","-",$template['Name']);
     $alreadyInstalled = getAllInfo();
@@ -2448,7 +2411,11 @@ function convert_docker() {
   $dockerID = getPost("ID","");
 
   $file = readJsonFile($caPaths['dockerSearchResults']);
-  $dockerIndex = searchArray($file['results'],"ID",$dockerID);
+	$dockerIndex = array_search($dockerID,array_column($file['results'] ?? [],"ID"),true);
+	if ( $dockerIndex === false ) {
+		postReturn(["error"=>tr("An error occurred - Could not determine configuration")]);
+		return;
+	}
   $docker = $file['results'][$dockerIndex];
   $docker['Description'] = str_replace("&", "&amp;", $docker['Description']);
 
@@ -2519,7 +2486,7 @@ function search_dockerhub() {
     } else
       $o['DockerHub'] = "https://hub.docker.com/r/".$result['name']."/";
 
-    $o['ID'] = $i;
+		$o['ID'] = md5($result['name']); // not the position, because another search can replace the saved results
     $searchName = str_replace("docker-","",$o['Name']);
     $searchName = str_replace("-docker","",$searchName);
 

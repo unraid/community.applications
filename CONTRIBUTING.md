@@ -129,7 +129,9 @@ Start the title with a type, then say what changes for the user:
 - `fix: show the moderator comment for deprecated apps`
 - `feat: add a button that clears the cache`
 
-Other types are `docs`, `test`, `refactor`, `ci`, `build` and `chore`. Describe what people will see, not the code you changed.
+Other types are `docs`, `test`, `refactor`, `perf`, `style`, `ci`, `build`, `chore` and `revert`. Describe what people will see, not the code you changed.
+
+The `pr-title` check fails when the type is missing or not in lowercase, when only one word follows it, or when the title is cut off. It runs on PRs into every branch. Edit the title to run it again; you do not need to push.
 
 In the description, include:
 
