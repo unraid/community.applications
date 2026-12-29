@@ -75,7 +75,7 @@ If a tool or a reviewer says that one of these is out of date, leave it. If your
 
 ## Keep it compatible
 
-- Every change must work with CA on Unraid 6.12 and every later version. Unraid 6.12 has PHP 8.2, so do not use newer PHP features. The checks on GitHub run a newer PHP and do not catch this.
+- Every change must work with CA on Unraid 6.12 and every later version. Unraid 6.12 has PHP 8.2, so do not use newer PHP features. The `lint` check finds newer syntax, but no check finds newer functions.
 - Anything people can see must work in all four themes, on every version from 6.12: Black, White, Azure and Gray.
 - On Unraid 7.2 and newer it must also be responsive. Check it on a phone-sized screen and in a narrow window, as well as at full width.
 
@@ -151,7 +151,7 @@ In the description, include:
 
 GitHub blocks the merge while a conversation is open. Resolve comments from people the same way.
 
-**Checks.** Fix the cause of a failed check. PRs into `next` also have to be up to date, so update your branch from `next` when GitHub says it is out of date.
+**Checks.** Fix the cause of a failed check. The `lint` check looks for syntax errors in PHP, JavaScript, Python and Bash files. It runs on PRs into every branch, and has to pass on PRs into `beta`, `next` and `master`. PRs into `next` also have to be up to date, so update your branch from `next` when GitHub says it is out of date.
 
 The `protected-files` check also fails when a PR changes one of these:
 
