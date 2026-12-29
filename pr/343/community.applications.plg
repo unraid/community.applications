@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.29-pr343-86b0559">
-<!ENTITY md5       "5e6ebd8ffd993c60f646f0e8281768dc">
+<!ENTITY version   "2026.12.29-pr343-7206c04">
+<!ENTITY md5       "4756876793824f4cc84591749a1e0fa2">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -2574,7 +2574,7 @@ if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/c
 The 'source' file.
 -->
 <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/343/community.applications-2026.12.29-pr343-86b0559-x86_64-1.txz</URL>
+<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/343/community.applications-2026.12.29-pr343-7206c04-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>
 </FILE>
 
@@ -2593,7 +2593,7 @@ rm -f /tmp/ca_memoryLimit.json /tmp/ca_memoryLimit*.log
 # Link the hooks into the plugin manager, so they also work before the Apps page is opened
 for hook in pre post; do
   link="/usr/local/emhttp/plugins/dynamix.plugin.manager/${hook}-hooks/CA_${hook}Hook"
-  if [[ -d "$(dirname "$link")" &#38;&#38; ! -e "$link" &#38;&#38; ! -L "$link" ]]; then ln -s "&plugdir;/pluginPreAndPostScripts/CA_${hook}Hook" "$link"; fi
+  if [[ -d "$(dirname "$link")" &#38;&#38; ! -e "$link" &#38;&#38; ! -L "$link" ]]; then ln -s "&plugdir;/pluginPreAndPostScripts/CA_${hook}Hook" "$link" 2>/dev/null; fi
 done
 echo ""
 # Adjust icon depending on unRaid version
