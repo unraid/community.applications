@@ -68,4 +68,14 @@ assert.deepEqual(run('all_apps', true, 'custom-container_2.0'), [['counts'], ['r
 for (const name of ['bad;name', 'bad name', 'bad\n', '-bad']) {
   assert.deepEqual(run('all_apps', true, name), [['error']], `the unsafe name ${JSON.stringify(name)} shows an error`);
 }
+// Unraid skips a script or plugin hook without the executable bit, and an uninstall then ends in "error" with no output.
+// Read the mode git recorded: with core.fileMode off, the file on disk can be executable while the commit is not.
+const { execFileSync } = require('node:child_process');
+const plugin = path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications');
+const committed = execFileSync('git', ['ls-files', '-s', '--', 'scripts', 'pluginPreAndPostScripts'], {cwd: plugin, encoding: 'utf8'}).trim().split('\n');
+assert.ok(committed.some(line => line.endsWith('\tscripts/uninstallDocker.php')), 'git lists the uninstall script');
+for (const line of committed) {
+  const [info, name] = line.split('\t');
+  assert.equal(info.split(' ')[0], '100755', `${name} is executable in git (fix: git update-index --chmod=+x)`);
+}
 console.log('Docker uninstall task and refresh tests passed');
