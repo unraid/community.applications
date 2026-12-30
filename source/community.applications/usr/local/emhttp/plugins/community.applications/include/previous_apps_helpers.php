@@ -20,6 +20,58 @@ class PreviousAppsHelpers {
 	}
 
 	/**
+	 * Find the app of a user template in the feed: by its template URL, then by its exact image,
+	 * then by its image without the tag, then by its image with any tag.
+	 *
+	 * Different apps can have one image and differ only by the tag, such as the SteamCMD games.
+	 * The image with any tag therefore counts only when it leads to one app.
+	 *
+	 * @param array<string, mixed> $userTemplate
+	 * @param array<int, array<string, mixed>> $templates Application feed
+	 * @return int|false Index in $templates
+	 */
+	private static function findInFeed($userTemplate, $templates) {
+		$search = ($userTemplate['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) : false;
+		if ( $search === false ) {
+			// A saved template can be without an image. The plugins in the feed have none either.
+			if ( ! is_string($userTemplate['Repository'] ?? null) || $userTemplate['Repository'] === "" ) {
+				return false;
+			}
+			$search = searchArray($templates,'Repository',$userTemplate['Repository']);
+		}
+		if ( $search === false ) {
+			$testRepo = self::stripImageTag($userTemplate['Repository']);
+			$search = searchArray($templates,'Repository',$testRepo);
+		}
+		if ( $search === false ) {
+			foreach ($templates as $index => $appTemplate) {
+				/* Match the catalog repo (sans tag) against $testRepo exactly —
+				   prefix matching previously let `space/foo` match against
+				   `space/foobar` and copy the wrong template's metadata. */
+				if ( self::stripImageTag($appTemplate['Repository'] ?? "") !== $testRepo ) {
+					continue;
+				}
+				if ( $search === false ) {
+					$search = $index;
+				} elseif ( ! ($appTemplate['TemplateURL'] ?? false) || $appTemplate['TemplateURL'] !== ($templates[$search]['TemplateURL'] ?? null) ) {
+					return false;
+				}
+			}
+		}
+
+		// A branch has only a part of the list of branches, so use the app that it belongs to.
+		if ( $search !== false && ($templates[$search]['BranchName'] ?? false) ) {
+			foreach ($templates as $index => $appTemplate) {
+				if ( ! ($appTemplate['BranchName'] ?? false) && in_array($templates[$search]['ID'], $appTemplate['BranchID'] ?? []) ) {
+					return $index;
+				}
+			}
+		}
+
+		return $search;
+	}
+
+	/**
 	 * Remove per-tab JSON caches used when switching Previous Apps filters.
 	 */
 	public static function clearPreviousAppsCaches() {
@@ -151,13 +203,8 @@ class PreviousAppsHelpers {
 			return $template;
 		}
 
-		$index = ($userTemplate['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) : false;
-		if ( $index !== false ) {
-			/* The app has moved to another image. Installed Apps looks for the image, so
-			   $template can be the user's own, without the flags from the feed. */
-			$template['Blacklist'] = $templates[$index]['Blacklist'] ?? false;
-			$template['Deprecated'] = $templates[$index]['Deprecated'] ?? false;
-			$template['ModeratorComment'] = $templates[$index]['ModeratorComment'] ?? null;
+		// The app can have moved to another image.
+		if ( ($userTemplate['TemplateURL'] ?? false) && searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) !== false ) {
 			return $template;
 		}
 
@@ -218,19 +265,8 @@ class PreviousAppsHelpers {
 
 				$isRunning = true;
 				$runningImage = $installedDocker['Image'];
-				$searchResult = searchArray($templates,'Repository',$template['Repository']);
-				if ( $searchResult === false ) {
-					$searchResult = searchArray($templates,'Repository',self::stripImageTag($template['Repository']));
-				}
-
+				$searchResult = self::findInFeed($template, $templates);
 				if ( $searchResult !== false ) {
-					if ( ($template['TemplateURL'] ?? false) ) {
-						if ( ($templates[$searchResult]['TemplateURL'] ?? INF) != $template['TemplateURL'] ) {
-							$search = searchArray($templates,'TemplateURL',$template['TemplateURL']);
-							$searchResult = $search === false ? $searchResult : $search;
-						}
-					}
-
 					$tempPath = $template['InstallPath'];
 					$containerID = $templates[$searchResult]['ID'];
 					$tmpOvr = $template['Overview'];
@@ -323,26 +359,8 @@ class PreviousAppsHelpers {
 				continue;
 			}
 
-			/* Find the app in the feed: by its template URL, then by its exact image,
-			   then by its image with any tag. */
 			$userTemplate = $template;
-			$search = ($template['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$template['TemplateURL']) : false;
-			if ( $search === false ) {
-				$search = searchArray($templates,'Repository',$template['Repository']);
-			}
-			if ( $search === false ) {
-				$testRepo = self::stripImageTag($template['Repository']);
-				foreach ($templates as $index => $appTemplate) {
-					/* Match the catalog repo (sans tag) against $testRepo exactly —
-					   prefix matching previously let `space/foo` match against
-					   `space/foobar` and copy the wrong template's metadata. */
-					if ( self::stripImageTag($appTemplate['Repository'] ?? "") === $testRepo ) {
-						$search = $index;
-						break;
-					}
-				}
-			}
-
+			$search = self::findInFeed($template, $templates);
 			if ( $search !== false ) {
 				$template = $templates[$search];
 				$template['Overview'] = $userTemplate['Overview'];
