@@ -3077,7 +3077,9 @@ function checkMultiPortConflicts() {
 		postReturn(["conflicts"=>[], "existing"=>[], "networks"=>[], "order"=>[]]);
 		return;
 	}
-	$existing = array_values(array_intersect($names, array_column($DockerClient->getDockerContainers(), 'Name')));
+	// Ignore case: Docker does not, but both containers would use the same template file on the flash drive.
+	$wantedNames = array_map(function($name) { return strtolower((string)$name); }, $names);
+	$existing = array_values(array_filter(array_column($DockerClient->getDockerContainers(), 'Name'), function($name) use ($wantedNames) { return in_array(strtolower($name), $wantedNames, true); }));
 
 	$conflicting = [];
 	$networks = [];
@@ -3399,10 +3401,17 @@ function createXML() {
 					];
 			}
 			// A container added outside of CA can have the name now, with another image. dockerMan removes it on Apply.
+			// When only the case differs it stays, but both use the same template file on the flash drive.
 			// The form drops spaces from the saved name.
 			$storedName = preg_replace('/\s+/', '', (string)($storedTemplate['Name'] ?? ""));
-			if ( in_array($storedName, array_column($alreadyInstalled, 'Name'), true) ) {
-				$nameNote = sprintf(tr('A container named <strong>%s</strong> already exists, and Apply replaces it. To keep it, enter a name that no other container has before you click Apply.'), htmlspecialchars($storedName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+			$sameNames = preg_grep('/^'.preg_quote($storedName, '/').'$/Di', array_column($alreadyInstalled, 'Name'));
+			if ( $storedName !== "" && $sameNames ) {
+				$replaced = in_array($storedName, $sameNames, true);
+				$nameNote = sprintf(
+					$replaced ? tr('A container named <strong>%s</strong> already exists, and Apply replaces it. To keep it, enter a name that no other container has before you click Apply.')
+						: tr('A container named <strong>%s</strong> already exists. Unraid uses one template file for both names, so the settings of one container could be lost. Enter a name that no other container has before you click Apply.'),
+					htmlspecialchars($replaced ? $storedName : reset($sameNames), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+				);
 				$portAdjustMessage = ["type" => "warning", "title" => tr("Name already in use"), "text" => $nameNote.(isset($portAdjustMessage) ? "<br><br>".$portAdjustMessage["text"] : "")];
 			}
 		}
