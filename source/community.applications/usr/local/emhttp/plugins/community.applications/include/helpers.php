@@ -963,40 +963,43 @@ function last_str_replace($haystack, $needle, $replace) {
 	return ($pos !== false) ? substr_replace($haystack, $replace, $pos, strlen($needle)) : $haystack;
 }
 /**
- * usort() comparator that honors global $sortOrder (sortBy + sortDir).
+ * Sort a list of apps in place by global $sortOrder (sortBy + sortDir).
  *
- * Numeric comparisons are used for downloads / trendDelta; everything else
- * falls back to case-insensitive string compare. "Name" is mapped to
- * "SortName" so " - " normalized titles sort correctly.
+ * Works out each app's sort key once and lets PHP sort the keys, which is far
+ * faster than a usort() callback. Downloads and trends compare as numbers,
+ * everything else as lowercase text. "Name" is mapped to "SortName" so " - "
+ * normalized titles sort correctly. Ties keep their order.
  *
- * @param  array<string,mixed>  $a
- * @param  array<string,mixed>  $b
- * @return int
+ * @param  array<int|string,array<string,mixed>>  $list  Modified in place; keys are renumbered.
+ * @return void
  */
-function mySort($a, $b) {
+function mySort(array &$list): void {
 	global $sortOrder;
 
-	if ( $sortOrder['sortBy'] == "Name" )
-		$sortOrder['sortBy'] = "SortName";
+	if ( count($list) < 2 ) {
+		$list = array_values($list);
+		return;
+	}
 
-	if ( $sortOrder['sortBy'] != "downloads" && $sortOrder['sortBy'] != "trendDelta" && $sortOrder['sortBy'] != "trending" && $sortOrder['sortBy'] != "previousMonthDownloads" && $sortOrder['sortBy'] != "totalDownloads") {
-		$c = strtolower($a[$sortOrder['sortBy']] ?? "");
-		$d = strtolower($b[$sortOrder['sortBy']] ?? "");
+	$sortBy = $sortOrder['sortBy'] == "Name" ? "SortName" : $sortOrder['sortBy'];
+	$isNumber = in_array($sortBy, ["downloads","trendDelta","trending","previousMonthDownloads","totalDownloads"], true);
+
+	$keys = [];
+	foreach ($list as $index => $item) {
+		$value = $item[$sortBy] ?? "";
+		$keys[$index] = $isNumber && is_numeric($value) ? $value : strtolower($value);
+	}
+	if ( $sortOrder['sortDir'] == "Down" ) {
+		arsort($keys);
 	} else {
-		$c = $a[$sortOrder['sortBy']]??"";
-		$d = $b[$sortOrder['sortBy']]??"";
+		asort($keys);
 	}
 
-	$return1 = ($sortOrder['sortDir'] == "Down") ? -1 : 1;
-	$return2 = ($sortOrder['sortDir'] == "Down") ? 1 : -1;
-
-	if ( ! is_numeric($c) ) {
-		$c = strtolower($c ?? "");
-		$d = strtolower($d ?? "");
+	$sorted = [];
+	foreach ($keys as $index => $key) {
+		$sorted[] = $list[$index];
 	}
-	if ($c > $d) return $return1;
-	else if ($c < $d) return $return2;
-	else return 0;
+	$list = $sorted;
 }
 
 /**

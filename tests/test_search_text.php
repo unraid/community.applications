@@ -27,7 +27,7 @@ function addMissingVars($template) { return $template; }
 function debug($message) {}
 function readJsonFile($file) { return is_file($file) ? json_decode(file_get_contents($file), true) : []; }
 function writeJsonFile($file, $content) { file_put_contents($file, json_encode($content)); }
-function mySort($a, $b) { return strcasecmp($a['SortName'], $b['SortName']); }
+function mySort(&$list) { usort($list, fn($a, $b) => strcasecmp($a['SortName'], $b['SortName'])); }
 caTestLoadFunctions('include/helpers.php', ['startsWith', 'endsWith', 'filterMatch', 'caStartupDisplayed']);
 caTestLoadFunctions('include/exec.php', ['displayRepositories']);
 /* get_content loads its helpers from its own folder */
