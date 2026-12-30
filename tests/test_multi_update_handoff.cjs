@@ -1,5 +1,6 @@
 // Run with: node tests/test_multi_update_handoff.cjs
 const { assert } = require('./chatty.cjs');
+const { tasksSource } = require('./load_tasks.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -9,7 +10,7 @@ const page = fs.readFileSync(path.join(__dirname,
 const start = page.indexOf('function updateMulti()');
 const end = page.indexOf('\nfunction installMulti()', start);
 assert.ok(start >= 0 && end > start, 'the update functions are found in Apps.page');
-const source = page.slice(start, end).replace(/<\?[\s\S]*?\?>/g, 'translated');
+const source = tasksSource + page.slice(start, end).replace(/<\?[\s\S]*?\?>/g, 'translated');
 
 function run(selection, confirm = true) {
   const events = [];
@@ -22,7 +23,7 @@ function run(selection, confirm = true) {
     caMultiPluginUpdate: {plugin: 'stale update', pluginCount: 9, pluginArray: ['stale']},
     caMultiPluginInstall: installState,
     getSelectedApps: () => currentSelection,
-    $: {each: (items, fn) => items.forEach((item, index) => fn(index, item))},
+    $: {each: (items, fn) => items.forEach((item, index) => fn(index, item)), trim: text => String(text).trim()},
     swal(options, callback) { dialogText = options.text; callback(currentConfirm); },
     sprintf: (_, count) => String(count),
     tr: text => text,

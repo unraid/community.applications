@@ -13,6 +13,7 @@ const env = {window:{}, data:{}, $:()=>chain, mySpinner(){},disableSearch(){},ca
  post:(_,done)=>pending.push(done),myCloseSpinner(){}, caRelocatePopupActions(){throw new Error('rendered');}};
 vm.createContext(env); vm.runInContext(extract('showSidebarApp'),env);
 env.showSidebarApp('first','First'); env.showSidebarApp('second','Second');
+assert.equal(env.caSidebarIsApp ?? env.window.caSidebarIsApp, true, 'the sidebar of an app is known as one');
 rendered=[];
 pending[0]({description:'old'});
 assert.deepEqual(rendered,[], 'older response must not render');
@@ -51,3 +52,5 @@ for (const first of Object.keys(open)) for (const close of ['closeSidebar','show
 console.log('PASS: app, repository and moderation responses share one generation');
 
 console.log('PASS: delayed changelog and statistics cannot invalidate newer sidebar requests');
+for (const name of ['showAlternateView', 'showRepoPopup'])
+	assert.match(extract(name), /window\.caSidebarIsApp = false;/, `${name}: this sidebar is not about an app, so a finished task leaves it alone`);

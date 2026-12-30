@@ -7,6 +7,7 @@
      2. Nothing can be installed during the window, by any route.
      3. Installs work once the full feed lands, and stay blocked if it fails. */
 const { assert } = require('./chatty.cjs');
+const { tasksSource } = require('./load_tasks.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -72,6 +73,7 @@ function openTab(sandbox, tabId) {
 		ca_openDocker: launch('docker task'), ca_openPlugin: launch('plugin task'), openNewWindow: launch('template editor'),
 	});
 	ctx.window = ctx;
+	vm.runInContext(tasksSource, ctx);
 	vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); }; var caInstallBatch = null; var caReinstallChecking = false; var caFeedRetrying = false; var caFeedFailed = false;", ctx);
 	for (const name of ['post', 'postNoSpin']) vm.runInContext(source(helpers, name), ctx);
 	for (const name of ['caHydrateFullFeed', 'updateContent', 'installMulti', 'caShowFeedPending', 'caStartInstallBatch', 'installMultiPlugins', 'dockerConvert', 'installXML', 'popupInstallXML']) vm.runInContext(source(page, name), ctx);

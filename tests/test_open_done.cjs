@@ -13,6 +13,7 @@ let dialog = {task: '<b>Docker done</b>'};
 let auto = true;
 const timers = [], classes = new Set();
 let showButton;
+let closeRemoved = 0;
 let originals = 0, confirms = 0, restores = 0, hides = 0, shown = 0;
 const $ = selector => selector === context.document ? {on(name, fn) {assert.equal(name, 'caInstallLogsLogSaved', 'the page listens for the message that a log was saved'); showButton = fn;}} : ({
   hasClass(name) {assert.equal(name, 'ca_done_override', 'the page asks whether the dialog closes itself'); return auto;},
@@ -21,10 +22,11 @@ const $ = selector => selector === context.document ? {on(name, fn) {assert.equa
     if (selector === '.caInstallLogs,.caCreditsInstallLogs') {assert.equal(name, 'ca_hide', 'the button is shown by removing ca_hide'); shown++; return;}
     assert.equal(selector, 'body', 'the class is removed from the page body'); classes.delete(name);
   },
+  remove() {assert.equal(selector, '.sweet-alert .nchan-close', 'an ended task can no longer be minimized'); closeRemoved++;},
   hide() {assert.equal(selector, 'button.confirm', 'only the confirm button of the dialog is hidden'); hides++;},
 });
 const context = {
-  caHasInstallLogs: true, caInstallBatch: null,
+  caHasInstallLogs: true, foregroundTaskId: 'a1', record: null, caTaskRecord: () => context.record,
   $, swal: {confirm() {confirms++;}},
   document: {getElementById(id) {assert.equal(id, 'swaltext', 'the finished text is read from the dialog'); return dialog;}},
   restoreSweetAlertConfirm() {restores++; auto = false;},
@@ -67,6 +69,14 @@ dialog = {task: 'another dialog'};
 timers.shift()();
 assert.equal(confirms, 2, 'The timer must not confirm a dialog that replaced the finished task');
 assert.equal(restores, 3, 'the button is given back although the dialog was replaced');
+context.donePending = null;
+auto = true;
+context.openDone('_DONE_');
+context.foregroundTaskId = 'b2';
+auto = true;
+timers.shift()();
+assert.deepEqual([confirms, restores, auto], [2, 3, true], 'the timer leaves the window of another task alone');
+context.foregroundTaskId = 'a1';
 console.log('PASS: automatic dialogs confirm after three seconds unless replaced');
 
 // A failed task may end with _ERROR_ alone, or with _DONE_ followed by _ERROR_.
@@ -83,8 +93,7 @@ assert.equal(timers.length, 0, 'a failed task does not close itself');
 console.log('PASS: a failed task stays open');
 
 // Unraid before 7.4 has no task system, so a failed bulk install waits for its button there.
-context.caInstallBatch = {};
-context.caTaskCallback = 'installMultiPlugins';
+context.record = {func: 'installMultiPlugins', batch: {}};
 context.donePending = null;
 auto = true;
 const restoresBefore = restores;
@@ -97,12 +106,12 @@ context.taskById = () => null;
 for (const order of [['_ERROR_'], ['_ERROR_', '_ERROR_'], ['_DONE_', '_ERROR_'], ['_ERROR_', '_DONE_']]) {
   const name = order.join(' then ');
   const before = {confirms, restores, errors};
-  context.caInstallBatch = {};
-  context.caTaskCallback = 'installMultiPlugins';
+  context.record = {func: 'installMultiPlugins', batch: {}};
   context.donePending = null;
   auto = true;
   dialog = {task: name};
   for (const message of order) context[message === '_DONE_' ? 'openDone' : 'openError'](message);
+  assert.equal(context.record.inWindow, true, name + ' is remembered as ended in its window');
   assert.equal(errors, before.errors + order.filter(message => message === '_ERROR_').length, name + ' still lets Unraid show the error');
   assert.equal(timers.length, 1, name + ' starts one timer');
   assert.equal(restores, before.restores, name + ' keeps the button hidden while waiting');
@@ -111,19 +120,19 @@ for (const order of [['_ERROR_'], ['_ERROR_', '_ERROR_'], ['_DONE_', '_ERROR_'],
   assert.equal(restores, before.restores + 1, name + ' gives back the button for the next dialog');
 }
 // One app installed from the sidebar has nothing to carry on with.
-context.caInstallBatch = {single: true};
+context.record = {func: 'installMultiPlugins', batch: {single: true}};
 context.donePending = null;
 auto = true;
 context.openError('_ERROR_');
 assert.equal(timers.length, 0, 'a failed single install stays open');
 // The button was already given back, for example because the log could not be read.
-context.caInstallBatch = {};
+context.record = {func: 'installMultiPlugins', batch: {}};
 context.donePending = null;
 auto = false;
 context.openError('_ERROR_');
 assert.equal(timers.length, 0, 'a bulk install that already has its button stays open');
-// The update banner starts its task by itself, so the callback of a finished install is still there.
-context.caInstallBatch = null;
+// A task of another page, or of the update banner, has no record.
+context.record = null;
 context.donePending = null;
 auto = true;
 const errorsBefore = errors;
@@ -155,17 +164,16 @@ const changesStart = page.indexOf('const originalOpenChanges = openChanges;');
 assert.ok(changesStart > 0, 'the code for release notes is found in Apps.page');
 vm.runInContext(page.slice(changesStart, page.indexOf('\n};\n', changesStart) + 4), context);
 const pick = name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
-vm.runInContext(pick('ca_openPlugin') + pick('ca_openDocker'), context);
+vm.runInContext(pick('caPrepareTaskWindow') + pick('ca_openPlugin') + pick('ca_openDocker'), context);
 context.caTaskStartDelay = 250;
-// An install that never ran leaves its batch behind. A later task must not count as part of it.
+// Only the two steps of a bulk install carry on.
 for (const [open, callback, count] of [
-  // Each result differs from the one before it, so a callback that is not updated shows up.
   ['ca_openDocker', 'installMultiPlugins', 1], ['ca_openPlugin', 'actionCentre', 0],
   ['ca_openPlugin', 'verifyMultiInstall', 1], ['ca_openDocker', 'multiUpdatePlugins', 0],
   ['ca_openDocker', 'installMultiPlugins', 1], ['ca_openPlugin', 'postUninstallPlugin', 0],
   ['ca_openPlugin', 'verifyMultiInstall', 1], ['ca_openDocker', 'multiUninstallPlugins', 0],
 ]) {
-  context.caInstallBatch = {};
+  context.record = {func: callback, batch: {}};
   context.setTimeout = () => {};
   context[open]('command', 'title', '', callback);
   context.setTimeout = fn => timers.push(fn);
@@ -173,12 +181,13 @@ for (const [open, callback, count] of [
   context.openError('_ERROR_');
   assert.equal(timers.splice(0).length, count, `a failed task that ends in ${callback} ${count ? 'closes itself' : 'stays open'}`);
 }
+assert.ok(closeRemoved > 0, 'the minimize button goes away when a task ends');
 context.setTimeout = () => {};
-context.caInstallBatch = null;
+context.record = null;
 const clickOn = {};
 const clicks = fs.readFileSync(path.join(__dirname,
   '../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/clickHandlers.js'), 'utf8');
-vm.runInNewContext(clicks.match(/^\t\$\("body"\)\.on\("click", "\.(nchan-close|ca_PluginUpdateInstall)".*$/mg).join('\n'), {
+vm.runInNewContext(clicks.match(/^\t\$\("body"\)\.on\("click", "\.(nchan-close|ca_PluginUpdateInstall)".*;$/mg).join('\n'), {
   $: () => ({on(event, selector, handler) {clickOn[selector] = handler;}, removeClass(name) {classes.delete(name);}}),
 });
 const enders = {

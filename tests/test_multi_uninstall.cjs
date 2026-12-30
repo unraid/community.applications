@@ -1,5 +1,6 @@
 // Run with: node tests/test_multi_uninstall.cjs
 const { assert } = require('./chatty.cjs');
+const { tasksSource } = require('./load_tasks.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -94,11 +95,13 @@ function run(uninstallDocker, uninstallPlugin, { confirm = true, busy = false, a
 	const dialogs = [];
 	const dropped = [];
 	const context = {
+		caTaskStartDelay: 250, tr: text => text, sprintf: (text, value) => text.replace('%s', value), makePlural: (text, count) => count === 1 ? text : text + 's',
 		getSelectedApps: () => ({ docker: ['web'], plugin: ['a/new.plg'], language: [], uninstallDocker, uninstallPlugin, uninstallLanguage,
 			uninstallNames: { 'docker:old.plg': 'Container card', 'plugin:a/old.plg': 'Old <Plugin>', 'language:nl_NL': 'Dutch' } }),
 		caDropUninstallSelection(type, names) { dropped.push([type, names.join()]); },
 		/* Resolves only for requests that were really passed in, like jQuery. */
 		$: Object.assign(() => ({}), {
+			trim: text => String(text).trim(),
 			when(...requests) {
 				const ready = requests.length === uninstallPlugin.length + uninstallLanguage.length && requests.every(request => request && request.sent);
 				return { fail() { return this; }, done(fn) { if (ready) fn(); return this; } };
@@ -120,7 +123,7 @@ function run(uninstallDocker, uninstallPlugin, { confirm = true, busy = false, a
 	};
 	if (tasks) context.taskList = tasks;
 	vm.createContext(context);
-	vm.runInContext('String.prototype.basename = function() { return this.split("/").pop(); };' + source, context);
+	vm.runInContext('String.prototype.basename = function() { return this.split("/").pop(); };' + tasksSource + source, context);
 	context.uninstallMulti();
 	const atConfirm = dropped.length;
 	const flush = () => { while (timers.length) timers.shift()(); };

@@ -174,7 +174,7 @@ $GLOBALS['action'] = $_POST['action'] ?? "Unknown";
    race. The tab that initiated the download re-registers itself inside
    DownloadApplicationFeed before returning, so the driving tab stays
    in sync. */
-if ( ! empty($_POST['caFeedCheck']) && $_POST['action'] !== 'verifyMultiInstall' ) {
+if ( ! empty($_POST['caFeedCheck']) && ! in_array($_POST['action'],['verifyMultiInstall','clearMultiPluginPending'],true) ) {
 	$_caTabIdForCheck = (string)($_POST['tabId'] ?? '');
 	if ($_caTabIdForCheck === '' || ! file_exists(CA_PATHS['registeredTabs'] . '/' . basename($_caTabIdForCheck))) {
 		postReturn(['feedUpdated' => true]);
@@ -422,6 +422,9 @@ switch ($_POST['action']) {
 		break;
 	case 'saveMultiPluginPending':
 		saveMultiPluginPending();
+		break;
+	case 'clearMultiPluginPending':
+		clearMultiPluginPending();
 		break;
 	case 'downloadStatistics':
 		downloadStatistics();
@@ -4258,6 +4261,24 @@ function saveMultiPluginPending() {
 			if (! $plg ) continue;
 			$pluginName = basename($plg);
 			touch(CA_PATHS['pluginPending'].$pluginName);
+		}
+	}
+	postReturn(['status'=>'ok']);
+}
+
+/**
+ * Remove the sentinel files of saveMultiPluginPending() when the install was canceled before it started.
+ *
+ * Reads POST['plugin'] (*-delimited list of plugin URLs).
+ *
+ * @return void
+ */
+function clearMultiPluginPending() {
+
+	foreach (array_filter(explode("*",getPost("plugin",""))) as $plg) {
+		$pluginName = basename($plg);
+		if ( is_file(CA_PATHS['pluginPending'].$pluginName) ) {
+			@unlink(CA_PATHS['pluginPending'].$pluginName);
 		}
 	}
 	postReturn(['status'=>'ok']);

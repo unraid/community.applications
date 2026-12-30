@@ -16,5 +16,14 @@ foreach (is_array($_POST['tasks'] ?? null) ? $_POST['tasks'] : [] as $id) {
 	if (caSaveInstallLog($id)) $saved[] = $id;
 	elseif (caInstallLogPending($id)) $pending[] = $id;
 }
+$result = ['saved' => $saved, 'pending' => $pending];
+// CA also asks which ones failed. Docker translates its messages, so that needs the translations.
+if (isset($_POST['result'])) {
+	$_SERVER['REQUEST_URI'] = "docker/apps";
+	$login_locale = (parse_plugin_cfg('dynamix', true)['display'] ?? [])['locale'] ?? '';
+	require_once "$docroot/plugins/dynamix/include/Translations.php";
+	require_once "$docroot/plugins/community.applications/include/helpers.php";
+	$result['failed'] = array_values(array_filter($saved, 'caSavedTaskFailed'));
+}
 header('Content-Type: application/json');
-echo json_encode(['saved' => $saved, 'pending' => $pending]);
+echo json_encode($result);

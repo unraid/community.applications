@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const page = fs.readFileSync(path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
 const wrapper = page.match(/^function ca_openPlugin\([^]*?^}/m);
 assert.ok(wrapper, 'CA plugin wrapper must exist');
+const prepare = page.match(/^function caPrepareTaskWindow\([^]*?^}/m)[0];
 const timers = [];
 const calls = [];
 const context = vm.createContext({
@@ -15,7 +16,7 @@ const context = vm.createContext({
   caTaskStartDelay: 500,
   openPlugin(...args) { calls.push(args); },
 });
-vm.runInContext(wrapper[0], context);
+vm.runInContext(prepare + wrapper[0], context);
 for (const [args, expected] of [
   [['plugin install example.plg', 'Install', '', 'refresh'], ['downloadPlugin plugin install example.plg', 'Install', '', 'refresh', 0, 0]],
   [['plugin remove example.plg', 'Remove', 'example', 'refresh', 1, 0], ['plugin remove example.plg', 'Remove', 'example', 'refresh', 1, 0]],

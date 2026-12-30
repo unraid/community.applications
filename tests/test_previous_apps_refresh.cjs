@@ -1,5 +1,6 @@
 // Run with: node tests/test_previous_apps_refresh.cjs
 const { assert } = require('./chatty.cjs');
+const { tasksSource } = require('./load_tasks.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -43,6 +44,7 @@ function harness(selected, sorted = true) {
   for (const name of ['clearCategory', 'setPageOne', 'caLeaveDockerMode', 'clearSearchBox', 'showSortIcons', 'scrollToTop',
     'enableMultiInstall', 'clearMultiInstall', 'hideMultiInstall', 'getMaxPerPage', 'enableSearch', 'disableSearch',
     'closeSidebar', 'restoreSweetAlertConfirm', 'caRefreshInstalledMenuStates']) ctx[name] = noop;
+  vm.runInContext(tasksSource, ctx);
   vm.runInContext('var caInstallBatch = {expected: {docker: [], plugin: []}};', ctx);
   const helpers = fs.readFileSync(path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications/javascript/helpers.js'), 'utf8');
   vm.runInContext(/^function caNextListRequest\([^]*?^}/m.exec(helpers)[0], ctx);

@@ -127,3 +127,8 @@ const paths = fs.readFileSync(path.join(root, 'include/paths.php'), 'utf8');
 assert.match(paths, /'installLogs'\s*=> "\/tmp\/caInstallLogs"/, 'the page looks where the logs are saved');
 console.log('PASS: the header button opens the list and hides without logs');
 console.log('PASS: restored pages refresh install-log visibility for existing and missing logs');
+for (const id of ['a1', null]) {
+	let opened = 0;
+	vm.runInNewContext(show + '\ncaShowInstallLogs();', {caHasInstallLogs: true, foregroundTaskId: id, tr: text => text, caInstallLogsOpenPopup() { opened++; }});
+	assert.equal(opened, id ? 0 : 1, id ? 'the logs do not replace the window of a task' : 'the logs open when no task window is open');
+}

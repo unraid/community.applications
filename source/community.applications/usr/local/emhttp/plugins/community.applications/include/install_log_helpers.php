@@ -509,11 +509,18 @@ function caTaskFailed(array $task): bool {
 	return strpos($cmd, 'update_container ') === 0 && caContainerOutputFailed($output);
 }
 
+/** The same for a saved log. */
+function caSavedTaskFailed($id): bool {
+	$task = caValidTaskId($id) ? json_decode((string)@file_get_contents(CA_PATHS['installLogs'] . "/$id.json"), true) : null;
+	return is_array($task) && caTaskFailed(['id' => $id] + $task);
+}
+
 /**
  * Where a task was started.
  *
  * That is the tab that was reported when it started. Without one, only the tasks of CA can be
- * told apart: CA gives them a callback of its own and no plugin name, while the pages of
+ * told apart: CA gives them a callback of its own and no plugin name, or the plugins that follow
+ * after caNext, while the pages of
  * Unraid use loadlist, refresh or ca_refresh, or no callback.
  */
 function caTaskSource(array $task): string {
@@ -528,7 +535,7 @@ function caTaskSource(array $task): string {
 	if ($tab !== "" && $tab !== 'Apps') return tr("Via") . " " . tr($tab);
 	if ($tab === 'Apps') return tr("Via Community Applications");
 	$func = (string)($task['func'] ?? '');
-	$ca = ($task['plg'] ?? '') === '' && !in_array($func, ['', 'loadlist', 'refresh', 'ca_refresh'], true);
+	$ca = preg_match('/^(caNext:|$)/D', (string)($task['plg'] ?? '')) && !in_array($func, ['', 'loadlist', 'refresh', 'ca_refresh'], true);
 	return $ca ? tr("Via Community Applications") : tr("Via Unraid");
 }
 
@@ -570,6 +577,8 @@ function caInstallLogTable(callable $formatTime): string {
 			// A command without a task has the name from Unraid, because its path can hold spaces.
 			$name = isset($task['command']) ? preg_replace('/\.(plg|xml)$/', '', (string)($task['name'] ?? '')) : '';
 			$names = $name !== '' ? [$name] : caTaskNames($cmd);
+			// The tasks of CA have the names in their title.
+			if (!array_diff($names, preg_split('/,? /', $title))) $names = [];
 		}
 		// Titles come from translations, which hold quotes as entities.
 		$title = htmlspecialchars(html_entity_decode($title, ENT_QUOTES));

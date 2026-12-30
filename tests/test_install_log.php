@@ -23,7 +23,7 @@ function failed(string $cmd, array $messages, string $status = 'done') {
 // The callback of every task CA starts, so a new one that looks like Unraid's is noticed.
 function caStartedTasks(): array {
 	$page = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page');
-	preg_match_all("/^\s+ca_open(?:Plugin|Docker)\(.*,'','(\w+)'\);$/m", $page, $matches);
+	preg_match_all("/^\s+ca_open(?:Plugin|Docker)\(.*,'','(\w+)'[,)]/m", $page, $matches);
 	return $matches[1];
 }
 try {
@@ -86,6 +86,11 @@ try {
 	eq('a container has no template', true, failed('update_container a', ["addLog\0Configuration not found. Was this container created using this plugin?"]));
 	eq('a container reported an error', true, failed('update_container a', ["addLog\0<span class='error'><b>Error:</b> network</span>"]));
 
+	save('b1', ['cmd' => 'multiplugin update a.plg*b.plg'], ["plugin: a.plg updated\n"]);
+	save('b2', ['cmd' => 'multiplugin update a.plg'], ["plugin: a.plg updated\n"]);
+	eq('a saved log tells whether its task failed', [true, false, false, false], array_map('caSavedTaskFailed', ['b1', 'b2', 'b3', '../b1']));
+	array_map('unlink', glob("$dir/{tasks,saved}/b?.*", GLOB_BRACE));
+
 	// Where it was started
 	eq('CA', 'Via Community Applications', caTaskSource(['type' => 'docker', 'plg' => '', 'func' => 'installMultiPlugins']));
 	eq('Plugins page', 'Via Unraid', caTaskSource(['type' => 'plugins', 'plg' => 'a:install', 'func' => '']));
@@ -93,6 +98,7 @@ try {
 	foreach (['Plugins' => 'Via Plugins', 'Docker' => 'Via Docker', 'Apps' => 'Via Community Applications', '<b>' => 'Via Unraid', '' => 'Via Unraid'] as $tab => $source) {
 		eq("started from '$tab'", $source, caTaskSource(['type' => 'plugins', 'plg' => 'a:install', 'func' => '', 'tab' => $tab]));
 	}
+	eq('CA with plugins that follow', 'Via Community Applications', caTaskSource(['type' => 'docker', 'plg' => 'caNext:multiplugin install a.plg', 'func' => 'installMultiPlugins']));
 	eq('the tab counts, not the callback', 'Via Dashboard', caTaskSource(['type' => 'docker', 'plg' => '', 'func' => 'installMultiPlugins', 'tab' => 'Dashboard']));
 	eq('Add Container from Apps', 'Via Apps → Docker Add Container', caTaskSource(['type' => 'container', 'cmd' => '/Apps/AddContainer?xmlTemplate=user:/UpdateContainer']));
 	eq('Update Container from Apps', 'Via Apps → Docker Update Container', caTaskSource(['type' => 'container', 'cmd' => '/Apps/UpdateContainer?xmlTemplate=edit:/a.xml']));
@@ -107,6 +113,15 @@ try {
 	eq('a container form', '', caTaskDuration(['type' => 'container', 'finished' => 1000]));
 	eq('a task that never ran', '', caTaskDuration(['type' => 'docker', 'started' => 0, 'finished' => 1000]));
 	eq('a task without an end', '', caTaskDuration(['type' => 'docker', 'started' => 1000, 'finished' => 0]));
+
+	// The names are not repeated below a title that has them all
+	foreach ([['Installing: one, two', false], ['Installing: one (and 1 more)', true], ['Installing: ones, two', true], ['Installing 2 Plugins', true], ['Install Applications', true]] as [$title, $repeated]) {
+		save('e1', ['cmd' => 'multiplugin install https://a/one.plg*https://a/two.plg*', 'title' => $title, 'finished' => $now - 500], ["x\n"]);
+		$row = explode('</tr>', explode("data-task='e1'", caInstallLogTable('strval'))[1] ?? '')[0];
+		ok("'$title' is listed", strpos($row, "<b>$title</b>") !== false);
+		eq("names below '$title'", $repeated, strpos($row, '<br>one, two') !== false);
+		foreach (glob(CA_PATHS['installLogs'].'/e1.*') as $file) unlink($file);
+	}
 
 	// Table
 	save('b1', ['cmd' => 'plugin install <img src=x>.plg', 'title' => 'L&#39;app <b>', 'plg' => '<i>', 'status' => 'error', 'finished' => $now - 1000], ["x\n"]);

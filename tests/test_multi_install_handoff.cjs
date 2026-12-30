@@ -1,5 +1,6 @@
 // Run with: node tests/test_multi_install_handoff.cjs
 const { assert } = require('./chatty.cjs');
+const { tasksSource } = require('./load_tasks.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -53,6 +54,7 @@ function harness(selected, verification = {missing: []}, conflicts = [], {catego
     ca_openPlugin(command, title, plugin, callback) {tasks.push([callback, plugin]); calls.push(['plugin', command, callback]);},
   });
   vm.runInContext("String.prototype.basename = function() { return this.split('/').pop(); };", ctx);
+  vm.runInContext(tasksSource, ctx);
   vm.runInContext('var caInstallBatch = null; var caReinstallChecking = false; var caFeedRetrying = false; var caFeedFailed = false;', ctx);
   ctx.window = ctx;
   $.trim = text => (text || '').trim();
