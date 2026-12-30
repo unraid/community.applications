@@ -1,5 +1,6 @@
 // Run with: node tests/test_docker_uninstall.cjs
 const { assert } = require('./chatty.cjs');
+const { tasksSource } = require('./load_tasks.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -7,7 +8,7 @@ const page = fs.readFileSync(path.join(__dirname, '../source/community.applicati
 const start = page.indexOf('function uninstallDocker(');
 const end = page.indexOf('\nfunction appStore(', start);
 assert.ok(start >= 0 && end > start, 'the uninstall function is found in Apps.page');
-const source = page.slice(start, end).replace(/<\?[\s\S]*?\?>/g, 'translation');
+const source = tasksSource + page.slice(start, end).replace(/<\?[\s\S]*?\?>/g, 'translation');
 
 function run(category, confirm = true, name = 'test') {
   const events = [];
@@ -20,15 +21,16 @@ function run(category, confirm = true, name = 'test') {
     caDropUninstallSelection(type, names) { dropped = [type, names.join()]; },
     setTimeout(callback, delay) { assert.equal(delay, 1000, 'the uninstall task waits one second for the dialog to close'); delayed = callback; },
     swal(options, callback) { if (callback) callback(confirm); else events.push(['error']); },
-    sprintf(text) { return text; }, myAlert() {}, myCloseAlert() {},
+    sprintf: (text, value) => text.replace('%s', value), tr: text => text, makePlural: text => text, myAlert() {}, myCloseAlert() {},
     caHtmlText(value) { return String(value ?? ""); },
-    $(selector) {
+    $: Object.assign(selector => {
       assert.equal(selector, '.selectedMenu', 'the open section is read from the selected menu item');
       return {length: category === null ? 0 : 1, data: () => category};
-    },
+    }, {trim: text => String(text).trim()}),
     overrideSweetAlertConfirm() { confirmOverridden = true; },
     post() { assert.fail('Uninstall must launch a Docker task instead of the legacy POST'); },
     ca_openDocker(command, title, plugin, callback) {
+      assert.equal(title, 'translation', 'the title is the old one before Unraid 7.4');
       assert.ok(confirmOverridden, "Restore the task dialog confirm behavior before opening");
       assert.equal(command, 'uninstallDocker.php '+name+' nchan', 'the task runs the uninstall script for this container');
       assert.equal(plugin, '', 'no plugin name is passed for a container');

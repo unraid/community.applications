@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const page = fs.readFileSync(path.join(__dirname, '../source/community.applications/usr/local/emhttp/plugins/community.applications/Apps.page'), 'utf8');
+const prepare = page.match(/^function caPrepareTaskWindow\([^]*?^}/m)[0];
 for (const name of ['Docker', 'Plugin']) {
   const wrapper = page.match(new RegExp('^function ca_open' + name + '\\([^]*?^}', 'm'));
   assert.ok(wrapper, `CA ${name} wrapper must exist`);
@@ -17,7 +18,7 @@ for (const name of ['Docker', 'Plugin']) {
         caTaskStartDelay: 500,
         ['open' + name](...args) { forwarded = args; },
       });
-      vm.runInContext(wrapper[0], context);
+      vm.runInContext(prepare + wrapper[0], context);
       context['ca_open' + name]('update_container example', 'Title', 'identifier', 'refresh', ...options);
       assert.equal(forwarded, undefined, 'Opening remains delayed');
       pending();

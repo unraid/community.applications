@@ -803,6 +803,13 @@ function caInitializeClickHandlers() {
 		window.location.href = "/Plugins";
 	});
 	$("body").on("click", ".nchan-close", function() { $("body").removeClass("caChangesOpen"); });
+	/* A minimized task leaves the page usable. Its record remembers that its window closes itself. */
+	$("body").on("click", ".nchan-close", function() {
+		if ( ! $("body").hasClass("caCanMinimize") ) return;
+		restoreSweetAlertConfirm();
+		enableSearch();
+		caTasksChanged();
+	});
 	/* The banner starts the CA update itself, without ca_openPlugin(). */
 	$("body").on("click", ".ca_PluginUpdateInstall", function() { $("body").removeClass("caChangesOpen"); });
 	$(".dockerSearch").click(function() { initDockerSearch(); });
@@ -939,10 +946,37 @@ function caInitializeClickHandlers() {
 		closeSidebar();
 	});
 	$("body").on("click", ".popUpStat", function() { showStatistics(); });
+	/* Statistics view: the button that clears stuck tasks only shows after this one. */
+	$("body").on("click", ".caTroubleshooting", function() {
+		/* The view is a copy of a template, which has to stay as it is for the next time. */
+		$(this).closest(".ca_statistics").find(".caClearTasks").toggleClass("ca_hide");
+	});
 	/* Statistics view: wipe the CA temp tree, then show the reload countdown. */
 	$("body").on("click", ".caClearCache", function() {
 		post({ action: "clearTempForReload" }, function(result) {
 			if (result.ok) caShowReloadNoticeBanner();
+		});
+	});
+	/* Statistics view: remove every task and forget the pending plugins. */
+	$("body").on("click", ".caClearTasks", function() {
+		swal({
+			title: tr("Clear stuck tasks?"),
+			text: caHasTaskSystem()
+				? tr("This stops and removes every task on the server, including tasks that were started outside of Community Applications, and clears all pending plugins. An installation or update that is still running will be cut off and may be left incomplete.")
+				: tr("This clears all pending plugins. Only do this when no plugin is being installed, updated or uninstalled."),
+			type: "warning",
+			html: false,
+			showCancelButton: true,
+			cancelButtonText: tr("Cancel"),
+			confirmButtonText: tr("Clear")
+		}, function(isConfirm) {
+			if ( ! isConfirm ) return;
+			mySpinner();
+			$.post("/plugins/community.applications/include/clear_tasks.php", {clear: 1}, null, "json").done(function(result) {
+				caShowTransientBanner(result && result.left === 0 ? tr("Stuck tasks and pending plugins have been cleared") : tr("Some tasks could not be stopped"));
+			}).fail(function() {
+				caShowTransientBanner(tr("The stuck tasks could not be cleared"));
+			}).always(myCloseSpinner);
 		});
 	});
 	$("body").on("click", ".similarSearch", function() {

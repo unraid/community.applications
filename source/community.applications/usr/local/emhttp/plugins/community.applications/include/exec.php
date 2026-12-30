@@ -423,6 +423,9 @@ switch ($_POST['action']) {
 	case 'saveMultiPluginPending':
 		saveMultiPluginPending();
 		break;
+	case 'clearMultiPluginPending':
+		clearMultiPluginPending();
+		break;
 	case 'downloadStatistics':
 		downloadStatistics();
 		break;
@@ -4258,6 +4261,24 @@ function saveMultiPluginPending() {
 			if (! $plg ) continue;
 			$pluginName = basename($plg);
 			touch(CA_PATHS['pluginPending'].$pluginName);
+		}
+	}
+	postReturn(['status'=>'ok']);
+}
+
+/**
+ * Remove the sentinel files of saveMultiPluginPending() when the install was canceled before it started.
+ *
+ * Reads POST['plugin'] (*-delimited list of plugin URLs).
+ *
+ * @return void
+ */
+function clearMultiPluginPending() {
+
+	foreach (array_filter(explode("*",getPost("plugin",""))) as $plg) {
+		$pluginName = basename($plg);
+		if ( is_file(CA_PATHS['pluginPending'].$pluginName) ) {
+			@unlink(CA_PATHS['pluginPending'].$pluginName);
 		}
 	}
 	postReturn(['status'=>'ok']);

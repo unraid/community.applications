@@ -234,6 +234,7 @@ function tr($string,$ret=false) {
 <script src='<?autov("/plugins/community.applications/javascript/libraries.js");?>'></script>
 <script src='<?autov("/plugins/community.applications/javascript/statistics.js");?>'></script>
 <script src='<?autov("/plugins/community.applications/javascript/clickHandlers.js");?>'></script>
+<script src='<?autov("/plugins/community.applications/javascript/tasks.js");?>'></script>
 <? if (($GLOBALS['caSettings']['dev'] ?? "no") == "yes"):?>
 <!-- Dev-mode-only renderer for the template Diff overlay. -->
 <script src='<?autov("/plugins/community.applications/javascript/diff.js");?>'></script>
@@ -1579,6 +1580,7 @@ if ( typeof openError === "function" ) {
 	openError = function(data) {
 		if ( data == "_ERROR_" ) {
 			$("body").removeClass("caChangesOpen");
+			caTaskEndedInWindow();
 			if ( caCarriesOnAfterError() ) {
 				// The same ending can be reported more than once.
 				if ( ! donePending ) caCloseFinishedTask();
@@ -1591,25 +1593,8 @@ if ( typeof openError === "function" ) {
 	};
 }
 
-// 7.4 calls this after every task list update. A queued task canceled from another tab
-// just disappears, which would leave its window open with no button.
-window.onTaskListChanged = function() {
-	var id = foregroundTaskId;
-	if ( ! id || taskById(id) ) {
-		return;
-	}
-	// The broadcast can be older than a task that was just created, so ask the server.
-	$.getJSON(TASK_ENDPOINT,{action:"list"},function(tasks) {
-		var exists = ! Array.isArray(tasks) || tasks.some(function(task) { return task.id == id; });
-		var waiting = $("#swaltext").length && $("#pluginProgressTitle").hasClass("nchan-running");
-		if ( exists || ! waiting || foregroundTaskId != id ) {
-			return;
-		}
-		restoreSweetAlertConfirm();
-		minimizeForegroundTask();
-		enableSearch();
-	});
-};
+// Unraid 7.4 calls this after every task list update, see tasks.js.
+window.onTaskListChanged = caTaskListChanged;
 
 $(document).ajaxError(function(event, xhr, settings) {
 	if ( settings.url === execURL && ! data.quittingUpdate ) caHandleMemoryRaised(xhr);
@@ -1629,12 +1614,21 @@ $(document).ajaxComplete(function(event, xhr, settings) {
 	if ( settings.url.indexOf("TaskCommand.php") === -1 ) {
 		return;
 	}
-	var createFailed = data.indexOf("action=create") !== -1 && ! (xhr.responseJSON && xhr.responseJSON.id);
+	var created = data.indexOf("action=create") !== -1;
+	var createFailed = created && ! (xhr.responseJSON && xhr.responseJSON.id);
+	// The window of the new task is open by now.
+	if ( created ) {
+		caTaskCreated(data,createFailed ? null : xhr.responseJSON.id);
+		if ( ! createFailed ) caShowTaskWait();
+	}
 	// A failed log only matters if the task is already over, otherwise it still closes itself.
 	var logFailed = false;
 	if ( settings.url.indexOf("action=log") !== -1 && xhr.status != 200 ) {
 		var task = taskById(foregroundTaskId);
 		logFailed = !! task && (task.status == "done" || task.status == "error");
+	}
+	if ( logFailed ) {
+		caTaskEndedInWindow();
 	}
 	if ( createFailed || logFailed ) {
 		restoreSweetAlertConfirm();
@@ -1652,6 +1646,8 @@ $(document).on("caInstallLogsLogSaved", function() {
 /** Open the Install Logs dialog, see installLogs.js. */
 function caShowInstallLogs() {
 	if ( ! caHasInstallLogs ) return;
+	// They can open a second after a failure, and must not replace the window of another task.
+	if ( typeof foregroundTaskId !== "undefined" && foregroundTaskId ) return;
 	caInstallLogsOpenPopup(tr("Install Logs"));
 }
 
@@ -1659,23 +1655,34 @@ function caShowInstallLogs() {
 const originalOpenDone = openDone;
 var donePending = null;
 
-// The callback of the task that was started last.
-var caTaskCallback = "";
-
-// Only a bulk install carries on by itself after an error. The batch can be left over from an
-// install that never ran, so look at the running task too.
+// Only a bulk install carries on by itself after an error.
 function caCarriesOnAfterError() {
 	// Unraid before 7.4 has no task system. A failed task waits for its button there.
 	if ( typeof taskById !== "function" ) return false;
-	if ( caTaskCallback !== "installMultiPlugins" && caTaskCallback !== "verifyMultiInstall" ) return false;
-	return !! caInstallBatch && ! caInstallBatch.single && $("body").hasClass("ca_done_override");
+	var task = caTaskRecord(foregroundTaskId);
+	if ( ! task || (task.func !== "installMultiPlugins" && task.func !== "verifyMultiInstall") ) return false;
+	// Stopping the containers also stops the plugins that would follow.
+	var current = taskById(task.id);
+	if ( task.next && current && current.abort_requested ) return false;
+	return !! task.batch && ! task.batch.single && $("body").hasClass("ca_done_override");
+}
+
+// The window of an ended task has nothing left to minimize. Closing it runs the callback.
+function caTaskEndedInWindow() {
+	if ( typeof taskById !== "function" ) return;
+	$(".sweet-alert .nchan-close").remove();
+	var task = caTaskRecord(foregroundTaskId);
+	if ( task ) task.inWindow = true;
 }
 
 // Close the dialog of a finished task after three seconds, as if its button was clicked.
 function caCloseFinishedTask() {
 	var dialog = document.getElementById("swaltext");
+	var id = typeof foregroundTaskId === "undefined" ? null : foregroundTaskId;
 	$("button.confirm").hide();
 	setTimeout(function() {
+		// The window of another task has its own state by now.
+		if ( id && foregroundTaskId && foregroundTaskId != id ) return;
 		donePending = null;
 		restoreSweetAlertConfirm();
 		// Another dialog may have replaced the finished task by now.
@@ -1691,6 +1698,7 @@ openDone = function(data) {
 	}
 	donePending = true;
 	$("body").removeClass("caChangesOpen");
+	caTaskEndedInWindow();
 
 	var ret = originalOpenDone(data);
 	if ( $("body").hasClass("ca_done_override") ) {
@@ -1706,17 +1714,17 @@ openDone = function(data) {
  * @param {string} title Dialog title passed to `openPlugin`
  * @param {string} plg Plugin identifier argument for `openPlugin`
  * @param {string} func Global callback name when the operation finishes (e.g. `refresh`, `actionCentre`)
+ * @param {object} [options] See {@link caStartTask}
  */
-function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
+function ca_openPlugin(cmd,title,plg,func,start=0,button=0,options={}) {
 	if ( cmd.startsWith("plugin install") ) {
 		cmd = "downloadPlugin "+cmd;
 	}
 	// A new task must never be skipped because of an earlier one.
-	donePending = null;
-	caTaskCallback = func;
-	$("body").removeClass("caChangesOpen");
+	caPrepareTaskWindow(options.task);
 	setTimeout(function(){
-		openPlugin(cmd,title,plg,func,start,button);
+		if ( typeof taskById === "function" ) caStartTask("plugins",cmd,title,plg,func,start,button,options);
+		else openPlugin(cmd,title,plg,func,start,button);
 	},caTaskStartDelay);
 }
 
@@ -1727,14 +1735,22 @@ function ca_openPlugin(cmd,title,plg,func,start=0,button=0) {
  * @param {string} title Dialog title
  * @param {string} plg Plugin identifier argument
  * @param {string} func Global callback name when the operation finishes
+ * @param {object} [options] See {@link caStartTask}
  */
-function ca_openDocker(cmd,title,plg,func,start=0,button=0) {
-	donePending = null;
-	caTaskCallback = func;
-	$("body").removeClass("caChangesOpen");
+function ca_openDocker(cmd,title,plg,func,start=0,button=0,options={}) {
+	caPrepareTaskWindow(options.task);
 	setTimeout(function(){
-		openDocker(cmd,title,plg,func,start,button);
+		if ( typeof taskById === "function" ) caStartTask("docker",cmd,title,plg,func,start,button,options);
+		else openDocker(cmd,title,plg,func,start,button);
 	},caTaskStartDelay);
+}
+
+// A task that goes on in the background has no window, and another one can be open.
+function caPrepareTaskWindow(task) {
+	if ( task && task.minimized ) return;
+	if ( typeof taskById === "function" ) caTaskStarting = true;
+	donePending = null;
+	$("body").removeClass("caChangesOpen");
 }
 
 // Unraid before 7.2 needs longer to finish closing one dialog before a task opens the next.
@@ -2628,7 +2644,7 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 	if ( update ) {
 		hidePluginPending(pluginURL);
 		overrideSweetAlertConfirm();
-		ca_openPlugin('plugin update '+pluginURL,"<?tr("Update Plugin");?>",'',postFunction);
+		ca_openPlugin('plugin update '+pluginURL,caTaskTitle("Updating","plugins",'plugin update '+pluginURL,"<?tr("Update Plugin");?>"),'',postFunction);
 		return;
 	}
 	// A batch of one. The proxied URL counts the install, the plain one is what gets verified.
@@ -2640,7 +2656,7 @@ function actuallyInstallPlugin(pluginURL,update=false) {
 		command: "plugin install <?=CA_PATHS['pluginProxy']?>" + pluginURL,
 		title: "<?tr("Install Plugin");?>",
 		single: true,
-		done: window[postFunction]
+		done: postFunction
 	};
 	installMultiPlugins();
 }
@@ -3042,7 +3058,7 @@ function uninstallApp(application,humanName) {
 					caDropUninstallSelection("plugin",[application]);
 					hidePluginPending(application);
 					overrideSweetAlertConfirm();
-					ca_openPlugin('plugin remove '+application,"<?tr('Uninstall Plugin');?>",'','postUninstallPlugin');
+					ca_openPlugin('plugin remove '+application,caTaskTitle("Uninstalling","plugins",'plugin remove '+application,"<?tr('Uninstall Plugin');?>"),'','postUninstallPlugin');
 				} else {
 					enableSearch();
 				}
@@ -3095,7 +3111,7 @@ function uninstallDocker(containerName,humanName) {
 			myCloseAlert();
 			overrideSweetAlertConfirm();
 			setTimeout(function() {
-				ca_openDocker('uninstallDocker.php '+containerName+' nchan',"<?tr('Uninstall Application');?>",'','postUninstallDocker');
+				ca_openDocker('uninstallDocker.php '+containerName+' nchan',caTaskTitle("Uninstalling","docker",'uninstallDocker.php '+containerName+' nchan',"<?tr('Uninstall Application');?>"),'','postUninstallDocker');
 			}, 1000);
 		} else {
 			enableSearch();
@@ -3322,8 +3338,8 @@ function deleteMulti() {
  * Bulk-update checked plugins, Docker containers, and language packs (Docker first when mixed; may chain plugin pass via cookies).
  */
 function updateMulti() {
-	/* The Docker completion callback reads this batch later. Keep another update
-	   from replacing its plugin list before that callback runs. */
+	/* Before Unraid 7.4 the Docker completion callback reads this batch later. Keep another
+	   update from replacing its plugin list before that callback runs. */
 	if (caMultiPluginUpdate.pending) return;
 	var docker = new Array();
 	var pluginArray = new Array();
@@ -3377,13 +3393,16 @@ function updateMulti() {
 			if (caMultiPluginUpdate.pending) return;
 			caMultiPluginUpdate.plugin = plugin;
 			caMultiPluginUpdate.pluginCount = pluginCount;
-			caMultiPluginUpdate.pending = !!docker.length;
+			caMultiPluginUpdate.pending = !!docker.length && typeof taskById !== "function";
 			myCloseAlert();
 
 			if ( docker.length ) {
 				setTimeout(function(){
 					overrideSweetAlertConfirm();
-					ca_openDocker('update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount)),'','multiUpdatePlugins');
+					ca_openDocker('update_container '+docker.join('*'),caTaskTitle("Updating","docker",'update_container '+docker.join('*'),tr('Update '+makePlural("Application",dockerCount))),'','multiUpdatePlugins',0,0,{
+						batch: {update: plugin},
+						next: plugin ? 'multiplugin update '+plugin : ""
+					});
 				},500);
 			} else {
 				multiUpdatePlugins();
@@ -3393,17 +3412,23 @@ function updateMulti() {
 		}
 	});
 }
-function multiUpdatePlugins() {
-	var plugin = caMultiPluginUpdate.plugin;
-	var pluginCount = caMultiPluginUpdate.pluginCount;
+/**
+ * Update the plugins of a bulk update after its containers.
+ *
+ * @param {string} [plg] Not used, Unraid passes it to every callback
+ * @param {object} [task] Record of the Docker task that ended
+ */
+function multiUpdatePlugins(plg,task) {
+	var plugin = task ? task.batch.update : caMultiPluginUpdate.plugin;
 	caMultiPluginUpdate.pending = false;
 	if (!plugin.length) {
-		actionCentre();
+		if (task) caFinishTask(task,actionCentre);
+		else actionCentre();
 		return;
 	}
 	setTimeout(function() {
-		overrideSweetAlertConfirm();
-		ca_openPlugin('multiplugin update '+plugin,tr('Update '+makePlural("Application",pluginCount)),'','actionCentre');
+		if (!task || !task.minimized) overrideSweetAlertConfirm();
+		ca_openPlugin('multiplugin update '+plugin,caTaskTitle("Updating","plugins",'multiplugin update '+plugin,tr('Update '+makePlural("Application",caMultiPluginUpdate.pluginCount))),'','actionCentre',0,0,{task:task});
 		enableSearch();
 	},500);
 }
@@ -3475,21 +3500,28 @@ function uninstallMulti() {
 				enableSearch();
 				return;
 			}
-			/* The list is final now, so nothing in it can still look selected. */
-			caDropUninstallSelection("docker",docker);
-			caDropUninstallSelection("plugin",plugins);
-			caDropUninstallSelection("language",plugins);
-			myCloseAlert();
-			if ( ! docker.length ) {
-				caUninstallPlugins(plugins);
-				return;
+			var remove = 'multiplugin remove '+plugins.join('*');
+			caCheckTaskConflict(caTaskApps("docker",caUninstallDockerCommand(docker)).concat(caTaskApps("plugins",remove)),null,start,function(conflict) {
+				myCloseAlert();
+				setTimeout(function() { caShowTaskConflict(conflict,enableSearch); },caTaskStartDelay);
+			});
+			function start() {
+				/* The list is final now, so nothing in it can still look selected. */
+				caDropUninstallSelection("docker",docker);
+				caDropUninstallSelection("plugin",plugins);
+				caDropUninstallSelection("language",plugins);
+				myCloseAlert();
+				if ( ! docker.length ) {
+					caUninstallPlugins(plugins);
+					return;
+				}
+				/* The task gives this back to the callback, so every bulk uninstall keeps its own list. */
+				var batch = encodeURIComponent(JSON.stringify({docker:docker,plugins:plugins}));
+				setTimeout(function() {
+					overrideSweetAlertConfirm();
+					ca_openDocker(caUninstallDockerCommand(docker),caTaskTitle("Uninstalling","docker",caUninstallDockerCommand(docker),docker.length == 1 ? "<?tr("Uninstall Application");?>" : "<?tr("Uninstall Applications");?>"),batch,'multiUninstallPlugins',0,0,{next: plugins.length ? remove : ""});
+				},1000);
 			}
-			/* The task gives this back to the callback, so every bulk uninstall keeps its own list. */
-			var batch = encodeURIComponent(JSON.stringify({docker:docker,plugins:plugins}));
-			setTimeout(function() {
-				overrideSweetAlertConfirm();
-				ca_openDocker(caUninstallDockerCommand(docker),docker.length == 1 ? "<?tr("Uninstall Application");?>" : "<?tr("Uninstall Applications");?>",batch,'multiUninstallPlugins');
-			},1000);
 		});
 	});
 }
@@ -3501,14 +3533,22 @@ function caUninstallDockerCommand(docker) {
  * Uninstall the plugins of a bulk uninstall, but only when its containers are gone and the user did not stop that task.
  *
  * @param {string} batch Encoded lists from uninstallMulti
+ * @param {object} [task] Record of the Docker task that ended
  */
-function multiUninstallPlugins(batch) {
+function multiUninstallPlugins(batch,task) {
 	batch = JSON.parse(decodeURIComponent(batch));
 	if ( ! batch.plugins.length ) {
-		postUninstallDocker();
+		if ( task ) caFinishTask(task,postUninstallDocker);
+		else postUninstallDocker();
 		return;
 	}
 	function stopped() {
+		if ( task ) caEndTask(task);
+		if ( ! caTaskMayRefresh(task) ) {
+			caToast("<?tr("Plugins not uninstalled");?>","<?tr("The containers were not all uninstalled, so the selected plugins were left alone.");?>",true);
+			caRefreshCounts();
+			return;
+		}
 		restoreSweetAlertConfirm();
 		swal({
 			title: "<?tr("Plugins not uninstalled");?>",
@@ -3528,16 +3568,16 @@ function multiUninstallPlugins(batch) {
 	/* Ask Docker how it ended. The task also fails when only an image is left, but every container must be missing now. */
 	post({action:"verifyMultiInstall",apps:JSON.stringify({docker:batch.docker,plugin:[]}),noSpinner:true},function(result) {
 		if ( result && Array.isArray(result.missing) && result.missing.length == batch.docker.length )
-			caUninstallPlugins(batch.plugins);
+			caUninstallPlugins(batch.plugins,task);
 		else
 			stopped();
 	}).fail(stopped);
 }
-/** Start the task that uninstalls these plugins and language packs. */
-function caUninstallPlugins(plugins) {
+/** Start the task that uninstalls these plugins and language packs, after the Docker task of the same batch if there was one. */
+function caUninstallPlugins(plugins,task) {
 	setTimeout(function() {
-		overrideSweetAlertConfirm();
-		ca_openPlugin('multiplugin remove '+plugins.join('*'),plugins.length == 1 ? "<?tr("Uninstall Plugin");?>" : "<?tr("Uninstall Plugins");?>",'','postUninstallPlugin');
+		if ( ! task || ! task.minimized ) overrideSweetAlertConfirm();
+		ca_openPlugin('multiplugin remove '+plugins.join('*'),caTaskTitle("Uninstalling","plugins",'multiplugin remove '+plugins.join('*'),plugins.length == 1 ? "<?tr("Uninstall Plugin");?>" : "<?tr("Uninstall Plugins");?>"),'','postUninstallPlugin',0,0,{task:task});
 	},500);
 }
 
@@ -3634,6 +3674,15 @@ function caStartInstallBatch(batch) {
 			enableSearch();
 			return;
 		}
+		/* Before the selection is cleared, so nothing has to be selected again. */
+		var apps = caTaskApps("docker","update_container "+docker.join("*")).concat(caTaskApps("plugins","multiplugin install "+batch.plugin));
+		caCheckTaskConflict(apps,null,start,function(conflict) {
+			setTimeout(function() { caShowTaskConflict(conflict,enableSearch); },caTaskStartDelay);
+		});
+	}
+
+	function start() {
+		var docker = batch.expected.docker;
 		caInstallBatch = batch;
 		if ( batch.single ) closeSidebar(true);
 		else clearMultiInstall();
@@ -3642,7 +3691,10 @@ function caStartInstallBatch(batch) {
 			overrideSweetAlertConfirm();
 			setTimeout(function(){
 				overrideSweetAlertConfirm();
-				ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',tr('Install '+makePlural("Application",docker.length)),'','installMultiPlugins');
+				ca_openDocker('update_container '+docker.join('*')+' ca_docker_run_override',caTaskTitle("Installing","docker",'update_container '+docker.join('*'),tr('Install '+makePlural("Application",docker.length))),'','installMultiPlugins',0,0,{
+					batch: batch,
+					next: batch.pluginCount ? 'multiplugin install '+batch.plugin : ""
+				});
 			},500);
 		} else {
 			installMultiPlugins();
@@ -3850,55 +3902,75 @@ function reinstallDocker(containerName) {
 		pluginCount: 0,
 		expected: {docker: new Array(containerName), plugin: new Array()},
 		single: true,
-		done: OpenSidebarAndRefreshDisplay
+		done: "OpenSidebarAndRefreshDisplay"
 	});
 }
 var caMultiPluginUpdate = {plugin: "", pluginCount: 0, pending: false};
-/* The running install. Its window cannot be minimized, so there is only ever one. */
+/* The install that is about to start. A running task keeps its own batch, see tasks.js. Before Unraid 7.4 it is also the running one. */
 var caInstallBatch = null;
 var caReinstallChecking = false;
 
-/** Install the plugins of the running batch, then verify all of it. */
-function installMultiPlugins() {
-	var batch = caInstallBatch;
+/**
+ * Install the plugins of a batch, then verify all of it.
+ *
+ * @param {string} [plg] Not used, Unraid passes it to every callback
+ * @param {object} [task] Record of the Docker task that ended
+ */
+function installMultiPlugins(plg,task) {
+	var batch = task ? task.batch : caInstallBatch;
 	if (!batch) return;
 	if (batch.pluginCount === 0) {
-		verifyMultiInstall();
+		verifyMultiInstall("",task);
 		return;
 	}
 	batch.pluginArray.forEach(function(value) {
 			hidePluginPending(value[1]);
 	});
 	setTimeout(function() {
-		post({action:'saveMultiPluginPending',plugin:batch.plugin},function(data) {
-			overrideSweetAlertConfirm();
-			ca_openPlugin(batch.command || 'multiplugin install '+batch.plugin,batch.title || tr('Install '+makePlural("Application",batch.pluginCount)),'','verifyMultiInstall');
+		var quiet = !! task && task.minimized;
+		post({action:'saveMultiPluginPending',plugin:batch.plugin,noSpinner:quiet},function(data) {
+			if (!quiet) overrideSweetAlertConfirm();
+			var command = batch.command || 'multiplugin install '+batch.plugin;
+			ca_openPlugin(command,caTaskTitle("Installing","plugins",command,batch.title || tr('Install '+makePlural("Application",batch.pluginCount))),'','verifyMultiInstall',0,0,{task:task,batch:batch});
 			enableSearch();
 		},500);
 	});
 }
-/** Check the whole attempted batch once its installer queues have finished. */
-function verifyMultiInstall() {
-	var batch = caInstallBatch;
+/**
+ * Check the whole attempted batch once its installer queues have finished.
+ *
+ * @param {string} [plg] Not used, Unraid passes it to every callback
+ * @param {object} [task] Record of the task that ended
+ */
+function verifyMultiInstall(plg,task) {
+	var batch = task ? task.batch : caInstallBatch;
+	if (task) caEndTask(task);
 	if (!batch) return;
-	caInstallBatch = null;
-	restoreSweetAlertConfirm();
+	if (caInstallBatch === batch) caInstallBatch = null;
+	if (!task || !task.minimized) restoreSweetAlertConfirm();
 	var expected = batch.expected;
 	function finish(callback) {
 		if (batch.done) {
-			batch.done();
+			window[batch.done]();
 			return;
 		}
 		previousApps(false, false, caPreviousAppsSection(), callback);
 		caRefreshInstalledMenuStates();
 	}
 	function report(result) {
+		var missing = result && Array.isArray(result.missing) ? result.missing : null;
+		if (!caTaskMayRefresh(task)) {
+			if (!missing || missing.length) {
+				caToast(missing ? "<?tr("Some applications did not install");?>" : "<?tr("Unable to verify installed applications");?>",(missing || []).join(", "),true);
+			}
+			caRefreshCounts();
+			return;
+		}
 		enableSearch();
-		if (result && Array.isArray(result.missing) && result.missing.length === 0) {
+		if (missing && missing.length === 0) {
 			finish();
 			return;
 		}
-		var missing = result && Array.isArray(result.missing) ? result.missing : null;
 		var title = missing ? "<?tr("Some applications did not install");?>" : "<?tr("Unable to verify installed applications");?>";
 		var text = (missing ? missing.join("\n") + "\n\n" : "") + "<?tr("Please look at the Install Logs for more information.");?>";
 		if (!caHasInstallLogs) {
@@ -4210,7 +4282,8 @@ function updateDisplay(content, append) {
 	} else {
 		$(".multi_installAll").attr("disabled",true);
 	}
-	myCloseAlert(true);
+	/* A minimized task can refresh the page while the window of the next one opens. */
+	if ( ! caTaskWindowOpen() ) myCloseAlert(true);
 }
 /* No `window.onbeforeunload` save hook. Two reasons:
    1. Unreliable — modern browsers throttle/skip unload events on mobile and
@@ -4540,8 +4613,8 @@ function caChangeLog() {
  * also when docker itself is off, since collectDockerApplications short-
  * circuits to []). Cheap enough to call after every install/uninstall.
  */
-function caRefreshInstalledMenuStates() {
-	post({action:'installedAndPreviousCounts'}, function(result) {
+function caRefreshInstalledMenuStates(quiet=false) {
+	post({action:'installedAndPreviousCounts',noSpinner:quiet}, function(result) {
 		if ( ! result || ! result.counts) return;
 		caToggleMenuItem("inst_docker",  result.counts.instDocker  > 0);
 		caToggleMenuItem("inst_plugins", result.counts.instPlugins > 0);
@@ -4782,7 +4855,7 @@ function updateDocker(container) {
 	} else {
 		var postFunction = "refreshDisplay";
 	}
-	ca_openDocker('update_container '+container,'<?tr('Update Application');?>','',postFunction);
+	ca_openDocker('update_container '+container,caTaskTitle("Updating","docker",'update_container '+container,'<?tr('Update Application');?>'),'',postFunction);
 }
 
 /**
@@ -5666,6 +5739,7 @@ function caStopLiveStats() {
  */
 function showAlternateView(content="") {
 	window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
+	window.caSidebarIsApp = false;
 	/* In-place swap of #sidenavContent — if a live-stats subscription is
 	   running for a previously-open container sidebar its callbacks would
 	   keep firing against detached gauge/chart DOM after this replaces
@@ -5693,6 +5767,7 @@ function showAlternateView(content="") {
  */
 function showSidebarApp(apppath,appname,onShown) {
 	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
+	window.caSidebarIsApp = true;
 	/* Opening an app popup leaves the Credits view-stack, so its top-left back
 	   arrow goes back to the app (default), not Credits. */
 	window.caSidebarBackTarget = "";
@@ -6223,6 +6298,7 @@ function slideInSidebar() {
 function showRepoPopup(repository) {
 	if ( !repository ) return;
 	const requestId = window.caSidebarRequestId = (window.caSidebarRequestId || 0) + 1;
+	window.caSidebarIsApp = false;
 	/* In-place swap of #sidenavContent further down — if the previous
 	   sidebar had a live-stats panel running, its NchanSubscriber +
 	   SmoothieChart RAF loops would keep firing against detached gauge

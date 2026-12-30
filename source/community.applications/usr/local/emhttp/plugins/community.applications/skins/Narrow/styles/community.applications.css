@@ -291,8 +291,8 @@ body:has(.ca_sweetalert_open) :is(#header, #menu, .upgrade_notice, #footer) {
 .sweet-alert.showSweetAlert.visible:not(.nchan) {
 	display: block !important;
 }
-/* The Apps page never shows the webGUI task tray. */
-.op-tray {
+/* The Apps page only shows the webGUI task tray as the way back to a task of its own, see tasks.js. */
+body:not(.caTasksMinimized) .op-tray {
 	display: none !important;
 }
 /* A task that closes itself has no button, on any Unraid version. */
@@ -5671,7 +5671,77 @@ input[type="button"] {
 	}
 
 
-/* Task dialogs close themselves. openChanges() sets the class, see Apps.page. */
-body:not(.caChangesOpen) .sweet-alert .nchan-close {
+/* A task that waits for another one, see caShowTaskWait() in tasks.js. */
+.sweet-alert.nchan .caTaskWait {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2rem;
+	font-size: 1.8rem;
+	line-height: 1.4;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+/* The log is empty until the task starts. */
+.sweet-alert.nchan .caTaskWait ~ #swaltext {
+	display: none;
+}
+
+/* Before Unraid 7.4 a task cannot be minimized, and its dialog closes itself. openChanges() sets the first class, see Apps.page. */
+body:not(.caChangesOpen):not(.caCanMinimize) .sweet-alert .nchan-close {
 	display: none !important;
+}
+
+/* Messages about minimized tasks, see caToast() in tasks.js. */
+#caToasts {
+	position: fixed;
+	top: 15rem;
+	right: 2rem;
+	z-index: 10000;
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	width: 36rem;
+	max-width: calc(100vw - 4rem);
+}
+.caToast {
+	display: flex;
+	gap: 1rem;
+	padding: 1.2rem 1.5rem;
+	font-size: 1.4rem;
+	line-height: 1.4;
+	color: var(--text-color);
+	background: var(--mild-background-color);
+	border: 1px solid var(--border-color);
+	border-left: 4px solid #3a9c47;
+	border-radius: 4px;
+	box-shadow: 0 0.5rem 2rem var(--bg-opacity-30);
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.caToast > i {
+	line-height: 1.4;
+	color: #3a9c47;
+}
+.caToastText {
+	flex: 1;
+}
+.caToastHint {
+	font-size: 1.2rem;
+	opacity: 0.8;
+}
+.caToastTitle {
+	font-weight: bold;
+}
+.caToastError {
+	border-left-color: #e24b4a;
+}
+.caToastError > i {
+	color: #e24b4a;
+}
+.caToast > i.caToastClose {
+	color: inherit;
 }
