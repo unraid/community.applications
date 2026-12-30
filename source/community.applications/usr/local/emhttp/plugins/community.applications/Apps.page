@@ -1998,6 +1998,10 @@ function doSearch(button,newSearch,limitToName) {
 	filter = $.trim(filter);
 	filter = stripTags(filter);
 
+	/* Remember the view on screen, so that clearing the search can bring it back.
+	   This needs the committed term, which is cleared below. */
+	if (filter && typeof caInlineSearchCaptureSnapshot === "function") caInlineSearchCaptureSnapshot();
+
 	/* The override belongs to the search that asked for it. Any other search
 	   follows the setting again. Clearing the committed term lets the same term
 	   run again with a different limit. */
@@ -2369,25 +2373,10 @@ function populateAutoComplete(after) {
 }
 
 /**
- * Awesomplete pick handler: if no real sort is active, reset to default sort server-side, then {@link doSearch}.
+ * Awesomplete pick handler: run {@link doSearch} with a real sort order.
  */
 function awesompleteSearch() {
-	// this is the check sort order function
-	var sortButton = false;
-	$(".sortIcons").each(function() {
-		if ($(this).hasClass("enabledIcon") && ( ! $(this).hasClass("startupMore") ) ) {
-			sortButton = true;
-		}
-	});
-	if ( !sortButton) {
-		$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-		post({action:"defaultSortOrder"},function(data) {
-			$("#defaultSort").addClass("enabledIcon");
-			doSearch(false);
-		});
-	} else {
-		doSearch(false);
-	}
+	caSearchWithSortOrder(function() { doSearch(false); });
 }
 
 /**
@@ -6381,6 +6370,8 @@ function caShowInApps(templateURL, name) {
 	   URL plus the templateURL. The actual lookup posts the raw TemplateURL. */
 	var boxTerm = name || templateURL;
 
+	/* The same as in doSearch: clearing brings back the view on screen now. */
+	if (typeof caInlineSearchCaptureSnapshot === "function") caInlineSearchCaptureSnapshot();
 	caLeaveDockerMode();
 	data.section = "AppStore";
 	/* Seed the box and inline search state as a committed term so the search
