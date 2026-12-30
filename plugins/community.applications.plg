@@ -2,18 +2,21 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.30">
-<!ENTITY md5       "c29207db0304f3490e982e1a2ccb83c7">
+<!ENTITY version   "2026.12.30a">
+<!ENTITY md5       "9e57f3f97e703353a7437b0c9ef977fe">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: e50493163be28ee530b1914bf9fe759f3e279a03 -->
+<!-- next-merge: 46d8a43f8df85fb89e21c93d19d0a21c4b7a8330 -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.30a
+- Fixed: The Info panel can be closed again
+
 ###2026.12.30
 - Fixed: Credits
 - Changed: Open Apps without checking CA's files each time
