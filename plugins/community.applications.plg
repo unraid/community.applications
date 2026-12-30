@@ -2,18 +2,38 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.29a">
-<!ENTITY md5       "631310bfa080912d891ebc14c8a33960">
+<!ENTITY version   "2026.12.29b">
+<!ENTITY md5       "9d54290d0d8f6b4e8b56aa631af79741">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: 48291c747684f01e3d7123dd4e805f7550b0c48d -->
+<!-- next-merge: 4a55760d282f848220fbd37a8b289dc0e681ded2 -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.29b
+- Fixed: Hide search suggestions during Docker Hub searches
+- Fixed: Use paths that exist when installing apps, and search the text that was typed
+- Fixed: Delete all of CA's temporary files when it is uninstalled
+- Fixed: Keep the home page after uninstalling an app from it
+- Fixed: Keep container uninstall working when CA is copied from git
+- Fixed: Warn about a custom network only when it is missing
+- Added: Uninstall several apps at once from the Action Centre
+- Added: List orphaned Docker images in the Action Centre
+- Added: Uninstall several apps at once from Installed Apps
+- Fixed: Carry on with a multi install after an error
+- Fixed: Show the total number of applications when installing several
+- Added: Keep Tailscale from being uninstalled in Apps
+- Fixed: Show the list that was opened last when switching quickly
+- Fixed: Keep search working after leaving it while it loads
+- Fixed: Clearing a search brings back the view you were on
+- Added: Minimize installs, updates and uninstalls, and see when they finish (Unraid 7.4 and newer)
+- Fixed: A duplicated browser tab no longer mixes up its app list with the first tab
+- Added: Put Uninstall on the left and a green Update on the right in the app popup
+
 ###2026.12.29a
 - Added: Show what plugins printed during boot in Install Logs
 
