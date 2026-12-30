@@ -157,6 +157,32 @@ async function checks(pages) {
 			};
 			checkArrows("one row");
 			const oneRow = box(".popupActionsArea").height;
+			// Uninstall is at the far left and the main action at the far right, also on phones.
+			// Unraid 7.2 defines these two colors itself.
+			doc.documentElement.style.setProperty("--green-900", "rgb(18, 122, 5)");
+			doc.documentElement.style.setProperty("--brand-red", "rgb(226, 40, 40)");
+			const green = "rgb(18, 122, 5)";
+			const red = "rgb(226, 40, 40)";
+			const color = (selector) => frame.contentWindow.getComputedStyle(get(selector)).backgroundColor;
+			for (const [first, last, name] of [["Remove", "Install", "Reinstall"], ["Uninstall", "Update", "Update"]]) {
+				get(".popupStickyActions").innerHTML = `<div class='caButton actionsPopup actionsUninstall'>${first}</div><div class='caButton actionsPopup'>Edit</div><div class='caButton actionsPopup actions${last}'>${name}</div>`;
+				for (const width of [1200, 375]) {
+					frame.style.width = `${width}px`;
+					const row = box(".popupStickyActions");
+					const end = row.right - parseFloat(frame.contentWindow.getComputedStyle(get(".popupStickyActions")).paddingRight);
+					check(Math.abs(box(".actionsUninstall").left - row.left) <= 1, `${first} is not at the far left at ${width}px wide`);
+					check(Math.abs(box(`.actions${last}`).right - end) <= 1, `${name} is not at the far right at ${width}px wide`);
+				}
+			}
+			frame.style.width = "1200px";
+			check(color(".actionsUninstall") === red, "Uninstall is not red");
+			check(color(".actionsUpdate") === green, "Update is not green");
+			get(".popupCloseArea").insertAdjacentHTML("beforeend", "<div class='ca_settingsToolbar'><div class='caButton caSettingsSave ca_disabled'>Save</div><div class='caButton caSettingsCancel'>Cancel</div></div>");
+			check(color(".caSettingsSave") !== green, "Save is green while there is nothing to save");
+			get(".caSettingsSave").classList.remove("ca_disabled");
+			check(color(".caSettingsSave") === green, "Save is not green while there is something to save");
+			check(color(".caSettingsCancel") === red, "Cancel is not red");
+			get(".ca_settingsToolbar").remove();
 			get(".popupStickyActions").innerHTML = "<div class='caButton'>Install the application</div>".repeat(8);
 			frame.contentWindow.caSyncSidenavBottomPadding();
 			check(box(".popupActionsArea").height > oneRow * 1.4, "the buttons do not wrap");

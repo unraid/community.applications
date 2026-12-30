@@ -325,21 +325,14 @@ body {
 		margin-left: 1rem;
 	}
 
-	/* Sidebar action row at this width: drop the pipe separator and the
-	   right-align push so install / update / uninstall buttons just flow
-	   naturally left-to-right with the rest. The pipe + right-align
-	   pattern only makes sense when there's enough horizontal room for
-	   two visual groups; at this width everything has to wrap anyway. */
+	/* Sidebar action row at this width: drop the pipe separator, as the
+	   buttons have to wrap anyway. The main action (Install / Update) still
+	   goes to the right, away from Uninstall / Remove. */
 	.popupCloseAreaButtons .popupStickyActions::before {
 		display: none;
 	}
 	.popupStickyActions {
 		padding-right: 0;
-	}
-	.popupStickyActions > .actionsInstall.caButton,
-	.popupStickyActions > .actionsUpdate.caButton,
-	.popupStickyActions > .actionsUninstall.caButton {
-		margin-left: 0;
 	}
 
 	:root {
