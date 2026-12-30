@@ -75,9 +75,6 @@ $responsiveOS = version_compare($GLOBALS['caSettings']['unRaidVersion'],"7.1.999
 // Install Logs need the task system of Unraid 7.4
 $hasInstallLogs = version_compare($GLOBALS['caSettings']['unRaidVersion'],"7.3.9999",">");
 
-// Check md5's of files
-exec("cd /usr/local/emhttp/plugins/$plugin/ && md5sum -c ca.md5",$output,$md5Error);
-
 $previousLocale = strip_tags($_COOKIE["locale"] ?? "");
 
 $allowedThemes = ['black', 'white', 'azure', 'gray'];
@@ -4494,6 +4491,18 @@ function showCredits() {
 	   click via .popUpBack being hidden). */
 	window.caSidebarBackTarget = "";
 	$("#caCredits").showAlternateView();
+	caRefreshModifiedCode();
+}
+
+/**
+ * Show Modified Code beside the version when a CA file differs from the release.
+ * Sets the stored copy of the panel and the open one. Runs only when the panel opens, so page loads do not wait for it.
+ */
+function caRefreshModifiedCode() {
+	/* Not post or postNoSpin: those close the panel when a request fails or another tab updated the feed. */
+	$.post(execURL, {action:"checkModifiedCode", noSpinner:true, tabId:data.tabId || ""}).done(function(result) {
+		$(".ca_creditVersion .modifiedCode").toggleClass("ca_hide", !(result && result.modified));
+	});
 }
 
 /** Open the Info walkthrough or an app's README in the same popup. */

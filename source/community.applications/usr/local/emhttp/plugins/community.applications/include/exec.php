@@ -95,6 +95,7 @@ function caLoadGlobals(string $action): void {
 	$withoutTemplates = [
 		'clearKeptImages',
 		'areAppsPinned',
+		'checkModifiedCode',
 		'closeMemoryWarning',
 		'defaultSortOrder',
 		'downloadStatistics',
@@ -261,6 +262,9 @@ switch ($_POST['action']) {
 		break;
 	case "areAppsPinned":
 		areAppsPinned();
+		break;
+	case 'checkModifiedCode':
+		checkModifiedCode();
 		break;
 	case "pinnedApps":
 		pinnedApps();
@@ -2169,6 +2173,18 @@ function pinApp() {
 function areAppsPinned() {
 
 	postReturn(['status' => in_array(true, is_array($p = readJsonFile(CA_PATHS['pinnedV2'])) ? $p : [])]);
+}
+
+/**
+ * Return whether any CA file differs from the release, going by ca.md5.
+ *
+ * @return void
+ */
+function checkModifiedCode() {
+	global $docroot;
+
+	exec("cd ".escapeshellarg("$docroot/plugins/community.applications")." && md5sum -c ca.md5 >/dev/null 2>&1",$output,$md5Error);
+	postReturn(['modified' => $md5Error !== 0]);
 }
 
 /**
