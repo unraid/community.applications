@@ -43,7 +43,7 @@ e10b0c6a273ba6e1102567a66253e14c  ./scripts/downloadPlugin
 2f8942f7f5e368b49dbfa9248f97d8a2  ./scripts/logCommand
 e079a0c2c458784e7623c6699f28f298  ./scripts/showInstallLog
 2627049bf69fb0adb1f584ef8ba91f08  ./scripts/uninstallDocker.php
-3608567f2e7b11045962014e5431519b  ./skins/Narrow/skin.html
+888c97b32c35ef978aeeebd13c71a2f6  ./skins/Narrow/skin.html
 2914801ce11a9265caebb970b5966f01  ./skins/Narrow/skin.php
 67a5c01fc47c79bed78c615b5320e693  ./skins/Narrow/skin_helpers.php
 273437d7991a4dcbbb2238470a756c18  ./skins/Narrow/styles/community.applications.colors.css
