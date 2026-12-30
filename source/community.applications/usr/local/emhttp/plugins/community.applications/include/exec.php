@@ -3357,13 +3357,14 @@ function createXML() {
 		}
 	} elseif ( $type === "user" ) {
 		// Reinstall: a previously-installed (now removed) template pushed straight
-		// back to dockerMan. The container no longer exists, so its own ports can't
-		// self-conflict. We must NOT rewrite the user's saved template, so we only
-		// CHECK its network and host ports and warn via the AddContainer swal. Edit
+		// back to dockerMan. Its container is gone, although another one can have the
+		// name by now. We must NOT rewrite the user's saved template, so we only
+		// CHECK its network, host ports and name and warn via the AddContainer swal. Edit
 		// (type "edit") is for a still-installed container and is exempt. The port
 		// check is gated on the same "Adjust Ports" setting.
 		$storedTemplate = readXmlFile($xmlFile, false, false);
 		if ( is_array($storedTemplate) ) {
+			$alreadyInstalled = getAllInfo(true);
 			$storedNetwork = caTemplateNetwork($storedTemplate);
 			$networkNote = caMissingNetworkNote($storedNetwork);
 			if ( $networkNote ) {
@@ -3383,7 +3384,7 @@ function createXML() {
 					$portAdjustMessage = ["title" => tr("Network not available"), "text" => $networkNote];
 			}
 			if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
-				$portsInUse = array_merge(getPortsInUse(), getStoppedBridgePorts(getAllInfo()));
+				$portsInUse = array_merge(getPortsInUse(), getStoppedBridgePorts($alreadyInstalled));
 				$lines = [];
 				foreach ( findTemplatePortConflicts($storedTemplate, $portsInUse) as $c ) {
 					if ( $c['label'] !== "" )
@@ -3396,6 +3397,13 @@ function createXML() {
 						"title" => $networkNote ? tr("Network and port conflicts found") : tr("Port conflicts found"),
 						"text"  => ($networkNote ? $networkNote."<br><br>" : "").implode("<br>", $lines)."<br><br>".tr("These ports were not automatically adjusted."),
 					];
+			}
+			// A container added outside of CA can have the name now, with another image. dockerMan removes it on Apply.
+			// The form drops spaces from the saved name.
+			$storedName = preg_replace('/\s+/', '', (string)($storedTemplate['Name'] ?? ""));
+			if ( in_array($storedName, array_column($alreadyInstalled, 'Name'), true) ) {
+				$nameNote = sprintf(tr('A container named <strong>%s</strong> already exists, and Apply replaces it. To keep it, enter a name that no other container has before you click Apply.'), htmlspecialchars($storedName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+				$portAdjustMessage = ["type" => "warning", "title" => tr("Name already in use"), "text" => $nameNote.(isset($portAdjustMessage) ? "<br><br>".$portAdjustMessage["text"] : "")];
 			}
 		}
 	}
