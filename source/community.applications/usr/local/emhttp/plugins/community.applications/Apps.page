@@ -316,9 +316,12 @@ var caCardCache = {
 	generation: 0    // bumped whenever the cache is reset (caVirtResetToPageOne); pagination responses captured before a bump are stale and dropped
 };
 
-/* Per-tab id: sessionStorage is scoped per browser-tab and survives reloads of
-   that same tab, which is exactly what we need so the server-side cache files
-   (displayed.{id}.json, etc.) line up with this tab's view. */
+/* Per-tab id: sessionStorage survives reloads of the same browser tab, which is
+   what the server-side cache files (displayed.{id}.json, etc.) need to line up
+   with this tab. Browsers also copy sessionStorage into a duplicated tab, but not
+   the window name. So the id is only used again while the name saved with it is
+   still the name of this window. A suspended tab loses its name too, and so does
+   Firefox after a visit to another site. Those tabs start like a new one. */
 (function() {
 	/* Migration cleanup: this state moved from cookies to session/local storage
 	   in later CA versions. First carry the two persistent preferences over to
@@ -351,17 +354,20 @@ var caCardCache = {
 		return true;
 	};
 
-	var key = "ca_tabId";
-	var id = "";
-	try { id = sessionStorage.getItem(key) || ""; } catch (e) {}
-	if (!id) {
+	var id = caSessGet("ca_tabId");
+	if (!id || !window.name || caSessGet("ca_tabName") !== window.name) {
 		try {
 			id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
 				: (Date.now().toString(36) + Math.random().toString(36).slice(2));
 		} catch (e) {
 			id = Date.now().toString(36) + Math.random().toString(36).slice(2);
 		}
-		try { sessionStorage.setItem(key, id); } catch (e) {}
+		/* A name that is already there stays, because links can open in a named window. */
+		if (!window.name) window.name = "ca_" + id;
+		caSessSet("ca_tabId", id);
+		caSessSet("ca_tabName", window.name);
+		/* The saved view needs server files that are stored under the other id. */
+		$.each(["ca_state","sidebarAppPath","sidebarAppName"], function(i, key) { caSessRemove(key); });
 	}
 	data.tabId = id;
 })();
