@@ -78,6 +78,7 @@ function openReadme(sourceAttrs, viaSidebar = false) {
 		}; }
 		const popup = { content, wrap: surface(), bgOverlay: surface(), close() { calls.closed++; } };
 		options.callbacks.open.call(popup);
+		calls.beforeClose = () => options.callbacks.beforeClose.call(popup);
 		calls.afterClose = () => options.callbacks.afterClose.call(popup);
 	} };
 	const context = {
@@ -121,6 +122,7 @@ test('sidebar View ReadMe click opens through the shared loader and offers its o
 	assert.equal(result.calls.links[0].attrs.href, web, 'the link goes to the GitHub page of the README');
 	assert.match(result.calls.links[0].html, /target="_blank"/, 'the link opens in a new tab');
 	assert.equal(result.sectionAttrs['data-readme-url'], 'https://raw.githubusercontent.com/example/app/main/README.md', 'the README is loaded from its raw address');
+	result.calls.beforeClose();
 	result.calls.afterClose();
 	assert.equal(result.calls.credits, 0, 'closing the popup does not open the credits');
 	assert.equal(result.calls.clickCleanup, true, 'closing the popup removes its click handler');
@@ -132,6 +134,10 @@ test('Info walkthrough loads the raw README but links to its GitHub page', () =>
 	assert.equal(sectionAttrs['data-readme-url'], 'https://raw.githubusercontent.com/unraid/community.applications/next/README.md', 'the walkthrough is loaded from its raw address');
 	assert.equal(calls.links.length, 1, 'the walkthrough has one link');
 	assert.equal(calls.links[0].attrs.href, 'https://github.com/unraid/community.applications/blob/next/README.md', 'the link goes to the GitHub page of the walkthrough');
+	calls.beforeClose();
+	assert.equal(calls.credits, 1, 'Info comes back as soon as the walkthrough starts to close');
+	calls.afterClose();
+	assert.equal(calls.credits, 1, 'Info is not opened again after the fade out');
 });
 
 test('README links bubble, outside presses close, and selection drags stay open', () => {

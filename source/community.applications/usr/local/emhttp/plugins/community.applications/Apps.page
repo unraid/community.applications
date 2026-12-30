@@ -4531,7 +4531,8 @@ function showReadme($source) {
 	}
 	$.magnificPopup.open({
 		items: { src: $content, type: "inline" },
-		mainClass: "caReadmeModal",
+		mainClass: "mfp-fade caReadmeModal",
+		removalDelay: 500,
 		closeOnBgClick: false,
 		closeOnContentClick: false,
 		closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
@@ -4570,10 +4571,13 @@ function showReadme($source) {
 					});
 				};
 			},
+			// Esc also closes the sidebar, so bring Info back now and not after the fade out.
+			beforeClose: function() {
+				if (!isAppReadme) showCredits();
+			},
 			afterClose: function() {
 				if (this.caReadmeCleanup) this.caReadmeCleanup();
 				this.caReadmeCleanup = null;
-				if (!isAppReadme) showCredits();
 			}
 		}
 	});
@@ -5822,7 +5826,7 @@ function showSidebarApp(apppath,appname,onShown) {
 				closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
 				/* Clicking the full-size image neither advances nor closes it. */
 				closeOnContentClick: false,
-				removalDelay: 100,
+				removalDelay: 500,
 				mainClass: 'mfp-fade',
 				gallery: { enabled: true, navigateByImgClick: false, preload: [0,1] },
 				zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
@@ -5855,7 +5859,7 @@ function showSidebarApp(apppath,appname,onShown) {
 				type:'image',
 				closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
 				closeOnContentClick: true,
-				removalDelay: 100,
+				removalDelay: 500,
 				mainClass: 'mfp-fade',
 				zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
 				callbacks: caWithVideoResumeCallbacks({})
@@ -6299,7 +6303,12 @@ function slideInSidebar() {
 	/* If the mobile hamburger menu happens to be open, fold it away so
 	   the sidebar isn't sliding in over a competing fullscreen overlay. */
 	if (typeof closeMenu === "function") closeMenu();
-	$(".sidenav").addClass("sidenavShow").removeClass("sidenavHide");
+	// The stylesheet hides a closed sidebar at once. This keeps it for the slide out.
+	$(".sidebar").css("display", "block");
+	var $sidenav = $(".sidenav").removeClass("sidenavHide");
+	// Lay the panel out off screen first, or the first open appears without sliding.
+	if ($sidenav.length) $sidenav[0].getBoundingClientRect();
+	$sidenav.addClass("sidenavShow");
 	// The action bar only has its full height once the sidebar is showing.
 	caSyncSidenavBottomPadding();
 	var el = document.querySelector(".sidenav.sidenavShow");
@@ -6375,7 +6384,7 @@ function showRepoPopup(repository) {
 			delegate: '.screenshot',
 			closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
 			closeOnContentClick: false,    /* Image clicks leave the gallery open. */
-			removalDelay: 100,
+			removalDelay: 500,
 			mainClass: 'mfp-fade',
 			gallery: { enabled: true, navigateByImgClick: false, preload: [0,1] },
 			zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
@@ -6408,7 +6417,7 @@ function showRepoPopup(repository) {
 			type:'image',
 			closeMarkup: "<span class='mfp-close magnificPopup caButton popUpClose' aria-label='"+tr("Close")+"' title='"+tr("Close")+"'><i class='fa fa-times' aria-hidden='true'></i></span>",
 			closeOnContentClick: true,
-			removalDelay: 100,
+			removalDelay: 500,
 			mainClass: 'mfp-fade',
 			zoom: { enabled: true, duration: 500, easing: 'ease-in-out' },
 			callbacks: caWithVideoResumeCallbacks({})
