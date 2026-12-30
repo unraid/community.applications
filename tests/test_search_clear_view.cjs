@@ -354,6 +354,16 @@ for (const [name, start, term] of [
 	const opened = openPage().open('Recent').unsort().type('plex').click('Backup').type('radarr').finish();
 	assert.deepEqual([opened.searches, opened.screen()], [['radarr'], 'results for radarr'], 'the newest of two terms is searched, with a category opened between them');
 }
+/* The same with the same term twice: the late answer belongs to the first one only. */
+{
+	const opened = openPage().open('Recent').unsort().type('plex').click('Backup').type('plex').finish();
+	assert.deepEqual([opened.searches, opened.screen()], [['plex'], 'results for plex'], 'a term typed again after a category was opened is searched');
+}
+/* The late answer of a term that was left for a category does not count as a search. */
+{
+	const opened = openPage().open('Recent').unsort().type('plex').click('Backup').finish().write('x').type('');
+	assert.deepEqual([opened.running.length, opened.screen()], [0, 'Backup'], 'emptying the box before anything was searched loads nothing again');
+}
 /* A category that takes the typed term with it does not leave the box waiting. */
 {
 	const opened = openPage().type('sonarr').finish().open('Recent').unsort().type('radarr').click('Backup').finish();

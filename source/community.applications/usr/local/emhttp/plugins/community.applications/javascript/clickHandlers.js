@@ -1419,14 +1419,15 @@ function caInitializeEventHandlers() {
 			   icons in the startupMore state, which is not a real, search-meaningful
 			   order, so this may ask for the default order (Name ascending / AZ) first. */
 			sortEpoch = data.searchEpoch;
-			sortRequest = caSearchWithSortOrder(function() {
+			var request = sortRequest = caSearchWithSortOrder(function() {
 				if (inFlightVal !== val) return; /* the box was cleared meanwhile */
 				doSearch(false, val);
 				/* doSearch starts nothing when the term is already shown. Do not wait for an answer then. */
 				if ( ! data.searchInProgress && ! data.docker) caInlineSearchOnComplete();
 			}, function() {
-				/* Do not wait for it any more, and let the same term be typed again. */
-				if (inFlightVal !== val) return;
+				/* Do not wait for it any more, and let the same term be typed again.
+				   A newer search for the same term has a request of its own. */
+				if (sortRequest !== request || inFlightVal !== val) return;
 				lastCommitted = data.committedSearchFilter || null;
 				caInlineSearchOnComplete();
 			});
