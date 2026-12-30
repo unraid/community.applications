@@ -11,6 +11,7 @@
  *   id         Unraid's id, null until the task is created
  *   from       the id of the task before this one in the same batch, which stands in until this one has its own
  *   after      when that task was created, by the clock of the server
+ *   sent       Unraid can have been asked to create it
  *   type, cmd, title, plg, func   what was started, and the callback for its end
  *   apps       every app it involves, including those of the next task of the same batch
  *   next       a second task follows this one, for example the plugins after the containers
@@ -210,7 +211,11 @@ function caCheckTaskConflict(apps,self,allowed,denied) {
 		if ( conflict ) denied(conflict,tasks);
 		else allowed();
 	}
-	$.getJSON(TASK_ENDPOINT,{action:"list"}).done(check).fail(function() { check(taskList); });
+	$.getJSON(TASK_ENDPOINT,{action:"list"}).done(check).fail(function() {
+		/* Leaving the page also ends the request. The next task of a batch must not be sent then, see caResumeTasks(). */
+		if ( self && self.from ) setTimeout(check,1000);
+		else check();
+	});
 }
 
 /** Tell the user that an app is busy. */
@@ -240,17 +245,21 @@ function caStartTask(type,cmd,title,plg,func,start,button,options) {
 		id: null, type: type, cmd: cmd, title: title, plg: plg || "", func: func || "",
 		apps: caTaskApps(type,cmd).concat(caTaskApps("plugins",options.next || "")),
 		next: !! options.next,
+		sent: false,
 		batch: options.batch || null,
 		auto: quiet || $("body").hasClass("ca_done_override"),
 		inWindow: false
 	});
 	if ( caTasks.indexOf(task) === -1 ) caTasks.push(task);
-	/* After a reload from here on it is not started again, see caResumeTasks(). */
+	/* A reload goes on from here, see caResumeTasks(). */
 	if ( task.from ) caTasksChanged();
 	/* The callback gets plg from the record, so Unraid can keep what follows in its place. */
 	var sent = options.next ? CA_TASK_NEXT+options.next : task.plg;
 
 	caCheckTaskConflict(task.apps,task,function() {
+		/* Saved before the request, so that a reload never starts it twice. */
+		task.sent = true;
+		if ( task.from ) caTasksChanged();
 		if ( ! quiet ) {
 			(type == "docker" ? openDocker : openPlugin)(cmd,title,sent,func,start,button);
 			return;
@@ -434,6 +443,8 @@ function caRestoreTasks() {
 		task.view = null;
 		task.restored = true;
 		caOwnTasks[caTaskKey(task)] = true;
+		/* A copy from before this task still knows it by the one before. */
+		if ( task.from ) caOwnTasks[task.from] = true;
 		caTasks.push(task);
 	});
 	var restored = caTasks.filter(function(task) { return task.restored; });
@@ -453,7 +464,7 @@ function caRestoreTasks() {
 
 /**
  * The page was reloaded between two tasks of a batch: the first one is over, and the next one had no id yet.
- * When the next one can have been started already, it is only looked for. Nothing may run twice.
+ * Go on where the page was left. A task that was already sent is only looked for, because nothing may run twice.
  */
 function caResumeTasks(between) {
 	/* Another tab can have it. */
@@ -468,7 +479,12 @@ function caResumeTasks(between) {
 			var created = tasks.filter(function(other) {
 				return other.type == task.type && other.cmd == task.cmd && other.created >= task.after;
 			})[0];
-			if ( ! created ) {
+			if ( ! created && ! task.sent ) {
+				caStartTask(task.type,task.cmd,task.title,task.plg,task.func,0,0,{task:task,batch:task.batch});
+				return;
+			}
+			/* Without being sent from here it is of another tab, or this record is an old copy. */
+			if ( ! created || ! task.sent ) {
 				caToast(task.title,tr("The page was left before this was started, or while it ran. Check whether it is complete."),true);
 				caTaskCanceled(task,tasks);
 				return;

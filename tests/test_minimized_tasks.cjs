@@ -415,6 +415,7 @@ for (const [what, answers, toasts, dismissed] of [
 const plugins = server => server.tasks.filter(task => task.cmd.startsWith('multiplugin install'));
 for (const [when, stop] of [
 	['before the second task is prepared', () => {}],
+	['while the server is asked for conflicts', h => { h.ctx.$.getJSON = () => ({done() { return this; }, fail() { return this; }}); h.flush(); }],
 	['before it is created', h => { h.ctx.$.post = (url, request) => ({done() { return this; }, fail() { return this; }}); h.flush(); }],
 	['before its id is known', h => { h.reply = () => {}; h.flush(); }],
 ]) for (const minimized of [true, false]) for (const tabs of [null, Object.assign([], {sent: []})]) {
@@ -441,6 +442,7 @@ for (const [when, stop] of [
 		assert.match(after.toasts[0], /^ERROR Installing: one, two/, `${name}: the message names what to check`);
 		continue;
 	}
+	if (when === 'while the server is asked for conflicts') assert.ok(!after.log.some(line => line.startsWith('saveMultiPluginPending')), `${name}: the step before that is not repeated`);
 	assert.equal(plugins(after.server).length, 1, `${name}: the plugins are installed once`);
 	const second = plugins(after.server)[0];
 	assert.equal(after.ctx.caTaskRecord(second.id).func, 'verifyMultiInstall', `${name}: and are followed up`);
@@ -567,6 +569,68 @@ for (const reload of [false, true]) {
 	h.update();
 	h.flush();
 	assert.deepEqual(h.log.filter(line => line.startsWith('clearMultiPluginPending')), ['clearMultiPluginPending https://a/two.plg'], 'the plugin of another page keeps its mark when a batch is stopped');
+}
+// Leaving the page can end the request for the list. The page that is on its way out must not send the task then.
+for (const leaves of [true, false]) {
+	const storage = {}, h = openPage(storage);
+	startInstall(h);
+	h.minimize();
+	h.server.tasks[0].status = 'done';
+	h.update();
+	const list = h.ctx.$.getJSON;
+	h.ctx.$.getJSON = () => ({done() { return this; }, fail(fn) { fn(); return this; }});
+	while (h.timers.length && h.delays.at(-1) !== 1000) h.timers.shift()();
+	assert.deepEqual([plugins(h.server).length, JSON.parse(storage.ca_tasks)[0].sent], [0, false], 'nothing is sent right after the list could not be read');
+	h.ctx.$.getJSON = list;
+	const page = leaves ? openPage(storage, h.server) : h;
+	if (leaves) page.update();
+	page.flush();
+	assert.equal(plugins(h.server).length, 1, `the plugins are installed once ${leaves ? 'after the reload' : 'when the page stays'}`);
+}
+// An old copy of the records, from before the second task was sent.
+for (const [what, late] of [['the second task is over but still in the list', false], ['the first tab was reloaded and still follows it', true]]) {
+	const tabs = late ? Object.assign([], {sent: []}) : null;
+	const storage = {}, a = openPage(storage, undefined, tabs);
+	startInstall(a);
+	a.minimize();
+	a.server.tasks[0].status = 'done';
+	a.update();
+	const list = a.ctx.$.getJSON;
+	a.ctx.$.getJSON = () => ({done() { return this; }, fail() { return this; }});
+	a.flush();
+	const old = {...storage};
+	const first = late ? openPage(storage, a.server, tabs) : openPage(storage, a.server);
+	if (late) tabs.splice(tabs.indexOf(tabs[0]), 1);
+	first.update();
+	first.flush();
+	assert.equal(plugins(a.server).length, 1, `${what}: the second task runs`);
+	const reloaded = late ? openPage(storage, a.server, tabs) : null;
+	if (late) { tabs.splice(0, 1); reloaded.update(); reloaded.flush(); }
+	const id = plugins(a.server)[0].id;
+	if (late) a.server.tasks = [];
+	else plugins(a.server)[0].status = 'done';
+	const copy = openPage(old, a.server, tabs);
+	copy.update();
+	while (tabs && tabs.sent.length) tabs.sent.shift()();
+	copy.flush();
+	assert.deepEqual([plugins(a.server).filter(task => task.id !== id).length, copy.ctx.caTasks.length], [0, 0], `${what}: an old copy does not start it again`);
+	assert.equal(copy.toasts.length, late ? 0 : 1, `${what}: ${late ? 'and says nothing' : 'and the user is told to check'}`);
+}
+// The conflict check after such a reload still counts, and what another tab has started in the meantime is not taken over.
+{
+	const storage = {}, before = openPage(storage);
+	startInstall(before);
+	before.minimize();
+	before.server.tasks[0].status = 'done';
+	before.update();
+	before.ctx.$.getJSON = () => ({done() { return this; }, fail() { return this; }});
+	before.flush();
+	before.server.tasks.push({id: 'other', type: 'plugins', cmd: before.ctx.caTasks[0].cmd, title: 'Other tab', status: 'running', created: 50});
+	const after = openPage(storage, before.server);
+	after.update();
+	after.flush();
+	assert.deepEqual([plugins(after.server).length, after.ctx.caTasks.length, Boolean(after.ctx.caOwnTasks.other)], [1, 0, false], 'a batch that was not sent is refused after a reload when another tab has the same one');
+	assert.deepEqual(after.toasts, ['ERROR Installing: one, two'], 'and the user is told');
 }
 for (const leaves of [true, false]) {
 	const storage = {}, h = openPage(storage);
