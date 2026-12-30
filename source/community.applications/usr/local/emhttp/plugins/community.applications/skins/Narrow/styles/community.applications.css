@@ -2590,10 +2590,6 @@ body,
 		font-family: fontAwesome;
 	}
 
-	.ca_serverWarning {
-		color: var(--ca-yellow-color);
-	}
-
 	.ca_stat {
 		color: coral;
 		font-size: 1.5rem;

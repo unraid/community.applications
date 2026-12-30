@@ -2346,9 +2346,7 @@ function statistics() {
 		if ( ! $stat ) $stat = "0";
 	}
 
-	$currentServer = @file_get_contents(CA_PATHS['currentServer']);
-	if ( $currentServer != "Primary Server" )
-		$currentServer = "<i class='fa fa-exclamation-triangle ca_serverWarning' aria-hidden='true'></i> $currentServer";
+	$currentServer = (string)@file_get_contents(CA_PATHS['currentServer']);
 
 	$statistics['invalidXML'] = @count($invalidXML) ?: tr("unknown");
 	$statistics['repositories'] = @count($repositories) ?: tr("unknown");
@@ -3297,20 +3295,14 @@ function createXML() {
 			$template['Config'] = $testarray;
 		}
 		$template['Name'] = str_replace(" ","-",$template['Name']);
-		$alreadyInstalled = getAllInfo();
-		foreach ( $alreadyInstalled as $installed ) {
-			if ( strtolower($template['Name']) == $installed['Name'] ) {
-				for ( ;; ) {
-					if (is_file(CA_PATHS['dockerManTemplates']."/my-{$template['Name']}.xml") ) {
-						$template['Name'] .= "-1";
-					} else break;
-				}
-			}
-		}
-		for ( ;; ) {
-			if ($type == "second" && is_file(CA_PATHS['dockerManTemplates']."/my-{$template['Name']}.xml") ) {
-				$template['Name'] .= "-1";
-			} else break;
+		// dockerMan removes a container that already has this name, so pick a free one. Ignore case, because
+		// the flash drive does: my-Plex.xml and my-plex.xml are the same file there. Ask Docker again,
+		// because the stored list misses a container that was added outside of CA.
+		$alreadyInstalled = getAllInfo(true);
+		$containerNames = array_map('strtolower', array_column($alreadyInstalled, 'Name'));
+		$rename = $type == "second" || in_array(strtolower($template['Name']), $containerNames, true);
+		while ( $rename && (in_array(strtolower($template['Name']), $containerNames, true) || is_file(CA_PATHS['dockerManTemplates']."/my-{$template['Name']}.xml")) ) {
+			$template['Name'] .= "-1";
 		}
 
 		if ( empty($template['Config']) ) // handles extra garbage entry being created on templates that are v1 only
@@ -3755,10 +3747,11 @@ function convert_docker() {
 		$dockerfile['Repository'] = $resolvedTag !== '' ? "$imageName:$resolvedTag" : $imageName;
 	}
 
-	$existing_templates = array_diff(scandir($dockerManPaths['templates-user']),[".",".."]);
-	foreach ( $existing_templates as $template ) {
-		if ( strtolower($dockerfile['Name']) == strtolower(str_replace(["my-",".xml"],["",""],$template)) )
-			$dockerfile['Name'] .= "-1";
+	// Pick a name that no saved template and no container has. dockerMan would replace that container.
+	$takenNames = array_merge(scandir($dockerManPaths['templates-user']) ?: [], array_map(function($container) { return "my-{$container['Name']}.xml"; }, getAllInfo(true)));
+	$takenNames = array_map('strtolower', $takenNames);
+	while ( in_array(strtolower("my-{$dockerfile['Name']}.xml"), $takenNames, true) ) {
+		$dockerfile['Name'] .= "-1";
 	}
 
 	$dockerXML = makeXML($dockerfile);

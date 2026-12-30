@@ -4907,7 +4907,7 @@ function setFavourite(button) {
 	   visible feedback enough. */
 	post({action:'toggleFavourite',repository:repo},function(data) {
 		$(".favCardBackground").each(function() {
-			if ( $(this).data("repository") == data.fav.replace("'","") )
+			if ( data.fav && $(this).data("repository") == data.fav )
 				$(this).addClass("favCardBackgroundShow").removeClass("favCardBackgroundHide");
 			else
 				$(this).removeClass("favCardBackgroundShow").addClass("favCardBackgroundHide");

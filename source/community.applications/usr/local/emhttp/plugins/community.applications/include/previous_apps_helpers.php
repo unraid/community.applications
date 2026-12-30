@@ -206,11 +206,6 @@ class PreviousAppsHelpers {
 			$containerID = false;
 			$isRunning = false;
 			$userTemplate = $template;
-			/* Default $catalogRepo to the original (catalog) Repository so the
-			   update lookup still works when the search loop below finds a
-			   running container but no catalog template, and the Repository
-			   mutation never happens. */
-			$catalogRepo = $template['Repository'];
 
 			foreach ($info as $installedDocker) {
 				if ( $installedDocker['Name'] != $template['Name'] ) {
@@ -222,6 +217,7 @@ class PreviousAppsHelpers {
 				}
 
 				$isRunning = true;
+				$runningImage = $installedDocker['Image'];
 				$searchResult = searchArray($templates,'Repository',$template['Repository']);
 				if ( $searchResult === false ) {
 					$searchResult = searchArray($templates,'Repository',self::stripImageTag($template['Repository']));
@@ -244,12 +240,7 @@ class PreviousAppsHelpers {
 					$template['CardDescription'] = $tmpOvr;
 					$template['InstallPath'] = $tempPath;
 					$template['SortName'] = str_replace("-"," ",$template['Name']);
-					/* Preserve the catalog Repository before we overwrite it with the
-					   running image name — $dockerUpdateStatus is keyed by the canonical
-					   catalog repository, and the running image often carries a tag or
-					   registry prefix that wouldn't match those keys. */
-					$catalogRepo = $template['Repository'];
-					$template['Repository'] = $installedDocker['Image'];
+					$template['Repository'] = $runningImage;
 				}
 
 				break;
@@ -264,20 +255,10 @@ class PreviousAppsHelpers {
 			$template = self::setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
 
 			if ( $isActionCentre ) {
-				/* "Already tagged" means a colon AFTER the last slash — `registry:5000/repo`
-				   has a port, not a tag, and still needs `:latest` appended.
-				   Use $catalogRepo (saved before the running-image overwrite above)
-				   so the dockerUpdateStatus key matches what the catalog produced. */
-				$repoStr = $catalogRepo ?? $template['Repository'];
-				$lastSlash = strrpos($repoStr, "/");
-				$colonAfterPath = $lastSlash !== false ? strpos($repoStr, ":", $lastSlash) : strpos($repoStr, ":");
-				$tmpRepo = $colonAfterPath !== false ? $repoStr : $repoStr.":latest";
-				if ( strpos($tmpRepo,"/") === false ) {
-					$tmpRepo = "library/$tmpRepo";
-				}
-
-				$status = $dockerUpdateStatus[$tmpRepo]['status'] ?? null;
-				if ( $tmpRepo && ($status === "false" || $status === false) ) {
+				/* Unraid stores the update status by the image and tag that the container
+				   runs. The feed can list the app with another tag, or without one. */
+				$status = $dockerUpdateStatus[$runningImage]['status'] ?? null;
+				if ( $status === "false" || $status === false ) {
 					$template['actionCentre'] = true;
 					$template['UpdateAvailable'] = true;
 					$updateCount++;

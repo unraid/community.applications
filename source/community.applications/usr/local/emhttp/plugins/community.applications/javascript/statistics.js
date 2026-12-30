@@ -514,7 +514,6 @@ function showStatistics() {
 		if (requestId !== window.caSidebarRequestId) return;
 		const stats = (result && result.statistics) || {};
 		const unknownLabel = tr("unknown");
-		const primaryServerLabel = tr("Primary Server");
 		const safeValue = (value, fallback = "0") => {
 			if (value === undefined || value === null || value === "") return fallback;
 			return value;
@@ -530,7 +529,7 @@ function showStatistics() {
 		};
 
 		setText("updateTime", stats.updateTime, "");
-		setHtml("currentServer", stats.currentServer, primaryServerLabel);
+		setHtml("currentServer", stats.currentServer);
 		setText("docker", stats.docker);
 		setText("plugin", stats.plugin);
 		setText("totalApplications", stats.totalApplications);
