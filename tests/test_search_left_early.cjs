@@ -55,7 +55,7 @@ function openPage() {
 		stripTags: value => value, getMaxPerPage: () => 12, setInterval() {}, clearTimeout() { typed = null; }, setTimeout(callback) { typed = callback; },
 		updateDisplay(cards) { drawn.push(cards); terms.push(context.data.committedSearchFilter); }, caLeaveDockerMode() { context.data.docker = ''; }, appStore() { home++; }, cssVar: () => '' };
 	context.window = context;
-	const source = ['doSearch', 'clearSearchBox', 'caShowInApps', 'dockerSearch', 'getContent', 'changeCategory'].map(name => read(page, name)).join('\n') + '\n' + ['caDismissFatalReloadBanner', 'caNextListRequest', 'hideMultiInstall'].map(name => read(helpers, name)).join('\n') + '\n' + inline[0] + `\nvar clickIgnore = ${ignore[1]};`;
+	const source = ['doSearch', 'clearSearchBox', 'caShowInApps', 'dockerSearch', 'getContent', 'changeCategory'].map(name => read(page, name)).join('\n') + '\n' + ['caDismissFatalReloadBanner', 'caNextListRequest', 'hideMultiInstall', 'caSearchWithSortOrder'].map(name => read(helpers, name)).join('\n') + '\n' + inline[0] + `\nvar clickIgnore = ${ignore[1]};`;
 	for (const name of source.match(/\b(?:ca[A-Z]\w*|hide\w+|show\w+|scrollToTop|enable\w+|clearMultiInstall|populateAutoComplete|downloadStatistics|initializeAppStore|appStore|updateContent)\b/g))
 		if (!(name in context) && !source.includes(`function ${name}(`) && !source.includes(`window.${name} =`)) context[name] = () => {};
 	vm.createContext(context);

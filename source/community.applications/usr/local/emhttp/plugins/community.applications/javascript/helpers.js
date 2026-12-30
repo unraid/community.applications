@@ -2844,6 +2844,37 @@ function caNextListRequest() {
 }
 
 /**
+ * Start a search with a real sort order. Without one, for example on a Home section,
+ * the server is asked for the default order first. When another view or a newer search
+ * was opened before that answer, the search is given up.
+ *
+ * @param {function} search Starts the search
+ * @param {function} [left] Called when the search was given up for something newer that did not clear it
+ * @returns {?object} The request for the sort order, or null when none was needed
+ */
+function caSearchWithSortOrder(search, left) {
+	var sorted = false;
+	$(".sortIcons").each(function() {
+		if ($(this).hasClass("enabledIcon") && !$(this).hasClass("startupMore")) sorted = true;
+	});
+	if (sorted) {
+		search();
+		return null;
+	}
+	$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
+	var epoch = data.searchEpoch;
+	/* A new number, so that a view or search that still waits for its own sort order is given up for this one.
+	   A running search keeps its number. If it still runs at the answer, doSearch refuses this one. */
+	var request = data.searchInProgress ? data.listRequest : caNextListRequest();
+	return post({action:"defaultSortOrder"}, function() {
+		$("#defaultSort").addClass("enabledIcon");
+		if (data.searchEpoch !== epoch) return; // the search was left, or a newer one was started
+		if (data.listRequest === request) search();
+		else if (left) left();
+	});
+}
+
+/**
  * Hide the multi-install chrome and drop any remembered selection.
  *
  * The multi-install row is only ever shown for the Installed Apps and

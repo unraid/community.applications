@@ -376,19 +376,7 @@ function caInitializeClickHandlers() {
 				searchBoxAwesomplete.close();
 			}
 		} catch (err) { /* no-op */ }
-		var sortButton = false;
-		$(".sortIcons").each(function() {
-			if ($(this).hasClass("enabledIcon") && (!$(this).hasClass("startupMore"))) sortButton = true;
-		});
-		if (!sortButton) {
-			$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-			post({ action: "defaultSortOrder" }, function() {
-				$("#defaultSort").addClass("enabledIcon");
-				if (typeof doSearch === "function") doSearch();
-			});
-		} else if (typeof doSearch === "function") {
-			doSearch();
-		}
+		caSearchWithSortOrder(function() { doSearch(); });
 	});
 	$(document).on("click", ".searchModalClearBtn", function(e) {
 		e.stopPropagation();
@@ -427,12 +415,7 @@ function caInitializeClickHandlers() {
 	$("body").on("click", ".ca_repoSearch,.ca_repoSearchPopUp", function() {
 		closeSidebar();
 		var repo = $(this).data("repository");
-		var sortButton = false;
-		$(".sortIcons").each(function() { if ($(this).hasClass("enabledIcon") && (!$(this).hasClass("startupMore"))) sortButton = true; });
-		if (!sortButton) {
-			$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-			post({ action: "defaultSortOrder" }, function() { $("#defaultSort").addClass("enabledIcon"); doSearch(false, repo); });
-		} else doSearch(false, repo);
+		caSearchWithSortOrder(function() { doSearch(false, repo); });
 	});
 	/**
 	 * Sidebar "Favourite Repo" menu item click: search for the stored
@@ -452,12 +435,7 @@ function caInitializeClickHandlers() {
 		if (typeof searchBoxAwesomplete !== "undefined" && searchBoxAwesomplete) {
 			try { searchBoxAwesomplete.close(); } catch (e) { /* no-op */ }
 		}
-		var sortButton = false;
-		$(".sortIcons").each(function() { if ($(this).hasClass("enabledIcon") && (!$(this).hasClass("startupMore"))) sortButton = true; });
-		if (!sortButton) {
-			$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-			post({ action: "defaultSortOrder" }, function() { $("#defaultSort").addClass("enabledIcon"); doSearch(false, repo); });
-		} else doSearch(false, repo);
+		caSearchWithSortOrder(function() { doSearch(false, repo); });
 	});
 
 	$("body").on("click", ".templateSearch", function() {
@@ -652,6 +630,7 @@ function caInitializeClickHandlers() {
 			$("#searchBox").val("");
 			data.committedSearchFilter = "";
 			caForgetSuggestions();
+			caInlineSearchResetState(); /* a term typed just now is not searched any more */
 			caSyncSearchFilterCollapsed();
 			caSyncHomeSearchSubtitle();
 		}
@@ -792,6 +771,7 @@ function caInitializeClickHandlers() {
 		$("#searchBox").val("");
 		data.committedSearchFilter = "";
 		caForgetSuggestions();
+		caInlineSearchResetState();
 		caSyncSearchFilterCollapsed();
 		caSyncHomeSearchSubtitle();
 		scrollToTop();
@@ -1371,36 +1351,44 @@ function caInitializeEventHandlers() {
 		var inlineTimer = null;
 		var inFlightVal = null;
 		var pendingVal  = null;
-		/* Snapshot of what menu item was selected when the user started
-		   typing (and no search was already active). On clear we restore
-		   by clicking that menu item so the user lands back where they
-		   were instead of being dumped to home. */
+		/* Snapshot of what menu item was selected when the first search
+		   started, typed or not. On clear we restore by clicking that menu
+		   item so the user lands back where they were instead of being
+		   dumped to home. */
 		var snapshotState = null;
 		var sortRequest = null; // last defaultSortOrder request of a typed search
 		var sortEpoch = 0;      // data.searchEpoch when it was sent
 
 		function captureSnapshotIfFresh() {
-			/* Already snapshotted for this typing session, or nothing
-			   selected to record. Stale snapshots (from a prior typing
+			/* Already snapshotted for this search session, or nothing
+			   selected to record. Stale snapshots (from a prior search
 			   session) get cleared by the body click handler below and by
 			   caInlineSearchResetState. */
 			if (snapshotState !== null) return;
 			/* Pick the actual selected menu (filter to .caCategoryAll first
 			   when the data-category is shared between a parent header and
 			   its synthetic "All" sub — only the All sub is ever truly
-			   selected in that scheme). */
+			   selected in that scheme). Repositories comes before both: the
+			   item it was opened from stays selected beside it. */
 			var $allSelected = $(".selectedMenu");
 			if (!$allSelected.length) return;
-			var $sel = $allSelected.filter(".caCategoryAll").first();
+			var $sel = $allSelected.filter(".caRepositoryMenu").first();
+			if (!$sel.length) $sel = $allSelected.filter(".caCategoryAll").first();
 			if (!$sel.length) $sel = $allSelected.first();
+			/* Every search selects All Apps, so then it does not say where the user was. */
+			if (data.committedSearchFilter && $sel.hasClass("allApps")) return;
 			snapshotState = {
 				selectedMenu: $sel.data("category") || "",
+				homeSection:  $sel.data("des") || "", // Home sections have no data-category
 				isAllSub:     $sel.hasClass("caCategoryAll"),
 				isStartup:    $sel.hasClass("startupButton")
 			};
 		}
 
 		window.caInlineSearchClearSnapshot = function() { snapshotState = null; };
+
+		/* For the searches that are not typed in this box. */
+		window.caInlineSearchCaptureSnapshot = captureSnapshotIfFresh;
 
 		/* Exposed so the .startupButton "Clear Search" path can route
 		   through the same snapshot-restore-or-appStore-fallback flow
@@ -1410,13 +1398,15 @@ function caInitializeEventHandlers() {
 		window.caInlineSoftClear = inlineSoftClear;
 
 		/* Any direct user click on a menu item invalidates the snapshot —
-		   the next typing session should snapshot from the new menu state,
+		   the next search session should snapshot from the new menu state,
 		   not the one we captured before this click. inlineSoftClear's
 		   own restore trigger("click") also lands here, but the snapshot
 		   is already nullified by then (we read it into a local var
 		   first), so this is a harmless no-op for that path. Same goes
 		   for .sectionMenu and .startupButton clicks. */
 		$("body").on("click", ".caMenuItem, .startupButton", function() {
+			/* A parent item only opens its submenu, so the results stay. Home has a submenu too, but appStore() forgets the snapshot. */
+			if ($(this).hasClass("caMenuDisabled") || $(this).next(".subCategory").length) return;
 			snapshotState = null;
 		});
 
@@ -1427,30 +1417,19 @@ function caInitializeEventHandlers() {
 			if (typeof doSearch !== "function") return;
 			/* Home sections (Recent / Spotlight / Trending / ...) leave the sort
 			   icons in the startupMore state, which is not a real, search-meaningful
-			   order. Mirror the Enter / search-button behavior: when no real sort is
-			   active (no enabledIcon that isn't startupMore), fall back to the
-			   default order (Name ascending / AZ) before searching. */
-			var sortButton = false;
-			$(".sortIcons").each(function() {
-				if ($(this).hasClass("enabledIcon") && (!$(this).hasClass("startupMore"))) sortButton = true;
-			});
-			if (!sortButton) {
-				$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-				var epoch = sortEpoch = data.searchEpoch;
-				sortRequest = post({ action: "defaultSortOrder" }, function() {
-					$("#defaultSort").addClass("enabledIcon");
-					if (data.searchEpoch !== epoch) return; /* user moved on */
-					startSearch();
-				});
-			} else {
-				startSearch();
-			}
-
-			/* doSearch starts nothing when the term is already shown. Do not wait for an answer then. */
-			function startSearch() {
+			   order, so this may ask for the default order (Name ascending / AZ) first. */
+			sortEpoch = data.searchEpoch;
+			sortRequest = caSearchWithSortOrder(function() {
+				if (inFlightVal !== val) return; /* the box was cleared meanwhile */
 				doSearch(false, val);
+				/* doSearch starts nothing when the term is already shown. Do not wait for an answer then. */
 				if ( ! data.searchInProgress && ! data.docker) caInlineSearchOnComplete();
-			}
+			}, function() {
+				/* Do not wait for it any more, and let the same term be typed again. */
+				if (inFlightVal !== val) return;
+				lastCommitted = data.committedSearchFilter || null;
+				caInlineSearchOnComplete();
+			});
 		}
 
 		function inlineSoftClear() {
@@ -1460,13 +1439,13 @@ function caInitializeEventHandlers() {
 			/* Clearing the search leaves Docker Hub mode (back to the app store) —
 			   appStore() below resets data.docker. */
 
-			/* Have a snapshot of where the user was before they started
-			   typing? Restore that menu item so they land back where they
-			   left off. Startup button gets the in-page appStore path so
-			   we don't full-navigate. */
-			if (snapshotState !== null && snapshotState.selectedMenu) {
-				var snap = snapshotState;
-				snapshotState = null;
+			/* Have a snapshot of where the user was before the first search?
+			   Restore that menu item so they land back where they left off.
+			   Startup button gets the in-page appStore path so we don't
+			   full-navigate. */
+			var snap = snapshotState;
+			snapshotState = null;
+			if (snap !== null && (snap.selectedMenu || snap.homeSection)) {
 				if (snap.isStartup) {
 					if (typeof appStore === "function") {
 						appStore();
@@ -1476,11 +1455,16 @@ function caInitializeEventHandlers() {
 					return;
 				}
 				var $menu = $(".caMenuItem[data-category='" + snap.selectedMenu + "']");
+				if (snap.homeSection) {
+					$menu = $(".caHomeSectionItem").filter(function() { return $(this).data("des") === snap.homeSection; });
+				}
 				if (snap.isAllSub && $menu.filter(".caCategoryAll").length) {
 					$menu = $menu.filter(".caCategoryAll");
 				}
-				if ($menu.length) {
-					if (typeof clearSearchBox === "function") clearSearchBox();
+				if (typeof clearSearchBox === "function") clearSearchBox();
+				/* An item can be disabled since, for example when the last
+				   installed app is gone. A click on it would do nothing. */
+				if ($menu.length && !$menu.first().hasClass("caMenuDisabled")) {
 					/* If the restored item lives inside a collapsed
 					   .subCategory wrapper (e.g. Multimedia → Photos), the
 					   sub-tree is display:none and the click handler would
@@ -1489,9 +1473,14 @@ function caInitializeEventHandlers() {
 					   Open the wrapper first so the active branch is
 					   visible alongside its restored selection. */
 					$menu.first().closest(".subCategory").show();
+					/* A category that is already selected ignores the click. Every
+					   search selects All Apps, so its results would stay. */
+					$(".caMenuItem").removeClass("selectedMenu");
 					$menu.first().trigger("click");
 					return;
 				}
+				appStore();
+				return;
 			}
 
 			/* No snapshot — fall back to the home / appStore reset so the
@@ -1526,7 +1515,6 @@ function caInitializeEventHandlers() {
 			lastCommitted = String(v == null ? "" : v);
 			inFlightVal   = null;
 			pendingVal    = null;
-			snapshotState = null;
 			clearTimeout(inlineTimer);
 		};
 
@@ -1712,17 +1700,7 @@ function caInitializeEventHandlers() {
 			if (typeof searchBoxAwesomplete !== "undefined" && searchBoxAwesomplete && typeof searchBoxAwesomplete.close === "function") {
 				searchBoxAwesomplete.close();
 			}
-			var sortButton = false;
-			$(".sortIcons").each(function() {
-				if ($(this).hasClass("enabledIcon") && (!$(this).hasClass("startupMore"))) sortButton = true;
-			});
-			if (!sortButton) {
-				$(".sortIcons").removeClass("enabledIcon").removeClass("startupMore");
-				post({ action: "defaultSortOrder" }, function() {
-					$("#defaultSort").addClass("enabledIcon");
-					doSearch();
-				});
-			} else doSearch();
+			caSearchWithSortOrder(function() { doSearch(); });
 		}
 	});
 
