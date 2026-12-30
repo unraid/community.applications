@@ -4702,7 +4702,7 @@ function getCategories() {
 		data.selectionView = caSelectionView(restoreStateMenu);
 		enableMultiInstall();
 		$(menuItem).parent().show();
-		$(menuItem).next().show();
+		$(menuItem).next(".subCategory").show();
 		/* If the restored item is a sub-item nested inside a `<li class='subCategory'>`
 		   wrapper (e.g. Media Servers → Photos), the immediate parent is the inner
 		   `<ul>` — but the .subCategory wrapper is what's hidden by the wholesale
