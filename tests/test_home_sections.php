@@ -10,7 +10,7 @@ function writeJsonFile($path, $value) { file_put_contents($path, json_encode($va
 function getPost($name, $default) { return $_POST[$name] ?? $default; }
 function postReturn($value) { $GLOBALS['response'] = $value; }
 function my_display_apps($display, ...$args) { return json_encode(array_column($display, 'ID')); }
-function mySort($a, $b) { return $b['FirstSeen'] <=> $a['FirstSeen']; }
+function mySort(&$list) { usort($list, fn($a, $b) => $b['FirstSeen'] <=> $a['FirstSeen']); }
 function verify($condition, $message) { CATest::must($message, (bool)$condition); }
 caTestLoadFunctions('include/exec.php', ['appOfDay', 'checkRandomApp', 'display_home_section']);
 require_once dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/get_content_helpers.php';

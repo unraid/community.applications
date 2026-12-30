@@ -393,7 +393,7 @@ class GetContentHelpers {
 		$buckets = ['fullNameHit','officialHit','nameHit','favNameHit','anyHit','extraHit'];
 		foreach ($buckets as $bucket) {
 			if ( isset($searchResults[$bucket]) ) {
-				usort($searchResults[$bucket],"mySort");
+				mySort($searchResults[$bucket]);
 			} else {
 				$searchResults[$bucket] = [];
 			}
@@ -464,7 +464,7 @@ class GetContentHelpers {
 
 		$sections = $cache['searchSections'] ?? null;
 		if ( ! is_array($sections) || ! $sections ) {
-			usort($community,"mySort");
+			mySort($community);
 			$cache['community'] = $community;
 			return;
 		}

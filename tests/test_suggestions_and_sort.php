@@ -35,12 +35,50 @@ $apps = [
 foreach (['Down'=>['high','mid','low','absent','null'], 'Up'=>['absent','null','low','mid','high']] as $direction => $expected) {
 	$GLOBALS['sortOrder'] = ['sortBy'=>'trendDelta', 'sortDir'=>$direction];
 	$sorted = $apps;
-	usort($sorted, 'mySort');
+	mySort($sorted);
 	eq("trendDelta $direction with missing values", $expected, array_column($sorted, 'ID'));
 }
 $GLOBALS['sortOrder'] = ['sortBy'=>'Name', 'sortDir'=>'Up'];
 $named = [['SortName'=>'beta'], ['SortName'=>'Alpha'], ['SortName'=>'Gamma']];
-usort($named, 'mySort');
+mySort($named);
 eq('Name ignores case', ['Alpha','beta','Gamma'], array_column($named, 'SortName'));
+
+/* The order must stay what the old usort() callback gave, for every kind of value. */
+function oldCompare($a, $b) {
+	$by = $GLOBALS['sortOrder']['sortBy'];
+	$number = in_array($by, ['downloads','trendDelta','trending','previousMonthDownloads','totalDownloads'], true);
+	$c = $number ? ($a[$by] ?? "") : strtolower($a[$by] ?? "");
+	$d = $number ? ($b[$by] ?? "") : strtolower($b[$by] ?? "");
+	if (!is_numeric($c)) {
+		$c = strtolower($c);
+		$d = strtolower($d);
+	}
+	$result = $c > $d ? 1 : ($c < $d ? -1 : 0);
+	return $GLOBALS['sortOrder']['sortDir'] == 'Down' ? -$result : $result;
+}
+$values = [null, "", "10", "9", "9a", "1e1", "Plex", "plex", "PLEX 2", " space", "Ärger", 0, 5, -1.5, 12.0, 100, "100", true, false, "0"];
+mt_srand(7);
+$mixed = [];
+for ($i = 0; $i < 400; $i++) {
+	$value = $values[mt_rand(0, count($values) - 1)];
+	/* Trends are never true or false, and the old callback contradicted itself on those. */
+	$trend = is_bool($value) ? null : $value;
+	$mixed["key$i"] = ['ID'=>$i] + (mt_rand(0, 9) ? ['SortName'=>$value, 'trending'=>$trend] : []);
+}
+foreach (['SortName','trending'] as $by) foreach (['Up','Down'] as $direction) {
+	$GLOBALS['sortOrder'] = ['sortBy'=>$by, 'sortDir'=>$direction];
+	$old = $new = $mixed;
+	usort($old, 'oldCompare');
+	mySort($new);
+	eq("$by $direction keeps the old order, with ties", array_column($old, 'ID'), array_column($new, 'ID'));
+	eq("$by $direction renumbers the list", true, array_is_list($new));
+}
+$GLOBALS['sortOrder'] = null;
+$none = [];
+$one = ['only'=>['ID'=>1]];
+mySort($none);
+mySort($one);
+eq('lists too short to sort need no sort order', [[], [['ID'=>1]]], [$none, $one]);
+
 eq('no PHP warnings', [], $warnings);
 suite_done();

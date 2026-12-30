@@ -860,6 +860,59 @@ function hydrateFullFeed() {
 }
 
 /**
+ * List the plugins behind each duplicated plugin file name.
+ *
+ * @param  array<int,array<string,mixed>> $templates
+ * @param  array<int,int|string>          $filenames
+ * @return array<int,array{filename:string,entries:array<int,string>}>
+ */
+function caPluginFileDuplicates(array $templates, array $filenames): array {
+	$entries = array_fill_keys($filenames, []);
+	foreach ($templates as $template) {
+		$filename = basename($template['PluginURL'] ?? "");
+		if (isset($entries[$filename])) {
+			$entries[$filename][] = trim(($template['Author'] ?? "")." - ".($template['Name'] ?? ""));
+		}
+	}
+
+	$duplicates = [];
+	foreach ($entries as $filename => $plugins) {
+		$duplicates[] = ["filename" => (string)$filename, "entries" => $plugins];
+	}
+	return $duplicates;
+}
+
+/**
+ * List the docker templates whose image is also used by another template.
+ *
+ * Counts each image once up front. Comparing every template with every other
+ * one took seconds. The registry and :latest are ignored, and branch,
+ * blacklisted and deprecated templates do not count as a use.
+ *
+ * @param  array<int,array<string,mixed>> $templates
+ * @return array<int,string>
+ */
+function caDockerImageDuplicates(array $templates): array {
+	$registries = ["lscr.io/","ghcr.io/"];
+	$uses = [];
+	foreach ($templates as $template) {
+		if (($template['BranchName'] ?? false) || ($template['Blacklist'] ?? false) || ($template['Deprecated'] ?? false)) continue;
+		$image = str_replace(":latest", "", str_replace($registries, "", $template['Repository'] ?? ""));
+		$uses[$image] = ($uses[$image] ?? 0) + 1;
+	}
+
+	$duplicates = [];
+	foreach ($templates as $template) {
+		$repository = str_replace(":latest", "", $template['Repository'] ?? "");
+		if (!$repository || ($template['Language'] ?? false)) continue;
+		if (($uses[str_replace($registries, "", $repository)] ?? 0) > 1) {
+			$duplicates[] = "Duplicated Template: ".($template['RepoName'] ?? "")." - ".$repository." - ".($template['Name'] ?? "");
+		}
+	}
+	return $duplicates;
+}
+
+/**
  * Return moderation/statistics details for sidebar popups.
  *
  * Routes on POST['script'] ∈ {Repository, Invalid, Fixed} and returns an array
@@ -968,42 +1021,10 @@ function showModeration() {
 				}
 			}
 
-			$pluginDupes = [];
+			$templates = $GLOBALS['templates'] ?? [];
 			$dupeList = readJsonFile(CA_PATHS['pluginDupes'], []);
-			if ($dupeList) {
-				$templates = readJsonFile(CA_PATHS['community-templates-info'], []);
-				foreach (array_keys((array)$dupeList) as $dupe) {
-					$entries = [];
-					foreach ((array)$templates as $template) {
-						if (basename($template['PluginURL'] ?? "") == $dupe) {
-							$entries[] = trim(($template['Author'] ?? "")." - ".($template['Name'] ?? ""));
-						}
-					}
-					$pluginDupes[] = ["filename" => (string)$dupe, "entries" => $entries];
-				}
-			}
-
-			$duplicateRepos = [];
-			$templates = readJsonFile(CA_PATHS['community-templates-info'], []);
-			foreach ((array)$templates as $template) {
-				$templateRepo = str_replace(":latest", "", $template['Repository'] ?? "");
-				if (!$templateRepo) {
-					continue;
-				}
-				$count = 0;
-				foreach ((array)$templates as $searchTemplates) {
-					if ( $template['Language'] ?? false) continue;
-					if (str_replace(["lscr.io/","ghcr.io/"], "", $templateRepo) == str_replace(":latest", "", str_replace(["lscr.io/","ghcr.io/"], "", $searchTemplates['Repository'] ?? ""))) {
-						if (($searchTemplates['BranchName'] ?? false) || ($searchTemplates['Blacklist'] ?? false) || ($searchTemplates['Deprecated'] ?? false)) {
-							continue;
-						}
-						$count++;
-					}
-				}
-				if ($count > 1) {
-					$duplicateRepos[] = "Duplicated Template: ".($template['RepoName'] ?? "")." - ".$templateRepo." - ".($template['Name'] ?? "");
-				}
-			}
+			$pluginDupes = $dupeList ? caPluginFileDuplicates($templates, array_keys((array)$dupeList)) : [];
+			$duplicateRepos = caDockerImageDuplicates($templates);
 
 			postReturn([
 				"moderationType" => $script,
@@ -1379,7 +1400,7 @@ function appOfDay($file, $max = 6) {
 		case "onlynew":
 			$sortOrder['sortBy'] = "FirstSeen";
 			$sortOrder['sortDir'] = "Down";
-			usort($file,"mySort");
+			mySort($file);
 			foreach ($file as $template) {
 				if ( ! $template['Compatible'] == "true" && $GLOBALS['caSettings']['hideIncompatible'] == "true" ) continue;
 				if ( $template['FirstSeen'] > 1538357652 ) {
@@ -1393,7 +1414,7 @@ function appOfDay($file, $max = 6) {
 		case "topperforming":
 			$sortOrder['sortBy'] = "trending";
 			$sortOrder['sortDir'] = "Down";
-			usort($file,"mySort");
+			mySort($file);
 			$repos = [];
 			foreach ($file as $template) {
 				if ( ! isset($template['trends']) ) continue;
@@ -1413,7 +1434,7 @@ function appOfDay($file, $max = 6) {
 		case "topPlugins":
 			$sortOrder['sortBy'] = "previousMonthDownloads";
 			$sortOrder['sortDir'] = "Down";
-			usort($file,"mySort");
+			mySort($file);
 			$repos = [];
 			foreach ($file as $template) {
 				if ( !isset($template['PluginURL']) ) continue;
@@ -1434,7 +1455,7 @@ function appOfDay($file, $max = 6) {
 		case "trending":
 			$sortOrder['sortBy'] = "trendDelta";
 			$sortOrder['sortDir'] = "Down";
-			usort($file,"mySort");
+			mySort($file);
 			$repos = [];
 			foreach ($file as $template) {
 				if ( isset($template['trends']) && count($template['trends'] ) < 3 ) continue;
@@ -1453,7 +1474,7 @@ function appOfDay($file, $max = 6) {
 		case "spotlight":
 			$sortOrder['sortBy'] = "RecommendedDate";
 			$sortOrder['sortDir'] = "Down";
-			usort($file,"mySort");
+			mySort($file);
 			foreach($file as $template) {
 				if ($template['RecommendedDate'] ?? false) {
 					if ( ! checkRandomApp($template) ) continue;
@@ -1469,7 +1490,7 @@ function appOfDay($file, $max = 6) {
 			$containers = getAllInfo();
 			$sortOrder['sortBy'] = "Featured";
 			$sortOrder['sortDir'] = "Down";
-			usort($file,"mySort");
+			mySort($file);
 			foreach($file as $template) {
 				if ( ! ($template['Featured'] ?? false) )
 					break;
@@ -1637,8 +1658,8 @@ function displayRepositories($filter = "") {
 		}
 	}
 
-	usort($bio,"mySort");
-	usort($allRepos,"mySort");
+	mySort($bio);
+	mySort($allRepos);
 
 	$combinedRepos = array_merge($bio,$allRepos);
 
@@ -1806,7 +1827,7 @@ function get_content() {
 		$displayApplications['searchSections'] = $merged['searchSections'];
 		$displayApplications['filter']         = $filter;   // stored so a later sort change can re-sort each section faithfully
 	} else {
-		usort($display,"mySort");
+		mySort($display);
 		$displayApplications['community'] = $display;
 	}
 
@@ -2041,7 +2062,7 @@ function previous_apps($enableActionCentre=false) {
 	}
 
 	if ( isset($displayed) && is_array($displayed) ) {
-		usort($displayed,"mySort");
+		mySort($displayed);
 	}
 	$displayedApplications['community'] = $displayed;
 	writeJsonFile(CA_PATHS['community-templates-displayed'],$displayedApplications);
@@ -2228,7 +2249,7 @@ function pinnedApps() {
 		}
 	}
 
-	usort($displayed, "mySort");
+	mySort($displayed);
 	if (empty($displayed)) {
 		$script = "$('.caPinnedMenu').addClass('caMenuDisabled').removeClass('caMenuEnabled');";
 	}
@@ -2412,7 +2433,7 @@ function get_categories() {
 		}
 		$sortOrder['sortBy'] = "Des";
 		$sortOrder['sortDir'] = "Up";
-		usort($newCat,"mySort"); // Sort it alphabetically according to the language.  May not work right in non-roman charsets
+		mySort($newCat); // Sort it alphabetically according to the language.  May not work right in non-roman charsets
 
 		$cat = "<ul class='caMenu'>";
 		foreach ($newCat as $category) {
@@ -2629,7 +2650,7 @@ function caFindDuplicateTemplates(array $templates, $repository = null) {
 		}
 	}
 
-	usort($duplicates, "mySort");
+	mySort($duplicates);
 	return $duplicates;
 }
 
@@ -3584,7 +3605,7 @@ function changeSortOrder() {
 	if ( is_file(CA_PATHS['community-templates-displayed']) ) {
 		$displayed = readJsonFile(CA_PATHS['community-templates-displayed']);
 		if ($displayed['community'])
-			usort($displayed['community'],"mySort");
+			mySort($displayed['community']);
 		writeJsonFile(CA_PATHS['community-templates-displayed'],$displayed);
 	}
 	if ( is_file(CA_PATHS['community-templates-allSearchResults']) ) {
@@ -3607,8 +3628,8 @@ function changeSortOrder() {
 			else
 				$nonbio[] = $repo;
 		}
-		usort($bio,"mysort");
-		usort($nonbio,"mysort");
+		mySort($bio);
+		mySort($nonbio);
 		$reposDisplayed['community'] = array_merge($bio,$nonbio);
 		writeJsonFile(CA_PATHS['repositoriesDisplayed'],$reposDisplayed);
 	}
