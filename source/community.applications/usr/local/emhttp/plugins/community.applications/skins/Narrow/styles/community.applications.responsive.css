@@ -335,11 +335,6 @@ body {
 		padding-right: 0;
 	}
 
-	:root {
-		/* Mobile: overlays should appear/disappear instantly (search/sidebar/SweetAlert). */
-		--ca-scrim-transition-duration: 0s;
-		--ca-scrim-transition-ease: linear;
-	}
 	/* `.Theme--nav-top .ca_display_area` top removed — handled by the
 	   shared calc in main CSS. At this breakpoint the nav-top calc
 	   resolves to `0px + 8rem + 5rem = 13rem` (was hardcoded `14rem`).
@@ -391,24 +386,18 @@ body {
 		   was clipped away on iOS/Safari (it rendered fine in desktop Chrome).
 		   A fixed wrapper anchored to the viewport no longer clips it. */
 		position: fixed;
-		display: none;
 		z-index: 5;
-	}
-
-	.mobileMenu.menuHidden{
-		display: none;
-	}
-	.mobileMenu.menuShowing {
 		/* Same background and width as .menuItems, from the Unraid header down, so
 		   the space around the close button is part of the menu and not blurred. */
-		display: block;
 		top: calc(var(--ca-header-image-height) + var(--ca-menu-height));
 		left: 0;
 		bottom: 0;
 		width: 17rem;        /* .menuItems: 14rem + 1rem and 2rem padding */
 		background-color: var(--background-color);
+		clip-path: inset(0);
 	}
-	.Theme--sidebar .mobileMenu.menuShowing {
+
+	.Theme--sidebar .mobileMenu {
 		left: var(--ca-sidebar-left, 65px);
 	}
 	/* Same spot as the show button it replaces in the search row. */
@@ -417,6 +406,36 @@ body {
 		top: calc(var(--ca-header-image-height) + var(--ca-menu-height) + var(--search-area-top));
 		left: calc(var(--search-area-left) + 1rem);
 		z-index: 3;          /* above .menuItems */
+	}
+	/* Slide the menu in and out, like the sidebar. The three parts are each fixed to
+	   the viewport and move together by margin: a transform on .mobileMenu would
+	   become the containing block of the other two and shift them. A closed menu is
+	   hidden by visibility, not display, so that it can wait for the slide out. */
+	.mobileMenu .closeMenuButton.menuHidden {
+		display: block;
+	}
+	.mobileMenu:not(.menuShowing),
+	.mobileMenu:not(.menuShowing) .menuItems,
+	.mobileMenu:not(.menuShowing) .closeMenuButton {
+		margin-left: -17rem;
+	}
+	/* The clip keeps the opening menu from passing over the Unraid sidebar rail. The
+	   rail is gone as soon as the menu closes, so the slide out needs none. */
+	.mobileMenu:not(.menuShowing) {
+		visibility: hidden;
+		pointer-events: none;
+		clip-path: inset(0 0 0 17rem);
+	}
+	.mobileMenu.menuShowing,
+	.mobileMenu.menuShowing .menuItems,
+	.mobileMenu.menuShowing .closeMenuButton {
+		transition: margin-left 500ms ease, clip-path 500ms ease;
+	}
+	/* Stay in view and above the page until the menu is out. */
+	.mobileMenu.menuHidden,
+	.mobileMenu.menuHidden .menuItems,
+	.mobileMenu.menuHidden .closeMenuButton {
+		transition: margin-left 500ms ease, left 500ms ease, visibility 0s 500ms, clip-path 0s 500ms, z-index 0s 500ms;
 	}
 
 	.mobileMenuButton {
@@ -431,7 +450,7 @@ body {
 		bottom: 0;
 	}
 	/* Nav-top mobile menu strip: flush left, small inner padding. */
-	.Theme--nav-top .menuItems.menuShowing {
+	.Theme--nav-top .mobileMenu .menuItems {
 		left: 0;
 		padding-left: 1rem;
 	}

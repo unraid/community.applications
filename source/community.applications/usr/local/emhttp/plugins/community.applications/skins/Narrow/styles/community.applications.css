@@ -1291,6 +1291,10 @@ body,
 		background: var(--ca-medium-overlay-color);
 		backdrop-filter: blur(var(--ca-scrim-blur));
 		-webkit-backdrop-filter: blur(var(--ca-scrim-blur));
+		animation: caFadeIn var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease);
+	}
+	body:has(.caReloadBlur) .ca_bottomBanner {
+		animation: caFadeIn var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease);
 	}
 	/* Live countdown line inside the reload toast. */
 	.caReloadCountdown {
@@ -4204,6 +4208,12 @@ input[type="button"] {
 		opacity: 1;
 		pointer-events: auto;
 	}
+	/* The log popup opens at once and SweetAlert fades it out in 0.1s. Unraid can take
+	   the nchan class off before it closes, so this goes by its log, and by the overlay
+	   of SweetAlert, which is displayed until the fade out ends. */
+	body:has(.sweet-overlay[style*="display: block"] + .sweet-alert :is(#swaltext, #swalbody)) .ca_modal_overlay {
+		--ca-scrim-transition-duration: 100ms;
+	}
 	/* Menu open: blur the whole CA area, from the bottom of the Unraid header (and
 	   its tabs on nav-top) down. Only the menu and its close button sit above it. */
 	body:has(.mobileMenu.menuShowing) .ca_modal_overlay {
@@ -4238,19 +4248,37 @@ input[type="button"] {
 		background-color: var(--ca-scrim-background) !important;
 		backdrop-filter: blur(var(--ca-scrim-blur)) !important;
 		-webkit-backdrop-filter: blur(var(--ca-scrim-blur)) !important;
-		transition:
-			opacity var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease) !important,
-			backdrop-filter var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease) !important,
-			-webkit-backdrop-filter var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease) !important;
 	}
-	/* .ca_modal_overlay starts hidden; per-state rules above flip these on. */
+	/* .ca_modal_overlay starts hidden; per-state rules above flip these on.
+	   The top edge waits for the fade out, or a closing menu would have the blur
+	   jump over the Unraid header. */
 	.ca_modal_overlay {
 		opacity: 0;
 		pointer-events: none;
+		transition:
+			opacity var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease),
+			top 0s var(--ca-scrim-transition-duration);
+	}
+	body:has(.sidenavShow) .ca_modal_overlay,
+	body.ca_searchModalOpen .ca_modal_overlay,
+	body:has(.mobileMenu.menuShowing) .ca_modal_overlay {
+		transition: opacity var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease);
+	}
+	/* SweetAlert itself fades its overlay and its dialog over the same 0.1s, by
+	   script. Only the 0.3s pop of an opening dialog takes longer: this adds the
+	   other 0.2s to the overlay. */
+	.sweet-overlay:has(+ .sweet-alert.showSweetAlert[data-animation="pop"]) {
+		transition: opacity 200ms ease;
+	}
+	/* The search popup has no motion of its own, so it fades in with the blur. It cannot
+	   fade out: it turns back into the search row at once, and the blur clears over that. */
+	@keyframes caFadeIn {
+		from { opacity: 0; }
 	}
 	body.ca_searchModalOpen #searchFilter {
 		position: fixed;
 		visibility: visible;
+		animation: caFadeIn var(--ca-scrim-transition-duration) var(--ca-scrim-transition-ease);
 		top: 1rem;
 		left: 1rem;
 		right: 1rem;
@@ -5452,14 +5480,11 @@ input[type="button"] {
 	}
 
 	/* Animation styles */
-	/* mfp-bg appears/disappears immediately so it doesn't fade in over an
-	   already-visible .ca_modal_overlay (sidebar etc. open when image clicked).
-	   The popup content (.mfp-content) still uses the fade transition below. */
+	/* Same fade as .mfp-content below. The popups stay for removalDelay after they
+	   close, so that has to be as long as the fade. */
 	.mfp-fade.mfp-bg {
 		opacity: 0;
-		-webkit-transition: none !important;
-		-moz-transition: none !important;
-		transition: none !important;
+		transition: opacity 0.5s ease-out;
 	}
 
 	.mfp-fade.mfp-bg.mfp-ready {

@@ -174,8 +174,9 @@
 	/* Modal scrim (sidebar overlay backdrop). Same across all themes. */
 	--ca-scrim-background: rgba(0, 0, 0, 0.25);
 	--ca-scrim-blur: 12px;
-	--ca-scrim-transition-duration: 0.5s;
-	--ca-scrim-transition-ease: ease-in-out;
+	/* The slide of the sidebar and the menu, so the blur fades along with them. */
+	--ca-scrim-transition-duration: 500ms;
+	--ca-scrim-transition-ease: ease;
 
 	/* Search-modal interior background — matches the sidebar surface
 	   (`--mild-background-color`). The modal's outer border paints with
