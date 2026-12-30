@@ -3193,8 +3193,13 @@ function createXML() {
 		}
 
 		// The popup sends counted when it builds a template again, so one install counts once.
-		if ( ! getPost("counted","") )
-			download_url(CA_PATHS['RepositoryAssets'].str_replace("/","___",explode(":",$template['Repository'])[0]));
+		// Runs in the background because nothing here uses the result, and the install would wait for it.
+		// -f skips the error page, which many apps get because they have no file there.
+		// -g sends brackets in the name as they are. Without it curl makes a request for each match.
+		if ( ! getPost("counted","") ) {
+			$countURL = CA_PATHS['RepositoryAssets'].str_replace("/","___",explode(":",$template['Repository'])[0]);
+			exec("curl -gfsL --proto =https --max-redirs 5 -m 60 -A '' -o /dev/null ".escapeshellarg($countURL)." >/dev/null 2>&1 &");
+		}
 
 		if ( $template['OriginalOverview'] ?? false )
 			$template['Overview'] = $template['OriginalOverview'];

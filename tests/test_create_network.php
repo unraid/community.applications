@@ -45,18 +45,45 @@ foreach (['container:gluetun', 'eth0', null] as $name)
 	eq('no offer for '.json_encode($name), ['title' => 'title', 'text' => 'text'], runOffer($offer[0], $name));
 eq('a new install and a reinstall both report the missing network', 2, preg_match_all('/^\t+\$missingNetwork = \$(template\[\'Network\'\]|storedNetwork);/m', $source));
 
-/* Building the template again after creating the network must not count the install again. */
-preg_match('/^\t\tif \( ! getPost\("counted",""\) \)\n.*?;$/ms', $source, $count);
+/* Building the template again after creating the network must not count the install again.
+   The count runs in the background, so the command is recorded here and then run with a fake curl. */
+preg_match('/^\t\tif \( ! getPost\("counted",""\) \)(?: \{\n.*?^\t\t\}|\n.*?;)$/ms', $source, $count);
 ok('the install count exists', isset($count[0]));
+preg_match('/^function createXML\(\) \{\n.*?^\}$/ms', $source, $createXML);
+ok('createXML exists', isset($createXML[0]));
+eq('createXML waits for no download', 0, substr_count($createXML[0] ?? 'download_url(', 'download_url('));
+$paths = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/paths.php');
+ok('the install count address starts with https', (bool) preg_match('~^\s*\'RepositoryAssets\'\s*=> "https://~m', $paths));
+eq('createXML has one install count', 1, substr_count($createXML[0] ?? '', "CA_PATHS['RepositoryAssets']"));
+function download_url($url) { $GLOBALS['waited'][] = $url; }
 const CA_PATHS = ['RepositoryAssets' => 'count/'];
-function download_url($url) { $GLOBALS['counted'][] = $url; }
-$template = ['Repository' => 'me/app:latest'];
-foreach (['' => ['count/me___app'], '1' => []] as $flag => $expected) {
-	$GLOBALS['counted'] = [];
-	$_POST = ['counted' => (string) $flag];
-	eval($count[0]);
-	eq("counted='$flag'", $expected, $GLOBALS['counted']);
+function recordExec($command) { $GLOBALS['commands'][] = $command; }
+function runCount($block, $repository, $flag) {
+	$template = ['Repository' => $repository];
+	$GLOBALS['commands'] = [];
+	$_POST = ['counted' => $flag];
+	eval(str_replace('exec(', 'recordExec(', $block));
+	return $GLOBALS['commands'];
 }
+$curlDir = sys_get_temp_dir().'/ca-count-install-'.getmypid();
+mkdir($curlDir);
+file_put_contents("$curlDir/curl", "#!/bin/sh\nprintf '%s\\n' \"\$@\" > '$curlDir/args'\n");
+chmod("$curlDir/curl", 0755);
+foreach (['me/app:latest' => 'count/me___app', "me/a'b;touch \$(id)" => "count/me___a'b;touch \$(id)", 'me/app[1-3]{a,b}' => 'count/me___app[1-3]{a,b}'] as $repository => $url) {
+	$commands = runCount($count[0] ?? '', $repository, '');
+	eq("$repository is counted once", 1, count($commands));
+	$command = $commands[0] ?? '';
+	ok("$repository is counted in the background", (bool) preg_match('~ >/dev/null 2>&1 &$~', $command));
+	@unlink("$curlDir/args");
+	exec('PATH='.escapeshellarg($curlDir).':"$PATH"; '.rtrim($command, ' &'));
+	$args = is_file("$curlDir/args") ? file("$curlDir/args", FILE_IGNORE_NEW_LINES) : [];
+	// -g: one request, even with brackets. -f: no error page. --proto: https only, also after a redirect.
+	eq("$repository sends exactly this request", ['-gfsL', '--proto', '=https', '--max-redirs', '5', '-m', '60', '-A', '', '-o', '/dev/null', $url], $args);
+}
+eq('building the template again is not counted', [], runCount($count[0] ?? '', 'me/app:latest', '1'));
+@unlink("$curlDir/args");
+unlink("$curlDir/curl");
+rmdir($curlDir);
 
 /* The action. Docker is replaced by a script that records its arguments. */
 $dir = sys_get_temp_dir().'/ca-create-network-'.getmypid();
