@@ -189,11 +189,16 @@ function caReadContainerStats(DockerClient $DockerClient, string $name) {
 	$cpu = ($systemDelta > 0 && $cpuDelta >= 0) ? ($cpuDelta / $systemDelta) * 100.0 : 0.0;
 
 	$memUsage = (float)($stats['memory_stats']['usage'] ?? 0);
-	// Same as docker stats. The first name is from cgroup v1, the second from v2.
+	// Same as docker stats. Cgroup v1 has both names, v2 only the second. A value that is not below the usage is skipped.
 	$memStats = $stats['memory_stats']['stats'] ?? [];
-	$memCache = (float)($memStats['total_inactive_file'] ?? $memStats['inactive_file'] ?? 0);
 	$memLimit = (float)($stats['memory_stats']['limit'] ?? 0);
-	$memNet   = $memCache < $memUsage ? $memUsage - $memCache : $memUsage;
+	$memNet   = $memUsage;
+	foreach (['total_inactive_file', 'inactive_file'] as $cache) {
+		if ( isset($memStats[$cache]) && $memStats[$cache] < $memUsage ) {
+			$memNet = $memUsage - $memStats[$cache];
+			break;
+		}
+	}
 	$memPerc  = $memLimit > 0 ? ($memNet / $memLimit) * 100.0 : 0.0;
 
 	$rxBytes = 0; $txBytes = 0;
