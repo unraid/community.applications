@@ -3198,7 +3198,7 @@ function createXML() {
 		// -g sends brackets in the name as they are. Without it curl makes a request for each match.
 		if ( ! getPost("counted","") ) {
 			$countURL = CA_PATHS['RepositoryAssets'].str_replace("/","___",explode(":",$template['Repository'])[0]);
-			exec("curl -gfsL --proto-redir =https --max-redirs 5 -m 60 -A '' -o /dev/null ".escapeshellarg($countURL)." >/dev/null 2>&1 &");
+			exec("curl -gfsL --proto =https --max-redirs 5 -m 60 -A '' -o /dev/null ".escapeshellarg($countURL)." >/dev/null 2>&1 &");
 		}
 
 		if ( $template['OriginalOverview'] ?? false )

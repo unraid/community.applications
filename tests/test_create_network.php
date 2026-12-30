@@ -52,6 +52,8 @@ ok('the install count exists', isset($count[0]));
 preg_match('/^function createXML\(\) \{\n.*?^\}$/ms', $source, $createXML);
 ok('createXML exists', isset($createXML[0]));
 eq('createXML waits for no download', 0, substr_count($createXML[0] ?? 'download_url(', 'download_url('));
+$paths = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/paths.php');
+ok('the install count address starts with https', (bool) preg_match('~^\s*\'RepositoryAssets\'\s*=> "https://~m', $paths));
 eq('createXML has one install count', 1, substr_count($createXML[0] ?? '', "CA_PATHS['RepositoryAssets']"));
 function download_url($url) { $GLOBALS['waited'][] = $url; }
 const CA_PATHS = ['RepositoryAssets' => 'count/'];
@@ -75,12 +77,8 @@ foreach (['me/app:latest' => 'count/me___app', "me/a'b;touch \$(id)" => "count/m
 	@unlink("$curlDir/args");
 	exec('PATH='.escapeshellarg($curlDir).':"$PATH"; '.rtrim($command, ' &'));
 	$args = is_file("$curlDir/args") ? file("$curlDir/args", FILE_IGNORE_NEW_LINES) : [];
-	eq("$repository reaches curl as one URL", $url, end($args));
-	ok("$repository does not download an error page", (bool) preg_match('/^-\w*f/', $args[0] ?? ''));
-	ok("$repository is one request, even with brackets", (bool) preg_match('/^-\w*g/', $args[0] ?? ''));
-	ok("$repository only follows redirects to https", ($args[array_search('--proto-redir', $args, true) + 1] ?? '') === '=https');
-	ok("$repository sends no user agent, as before", in_array('-A', $args, true) && $args[array_search('-A', $args, true) + 1] === '');
-	ok("$repository has a time limit", ($args[array_search('-m', $args, true) + 1] ?? '') === '60');
+	// -g: one request, even with brackets. -f: no error page. --proto: https only, also after a redirect.
+	eq("$repository sends exactly this request", ['-gfsL', '--proto', '=https', '--max-redirs', '5', '-m', '60', '-A', '', '-o', '/dev/null', $url], $args);
 }
 eq('building the template again is not counted', [], runCount($count[0] ?? '', 'me/app:latest', '1'));
 @unlink("$curlDir/args");

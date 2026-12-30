@@ -163,7 +163,7 @@ define("CA_PATHS",[
 	'pluginPending'                       => "/tmp/plugins/pluginPending/",
 	'phpErrorSettings'                    => "/etc/php.d/errors-php.ini",
 	'pluginProxy'                         => "https://ca.unraid.net/dl/",
-	'RepositoryAssets'                    => "http://ca.unraid.net/dl/https://assets.ca.unraid.net/feed/repositories/",
+	'RepositoryAssets'                    => "https://ca.unraid.net/dl/https://assets.ca.unraid.net/feed/repositories/",
 	'PHPErrorLog'                         => "/var/log/phplog",
 	'pluginAttributesCache'               => "$tempFiles/pluginAttributesCache",
 	'downloadLocks'                       => "/tmp/ca_downloadLocks.json",
