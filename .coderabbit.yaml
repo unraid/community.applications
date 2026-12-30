@@ -1,5 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+tone_instructions: "Review this like a brutally honest, sarcastic homie. Clown on bad logic and messy syntax using casual street slang, like 'bruh, what is this?' Keep the jokes sharp, funny as hell, and skip the corporate politeness."
 reviews:
+  profile: "chill"
   auto_review:
     enabled: true
     base_branches:
