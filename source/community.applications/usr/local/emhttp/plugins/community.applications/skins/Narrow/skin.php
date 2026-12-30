@@ -617,32 +617,24 @@ function displayPopup($template) {
 		$actionsButtonItems[] = $context;
 	}
 
-	/* Partition $actionsButtonItems into three visual groups so the popup
-	   action row can right-align primary install actions (blue) and
-	   destructive actions (red) while keeping secondary actions (Edit,
-	   Pin, etc.) on the left. The CSS uses a margin-left:auto trick on
-	   .actionsInstall / .actionsUninstall to push the right group to the
-	   far edge, which requires the DOM order to be LEFT first then RIGHT
-	   — render the three buckets in sequence below in .popupStickyActions.
+	/* Partition $actionsButtonItems into groups for the popup action row:
+	   Uninstall / Remove (red) first, then secondary actions (Edit, etc.),
+	   then the main action, Install or Update, in the bottom right corner.
+	   The CSS uses a margin-left:auto trick on .actionsInstall /
+	   .actionsUpdate to push the right group to the far edge, which
+	   requires the DOM order to be LEFT first then RIGHT.
 
 	   Matching on `strip_tags`-stripped text as defense-in-depth against
 	   hostile template feed data — legitimate labels are plain strings
 	   from `tr()`. Also accepts the untranslated English variants so the
-	   detection survives a missing/partial locale file. */
-	/* "Reinstall" intentionally NOT here — for already-installed apps the
-	   primary action is Update (or Edit), and Reinstall is an auxiliary
-	   "rebuild from template" path. It lives in the LEFT group with Edit /
-	   WebUI / etc. so it doesn't visually compete with the primary blue
-	   install button. "Reinstall From Previous Apps" DOES stay on the
-	   right because in the Previous Apps section it IS the primary install
-	   action — only thing you can do on those cards besides Remove. */
+	   detection survives a missing/partial locale file. Update goes by its
+	   icon: language packs take the text of that button from the feed. */
+	/* The popup only offers "Reinstall" for an app that is not installed, so
+	   there it is the main action and must not sit beside Remove. "Default
+	   Install" is the alternative to it and stays with Edit. */
 	$installFamilyTexts = [
-		tr("Install"), tr("Install second"), tr("Reinstall From Previous Apps"),
-		"Install", "Install second", "Reinstall From Previous Apps",
-	];
-	$updateFamilyTexts = [
-		tr("Update"),
-		"Update",
+		tr("Install"), tr("Install second"), tr("Reinstall"), tr("Reinstall From Previous Apps"),
+		"Install", "Install second", "Reinstall", "Reinstall From Previous Apps",
 	];
 	$uninstallFamilyTexts = [
 		tr("Uninstall"), tr("Remove"),
@@ -651,15 +643,15 @@ function displayPopup($template) {
 	$leftActionItems = [];
 	$rightInstallActionItems = [];
 	$updateActionItems = [];
-	$rightUninstallActionItems = [];
+	$uninstallActionItems = [];
 	foreach ($actionsButtonItems as $actionItem) {
 		$itemText = trim(strip_tags((string)($actionItem['text'] ?? "")));
 		if (in_array($itemText, $installFamilyTexts, true)) {
 			$rightInstallActionItems[] = $actionItem;
-		} elseif (in_array($itemText, $updateFamilyTexts, true)) {
+		} elseif (($actionItem['icon'] ?? "") === "ca_fa-update") {
 			$updateActionItems[] = $actionItem;
 		} elseif (in_array($itemText, $uninstallFamilyTexts, true)) {
-			$rightUninstallActionItems[] = $actionItem;
+			$uninstallActionItems[] = $actionItem;
 		} else {
 			$leftActionItems[] = $actionItem;
 		}
@@ -770,13 +762,11 @@ function displayPopup($template) {
 			<?php /* Action buttons only — gets relocated to .popupCloseAreaButtons
 			         by Apps.page's caRelocatePopupActions() at popup-load time.
 
-			         Emission order matters: LEFT items first (WebUI shortcut,
-			         Read Me First, other secondary actions, Update), then RIGHT
-			         BLUE (install-family — Install / Reinstall / Install
-			         second instance), then RIGHT RED (Uninstall / Remove).
-			         Update floats LEFT with the secondary actions — only the
-			         install-family and Uninstall get the CSS `margin-left:auto`
-			         push on .actionsInstall / .actionsUninstall
+			         Emission order matters: Uninstall / Remove first, then the
+			         other LEFT items (WebUI shortcut, Read Me First, other
+			         secondary actions), then RIGHT (install-family, Update).
+			         The right group gets the CSS `margin-left:auto` push on
+			         .actionsInstall / .actionsUpdate
 			         (community.applications.css), which relies on this DOM order
 			         to right-align that group as one contiguous block. */ ?>
 			<div class='popupStickyActions'>
@@ -811,12 +801,25 @@ function displayPopup($template) {
 				           outer class list. htmlspecialchars on every
 				           interpolation because the strings come from the
 				           template feed.
-				         - RIGHT GROUP / pin buttons have unique semantic
+				         - Uninstall, RIGHT GROUP and pin buttons have semantic
 				           classes (.actionsInstall / .actionsUpdate /
 				           .actionsUninstall / .pinPopup), so their icons
 				           are attached purely in CSS via ::before — see
 				           community.applications.css. No class threading
 				           needed here for those. */ ?>
+
+				<?php /* === UNINSTALL / REMOVE — far left, away from the main action === */ ?>
+				<?php foreach ($uninstallActionItems as $actionItem): ?>
+					<?php if (!empty($actionItem['action'])): ?>
+						<div class='caButton actionsPopup actionsUninstall'><span onclick="<?= htmlspecialchars($actionItem['action'], ENT_QUOTES) ?>"><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
+					<?php else: ?>
+						<div class='caButton actionsPopup actionsUninstall'><span><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
+					<?php endif; ?>
+				<?php endforeach; ?>
+
+				<?php if (!empty($popupUninstallAction['action'])): ?>
+					<div class='caButton actionsPopup actionsUninstall'><span onclick="<?= htmlspecialchars($popupUninstallAction['action'], ENT_QUOTES) ?>"><?= htmlspecialchars(trim(strip_tags((string)($popupUninstallAction['text'] ?? tr("Uninstall")))), ENT_QUOTES) ?></span></div>
+				<?php endif; ?>
 
 				<?php /* === LEFT GROUP ============================================ */ ?>
 				<?php if (!empty($popupShortcut['action'])): ?>
@@ -833,23 +836,10 @@ function displayPopup($template) {
 					<?php endif; ?>
 				<?php endforeach; ?>
 
-				<?php /* Update lives with the LEFT group so it floats left with
-				         WebUI / Read Me First / Edit. It keeps .actionsUpdate for
-				         its cloud icon but is deliberately excluded from the
-				         margin-left:auto right-group push in
-				         community.applications.css. */ ?>
-				<?php foreach ($updateActionItems as $actionItem): ?>
-					<?php if (!empty($actionItem['action'])): ?>
-						<div class='caButton actionsPopup actionsUpdate'><span onclick="<?= htmlspecialchars($actionItem['action'], ENT_QUOTES) ?>"><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
-					<?php else: ?>
-						<div class='caButton actionsPopup actionsUpdate'><span><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
-					<?php endif; ?>
-				<?php endforeach; ?>
-
 				<?php /* Pin button moved to .popupSupportRow above — see the
 				         insertion block in the support section. */ ?>
 
-				<?php /* === RIGHT BLUE GROUP — install-family ===================== */ ?>
+				<?php /* === RIGHT GROUP — install-family, then Update ============== */ ?>
 				<?php if (!empty($installFirstAction['action'])): ?>
 					<div class='caButton actionsPopup actionsInstall'><span onclick="<?= htmlspecialchars($installFirstAction['action'], ENT_QUOTES) ?>"><?= htmlspecialchars(trim(strip_tags((string)$installFirstAction['text'])), ENT_QUOTES) ?></span></div>
 				<?php endif; ?>
@@ -862,18 +852,15 @@ function displayPopup($template) {
 					<?php endif; ?>
 				<?php endforeach; ?>
 
-				<?php /* === RIGHT RED GROUP — destructive ========================= */ ?>
-				<?php foreach ($rightUninstallActionItems as $actionItem): ?>
+				<?php /* Update is the main action when there is one, so it goes last, in
+				         the bottom right corner. */ ?>
+				<?php foreach ($updateActionItems as $actionItem): ?>
 					<?php if (!empty($actionItem['action'])): ?>
-						<div class='caButton actionsPopup actionsUninstall'><span onclick="<?= htmlspecialchars($actionItem['action'], ENT_QUOTES) ?>"><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
+						<div class='caButton actionsPopup actionsUpdate'><span onclick="<?= htmlspecialchars($actionItem['action'], ENT_QUOTES) ?>"><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
 					<?php else: ?>
-						<div class='caButton actionsPopup actionsUninstall'><span><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
+						<div class='caButton actionsPopup actionsUpdate'><span><?= htmlspecialchars(trim(strip_tags((string)($actionItem['text'] ?? ""))), ENT_QUOTES) ?></span></div>
 					<?php endif; ?>
 				<?php endforeach; ?>
-
-				<?php if (!empty($popupUninstallAction['action'])): ?>
-					<div class='caButton actionsPopup actionsUninstall'><span onclick="<?= htmlspecialchars($popupUninstallAction['action'], ENT_QUOTES) ?>"><?= htmlspecialchars(trim(strip_tags((string)($popupUninstallAction['text'] ?? tr("Uninstall")))), ENT_QUOTES) ?></span></div>
-				<?php endif; ?>
 				<?php endif; /* full-feed-present guard */ ?>
 			</div>
 

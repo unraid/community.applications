@@ -920,15 +920,26 @@ body,
 		background: color-mix(in srgb, var(--brand-orange) 78%, black);
 		color: var(--ca-white-color);
 	}
-	/* Update — colors removed per restyle. No explicit rule needed; the
-	   flat .caButton baseline (faint text-color tint, lighter on hover)
-	   wins, so Update matches WebUI / Edit / other neutral buttons. */
-	/* Uninstall stays destructive-red. */
-	.popupStickyActions > .actionsUninstall {
+	/* Update, and Save in the settings while there is something to save.
+	   White text in every theme: dark text is hard to read on this green. */
+	.popupStickyActions > .actionsUpdate,
+	.ca_settingsToolbar .caSettingsSave:not(.ca_disabled) {
+		background: var(--ca-green-color);
+		color: var(--ca-white-color-literal);
+	}
+	.popupStickyActions > .actionsUpdate:hover,
+	.ca_settingsToolbar .caSettingsSave:not(.ca_disabled):hover {
+		background: color-mix(in srgb, var(--ca-green-color) 80%, black);
+		color: var(--ca-white-color-literal);
+	}
+	/* Uninstall, and Cancel in the settings. */
+	.popupStickyActions > .actionsUninstall,
+	.ca_settingsToolbar .caSettingsCancel {
 		background: var(--brand-red);
 		color: var(--ca-white-color);
 	}
-	.popupStickyActions > .actionsUninstall:hover {
+	.popupStickyActions > .actionsUninstall:hover,
+	.ca_settingsToolbar .caSettingsCancel:hover {
 		background: color-mix(in srgb, var(--brand-red) 80%, black);
 		color: var(--ca-white-color);
 	}
@@ -936,16 +947,17 @@ body,
 	/* Theme--sidebar text override — on that one layout the colored
 	   action buttons (Install / Reinstall / Install second under
 	   .actionsInstall, Uninstall / Remove under .actionsUninstall) use
-	   BLACK text instead of the default white-on-brand. Update isn't
-	   covered because it carries no colored background under the
-	   restyle (transparent baseline, flat hover). */
+	   BLACK text instead of the default white-on-brand. So does Cancel
+	   in the settings. Update and Save are green and keep white text. */
 	.Theme--sidebar .popupStickyActions > .actionsInstall,
 	.Theme--sidebar .popupStickyActions > .actionsInstall:hover,
 	.Theme--sidebar .popupStickyActions > .actionsUninstall,
-	.Theme--sidebar .popupStickyActions > .actionsUninstall:hover {
+	.Theme--sidebar .popupStickyActions > .actionsUninstall:hover,
+	.Theme--sidebar .ca_settingsToolbar .caSettingsCancel,
+	.Theme--sidebar .ca_settingsToolbar .caSettingsCancel:hover {
 		color: var(--ca-black-color);
 	}
-	/* Push the right-group buttons (install-family + uninstall) to the far
+	/* Push the right-group buttons (install-family + Update) to the far
 	   right of the action row while keeping the same wrap/gap behavior.
 	   Two-rule trick:
 	     1. Give every right-group button margin-left:auto. If we stopped
@@ -959,9 +971,8 @@ body,
 	   Requires the PHP markup to emit LEFT items first, then RIGHT items
 	   — see skin.php's .popupStickyActions block.
 
-	   .actionsUpdate is deliberately NOT in this group: Update floats LEFT
-	   with the secondary actions (WebUI / Read Me First / Edit), so only the
-	   install-family and Uninstall get pushed right. Don't re-add it here.
+	   .actionsUninstall is deliberately NOT in this group: it comes first, at
+	   the far left, so that nobody clicks it when they want Update.
 
 	   Selector includes `.caButton` (0,3,0) to outrank the existing
 	   `.popupStickyActions > .caButton { margin: 0 }` margin-reset further
@@ -969,13 +980,12 @@ body,
 	   — without the extra class the reset zeroes out our auto-margin and
 	   the right group ends up packed immediately after the left group. */
 	.popupStickyActions > .actionsInstall.caButton,
-	.popupStickyActions > .actionsUninstall.caButton {
+	.popupStickyActions > .actionsUpdate.caButton {
 		margin-left: auto;
 	}
 	.popupStickyActions > .actionsInstall.caButton ~ .actionsInstall.caButton,
-	.popupStickyActions > .actionsInstall.caButton ~ .actionsUninstall.caButton,
-	.popupStickyActions > .actionsUninstall.caButton ~ .actionsInstall.caButton,
-	.popupStickyActions > .actionsUninstall.caButton ~ .actionsUninstall.caButton {
+	.popupStickyActions > .actionsInstall.caButton ~ .actionsUpdate.caButton,
+	.popupStickyActions > .actionsUpdate.caButton ~ .actionsUpdate.caButton {
 		margin-left: 0;
 	}
 
@@ -3449,7 +3459,7 @@ input[type="button"] {
 		flex-wrap: wrap;
 		/* Left inset matches the original 2rem so WebUI/Edit/etc still sit
 		   under the popup body column. Right inset is tightened to 0.5rem
-		   so Uninstall hugs closer to the panel edge. */
+		   so Install / Update hugs closer to the panel edge. */
 		margin: 0 0.5rem 0 2rem;
 	}
 	/* Bottom padding sized to the measured action-bar height so wrapped
@@ -3614,7 +3624,7 @@ input[type="button"] {
 		column-gap: 1rem;
 		/* Grow to fill the remaining width inside .popupCloseAreaButtons
 		   (after CLOSE / BACK / popUpStat), so the margin-left:auto trick
-		   on .actionsInstall / .actionsUninstall has actual slack to
+		   on .actionsInstall / .actionsUpdate has actual slack to
 		   consume — without this, .popupStickyActions is sized to its
 		   children (default flex: 0 1 auto), the auto-margin has zero
 		   remaining space to eat, and the right group ends up packed
