@@ -9,6 +9,8 @@
  * Unraid runs one task of each type at a time and queues the rest. The window of a task can be
  * minimized, so several tasks of CA can exist at once and each needs its own record:
  *   id         Unraid's id, null until the task is created
+ *   from       the id of the task before this one in the same batch, which stands in until this one has its own
+ *   after      when that task was created, by the clock of the server
  *   type, cmd, title, plg, func   what was started, and the callback for its end
  *   apps       every app it involves, including those of the next task of the same batch
  *   next       a second task follows this one, for example the plugins after the containers
@@ -47,6 +49,11 @@ function caTaskRecord(id) {
 	return caTasks.filter(function(task) { return id && task.id == id; })[0] || null;
 }
 
+/** What tabs call a task. Between two tasks of a batch it has no id of its own. */
+function caTaskKey(task) {
+	return task.id || task.from;
+}
+
 function caTaskIsActive(task) {
 	return task.status == "queued" || task.status == "running" || task.status == "aborting";
 }
@@ -63,7 +70,7 @@ function caTasksChanged() {
 	$("body").toggleClass("caTasksMinimized",caTasks.some(function(task) { return task.id && task.id != foregroundTaskId; }));
 	/* The page starts the next task of a batch. This listener slows down the back button, so it only exists when it is needed. */
 	$(window).off("beforeunload.caTasks");
-	if ( caTasks.some(function(task) { return task.next; }) ) {
+	if ( caTasks.some(function(task) { return task.next || (task.from && ! task.id); }) ) {
 		$(window).on("beforeunload.caTasks",function(event) {
 			event.preventDefault();
 			return "";
@@ -190,7 +197,7 @@ function caFindTaskConflict(apps,tasks,self) {
  * @param {string[]} apps Keys from caTaskApps
  * @param {object} [self] Record to leave out
  * @param {Function} allowed Called when nothing else involves them
- * @param {Function} denied Called with the conflict
+ * @param {Function} denied Called with the conflict and the task list it was found in
  */
 function caCheckTaskConflict(apps,self,allowed,denied) {
 	if ( ! caHasTaskSystem() ) {
@@ -198,8 +205,9 @@ function caCheckTaskConflict(apps,self,allowed,denied) {
 		return;
 	}
 	function check(tasks) {
-		var conflict = caFindTaskConflict(apps,Array.isArray(tasks) ? tasks : taskList,self);
-		if ( conflict ) denied(conflict);
+		if ( ! Array.isArray(tasks) ) tasks = taskList;
+		var conflict = caFindTaskConflict(apps,tasks,self);
+		if ( conflict ) denied(conflict,tasks);
 		else allowed();
 	}
 	$.getJSON(TASK_ENDPOINT,{action:"list"}).done(check).fail(function() { check(taskList); });
@@ -237,6 +245,8 @@ function caStartTask(type,cmd,title,plg,func,start,button,options) {
 		inWindow: false
 	});
 	if ( caTasks.indexOf(task) === -1 ) caTasks.push(task);
+	/* After a reload from here on it is not started again, see caResumeTasks(). */
+	if ( task.from ) caTasksChanged();
 	/* The callback gets plg from the record, so Unraid can keep what follows in its place. */
 	var sent = options.next ? CA_TASK_NEXT+options.next : task.plg;
 
@@ -250,7 +260,7 @@ function caStartTask(type,cmd,title,plg,func,start,button,options) {
 			action: "create", type: type, cmd: encodeURIComponent(cmd), title: encodeURIComponent(title),
 			plg: sent, func: func || "", start: start || 0, button: button || 0
 		},null,"json");
-	},function(conflict) {
+	},function(conflict,tasks) {
 		/* The window of another task can have opened by now. It only closes itself when it is one that does. */
 		var other = caTaskRecord(foregroundTaskId);
 		if ( ! quiet ) {
@@ -259,9 +269,12 @@ function caStartTask(type,cmd,title,plg,func,start,button,options) {
 		}
 		if ( quiet || foregroundTaskId ) {
 			caToast(title,sprintf(tr("Not started. %s is already part of another task."),caTaskAppName(conflict.app)),true,false);
-			caTaskCanceled(task);
+			caTaskCanceled(task,tasks);
 			return;
 		}
+		/* The dialog can stay open for long. The refused task must not count as busy, or start after a reload. */
+		caEndTask(task);
+		caClearPendingPlugins(task,tasks);
 		caShowTaskConflict(conflict,function() { caTaskCanceled(task); });
 	});
 }
@@ -286,8 +299,13 @@ function caTaskCreated(requestData,id) {
 		return;
 	}
 	if ( ! id ) {
-		if ( task.minimized ) caToast(task.title,tr("The task could not be started."),true,false);
-		caTaskCanceled(task);
+		var failed = function() {
+			if ( task.minimized ) caToast(task.title,tr("The task could not be started."),true,false);
+			caTaskCanceled(task);
+		};
+		/* Leaving the page also ends the request, and the record is needed on return. This does not run then. */
+		if ( task.from ) setTimeout(failed,1000);
+		else failed();
 		return;
 	}
 	task.id = id;
@@ -410,22 +428,58 @@ function caRestoreTasks() {
 	var saved = [];
 	try { saved = JSON.parse(caSessGet(CA_TASKS_KEY)) || []; } catch (e) { /* no-op */ }
 	saved.forEach(function(task) {
-		if ( ! task.id || caTaskRecord(task.id) ) return;
+		if ( ! caTaskKey(task) || caTaskRecord(task.id) ) return;
 		task.minimized = true;
 		task.inWindow = false;
 		task.view = null;
 		task.restored = true;
-		caOwnTasks[task.id] = true;
+		caOwnTasks[caTaskKey(task)] = true;
 		caTasks.push(task);
 	});
+	var restored = caTasks.filter(function(task) { return task.restored; });
+	var between = restored.filter(function(task) { return ! task.id; });
 	caOpenTaskChannel();
-	if ( ! caTaskChannel || ! caTasks.length ) return;
-	caTaskChannel.postMessage({ask: caTasks.map(function(task) { return task.id; }), tab: caTaskTab});
-	caTasksAsking = true;
+	if ( ! restored.length ) return;
+	if ( caTaskChannel ) {
+		caTaskChannel.postMessage({ask: restored.map(caTaskKey), tab: caTaskTab});
+		caTasksAsking = true;
+	}
 	setTimeout(function() {
 		caTasksAsking = false;
 		caTaskListChanged();
+		caResumeTasks(between);
 	},500);
+}
+
+/**
+ * The page was reloaded between two tasks of a batch: the first one is over, and the next one had no id yet.
+ * When the next one can have been started already, it is only looked for. Nothing may run twice.
+ */
+function caResumeTasks(between) {
+	/* Another tab can have it. */
+	between = between.filter(function(task) { return caTasks.indexOf(task) !== -1; });
+	if ( ! between.length ) return;
+	$.getJSON(TASK_ENDPOINT,{action:"list"}).done(function(tasks) {
+		between.forEach(function(task) {
+			if ( task.next ) {
+				caRunTaskCallback(task);
+				return;
+			}
+			var created = tasks.filter(function(other) {
+				return other.type == task.type && other.cmd == task.cmd && other.created >= task.after;
+			})[0];
+			if ( ! created ) {
+				caToast(task.title,tr("The page was left before this was started, or while it ran. Check whether it is complete."),true);
+				caTaskCanceled(task,tasks);
+				return;
+			}
+			task.id = created.id;
+			caOwnTasks[task.id] = true;
+			caTaskListChanged();
+		});
+	}).fail(function() {
+		setTimeout(function() { caResumeTasks(between); },3000);
+	});
 }
 
 /** Listen to the other tabs, from the first time this is needed. */
@@ -439,7 +493,7 @@ function caOpenTaskChannel() {
 			   When two tabs ask at the same time, the lowest number keeps the task. */
 			var leave = caTasksAsking && caTaskTab > message.tab;
 			var mine = message.ask.filter(function(id) {
-				var task = caTaskRecord(id);
+				var task = caTasks.filter(function(other) { return caTaskKey(other) == id; })[0];
 				return caOwnTasks[id] && ! (leave && task && task.restored);
 			});
 			if ( mine.length ) caTaskChannel.postMessage({mine: mine});
@@ -454,8 +508,8 @@ function caOpenTaskChannel() {
 function caLeaveTasks(ids) {
 	var before = caTasks.length;
 	caTasks = caTasks.filter(function(task) {
-		if ( ! task.restored || ids.indexOf(task.id) === -1 ) return true;
-		delete caOwnTasks[task.id];
+		if ( ! task.restored || ids.indexOf(caTaskKey(task)) === -1 ) return true;
+		delete caOwnTasks[caTaskKey(task)];
 		return false;
 	});
 	if ( caTasks.length != before ) caTasksChanged();
@@ -488,18 +542,28 @@ function caRefreshCounts() {
 	setupActionCentre();
 }
 
+/** The record goes on without the task. Only a batch that was not stopped has something left to do after a reload. */
+function caTaskIsOver(task,current) {
+	task.from = task.next && ! current.abort_requested ? task.id : null;
+	task.after = current.created;
+	task.id = null;
+}
+
 /** A task ended without its window: say so, clear it from the list of Unraid, and go on as if its window had closed. */
 function caMinimizedTaskEnded(task,current) {
 	var stopped = current.status == "error" && current.abort_requested;
 	var names = caTaskApps(task.type,task.cmd).map(caTaskAppName);
 	var text = names.length && task.title.indexOf(names[0]) === -1 ? caJoinNames(names) : "";
+	/* The record can be about the next task of the batch by the time the log is saved. */
+	var title = task.title;
 	task.minimized = true;
 	caSaveEndedTask(current.id,function(failed) {
-		if ( stopped ) caToast(sprintf(tr("%s was stopped"),task.title),text,true);
-		else if ( failed || current.status == "error" ) caToast(sprintf(tr("%s failed"),task.title),text,true);
-		else caToast(sprintf(tr("%s finished"),task.title),text);
+		if ( stopped ) caToast(sprintf(tr("%s was stopped"),title),text,true);
+		else if ( failed || current.status == "error" ) caToast(sprintf(tr("%s failed"),title),text,true);
+		else if ( failed === null ) caToast(sprintf(tr("%s ended, but its log could not be checked"),title),text,true);
+		else caToast(sprintf(tr("%s finished"),title),text);
 	});
-	task.id = null;
+	caTaskIsOver(task,current);
 	if ( stopped ) caTaskCanceled(task);
 	else caRunTaskCallback(task);
 }
@@ -507,18 +571,48 @@ function caMinimizedTaskEnded(task,current) {
 /**
  * Save the log of a task, then clear the task from the list of Unraid. That deletes its log there.
  *
- * @param {Function} report Called with whether the log shows a failure. Unraid calls a task done when only some of its apps failed.
+ * @param {Function} report Called with whether the log shows a failure, or null when nobody knows. Unraid calls a task done when only some of its apps failed.
+ * @param {number} [tries=5] The log can still be incomplete, or the request can fail
  */
-function caSaveEndedTask(id,report) {
+function caSaveEndedTask(id,report,tries=5) {
 	function has(list) { return Array.isArray(list) && list.indexOf(id) !== -1; }
+	function again() {
+		if ( tries > 1 ) setTimeout(function() { caSaveEndedTask(id,report,tries-1); },1000);
+		else report(null);
+	}
 	$.post("/plugins/community.applications/include/save_install_logs.php",{tasks: [id], result: 1},null,"json").done(function(result) {
-		report(!! result && has(result.failed));
-		if ( result && has(result.saved) ) dismissTask(id);
-	}).fail(function() { report(false); });
+		if ( result && has(result.saved) ) {
+			report(has(result.failed));
+			dismissTask(id);
+		} else if ( result && has(result.pending) ) again();
+		else report(null);
+	}).fail(again);
 }
 
-/** A task that was canceled, stopped or never started has no callback. Undo what was prepared for it. */
-function caTaskCanceled(task) {
+/**
+ * The plugins of a batch that does not go on are not pending any more.
+ *
+ * @param {object} task Record that has been removed
+ * @param {object[]} tasks Task list of Unraid
+ * @param {Function} [done] Called afterwards
+ */
+function caClearPendingPlugins(task,tasks,done) {
+	/* Another task can be about the same plugin, which then stays marked. */
+	var plugins = task.batch && task.batch.pluginCount > 1 ? task.batch.plugin.split("*").filter(function(plugin) {
+		return plugin && ! caFindTaskConflict(caTaskApps("plugins","plugin install "+plugin),tasks);
+	}) : [];
+	task.batch = null;
+	if ( plugins.length ) post({action:"clearMultiPluginPending",plugin:plugins.join("*"),noSpinner:true},done);
+	else if ( done ) done();
+}
+
+/**
+ * A task that was canceled, stopped or never started has no callback. Undo what was prepared for it.
+ *
+ * @param {object} task Record
+ * @param {object[]} [tasks] Task list of Unraid, when there is a newer one than that of the page
+ */
+function caTaskCanceled(task,tasks) {
 	caEndTask(task);
 	enableSearch();
 	function refresh() {
@@ -530,15 +624,7 @@ function caTaskCanceled(task) {
 		if ( caOnActionCentre() ) actionCentre();
 		else refreshDisplay();
 	}
-	/* Another task can be about the same plugin, which then stays marked. */
-	var plugins = task.batch && task.batch.pluginCount > 1 ? task.batch.plugin.split("*").filter(function(plugin) {
-		return plugin && ! caFindTaskConflict(caTaskApps("plugins","plugin install "+plugin),taskList);
-	}) : [];
-	if ( plugins.length ) {
-		post({action:"clearMultiPluginPending",plugin:plugins.join("*"),noSpinner:true},refresh);
-	} else {
-		refresh();
-	}
+	caClearPendingPlugins(task,tasks || taskList,refresh);
 }
 
 /**
@@ -641,8 +727,9 @@ $(function() {
 			return runTaskCallback.apply(this,arguments);
 		}
 		if ( ! task.inWindow ) return;
-		task.id = null;
+		caTaskIsOver(task,current);
 		task.minimized = false;
+		caTasksChanged();
 		/* Stopping a task also stops what would follow it. A bulk uninstall does that itself, and explains it. */
 		var stopped = task.next && current.abort_requested && task.func != "multiUninstallPlugins";
 		setTimeout(function() { (stopped ? caTaskCanceled : caRunTaskCallback)(task); },250);

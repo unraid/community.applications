@@ -174,7 +174,7 @@ $GLOBALS['action'] = $_POST['action'] ?? "Unknown";
    race. The tab that initiated the download re-registers itself inside
    DownloadApplicationFeed before returning, so the driving tab stays
    in sync. */
-if ( ! empty($_POST['caFeedCheck']) && $_POST['action'] !== 'verifyMultiInstall' ) {
+if ( ! empty($_POST['caFeedCheck']) && ! in_array($_POST['action'],['verifyMultiInstall','clearMultiPluginPending'],true) ) {
 	$_caTabIdForCheck = (string)($_POST['tabId'] ?? '');
 	if ($_caTabIdForCheck === '' || ! file_exists(CA_PATHS['registeredTabs'] . '/' . basename($_caTabIdForCheck))) {
 		postReturn(['feedUpdated' => true]);

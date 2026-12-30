@@ -29,4 +29,14 @@ unlink(dirname($dir) . "/ca-pending-outside.plg");
 unlink($dir . "other.plg");
 rmdir($dir . "sub");
 rmdir($dir);
+
+// Another tab can have updated the feed, and most requests of this tab are refused then. This one does not use the feed.
+preg_match('/^if \( ! empty\(\$_POST\[.caFeedCheck.\]\).*?^}/ms', file_get_contents(dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/include/exec.php"), $guard);
+$paths = str_replace("CA_PATHS['registeredTabs']", "'/nowhere'", $guard[0]);
+foreach (["clearMultiPluginPending" => null, "verifyMultiInstall" => null, "saveMultiPluginPending" => ["feedUpdated" => true]] as $action => $expected) {
+	$_POST = ["action" => $action, "caFeedCheck" => "true", "tabId" => "gone"];
+	$returned = null;
+	(function() use ($paths) { eval($paths); })();
+	eq("$action after another tab updated the feed", $expected, $returned);
+}
 suite_done();

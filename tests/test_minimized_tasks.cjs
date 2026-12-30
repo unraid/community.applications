@@ -21,7 +21,7 @@ assert.equal(clicks.length, 2, 'both handlers of the minimize button are found')
 
 /* A page with CA on it, a server that keeps the tasks, and the parts of Unraid that CA works with. */
 function openPage(storage = {}, server = {tasks: [], nextId: 1}, tabs = null) {
-	const h = {log: [], toasts: [], dialogs: [], timers: [], unload: null, body: new Set(), menu: 'action_centre', dialogOpen: false,
+	const h = {delays: [], log: [], toasts: [], dialogs: [], timers: [], unload: null, body: new Set(), menu: 'action_centre', dialogOpen: false,
 		logSaved: true, logFailed: false, sidebar: false, minimizeRemoved: false, clicks: [], missing: [], storage, server, ready: null, created: null, dismissed: []};
 	const chain = (value, fail) => { const c = {done(fn) { if (!fail) fn(value); return c; }, fail(fn) { if (fail) fn(); return c; }}; return c; };
 	const node = selector => {
@@ -46,6 +46,7 @@ function openPage(storage = {}, server = {tasks: [], nextId: 1}, tabs = null) {
 		getJSON(url, options, callback) { if (callback) callback(copy(server.tasks)); return chain(copy(server.tasks)); },
 		post(url, request) {
 			if (request.action === 'create') create(request);
+			if (h.logAnswer && url.endsWith('save_install_logs.php')) { const answer = h.logAnswer(request); return typeof answer === 'function' ? answer() : chain(answer, !answer); }
 			return chain(url.endsWith('save_install_logs.php') ? {saved: h.logSaved ? request.tasks : [], pending: [], failed: h.logFailed && request.result ? request.tasks : []} : {});
 		},
 	});
@@ -53,7 +54,7 @@ function openPage(storage = {}, server = {tasks: [], nextId: 1}, tabs = null) {
 	function create(request) {
 		const cmd = decodeURIComponent(request.cmd);
 		const busy = server.tasks.some(task => task.type === request.type && task.status === 'running');
-		const task = {id: `t${server.nextId++}`, type: request.type, cmd, title: decodeURIComponent(request.title), plg: request.plg, func: request.func, status: busy ? 'queued' : 'running'};
+		const task = {id: `t${server.nextId}`, created: server.nextId++, type: request.type, cmd, title: decodeURIComponent(request.title), plg: request.plg, func: request.func, status: busy ? 'queued' : 'running'};
 		server.tasks.push(task);
 		ctx.taskList = copy(server.tasks);
 		h.created = task;
@@ -74,11 +75,11 @@ function openPage(storage = {}, server = {tasks: [], nextId: 1}, tabs = null) {
 		tr: text => text, sprintf: (text, value) => text.replace('%s', value), makePlural: (text, count) => count === 1 ? text : text + 's',
 		overrideSweetAlertConfirm() { h.body.add('ca_done_override'); }, restoreSweetAlertConfirm() { h.body.delete('ca_done_override'); },
 		swal(options, callback) { h.dialogs.push(options); h.answer = callback; },
-		setTimeout(fn) { h.timers.push(fn); }, enableSearch() { h.searchable = true; }, hidePluginPending() {},
+		setTimeout(fn, delay) { h.timers.push(fn); h.delays.push(delay); }, enableSearch() { h.searchable = true; }, hidePluginPending() {},
 		caOnActionCentre: () => h.menu === 'action_centre', caPreviousAppsSection: () => '',
 		post(options, callback) {
 			if (options.action === 'verifyMultiInstall') callback({missing: h.missing});
-			else { h.log.push(options.action + (options.plugin ? ' ' + options.plugin : '')); callback({}); }
+			else { h.log.push(options.action + (options.plugin ? ' ' + options.plugin : '')); if (callback) callback({}); }
 			return {fail() {}};
 		},
 	};
@@ -376,6 +377,245 @@ for (const [what, running, cmd, app] of [
 	after.update();
 	after.flush();
 	assert.deepEqual([after.toasts, after.dismissed], [['Update Plugin finished'], [task.id]], 'a task that finished while another page was open is reported on return');
+}
+// The log can be saved after the next task of the batch has started.
+{
+	const h = openPage();
+	const docker = startInstall(h);
+	h.minimize();
+	let answer;
+	h.logAnswer = () => () => { const later = {done(fn) { answer = fn; return later; }, fail: () => later}; return later; };
+	h.end(docker.id);
+	assert.ok(h.created.cmd.startsWith('multiplugin install'), 'the plugins have started');
+	answer({saved: [docker.id], pending: [], failed: []});
+	assert.deepEqual(h.toasts, ['Install Application finished'], 'the message still names the task that ended');
+}
+// Nothing is called finished before its log was checked.
+for (const [what, answers, toasts, dismissed] of [
+	['the log is complete a little later', ['pending', 'pending', 'saved'], ['Update Plugin finished'], true],
+	['the log shows a failure a little later', ['pending', 'failed'], ['ERROR Update Plugin failed'], true],
+	['a request fails', [null, 'failed'], ['ERROR Update Plugin failed'], true],
+	['the log is never complete', Array(9).fill('pending'), ['ERROR Update Plugin ended, but its log could not be checked'], false],
+	['every request fails', Array(9).fill(null), ['ERROR Update Plugin ended, but its log could not be checked'], false],
+	['the log is gone', ['gone', 'saved'], ['ERROR Update Plugin ended, but its log could not be checked'], false],
+]) {
+	const h = openPage();
+	const task = h.start('Plugin', 'plugin update one.plg', 'Update Plugin', '', 'actionCentre');
+	h.minimize();
+	h.logAnswer = () => {
+		assert.deepEqual(h.toasts, [], `${what}: nothing is reported before that`);
+		const answer = answers.shift();
+		return answer && {saved: /saved|failed/.test(answer) ? [task.id] : [], pending: answer === 'pending' ? [task.id] : [], failed: answer === 'failed' ? [task.id] : []};
+	};
+	h.end(task.id);
+	assert.deepEqual([h.toasts, h.dismissed], [toasts, dismissed ? [task.id] : []], what);
+	if (what === 'the log is never complete') assert.deepEqual([answers.length, h.delays.filter(delay => delay === 1000).length], [4, 4], 'there are five tries, one second apart');
+}
+// A reload between the two tasks of a batch.
+const plugins = server => server.tasks.filter(task => task.cmd.startsWith('multiplugin install'));
+for (const [when, stop] of [
+	['before the second task is prepared', () => {}],
+	['before it is created', h => { h.ctx.$.post = (url, request) => ({done() { return this; }, fail() { return this; }}); h.flush(); }],
+	['before its id is known', h => { h.reply = () => {}; h.flush(); }],
+]) for (const minimized of [true, false]) for (const tabs of [null, Object.assign([], {sent: []})]) {
+	const name = `${when}, ${minimized ? 'minimized' : 'in its window'}${tabs ? ', with other tabs' : ''}`;
+	const storage = {}, before = openPage(storage);
+	const docker = startInstall(before);
+	if (minimized) before.minimize();
+	before.server.tasks[0].status = 'done';
+	if (!minimized) {
+		before.ctx.caTaskRecord(docker.id).inWindow = true;
+		before.ctx.foregroundTaskId = null;
+		before.ctx.fireTaskCallback(before.ctx.taskById(docker.id));
+		before.server.tasks.shift();
+	} else before.update();
+	const open = before.ctx.openPlugin;
+	if (!minimized && when === 'before it is created') before.ctx.openPlugin = () => {};
+	stop(before);
+	assert.ok(before.unload, `${name}: the browser asks before the page is left`);
+	const after = openPage(storage, before.server, tabs);
+	after.update();
+	after.flush();
+	if (when === 'before it is created') {
+		assert.deepEqual([plugins(after.server).length, after.toasts.length, after.ctx.caTasks.length], [0, 1, 0], `${name}: nobody knows whether it ran, so it is not started again and the user is told`);
+		assert.match(after.toasts[0], /^ERROR Installing: one, two/, `${name}: the message names what to check`);
+		continue;
+	}
+	assert.equal(plugins(after.server).length, 1, `${name}: the plugins are installed once`);
+	const second = plugins(after.server)[0];
+	assert.equal(after.ctx.caTaskRecord(second.id).func, 'verifyMultiInstall', `${name}: and are followed up`);
+	after.missing = ['one.plg'];
+	after.end(second.id);
+	assert.ok(after.toasts.includes('ERROR Some applications did not install'), `${name}: up to the last check`);
+	assert.deepEqual([after.ctx.caTasks.length, after.unload, Object.keys(storage).length], [0, null, 0], `${name}: nothing is left`);
+}
+{
+	const tabs = Object.assign([], {sent: []});
+	const storage = {}, a = openPage(storage, undefined, tabs);
+	const docker = startInstall(a);
+	a.minimize();
+	a.server.tasks[0].status = 'done';
+	a.update();
+	const b = openPage({...storage}, a.server, tabs);
+	b.update();
+	while (tabs.sent.length) tabs.sent.shift()();
+	b.flush();
+	assert.deepEqual([b.ctx.caTasks.length, plugins(a.server).length], [0, 0], 'a tab that is duplicated between the two tasks leaves them alone');
+	a.flush();
+	assert.equal(plugins(a.server).length, 1, 'and the first tab goes on');
+}
+// None of these may go on after a reload: the first task of a batch was stopped, or the second one was refused.
+const batches = {
+	install: h => startInstall(h),
+	update: h => h.start('Docker', 'update_container plex', 'Updating plex', '', 'multiUpdatePlugins', 0, 0, {batch: {update: 'one.plg*'}, next: 'multiplugin update one.plg*'}),
+	uninstall: h => h.start('Docker', 'uninstallDocker.php old nchan', 'Uninstalling old', encodeURIComponent(JSON.stringify({docker: ['old'], plugins: ['one.plg']})), 'multiUninstallPlugins', 0, 0, {next: 'multiplugin remove one.plg'}),
+};
+const followed = server => server.tasks.filter(task => task.cmd.startsWith('multiplugin'));
+for (const [kind, start] of Object.entries(batches)) for (const how of ['stopped', 'refused', 'neither']) {
+	const storage = {}, before = openPage(storage);
+	const docker = start(before);
+	Object.assign(before.server.tasks[0], {status: how === 'stopped' ? 'error' : 'done'}, how === 'stopped' ? {abort_requested: 5} : {});
+	before.ctx.taskList = before.server.tasks.map(task => ({...task}));
+	before.ctx.caTaskRecord(docker.id).inWindow = true;
+	before.ctx.foregroundTaskId = null;
+	before.missing = ['old'];
+	before.ctx.fireTaskCallback(before.ctx.taskById(docker.id));
+	before.server.tasks.shift();
+	if (how === 'refused') {
+		before.server.tasks.push({id: 'other', type: 'plugins', cmd: 'plugin update one.plg', title: 'Other page', status: 'running', created: 50});
+		before.flush();
+		assert.equal(before.dialogs.length, 1, `${kind}: the plugins are refused`);
+		const cleared = () => before.log.filter(line => line.startsWith('clearMultiPluginPending'));
+		assert.deepEqual(cleared(), kind === 'install' ? ['clearMultiPluginPending https://a/two.plg'] : [], `${kind}: plugins that no other task needs lose their mark before the dialog is closed`);
+		before.server.tasks.pop();
+	}
+	const after = openPage(storage, before.server);
+	if (how === 'refused') {
+		before.answer();
+		assert.equal(before.log.filter(line => line.startsWith('clearMultiPluginPending')).length, kind === 'install' ? 1 : 0, `${kind}: closing the dialog does not clear them again`);
+		assert.ok(before.log.includes('menu'), `${kind}: but it does refresh the page`);
+	}
+	after.missing = ['old'];
+	after.update();
+	after.flush();
+	assert.equal(followed(after.server).length, how === 'neither' ? 1 : 0, `${kind}: a batch that was ${how === 'neither' ? 'not stopped goes' : how + ' does not go'} on after a reload`);
+}
+{
+	const h = openPage();
+	const docker = startInstall(h);
+	h.minimize();
+	h.start('Plugin', 'plugin update one.plg', 'Updating one', '', 'actionCentre');
+	assert.equal(h.dialogs.length, 1, 'a plugin of the batch is refused');
+	h.end(docker.id);
+	assert.equal(plugins(h.server).length, 1, 'the batch goes on while that dialog is still open');
+}
+for (const [what, old, expected] of [['an older task with the same command', {created: 0}, 0], ['the second task', {created: 9}, 1]]) {
+	const storage = {}, before = openPage(storage);
+	const docker = startInstall(before);
+	before.minimize();
+	before.server.tasks[0].status = 'done';
+	before.update();
+	before.ctx.$.post = () => ({done() { return this; }, fail() { return this; }});
+	before.flush();
+	before.server.tasks.push({id: 'x9', type: 'plugins', cmd: before.ctx.caTasks[0].cmd, title: 'x', status: 'done', ...old});
+	const tabs = Object.assign([], {sent: []});
+	const after = openPage(storage, before.server, tabs);
+	after.update();
+	after.flush();
+	assert.equal(after.toasts.filter(toast => toast.includes('finished')).length, expected, `${what} is ${expected ? 'found' : 'not taken for the second task'} after a reload`);
+	assert.equal(Boolean(after.ctx.caOwnTasks.x9), Boolean(expected), `${what}: other tabs ${expected ? 'leave it to this one' : 'are not told anything'}`);
+}
+for (const order of ['ab', 'ba']) {
+	const tabs = Object.assign([], {sent: []});
+	const storage = {}, before = openPage(storage);
+	startInstall(before);
+	before.minimize();
+	before.server.tasks[0].status = 'done';
+	before.update();
+	const a = openPage({...storage}, before.server, tabs), b = openPage({...storage}, before.server, tabs);
+	a.ctx.caTaskTab = '0.1'; b.ctx.caTaskTab = '0.2';
+	for (const name of order) ({a, b})[name].update();
+	while (tabs.sent.length) tabs.sent.shift()();
+	a.flush(); b.flush();
+	assert.deepEqual([a.ctx.caTasks.length, b.ctx.caTasks.length, plugins(before.server).length], [1, 0, 1], `two tabs that both restore between the tasks start the second one once (${order})`);
+}
+// The page does not have the task of another page in its own list yet. The server does.
+for (const reload of [false, true]) {
+	const storage = {}, before = openPage(storage);
+	startInstall(before);
+	before.minimize();
+	before.server.tasks[0].status = 'done';
+	before.update();
+	let h = before;
+	if (reload) {
+		before.ctx.$.post = () => ({done() { return this; }, fail() { return this; }});
+		before.flush();
+		h = openPage(storage, before.server);
+		h.update();
+	}
+	before.server.tasks.push({id: 'other', type: 'plugins', cmd: 'plugin update one.plg', title: 'Other page', status: 'running', created: 50});
+	h.flush();
+	assert.deepEqual(h.log.filter(line => line.startsWith('clearMultiPluginPending')), ['clearMultiPluginPending https://a/two.plg'], `the plugin of another page keeps its mark when a minimized batch ${reload ? 'is not found after a reload' : 'is refused'}`);
+	assert.equal(plugins(h.server).length, 0, 'and the batch does not go on');
+}
+{
+	const h = openPage();
+	startInstall(h);
+	h.minimize();
+	h.server.tasks.push({id: 'other', type: 'plugins', cmd: 'plugin update one.plg', title: 'Other page', status: 'running', created: 50});
+	Object.assign(h.server.tasks[0], {status: 'error', abort_requested: 5});
+	h.update();
+	h.flush();
+	assert.deepEqual(h.log.filter(line => line.startsWith('clearMultiPluginPending')), ['clearMultiPluginPending https://a/two.plg'], 'the plugin of another page keeps its mark when a batch is stopped');
+}
+for (const leaves of [true, false]) {
+	const storage = {}, h = openPage(storage);
+	const docker = startInstall(h);
+	h.minimize();
+	h.server.tasks[0].status = 'done';
+	h.update();
+	const reply = h.reply;
+	h.reply = (query, data) => reply(query, data, {status: 0});
+	while (h.timers.length && !plugins(h.server).length) h.timers.shift()();
+	assert.equal(h.delays.at(-1), 1000, 'a failed request is not handled at once, because the page can be on its way out');
+	if (!leaves) {
+		h.flush();
+		assert.deepEqual([h.toasts.at(-1), h.ctx.caTasks.length], ['ERROR Installing: one, two (no log)', 0], 'a request that failed is reported');
+		continue;
+	}
+	const after = openPage(storage, h.server);
+	after.update();
+	after.flush();
+	assert.equal(after.ctx.caTasks.length, 1, 'a request that ended because the page was left does not lose the second task');
+	assert.equal(plugins(after.server).length, 1, 'which runs once');
+}
+{
+	const storage = {}, before = openPage(storage);
+	const task = before.start('Plugin', 'plugin update one.plg', 'Update Plugin', '', 'actionCentre');
+	before.server.tasks[0].status = 'done';
+	before.ctx.taskById(task.id).status = 'done';
+	before.ctx.caTaskRecord(task.id).inWindow = true;
+	before.ctx.foregroundTaskId = null;
+	before.ctx.fireTaskCallback(before.ctx.taskById(task.id));
+	before.server.tasks.shift();
+	const after = openPage(storage, before.server);
+	after.update();
+	after.flush();
+	assert.deepEqual([after.server.tasks.length, after.ctx.caTasks.length, after.toasts], [0, 0, []], 'a single task that has ended does not start again after a reload, and nothing is said about it');
+}
+{
+	const storage = {}, before = openPage(storage);
+	startInstall(before);
+	before.minimize();
+	before.server.tasks[0].status = 'done';
+	before.update();
+	const after = openPage(storage, before.server);
+	const list = after.ctx.$.getJSON;
+	let failures = 1;
+	after.ctx.$.getJSON = (...args) => failures-- > 0 ? {done() { return this; }, fail(fn) { fn(); return this; }} : list(...args);
+	after.update();
+	after.flush();
+	assert.equal(plugins(after.server).length, 1, 'a failed request for the list is tried again');
 }
 // Titles.
 {
