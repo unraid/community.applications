@@ -2,18 +2,26 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.29b">
-<!ENTITY md5       "9d54290d0d8f6b4e8b56aa631af79741">
+<!ENTITY version   "2026.12.30">
+<!ENTITY md5       "c29207db0304f3490e982e1a2ccb83c7">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: 4a55760d282f848220fbd37a8b289dc0e681ded2 -->
+<!-- next-merge: e50493163be28ee530b1914bf9fe759f3e279a03 -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.30
+- Fixed: Credits
+- Changed: Open Apps without checking CA's files each time
+- Changed: Sort apps faster and open Template Errors right away
+- Fixed: Installing a container opens the template page faster
+- Fixed: Count container installs over https only
+- Added: Slide the menu and fade the background blur along with every panel and popup
+
 ###2026.12.29b
 - Fixed: Hide search suggestions during Docker Hub searches
 - Fixed: Use paths that exist when installing apps, and search the text that was typed
