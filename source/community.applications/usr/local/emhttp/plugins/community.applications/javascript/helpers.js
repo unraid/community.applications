@@ -1022,7 +1022,7 @@ function caAppendPhpLogTail() {
 
 /**
  * Show the bottom banner announcing a required reload, wait `delayMs`
- * (default 10s), then run the reload routine. Used in place of an immediate
+ * (default 5s), then run the reload routine. Used in place of an immediate
  * auto-reload after a settings change or a repository enable/disable so the
  * user sees why the page is about to refresh.
  *
@@ -1032,14 +1032,14 @@ function caAppendPhpLogTail() {
  * while the banner is up.
  *
  * @param {function} [beforeReload] Optional pre-reload step; receives a `done` callback.
- * @param {number}   [delayMs]      Countdown in ms (default 10000).
+ * @param {number}   [delayMs]      Countdown in ms (default 5000).
  * @param {string}   [message]      Translated text to show instead of the default. Not escaped.
  */
 function caShowReloadNoticeBanner(beforeReload, delayMs, message) {
 	if (window.ca_reloadPending) return;
 	window.ca_reloadPending = true;
 	window.ca_reloadCountdown = true;
-	delayMs = (typeof delayMs === "number") ? delayMs : 10000;
+	delayMs = (typeof delayMs === "number") ? delayMs : 5000;
 
 	try { if (typeof closeSidebar === "function") closeSidebar(true, true); } catch (e) {}
 

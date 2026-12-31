@@ -183,6 +183,28 @@
 	opacity: 0.5;
 }
 
+/* Home page order: same colors as Save and Cancel / Exit in the settings. */
+.sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan) .sa-button-container button.confirm:not(:disabled) {
+	background: var(--ca-green-color) !important;
+	color: var(--ca-white-color-literal);
+}
+.sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan) .sa-button-container button.confirm:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--ca-green-color) 80%, black) !important;
+	color: var(--ca-white-color-literal);
+}
+.sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan) .sa-button-container button.cancel {
+	background: var(--brand-red) !important;
+	color: var(--ca-white-color);
+}
+.sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan) .sa-button-container button.cancel:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--brand-red) 80%, black) !important;
+	color: var(--ca-white-color);
+}
+.Theme--sidebar .sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan) .sa-button-container button.cancel,
+.Theme--sidebar .sweet-alert.ca_sweetalert_open:has(.caHomeOrderList):not(.nchan) .sa-button-container button.cancel:hover:not(:disabled) {
+	color: var(--ca-black-color);
+}
+
 /* Let tables use the surrounding CA surface. */
 table:where(:not(.unapi *)) {
 	background-color: unset;

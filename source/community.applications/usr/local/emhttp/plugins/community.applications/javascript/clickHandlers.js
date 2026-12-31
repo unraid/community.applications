@@ -215,8 +215,12 @@ function caInitializeClickHandlers() {
 			return;
 		}
 		if ($(".sidenav").hasClass("sidenavShow")) {
-			/* Settings only closes through its own Save or Cancel. */
-			if (caIsSettingsOpen()) return;
+			/* Settings stays open while it has unsaved changes or is being saved, or
+			   while a popup such as the Home page order is on top. */
+			if (caIsSettingsOpen()) {
+				if ( ! $(".showSweetAlert").length && $("#sidenavContent .ca_settingsForm").data("canExit")) closeSidebar();
+				return;
+			}
 			/* Same close-cascade the old .sidebarClose handler used. */
 			if ($(".moderationContainer").length) {
 				showStatistics();
@@ -1781,7 +1785,7 @@ function caInitializeEventHandlers() {
 				if ($(".sidenav").hasClass("sidenavShow")) {
 					e.preventDefault();
 					e.stopPropagation();
-					/* Settings only closes through its own Save or Cancel. */
+					/* Settings only closes through its own Save or Exit, or an outside click. */
 					if (caIsSettingsOpen()) return;
 					if ( ! $(".popUpBack").hasClass("ca_hide") ) {
 						$(".popUpBack").click();
@@ -1825,7 +1829,18 @@ function caIsSettingsOpen() {
 }
 
 /**
- * Settings popup: drag the Home rows into a new order. OK only puts the order in
+ * Text of the button that closes the settings or its popup, or undoes the changes in it.
+ * It comes from the page because the JavaScript translations do not have these words.
+ *
+ * @param {boolean} changed True while there are changes to undo
+ * @returns {string}
+ */
+function caExitLabel(changed) {
+	return $(".caSettingsCancel").attr(changed ? "data-cancel-label" : "data-exit-label");
+}
+
+/**
+ * Settings popup: drag the Home rows into a new order. Save only puts the order in
  * the settings form; it is stored when the settings themselves are saved.
  * Focused rows can also be moved with the up / down arrow keys.
  *
@@ -1861,8 +1876,17 @@ function caShowHomeOrderPopup($input, showFeatured) {
 		function shown(type) { return type !== "featured" || showFeatured; }
 		return listOrder().filter(shown).join(",") !== other.filter(shown).join(",");
 	}
+	function arrange(types) {
+		types.forEach(function(type) {
+			$list.append($list.children("[data-section='" + type + "']"));
+		});
+		featuredAt = types.indexOf("featured");
+		syncButtons();
+	}
 	function syncButtons() {
-		$dialog.find("button.confirm").prop("disabled", !differsFrom(order));
+		var changed = differsFrom(order);
+		$dialog.find("button.confirm").prop("disabled", !changed);
+		$dialog.find("button.cancel").text(caExitLabel(changed));
 		$dialog.find(".caHomeOrderDefault").prop("disabled", !differsFrom(defaultOrder));
 	}
 
@@ -1873,14 +1897,24 @@ function caShowHomeOrderPopup($input, showFeatured) {
 		animation: false,
 		allowOutsideClick: false,
 		showCancelButton: true,
-		cancelButtonText: tr("Cancel"),
-		confirmButtonText: tr("OK")
+		closeOnCancel: false,
+		cancelButtonText: caExitLabel(false),
+		confirmButtonText: $(".caSettingsSave").text()
 	}, function(isConfirm) {
-		if (!isConfirm || !differsFrom(order)) return;
-		$input.val(listOrder().join(",")).trigger("change");
+		var changed = differsFrom(order);
+		if (isConfirm) {
+			if (changed) $input.val(listOrder().join(",")).trigger("change");
+		} else if (changed) {
+			/* The button is Cancel: undo the changes and leave the popup open. */
+			arrange(order);
+		} else {
+			swal.close();
+		}
 	});
 
-	var $dialog = $(".sweet-alert.ca_sweetalert_open");
+	/* SweetAlert adds this class half a second later, and until then its buttons
+	   only close the popup. */
+	var $dialog = $(".sweet-alert.ca_sweetalert_open").addClass("visible");
 	$dialog.find(".caHomeOrderHolder").append($list);
 	/* SweetAlert reuses one dialog element, so clear any earlier Default button.
 	   CSS hides a leftover one whenever the list is not in the dialog. */
@@ -1889,12 +1923,8 @@ function caShowHomeOrderPopup($input, showFeatured) {
 		.text(tr("Default"))
 		.appendTo($dialog.find(".sa-button-container"))
 		.on("click", function() {
-			/* Only rearranges the list; nothing is kept until OK. */
-			defaultOrder.forEach(function(type) {
-				$list.append($list.children("[data-section='" + type + "']"));
-			});
-			featuredAt = defaultOrder.indexOf("featured");
-			syncButtons();
+			/* Only rearranges the list; nothing is kept until Save. */
+			arrange(defaultOrder);
 			/* This button just disabled itself, so keep focus in the dialog. */
 			$list.children().first().trigger("focus");
 		});
@@ -1902,7 +1932,7 @@ function caShowHomeOrderPopup($input, showFeatured) {
 	var touch = window.matchMedia("(pointer: coarse)").matches;
 	$list.sortable({ axis: "y", items: "> li", handle: touch ? ".fa-bars" : false, containment: "parent", tolerance: "pointer", cursor: "grabbing", forcePlaceholderSize: true, placeholder: "caHomeOrderPlaceholder", update: syncButtons });
 	$list.on("keydown", "li", function(e) {
-		/* SweetAlert would treat these as a press of OK. */
+		/* SweetAlert would treat these as a press of Save. */
 		if (e.key === "Enter" || e.key === " ") {
 			e.preventDefault();
 			e.stopPropagation();
@@ -1967,6 +1997,9 @@ function caBindSettingsFormHandlers() {
 	   (and checked, i.e. its value differs from the default) would never match the
 	   post-disable serialize() — the form would look permanently dirty. */
 	var initialState = $form.serialize();
+	var initialFields = $form.find("input, select, textarea").map(function() {
+		return { field: this, checked: this.checked, value: this.value };
+	}).get();
 	var $toolbar = $(".ca_settingsToolbar");
 	function isDirty() { return $form.serialize() !== initialState; }
 	/* Locked switches are skipped here and by the Default button itself. */
@@ -1982,9 +2015,13 @@ function caBindSettingsFormHandlers() {
 	}
 	function syncToolbar() {
 		var submitting = !!$form.data("submitting");
-		var active = isDirty() && !submitting;
+		var dirty = isDirty();
+		var active = dirty && !submitting;
+		/* Read by the click handler of the overlay behind the panel. */
+		$form.data("canExit", !dirty && !submitting);
 		setActive(".caSettingsSave", active);
 		setActive(".caSettingsCancel", !submitting);
+		$toolbar.find(".caSettingsCancel").text(caExitLabel(dirty));
 		/* Compared with the defaults, not the saved settings. */
 		setActive(".caSettingsDefault", !submitting && !$form.find(".caFactoryReset").is(":checked") && !isDefault());
 		/* Dynamix warns about leaving the page while this is set. */
@@ -2005,10 +2042,18 @@ function caBindSettingsFormHandlers() {
 	syncToolbar();
 	$form.on("change", syncToolbar);
 	bindButton(".caSettingsSave", function() { $form.trigger("submit"); });
-	/* Cancel: close and drop every edit. Reopening clones a fresh form. */
+	/* Exit closes the panel. With unsaved changes the button is Cancel: it undoes
+	   them and leaves the panel open. */
 	bindButton(".caSettingsCancel", function() {
-		window.formHasUnsavedChanges = false;
-		closeSidebar();
+		if (!isDirty()) {
+			closeSidebar();
+			return;
+		}
+		initialFields.forEach(function(initial) {
+			$(initial.field).prop({ checked: initial.checked, value: initial.value });
+		});
+		/* Unlocks the settings that factory reset had locked, and updates the buttons. */
+		$form.find(".caFactoryReset").trigger("change");
 	});
 	/* Default: set every setting to its default.cfg value. Still needs Save. */
 	bindButton(".caSettingsDefault", function() {

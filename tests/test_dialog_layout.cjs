@@ -89,7 +89,7 @@ const pages = Object.entries(versions).map(([version, { root, inline, css }]) =>
 <div class="sweet-alert ca_sweetalert_open showSweetAlert visible" style="display: block; ${inline}">
 	<h2>Home page order</h2>
 	<p style="display: block"><span>Drag the rows into the order you want.</span></p>
-	<div class="sa-button-container"><button class="cancel">Cancel</button><button class="caHomeOrderDefault">Default</button></div>
+	<div class="sa-button-container"><button class="confirm" disabled>Save</button><button class="cancel">Cancel</button><button class="caHomeOrderDefault">Default</button></div>
 </div></body></html>`]);
 
 // Runs in the browser.
@@ -114,6 +114,13 @@ async function checks(pages) {
 				if (!ok) failures.push(`${version} at ${height}px: ${message}`);
 			};
 
+			// Unraid 7.2 defines these two colors itself.
+			doc.documentElement.style.setProperty("--green-900", "rgb(18, 122, 5)");
+			doc.documentElement.style.setProperty("--brand-red", "rgb(226, 40, 40)");
+			const green = "rgb(18, 122, 5)";
+			const red = "rgb(226, 40, 40)";
+			const color = (selector) => frame.contentWindow.getComputedStyle(get(selector)).backgroundColor;
+
 			// The rows are added once the dialog is open, see caShowHomeOrderPopup().
 			get(".sweet-alert > p").insertAdjacentHTML("beforeend", `<div class="caHomeOrderHolder"><ul class="caHomeOrderList">${"<li>Row</li>".repeat(6)}</ul></div>`);
 			const dialog = box(".sweet-alert");
@@ -132,6 +139,10 @@ async function checks(pages) {
 			for (const button of [".cancel", ".caHomeOrderDefault"]) {
 				check(box(button).top >= dialog.top && box(button).bottom <= dialog.bottom, `${button} is out of reach`);
 			}
+			check(color(".sweet-alert .cancel") === red, "Exit in the Home page order is not red");
+			check(color(".sweet-alert .confirm") !== green, "Save in the Home page order is green while there is nothing to save");
+			get(".sweet-alert .confirm").disabled = false;
+			check(color(".sweet-alert .confirm") === green, "Save in the Home page order is not green while there is something to save");
 			scrollToEnd(".caHomeOrderHolder");
 			const last = box(".caHomeOrderList > li:last-child");
 			const mid = doc.elementFromPoint((last.left + last.right) / 2, (last.top + last.bottom) / 2);
@@ -158,12 +169,6 @@ async function checks(pages) {
 			checkArrows("one row");
 			const oneRow = box(".popupActionsArea").height;
 			// Uninstall is at the far left and the main action at the far right, also on phones.
-			// Unraid 7.2 defines these two colors itself.
-			doc.documentElement.style.setProperty("--green-900", "rgb(18, 122, 5)");
-			doc.documentElement.style.setProperty("--brand-red", "rgb(226, 40, 40)");
-			const green = "rgb(18, 122, 5)";
-			const red = "rgb(226, 40, 40)";
-			const color = (selector) => frame.contentWindow.getComputedStyle(get(selector)).backgroundColor;
 			for (const [first, last, name] of [["Remove", "Install", "Reinstall"], ["Uninstall", "Update", "Update"]]) {
 				get(".popupStickyActions").innerHTML = `<div class='caButton actionsPopup actionsUninstall'>${first}</div><div class='caButton actionsPopup'>Edit</div><div class='caButton actionsPopup actions${last}'>${name}</div>`;
 				for (const width of [1200, 375]) {
