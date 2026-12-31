@@ -1087,7 +1087,7 @@ function saveIgnoredRepos() {
 	}
 	/* The /tmp wipe that forces a feed rebuild is deferred to the
 	   clearTempForReload action — for this path the client fires it only after
-	   the 10-second reload-notice banner elapses, so nothing destructive happens
+	   the 5-second reload-notice banner elapses, so nothing destructive happens
 	   while the user is still on the page. Here we only persist the new ignore list. */
 	postReturn(["ok" => true, "changed" => true, "count" => count($decoded), "restart" => true]);
 }

@@ -86,7 +86,7 @@ for (const start of [p => p.fail(raised), p => p.ajaxError({}, raised, { url: '/
 	let done;
 	p.context.caShowReloadNoticeBanner(reload => { done = reload; });
 	p.fail(raised);
-	assert.deepEqual(p.timers.map(t => t.delay), [10000], 'a countdown that is already running is kept');
+	assert.deepEqual(p.timers.map(t => t.delay), [5000], 'a countdown that is already running is kept');
 	p.timers[0].run();
 	assert.ok(done, 'its work before the reload still runs');
 	p.fail(raised);

@@ -323,7 +323,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 		     see body:has(#sidenavContent .ca_settingsForm) in the CSS. -->
 		<div class='ca_settingsToolbar'>
 			<div class='caButton caSettingsSave ca_disabled' role='button' tabindex='0' aria-disabled='true'><?tr("Save");?></div>
-			<div class='caButton caSettingsCancel' role='button' tabindex='0'><?tr("Cancel");?></div>
+			<div class='caButton caSettingsCancel' role='button' tabindex='0' data-exit-label='<?tr("Exit");?>' data-cancel-label='<?tr("Cancel");?>'><?tr("Exit");?></div>
 			<div class='caButton caSettingsDefault' role='button' tabindex='0'><?tr("Default");?></div>
 		</div>
 	</div>

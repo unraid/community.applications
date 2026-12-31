@@ -265,7 +265,7 @@ function caCollectIgnoredRepos() {
 function caRestartIfRepoIgnoreDirty() {
 	if (!window.caRepoIgnoreDirty) return;
 	window.caRepoIgnoreDirty = false;
-	/* Show the reload-notice banner for 10s, THEN wipe /tmp and reload. The
+	/* Show the reload-notice banner for 5s, THEN wipe /tmp and reload. The
 	   wipe is deferred into the banner's beforeReload callback so it doesn't
 	   take effect until the countdown elapses. */
 	caShowReloadNoticeBanner(function(done) {

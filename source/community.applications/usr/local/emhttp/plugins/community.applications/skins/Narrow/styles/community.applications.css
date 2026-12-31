@@ -1437,7 +1437,7 @@ body,
 	}
 
 	/* Save / Cancel / Default, centered in the sidebar top bar while settings is
-	   open. The close X is hidden then: settings closes only through these. */
+	   open. The close X is hidden then. Cancel reads Exit while nothing has changed. */
 	.ca_settingsToolbar {
 		display: none;
 	}
