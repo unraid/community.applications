@@ -43,10 +43,9 @@
 	--ca-black-color: #000000;
 
 	/* Literal pure white, symmetric companion to --ca-black-color. Used
-	   where the design wants true #fff regardless of theme — currently
-	   only the .Theme--black override for the MFP gallery's caret glyph
-	   (which is black on every other theme but invisible on the black
-	   theme's dark backdrop). Distinct from `--ca-named-white` /
+	   where the design wants true #fff regardless of theme: text on the
+	   green, purple and red badges, and on the green Update and Save
+	   buttons. Distinct from `--ca-named-white` /
 	   `--ca-white-color` below which track --text-color and flip per
 	   theme. */
 	--ca-white-color-literal: #ffffff;
