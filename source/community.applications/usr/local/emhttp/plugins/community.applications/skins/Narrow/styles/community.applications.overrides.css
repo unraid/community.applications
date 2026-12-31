@@ -35,6 +35,13 @@
 	--ca-suggestion-mark-color: var(--brand-orange);
 }
 
+/* Azure and Gray use their text color (#606e7f) for borders, which is too
+   strong for chart grid lines. Same color, mostly transparent. */
+.Theme--azure,
+.Theme--gray {
+	--chart-grid: rgba(96, 110, 127, 0.3);
+}
+
 
 /* ===========================================================================
    Sidebar-layout style overrides

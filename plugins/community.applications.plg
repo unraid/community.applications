@@ -4,6 +4,8 @@
 <!ENTITY author    "Lime Technology">
 <!ENTITY version   "2026.12.30a">
 <!ENTITY md5       "9e57f3f97e703353a7437b0c9ef977fe">
+<!ENTITY smoothie  "ca.smoothie-1.37-noarch-1">
+<!ENTITY smoothieMD5 "b9d5d7c6dc309c9b97742a475c2c801a">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -2618,6 +2620,14 @@ The 'source' file.
 </FILE>
 
 <!--
+Smoothie Charts, which Unraid itself only has from 7.2 on.
+-->
+<FILE Name="/boot/config/plugins/&name;/&smoothie;.txz" Run="upgradepkg --install-new --reinstall" Max="7.1.9999">
+<URL>https://raw.githubusercontent.com/&github;/next/packages/&smoothie;.txz</URL>
+<MD5>&smoothieMD5;</MD5>
+</FILE>
+
+<!--
 The 'post-install' script
 -->
 <FILE Run="/bin/bash">
@@ -2663,6 +2673,7 @@ for hook in pre post; do
   if [[ -L "$link" &#38;&#38; "$(readlink "$link")" == "$target" ]]; then rm -- "$link"; fi
 done
 removepkg &name;-&version;-x86_64-1
+if [[ -e /var/log/packages/&smoothie; ]]; then removepkg &smoothie;; fi
 rm -rf &plugdir;
 rm -rf /boot/config/plugins/&name;
 rm -rf /var/lib/docker/unraid/templates-community
