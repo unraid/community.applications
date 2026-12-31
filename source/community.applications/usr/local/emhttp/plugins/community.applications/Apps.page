@@ -241,12 +241,14 @@ function tr($string,$ret=false) {
      so we get the markdown renderer free. Used by caLoadSidebarReadmeSections
      to render README.md client-side instead of going through PHP. -->
 <script src='<?autov("/plugins/dynamix.docker.manager/javascript/markdown.js");?>'></script>
+<!-- SmoothieCharts draws the sidebar charts and the live usage graphs. Unraid
+     ships it from 7.2 on. On older versions the CA installer adds it, from its
+     own package. -->
 <? if ( $responsiveOS ): ?>
-<!-- SmoothieCharts ships with dynamix (see DashStats.page) — used here for the
-     sidebar's live CPU stream so we get true streaming-style rendering with
-     a fixed window instead of a frame-by-frame Chart.js redraw. Only needed on
-     7.2+ where the live usage graphs render, so only load it there. -->
 <script src='<?autov("/webGui/javascript/smoothie.js");?>'></script>
+<? endif; ?>
+<? if ( ! $responsiveOS ): ?>
+<script src='<?autov("/plugins/community.applications/javascript/smoothie.js");?>'></script>
 <? endif; ?>
 
 <?php /* Settings-difference flags. Class list is `ca_KEY` (one entry per
@@ -4950,197 +4952,14 @@ function installXML(xml,type) {
 }
 
 /**
- * Build Chart.js line charts inside the sidebar for trend, monthly downloads, and total downloads when canvas ids exist.
+ * Draw the sidebar charts for monthly downloads, trend, and total downloads when their canvas exists.
  *
  * @param {object} descData Trend/download datasets and labels from `getPopupDescription`
  */
 function popUpChart(descData) {
-	if ( $("#trendChart").length ) {
-		var fontSize = 14;
-
-		if (descData.trendLabel.length > 3) {
-			var fontSize = 12;
-		}
-
-		var ctx = document.getElementById("trendChart").getContext('2d');
-		let chart = new Chart(ctx, {
-			type: 'line',
-			data: {
-				datasets: [{
-					data: descData.trendData,
-					borderColor: '#FF8C2F',
-					trendlineLinear: {
-						style: "rgb(255 ,66 ,255)",
-						lineStyle: "dotted",
-						width: 2
-					}
-				}],
-				labels: descData.trendLabel
-			},
-			options: {
-				tooltips: {
-					callbacks: {
-						label: function(tooltipItem,data) {
-							return tooltipItem.yLabel.toLocaleString()+"%";
-						}
-					}
-				},
-				title: {
-					display: true,
-					text: "<?tr("Trend Per Month");?>",
-					fontSize: 16,
-					fontColor: cssVar("--tooltipster-content"),
-				},
-				legend: {
-					display: false
-				},
-				events: ["mousemove","mouseout"],
-				scales: {
-					yAxes: [{
-						gridLines: {
-							color: cssVar("--chart-grid")
-						},
-						ticks: {
-							callback: function(label,index,labels) {
-								return label + " %";
-							},
-							precision: 0,
-							fontColor: cssVar("--tooltipster-content")
-						}
-					}],
-					xAxes: [{
-						gridLines: {
-							color: cssVar("--chart-grid")
-						},
-						ticks: {
-							fontSize: fontSize,
-							fontColor: cssVar("--tooltipster-content")
-						}
-					}]
-				}
-			}
-		});
-	}
-	if ( $("#downloadChart").length ) {
-		var ctx = document.getElementById("downloadChart").getContext('2d');
-		let chart = new Chart(ctx, {
-			type: 'line',
-			data: {
-				datasets: [{
-					data: descData.downloadtrend,
-					borderColor: '#FF8C2F',
-					trendlineLinear: {
-						style: "rgb(255 ,66 ,255)",
-						lineStyle: "dotted",
-						width: 2
-					}
-				}],
-				labels: descData.downloadLabel
-			},
-			options: {
-				tooltips: {
-					callbacks: {
-						label: function(tooltipItem,data) {
-							return tooltipItem.yLabel.toLocaleString();
-						}
-					}
-				},
-				title: {
-					display: true,
-					text: "<?tr("Downloads Per Month");?>",
-					fontSize: 16,
-					fontColor: cssVar("--tooltipster-content")
-				},
-				legend: {
-					display: false
-				},
-				events: ["mousemove","mouseout"],
-				scales: {
-					yAxes: [{
-						gridLines: {
-							color: cssVar("--chart-grid")
-						},
-						ticks: {
-							callback: function(label,index,labels) {
-								return label.toLocaleString();
-							},
-							/* Download counts are whole numbers; without this a
-							   max of 1 makes Chart.js emit 0.2/0.4/... decimal
-							   ticks. Mirrors the trend chart's y-axis. */
-							precision: 0,
-							fontColor: cssVar("--tooltipster-content")
-						}
-					}],
-					xAxes: [{
-						gridLines: {
-							color: cssVar("--chart-grid")
-						},
-						ticks: {
-							fontSize: fontSize,
-							fontColor: cssVar("--tooltipster-content")
-						}
-					}]
-				}
-			}
-		});
-	}
-	if ( $("#totalDownloadChart").length ) {
-		var ctx = document.getElementById("totalDownloadChart").getContext('2d');
-		let chart = new Chart(ctx, {
-			type: 'line',
-			data: {
-				datasets: [{
-					data: descData.totaldown,
-					borderColor: '#FF8C2F'
-				}],
-				labels: descData.totaldownLabel
-			},
-			options: {
-				tooltips: {
-					callbacks: {
-						label: function(tooltipItem,data) {
-							return tooltipItem.yLabel.toLocaleString();
-						}
-					}
-				},
-				title: {
-					display: true,
-					text: "<?tr("Total Downloads");?>",
-					fontSize: 16,
-					fontColor: cssVar("--tooltipster-content")
-				},
-				legend: {
-					display: false
-				},
-				events: ["mousemove","mouseout"],
-				scales: {
-					yAxes: [{
-						gridLines: {
-							color: cssVar("--chart-grid")
-						},
-						ticks: {
-							callback: function(label,index,labels) {
-								return label.toLocaleString();
-							},
-								/* Whole download counts only — no decimal ticks
-								   when the max is small. */
-								precision: 0,
-								fontColor: cssVar("--tooltipster-content")
-						}
-					}],
-					xAxes: [{
-						gridLines: {
-							color: cssVar("--chart-grid")
-						},
-						ticks: {
-							fontSize: fontSize,
-							fontColor: cssVar("--tooltipster-content")
-						}
-					}]
-				}
-			}
-		});
-	}
+	caSidebarChart("#trendChart", {title: "<?tr("Trend Per Month");?>", values: descData.trendData, labels: descData.trendLabel, unit: "%", trendline: true});
+	caSidebarChart("#downloadChart", {title: "<?tr("Downloads Per Month");?>", values: descData.downloadtrend, labels: descData.downloadLabel, trendline: true});
+	caSidebarChart("#totalDownloadChart", {title: "<?tr("Total Downloads");?>", values: descData.totaldown, labels: descData.totaldownLabel});
 
 	/* Live CPU chart for running containers. Only wires up when the popup
 	   payload nominated a container (server-side: docker, running, non-

@@ -3271,3 +3271,258 @@ function caInitHomeScroll() {
 		$(window).off("resize.caHome");
 	};
 }
+
+/**
+ * Whole-number axis values that cover min to max in at most about `limit` even steps.
+ *
+ * @param {number} min
+ * @param {number} max
+ * @param {number} limit
+ * @returns {number[]}
+ */
+function caChartTicks(min, max, limit) {
+	function nice(value, round) {
+		var power = Math.pow(10, Math.floor(Math.log10(value))), part = value / power;
+		if (round) return (part < 1.5 ? 1 : part < 3 ? 2 : part < 7 ? 5 : 10) * power;
+		return (part <= 1 ? 1 : part <= 2 ? 2 : part <= 5 ? 5 : 10) * power;
+	}
+	if (min === max) {
+		max++;
+		if (min > 0) min--;
+	}
+	var step = Math.max(1, Math.ceil(nice(nice(max - min) / (Math.max(2, limit) - 1), true)));
+	var ticks = [];
+	for (var i = Math.floor(min / step); i <= Math.ceil(max / step); i++) ticks.push(i * step);
+	return ticks;
+}
+
+/**
+ * Points along a smooth curve through the values, as x (in steps between values) and value.
+ * The curve never goes above or below the values on either side of it.
+ *
+ * @param {number[]} values
+ * @returns {Array<{x:number,value:number}>}
+ */
+function caChartCurve(values) {
+	var last = values.length - 1, SAMPLES = 16;
+	var slopes = values.map(function(value, i) {
+		var before = value - values[i - 1], after = values[i + 1] - value;
+		if (i === 0) return after;
+		if (i === last) return before;
+		return before * after <= 0 ? 0 : 2 * before * after / (before + after);
+	});
+	var points = [{x: 0, value: values[0]}];
+	for (var i = 0; i < last; i++) {
+		for (var s = 1; s <= SAMPLES; s++) {
+			var t = s / SAMPLES, u = 1 - t;
+			points.push({x: i + t, value: u*u*u * values[i] + 3*u*u*t * (values[i] + slopes[i] / 3)
+				+ 3*u*t*t * (values[i + 1] - slopes[i + 1] / 3) + t*t*t * values[i + 1]});
+		}
+	}
+	return points;
+}
+
+/**
+ * Least squares line through the values. Returns a function from position to value.
+ *
+ * @param {number[]} values
+ * @returns {function(number):number}
+ */
+function caChartTrend(values) {
+	var middle = (values.length - 1) / 2, mean = values.reduce(function(a, b) { return a + b; }, 0) / values.length;
+	var top = 0, bottom = 0;
+	values.forEach(function(value, i) {
+		top += (i - middle) * (value - mean);
+		bottom += (i - middle) * (i - middle);
+	});
+	return function(i) { return mean + (bottom ? top / bottom : 0) * (i - middle); };
+}
+
+/**
+ * Draw one of the sidebar's monthly charts. SmoothieChart draws the grid, line and fill. It has
+ * no axis labels for months, point markers, dashed lines or centered title, so those are added here.
+ * The chart is drawn again when the sidebar changes width.
+ *
+ * @param {string} selector Canvas to draw on. Nothing happens if it does not exist.
+ * @param {{title:string,values:number[],labels:string[],unit?:string,trendline?:boolean}} options
+ */
+function caSidebarChart(selector, options) {
+	var $canvas = $(selector);
+	var values = $.map(options.values || [], Number), labels = options.labels || [];
+	if (!$canvas.length || !values.length || typeof SmoothieChart !== "function") return;
+
+	var LINE = "#FF8C2F", SCALE = 4, EDGE = 1;
+	var canvas = $canvas[0], ctx = canvas.getContext("2d"), last = values.length - 1;
+	var curve = caChartCurve(values), trend = caChartTrend(values);
+	var $tip = $("<div class='caChartTip ca_hide'></div>").appendTo($canvas.parent().addClass("caChartBox"));
+	var hover = -1, frame = 0, view;
+	var format = function(value) { return value.toLocaleString() + (options.unit || ""); };
+
+	/* Work out the sizes and prepare the SmoothieChart. */
+	function layout() {
+		var rem = parseFloat($("html").css("font-size")) || 10, density = Math.max(1, window.devicePixelRatio || 1);
+		var width = $canvas.parent().width();
+		if (!width) return false;
+		var v = {width: width, height: Math.round(Math.max(width / 3, rem * 16)), density: density, rem: rem,
+			text: cssVar("--tooltipster-content"), grid: cssVar("--chart-grid"), family: $canvas.css("font-family")};
+		canvas.width = Math.round(width * density);
+		canvas.height = Math.round(v.height * density);
+		$canvas.css({width: width, height: v.height});
+
+		v.top = rem * 4.3;
+		v.bottom = v.height - rem * 2.8;
+		v.ticks = caChartTicks(Math.min.apply(null, values), Math.max.apply(null, values), Math.min(11, Math.ceil(v.height / 50)));
+		v.low = v.ticks[0];
+		v.high = v.ticks[v.ticks.length - 1];
+
+		ctx.font = (rem * 1.2) + "px " + v.family;
+		var wide = function(texts) { return Math.max.apply(null, texts.map(function(text) { return ctx.measureText(text).width; })); };
+		var labelWidth = wide(labels.concat(""));
+		v.left = Math.ceil(Math.max(wide(v.ticks.map(format)) + rem * 1.5, labelWidth / 2));
+		v.right = width - Math.ceil(labelWidth / 2) - 2;
+		v.step = last ? (v.right - v.left) / last : 0;
+		v.every = v.step ? Math.max(1, Math.ceil((labelWidth + rem * 0.6) / v.step)) : 1;
+		v.x = function(i) { return last ? v.left + i * v.step : (v.left + v.right) / 2; };
+		v.y = function(value) { return v.bottom - (value - v.low) / (v.high - v.low) * (v.bottom - v.top); };
+
+		/* Smoothie moves every point to a whole pixel, which would put steps in the line.
+		   Draw it larger and shrink it. Its time axis is used as plain pixels. */
+		v.plot = document.createElement("canvas");
+		v.plot.width = Math.round((v.right - v.left + EDGE * 2) * SCALE);
+		v.plot.height = Math.round((v.bottom - v.top + EDGE * 2) * SCALE);
+		var edgeValue = (v.high - v.low) / (v.bottom - v.top) * EDGE;
+		v.series = new TimeSeries({resetBounds: false});
+		v.smoothie = new SmoothieChart({
+			millisPerPixel: 1, enableDpiScaling: false, scaleSmoothing: 1, interpolation: "linear", maxDataSetLength: Infinity,
+			minValue: v.low - edgeValue, maxValue: v.high + edgeValue,
+			grid: {fillStyle: "transparent", millisPerLine: 0, verticalSections: 0, borderVisible: false},
+			labels: {disabled: true},
+			horizontalLines: v.ticks.map(function(tick) { return {value: tick, color: v.grid, lineWidth: SCALE}; })
+		});
+		v.smoothie.canvas = v.plot;
+		/* Two series, because Smoothie fills over its own line. It copies options, which
+		   would break a gradient, so that one is set afterwards. */
+		v.smoothie.addTimeSeries(v.series, {strokeStyle: "none"});
+		v.smoothie.addTimeSeries(v.series, {lineWidth: 2.5 * SCALE, strokeStyle: LINE});
+		var fill = v.plot.getContext("2d").createLinearGradient(0, 0, 0, v.plot.height);
+		fill.addColorStop(0, "rgba(255,140,47,0.38)");
+		fill.addColorStop(1, "rgba(255,140,47,0.02)");
+		v.smoothie.seriesSet[0].options.fillStyle = fill;
+		view = v;
+		return true;
+	}
+
+	/* `grown` runs from 0 to 1 while the line rises from the bottom. */
+	function plot(grown) {
+		view.grown = grown;
+		view.series.clear();
+		curve.forEach(function(point) {
+			view.series.append(point.x * view.step * SCALE, view.low + (point.value - view.low) * grown);
+		});
+		view.smoothie.lastChartTimestamp = -1; // or Smoothie skips a second draw at the same time
+		view.smoothie.render(view.plot, view.plot.width - EDGE * SCALE);
+	}
+
+	function paint() {
+		var v = view, size = v.rem * 1.2;
+		ctx.setTransform(v.density, 0, 0, v.density, 0, 0);
+		ctx.clearRect(0, 0, v.width, v.height);
+		ctx.fillStyle = v.text;
+		ctx.textBaseline = "middle";
+		ctx.textAlign = "center";
+		ctx.font = "bold " + (v.rem * 1.6) + "px " + v.family;
+		ctx.fillText(options.title, v.width / 2, v.rem * 2.1);
+		ctx.font = size + "px " + v.family;
+		labels.forEach(function(label, i) {
+			if ((last - i) % v.every === 0) ctx.fillText(label, v.x(i), v.bottom + v.rem + size / 2);
+		});
+		ctx.textAlign = "right";
+		v.ticks.forEach(function(tick) { ctx.fillText(format(tick), v.left - v.rem, v.y(tick)); });
+
+		ctx.imageSmoothingQuality = "high";
+		ctx.drawImage(v.plot, v.left - EDGE, v.top - EDGE, v.right - v.left + EDGE * 2, v.bottom - v.top + EDGE * 2);
+
+		if (options.trendline && last) {
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(v.left, v.top, v.right - v.left, v.bottom - v.top);
+			ctx.clip();
+			ctx.beginPath();
+			ctx.setLineDash([5, 5]);
+			ctx.lineWidth = 1.5;
+			ctx.globalAlpha = 0.55;
+			ctx.strokeStyle = v.text;
+			ctx.moveTo(v.x(0), v.y(trend(0)));
+			ctx.lineTo(v.x(last), v.y(trend(last)));
+			ctx.stroke();
+			ctx.restore();
+		}
+		if (hover >= 0) {
+			ctx.save();
+			ctx.globalAlpha = 0.35;
+			ctx.lineWidth = 1;
+			ctx.strokeStyle = v.text;
+			ctx.beginPath();
+			ctx.moveTo(v.x(hover), v.top);
+			ctx.lineTo(v.x(hover), v.bottom);
+			ctx.stroke();
+			ctx.restore();
+		}
+		values.forEach(function(value, i) {
+			ctx.beginPath();
+			ctx.arc(v.x(i), v.y(v.low + (value - v.low) * v.grown), i === hover ? 5 : 3.5, 0, Math.PI * 2);
+			ctx.save();
+			if (i !== hover) ctx.globalCompositeOperation = "destination-out"; // an open ring shows the page behind it
+			ctx.fillStyle = LINE;
+			ctx.fill();
+			ctx.restore();
+			ctx.lineWidth = 2;
+			ctx.strokeStyle = LINE;
+			ctx.stroke();
+		});
+	}
+
+	function leave() {
+		hover = -1;
+		$tip.addClass("ca_hide");
+	}
+
+	$canvas.off(".caChart").on("mousemove.caChart", function(event) {
+		if (!view) return;
+		var i = view.step ? Math.max(0, Math.min(last, Math.round((event.offsetX - view.left) / view.step))) : 0;
+		if (i === hover) return;
+		hover = i;
+		$tip.empty().append($("<b>").text(labels[i] || ""), $("<div>").text(format(values[i]))).removeClass("ca_hide");
+		var width = $tip.outerWidth(), height = $tip.outerHeight(), x = view.x(i) + 12;
+		if (x + width > view.width) x = Math.max(0, view.x(i) - width - 12);
+		$tip.css({left: x, top: Math.max(0, Math.min(view.height - height, view.y(values[i]) - height / 2))});
+		paint();
+	}).on("mouseleave.caChart", function() {
+		leave();
+		if (view) paint();
+	});
+
+	/* The sidebar gets narrower with the viewport, so follow the width of the box around the chart.
+	   Zooming can change only the pixel density, which the observer does not notice. */
+	function follow() {
+		var density = Math.max(1, window.devicePixelRatio || 1);
+		if (view && view.density === density && Math.abs($canvas.parent().width() - view.width) < 1) return;
+		cancelAnimationFrame(frame);
+		leave();
+		if (!layout()) return;
+		plot(1);
+		paint();
+	}
+	if (typeof ResizeObserver === "function") new ResizeObserver(follow).observe($canvas.parent()[0]);
+	var resize = "resize.caChart" + selector.replace(/\W/g, "");
+	$(window).off(resize).on(resize, follow);
+
+	if (!layout()) return;
+	var started = performance.now();
+	(function grow(now) {
+		var part = Math.min(1, Math.max(0, (now - started) / 700));
+		plot(1 - Math.pow(1 - part, 4));
+		paint();
+		if (part < 1) frame = requestAnimationFrame(grow);
+	})(started);
+}

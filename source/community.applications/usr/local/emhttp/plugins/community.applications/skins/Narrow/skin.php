@@ -471,9 +471,8 @@ function displayPopup($template) {
 		$encodedContainer = htmlspecialchars((string)$template['liveStatsContainer'], ENT_QUOTES);
 		/* Live stats canvases need a real pixel size — SmoothieChart reads
 		   canvas.clientWidth at streamTo() time to size its visible window.
-		   The trend / download / total-download charts use Chart.js with
-		   its own aspect-ratio scaling, so they keep the legacy .caChart
-		   sizing — we deliberately don't share that class here.
+		   The trend / download / total-download charts set their own size
+		   in caSidebarChart(), so they do not share a class with these.
 		   Default view is Summary (four donut gauges, no time-series); the
 		   chart views are hidden until the user clicks a tab, at which point
 		   caStartLiveStats lazy-binds streamTo() on first reveal. */
@@ -1268,7 +1267,9 @@ function getPopupDescriptionSkin($appNumber) {
 	       SVGs assume the new sidebar layout (matches the same gate
 	       Apps.page uses to apply .Theme--responsive to <html>). Same
 	       version_compare expression as Apps.page line 74 so they stay
-	       in lockstep. On legacy chrome the setting card is still shown
+	       in lockstep. Before 7.2, publish() also cannot stop the stats
+	       script when nobody watches, and nchan had problems of its own.
+	       On legacy chrome the setting card is still shown
 	       in Settings but disabled by caBindSettingsFormHandlers. */
 	$usageGraphsEnabled = ($GLOBALS['caSettings']['displayUsageGraphs'] ?? "no") === "yes";
 	$liveStatsResponsive = version_compare($GLOBALS['caSettings']['unRaidVersion'] ?? "0", "7.1.9999", ">");

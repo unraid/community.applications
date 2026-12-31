@@ -4,6 +4,8 @@
 <!ENTITY author    "Lime Technology">
 <!ENTITY version   "2026.12.30a">
 <!ENTITY md5       "9e57f3f97e703353a7437b0c9ef977fe">
+<!ENTITY smoothie  "ca.smoothie-1.37-noarch-1">
+<!ENTITY smoothieMD5 "b9d5d7c6dc309c9b97742a475c2c801a">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -2618,6 +2620,25 @@ The 'source' file.
 </FILE>
 
 <!--
+Smoothie Charts, which Unraid itself only has from 7.2 on. Only the charts need it, so this is a script:
+a plain FILE with a URL would stop the installation of CA when the download fails.
+-->
+<FILE Run="/bin/bash" Max="7.1.9999">
+<INLINE>
+package="/boot/config/plugins/&name;/&smoothie;.txz"
+complete() { [[ "$(md5sum "$package" 2&#62;/dev/null | cut -d' ' -f1)" == "&smoothieMD5;" ]]; }
+complete || wget -q --prefer-family=IPv4 --timeout=10 --tries=2 -O "$package" "https://raw.githubusercontent.com/&github;/next/packages/&smoothie;.txz"
+if complete; then
+  upgradepkg --install-new --reinstall "$package"
+else
+  rm -f "$package"
+  echo "Could not download Smoothie Charts. The charts in Apps are missing until the next restart or update."
+fi
+exit 0
+</INLINE>
+</FILE>
+
+<!--
 The 'post-install' script
 -->
 <FILE Run="/bin/bash">
@@ -2663,6 +2684,7 @@ for hook in pre post; do
   if [[ -L "$link" &#38;&#38; "$(readlink "$link")" == "$target" ]]; then rm -- "$link"; fi
 done
 removepkg &name;-&version;-x86_64-1
+if [[ -e /var/log/packages/&smoothie; ]]; then removepkg &smoothie;; fi
 rm -rf &plugdir;
 rm -rf /boot/config/plugins/&name;
 rm -rf /var/lib/docker/unraid/templates-community

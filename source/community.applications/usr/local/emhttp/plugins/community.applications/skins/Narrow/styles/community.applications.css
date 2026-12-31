@@ -1998,6 +1998,19 @@ body,
 		width: 3px;
 		border: none;
 	}
+	.caChartBox {
+		position: relative;
+	}
+	.caChartTip {
+		position: absolute;
+		pointer-events: none;
+		white-space: nowrap;
+		padding: 0.5rem 0.9rem;
+		border-radius: 0.5rem;
+		font-size: 1.2rem;
+		color: #ffffff;
+		background-color: rgba(0, 0, 0, 0.85);
+	}
 
 	/* Live-stats tab views share one grid cell so the inactive ones stay
 	   laid out (real clientWidth) while invisible. Smoothie's responsive:true
@@ -2785,7 +2798,7 @@ body,
 	}
 
 	.chartMenu {
-		padding-left: 2rem;
+		padding: 0 1rem;
 		cursor: pointer;
 	}
 
@@ -2800,7 +2813,7 @@ body,
 	button.chartMenu {
 		all: unset;
 		box-sizing: border-box;
-		padding-left: 2rem;
+		padding: 0 1rem;
 		cursor: pointer;
 	}
 	/* Keyboard focus indicator — a11y was the reason we moved from
@@ -2840,6 +2853,21 @@ body,
 		border: none !important;
 		box-shadow: none !important;
 	}
+	/* Azure and Gray use the sidebar layout, where Unraid gives every button its
+	   own font, color and margin. Look like the download/trend chart tabs. */
+	.popupLiveStatsBlock .charts button.caLiveStatsTab {
+		font: inherit;
+		letter-spacing: normal;
+		text-transform: none;
+		min-width: 0;
+		margin: 0;
+		padding: 0 1rem;
+		color: inherit;
+	}
+	.popupLiveStatsBlock .charts button.caLiveStatsTab.chartTabActive {
+		font-weight: bold;
+		color: var(--brand-orange);
+	}
 	/* Orange hover, matching the <span>-based download/trend chart tabs. Needs
 	   to win over Unraid's stock button:hover colour, hence the scope + the
 	   !important. */
@@ -2848,6 +2876,9 @@ body,
 	}
 
 	.charts {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
 		font-size: 1.5rem;
 	}
 
