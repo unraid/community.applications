@@ -20,6 +20,32 @@ class PreviousAppsHelpers {
 	}
 
 	/**
+	 * Add the tag that Docker uses for an image without one.
+	 */
+	private static function addDefaultTag(string $repository): string {
+		return self::stripImageTag($repository) === $repository ? "$repository:latest" : $repository;
+	}
+
+	/**
+	 * Find the app that a branch belongs to. A branch has only a part of the list of branches.
+	 *
+	 * @param array<int, array<string, mixed>> $templates Application feed
+	 * @param int $index Index in $templates of an app or a branch
+	 * @return int Index of the app, which is the same index when it is not a branch
+	 */
+	private static function findAppOfBranch($templates, $index) {
+		if ( ! ($templates[$index]['BranchName'] ?? false) ) {
+			return $index;
+		}
+		foreach ($templates as $appIndex => $appTemplate) {
+			if ( ! ($appTemplate['BranchName'] ?? false) && in_array($templates[$index]['ID'], $appTemplate['BranchID'] ?? []) ) {
+				return $appIndex;
+			}
+		}
+		return $index;
+	}
+
+	/**
 	 * Find the app of a user template in the feed: by its template URL, then by its exact image,
 	 * then by its image without the tag, then by its image with any tag.
 	 *
@@ -51,24 +77,16 @@ class PreviousAppsHelpers {
 				if ( self::stripImageTag($appTemplate['Repository'] ?? "") !== $testRepo ) {
 					continue;
 				}
+				$app = self::findAppOfBranch($templates, $index);
 				if ( $search === false ) {
-					$search = $index;
-				} elseif ( ! ($appTemplate['TemplateURL'] ?? false) || $appTemplate['TemplateURL'] !== ($templates[$search]['TemplateURL'] ?? null) ) {
+					$search = $app;
+				} elseif ( $app !== $search && ( ! ($templates[$app]['TemplateURL'] ?? false) || $templates[$app]['TemplateURL'] !== ($templates[$search]['TemplateURL'] ?? null) ) ) {
 					return false;
 				}
 			}
 		}
 
-		// A branch has only a part of the list of branches, so use the app that it belongs to.
-		if ( $search !== false && ($templates[$search]['BranchName'] ?? false) ) {
-			foreach ($templates as $index => $appTemplate) {
-				if ( ! ($appTemplate['BranchName'] ?? false) && in_array($templates[$search]['ID'], $appTemplate['BranchID'] ?? []) ) {
-					return $index;
-				}
-			}
-		}
-
-		return $search;
+		return $search === false ? false : self::findAppOfBranch($templates, $search);
 	}
 
 	/**
@@ -183,6 +201,44 @@ class PreviousAppsHelpers {
 	}
 
 	/**
+	 * Set the moderation flags of the branch that the user has. A branch can have other flags than its
+	 * app, and the details in $template are those of the app.
+	 *
+	 * @param array<string, mixed> $template The app, with the details from the feed when it is in the feed
+	 * @param string|null $repository Image in the template that it was installed from
+	 * @param array<int, array<string, mixed>> $templates Application feed
+	 * @return array<string, mixed>
+	 */
+	private static function setBranchFlags($template, $repository, $templates) {
+		// A saved template that is not in the feed can have anything here.
+		$branchIDs = $template['BranchID'] ?? null;
+		if ( ! is_array($branchIDs) || ! is_string($repository) || $repository === "" ) {
+			return $template;
+		}
+
+		$image = self::addDefaultTag($repository);
+		foreach ($templates as $appTemplate) {
+			$appImage = $appTemplate['Repository'] ?? null;
+			if ( ! is_string($appImage) || self::addDefaultTag($appImage) !== $image ) {
+				continue;
+			}
+			// A branch can have the image of its app, which comes first in the feed. The app keeps its flags.
+			if ( ! ($appTemplate['BranchName'] ?? false) && ($appTemplate['BranchID'] ?? false) === $branchIDs ) {
+				return $template;
+			}
+			if ( in_array($appTemplate['ID'], $branchIDs) ) {
+				// The feed can have these as text for a branch. CABlacklist is from the moderators and wins.
+				$template['Blacklist'] = ($appTemplate['CABlacklist'] ?? false) || filter_var($appTemplate['Blacklist'] ?? false, FILTER_VALIDATE_BOOLEAN);
+				$template['Deprecated'] = filter_var($appTemplate['Deprecated'] ?? false, FILTER_VALIDATE_BOOLEAN);
+				$template['ModeratorComment'] = $appTemplate['ModeratorComment'] ?? null;
+				return $template;
+			}
+		}
+
+		return $template;
+	}
+
+	/**
 	 * Set the moderation flags: from the feed for an app that is in it, else from the moderation lists.
 	 *
 	 * An app in the feed has flags of its own, and it can share its image with a deprecated app. It is
@@ -199,6 +255,7 @@ class PreviousAppsHelpers {
 	 */
 	private static function setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated) {
 		$repository = $userTemplate['Repository'];
+		$template = self::setBranchFlags($template, $repository, $templates);
 		if ( searchArray($templates,'Repository',$repository) !== false ) {
 			return $template;
 		}

@@ -74,7 +74,45 @@ eq('one of many apps with an image, without a template URL', installs(2), second
 eq('an app that is gone, when others have its image', [null, null], second(['Repository'=>'games/steam:old', 'TemplateURL'=>'gone'], $games));
 eq('it does not get the flags of another app', false, listed(['Repository'=>'games/steam:old', 'TemplateURL'=>'gone'], $games)[0]['Blacklist'] ?? false);
 eq('two feed apps without a template URL are two apps', [null, null], second(['Repository'=>'games/steam:old'], [feedApp(1, 'games/steam:one', ''), feedApp(2, 'games/steam:two', '')]));
+$noUrl = [feedApp(4, 'me/app:stable', '', ['BranchID'=>[5]]), feedApp(5, 'me/app:beta', '', ['BranchName'=>'beta'])];
+eq('an app and its branch without a template URL are one app', chooses(4), second(['Repository'=>'me/app:other'], $noUrl));
+eq('they and another app without a template URL are two apps', [null, null], second(['Repository'=>'me/app:other'], array_merge($noUrl, [feedApp(6, 'me/app:own', '')])));
+eq('feed apps with one template URL are one app', installs(1), second(['Repository'=>'me/app:other'], [feedApp(1, 'me/app:1', 'url'), feedApp(2, 'me/app:2', 'url')]));
 eq('the app without a tag is the one for another tag', installs(2), second(['Repository'=>'me/app:2'], [feedApp(1, 'me/app:1', 'one'), feedApp(2, 'me/app', 'two')]));
+
+// A branch can have other flags than its app. A copy has the flags of the branch that it runs.
+function flags(array $copy, array $feed): array {
+	$app = listed($copy, $feed)[0];
+	return [$app['Blacklist'], $app['Deprecated'], $app['ModeratorComment'] ?? null];
+}
+// The app has another branch before this one, and another app has the same image with flags of its own.
+function branchWith(array $values, array $app = [], string $image = 'me/app', string $tag = 'beta'): array {
+	return [
+		feedApp(4, $image, 'url', $app + ['BranchID'=>[5, 6]]),
+		feedApp(5, 'me/app:dev', 'url', ['BranchName'=>'dev', 'ModeratorComment'=>'Another branch']),
+		feedApp(6, "me/app:$tag", 'url', $values + ['BranchName'=>$tag, 'BranchID'=>[5]]),
+	];
+}
+$old = branchWith(['Deprecated'=>true, 'ModeratorComment'=>'Use the app']);
+foreach (['its'=>'url', 'no'=>''] as $which => $url) {
+	$beta = ['Repository'=>'me/app:beta', 'TemplateURL'=>$url];
+	eq("a deprecated branch, with $which template URL", [false, true, 'Use the app'], flags($beta, $old));
+	eq("it still offers all branches, with $which template URL", chooses(4), second($beta, $old));
+	eq("a blacklisted branch, with $which template URL", [true, false, null], flags($beta, branchWith(['Blacklist'=>true])));
+	eq("a good branch of a blacklisted app, with $which template URL", [false, false, null], flags($beta, branchWith(['Blacklist'=>'false'], ['Blacklist'=>true])));
+	eq("a branch that the moderators blacklisted, with $which template URL", [true, false, 'Malware'], flags($beta, branchWith(['Blacklist'=>'false', 'CABlacklist'=>true, 'ModeratorComment'=>'Malware'])));
+	eq("a good branch of a deprecated app, with $which template URL", [false, false, null], flags($beta, branchWith(['Deprecated'=>'false'], ['Deprecated'=>true, 'ModeratorComment'=>'Old'])));
+	eq("the app of a deprecated branch, with $which template URL", [false, false, null], flags(['Repository'=>'me/app', 'TemplateURL'=>$url], $old));
+}
+$other = feedApp(1, 'me/app:beta', 'other', ['Blacklist'=>true]);
+eq('another app with the image of a branch', [false, true, 'Use the app'], flags(['Repository'=>'me/app:beta', 'TemplateURL'=>'url'], array_merge([$other], $old)));
+eq('no tag is the branch latest', [false, true, 'Old'], flags(['Repository'=>'me/app'], branchWith(['Deprecated'=>true, 'ModeratorComment'=>'Old'], [], 'me/app:stable', 'latest')));
+eq('an app with the image of one of its branches', [false, false, null], flags(['Repository'=>'me/app:beta'], branchWith(['Deprecated'=>true], [], 'me/app:beta')));
+eq('a feed app without a usable image does not matter', [false, true, 'Use the app'], flags(['Repository'=>'me/app:beta'], array_merge([['Repository'=>[]] + feedApp(1, '', 'other')], $old)));
+eq('a saved template with a BranchID of its own', ['app-1'], array_column(listed(['Repository'=>'me/app', 'BranchID'=>'5'], [feedApp(1, 'me/app:latest', 'one'), feedApp(2, 'me/app:2', 'two')]), 'Name'));
+$count = 0;
+$GLOBALS['copy'] = ['Repository'=>'me/app:beta'];
+eq('Action Centre lists a deprecated branch', ['app-1'], array_column(PreviousAppsHelpers::collectDockerApplications(true, 'action', '', containers($copy), $count, $old, [], [], []), 'Name'));
 
 eq('an app that is not in the feed', [null, null], second(['Repository'=>'my/own', 'TemplateURL'=>'mine'], $fixed));
 eq('an image with a longer name is another app', [null, null], second(['Repository'=>'me/app2'], $fixed));
@@ -90,4 +128,7 @@ eq('Previously Installed: a template without an image is found by its template U
 eq('Previously Installed: a template without an image or a template URL is not in the feed', ['app-1'=>false], previous(['Repository'=>null], array_merge([$plugin], $fixed)));
 eq('Previously Installed: a branch leads to its app', ['app-1'=>4], previous(['Repository'=>'me/app:dev'], $branches));
 eq('Previously Installed: an app that is gone, when others have its image', ['app-1'=>false], previous(['Repository'=>'games/steam:old'], $games));
+eq('Previously Installed: a deprecated branch is listed', ['app-1'=>4], previous(['Repository'=>'me/app:beta'], $old));
+eq('Previously Installed: a blacklisted branch is not listed', [], previous(['Repository'=>'me/app:beta', 'TemplateURL'=>'url'], branchWith(['Blacklist'=>true])));
+eq('Previously Installed: a template without an image, of an app with branches', ['app-1'=>4], previous(['Repository'=>null, 'TemplateURL'=>'url'], $old));
 suite_done();
