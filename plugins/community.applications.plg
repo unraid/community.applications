@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.30a">
-<!ENTITY md5       "9e57f3f97e703353a7437b0c9ef977fe">
+<!ENTITY version   "2026.12.31">
+<!ENTITY md5       "fa41f4b469e35681f8c90eea0b74e024">
 <!ENTITY smoothie  "ca.smoothie-1.37-noarch-1">
 <!ENTITY smoothieMD5 "b9d5d7c6dc309c9b97742a475c2c801a">
 <!ENTITY launch    "Apps">
@@ -12,10 +12,15 @@
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: 46d8a43f8df85fb89e21c93d19d0a21c4b7a8330 -->
+<!-- next-merge: afb1ce82efc634c5b8ea68c1b44fe1c8df4c4cdc -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2026.12.31
+- Fixed: Apps no longer replace a container with the same name, and six smaller fixes
+- Added: Settings shows Exit until something changes, and Cancel undoes the changes
+- Added: Redraw the sidebar's download charts with smoother lines and full numbers
+
 ###2026.12.30a
 - Fixed: The Info panel can be closed again
 
