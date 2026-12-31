@@ -780,6 +780,7 @@ function displayPopup($template) {
 				         re-render this block with the live buttons. */ ?>
 				<?php if ( ! is_file(CA_PATHS['community-templates-info-full']) ): ?>
 					<div class='caFeedPending'><?= tr("Unavailable until feed downloads") ?></div>
+					<div class='caDownloadProgress ca_hide'><span class='caDownloadProgressText'></span></div>
 				<?php else: ?>
 				<?php /* Always htmlspecialchars(..., ENT_QUOTES) the action onclick — these
 				         strings get built with interpolated template data (RequiresFile,

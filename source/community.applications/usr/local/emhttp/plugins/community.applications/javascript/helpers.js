@@ -970,6 +970,7 @@ function caDownloadFatalLogs() {
 		var a = document.createElement("a");
 		a.href = downloadLogURL;
 		a.rel = "noopener";
+		a.download = "";	// without it beforeunload fires, which stops the container stats
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
