@@ -2346,9 +2346,7 @@ function statistics() {
 		if ( ! $stat ) $stat = "0";
 	}
 
-	$currentServer = @file_get_contents(CA_PATHS['currentServer']);
-	if ( $currentServer != "Primary Server" )
-		$currentServer = "<i class='fa fa-exclamation-triangle ca_serverWarning' aria-hidden='true'></i> $currentServer";
+	$currentServer = (string)@file_get_contents(CA_PATHS['currentServer']);
 
 	$statistics['invalidXML'] = @count($invalidXML) ?: tr("unknown");
 	$statistics['repositories'] = @count($repositories) ?: tr("unknown");
@@ -3079,7 +3077,9 @@ function checkMultiPortConflicts() {
 		postReturn(["conflicts"=>[], "existing"=>[], "networks"=>[], "order"=>[]]);
 		return;
 	}
-	$existing = array_values(array_intersect($names, array_column($DockerClient->getDockerContainers(), 'Name')));
+	// Ignore case: Docker does not, but both containers would use the same template file on the flash drive.
+	$wantedNames = array_map(function($name) { return strtolower((string)$name); }, $names);
+	$existing = array_values(array_filter(array_column($DockerClient->getDockerContainers(), 'Name'), function($name) use ($wantedNames) { return in_array(strtolower($name), $wantedNames, true); }));
 
 	$conflicting = [];
 	$networks = [];
@@ -3297,20 +3297,14 @@ function createXML() {
 			$template['Config'] = $testarray;
 		}
 		$template['Name'] = str_replace(" ","-",$template['Name']);
-		$alreadyInstalled = getAllInfo();
-		foreach ( $alreadyInstalled as $installed ) {
-			if ( strtolower($template['Name']) == $installed['Name'] ) {
-				for ( ;; ) {
-					if (is_file(CA_PATHS['dockerManTemplates']."/my-{$template['Name']}.xml") ) {
-						$template['Name'] .= "-1";
-					} else break;
-				}
-			}
-		}
-		for ( ;; ) {
-			if ($type == "second" && is_file(CA_PATHS['dockerManTemplates']."/my-{$template['Name']}.xml") ) {
-				$template['Name'] .= "-1";
-			} else break;
+		// dockerMan removes a container that already has this name, so pick a free one. Ignore case, because
+		// the flash drive does: my-Plex.xml and my-plex.xml are the same file there. Ask Docker again,
+		// because the stored list misses a container that was added outside of CA.
+		$alreadyInstalled = getAllInfo(true);
+		$containerNames = array_map('strtolower', array_column($alreadyInstalled, 'Name'));
+		$rename = $type == "second" || in_array(strtolower($template['Name']), $containerNames, true);
+		while ( $rename && (in_array(strtolower($template['Name']), $containerNames, true) || is_file(CA_PATHS['dockerManTemplates']."/my-{$template['Name']}.xml")) ) {
+			$template['Name'] .= "-1";
 		}
 
 		if ( empty($template['Config']) ) // handles extra garbage entry being created on templates that are v1 only
@@ -3365,13 +3359,14 @@ function createXML() {
 		}
 	} elseif ( $type === "user" ) {
 		// Reinstall: a previously-installed (now removed) template pushed straight
-		// back to dockerMan. The container no longer exists, so its own ports can't
-		// self-conflict. We must NOT rewrite the user's saved template, so we only
-		// CHECK its network and host ports and warn via the AddContainer swal. Edit
+		// back to dockerMan. Its container is gone, although another one can have the
+		// name by now. We must NOT rewrite the user's saved template, so we only
+		// CHECK its network, host ports and name and warn via the AddContainer swal. Edit
 		// (type "edit") is for a still-installed container and is exempt. The port
 		// check is gated on the same "Adjust Ports" setting.
 		$storedTemplate = readXmlFile($xmlFile, false, false);
 		if ( is_array($storedTemplate) ) {
+			$alreadyInstalled = getAllInfo(true);
 			$storedNetwork = caTemplateNetwork($storedTemplate);
 			$networkNote = caMissingNetworkNote($storedNetwork);
 			if ( $networkNote ) {
@@ -3391,7 +3386,7 @@ function createXML() {
 					$portAdjustMessage = ["title" => tr("Network not available"), "text" => $networkNote];
 			}
 			if ( ($GLOBALS['caSettings']['adjustPorts'] ?? "yes") === "yes" ) {
-				$portsInUse = array_merge(getPortsInUse(), getStoppedBridgePorts(getAllInfo()));
+				$portsInUse = array_merge(getPortsInUse(), getStoppedBridgePorts($alreadyInstalled));
 				$lines = [];
 				foreach ( findTemplatePortConflicts($storedTemplate, $portsInUse) as $c ) {
 					if ( $c['label'] !== "" )
@@ -3404,6 +3399,20 @@ function createXML() {
 						"title" => $networkNote ? tr("Network and port conflicts found") : tr("Port conflicts found"),
 						"text"  => ($networkNote ? $networkNote."<br><br>" : "").implode("<br>", $lines)."<br><br>".tr("These ports were not automatically adjusted."),
 					];
+			}
+			// A container added outside of CA can have the name now, with another image. dockerMan removes it on Apply.
+			// When only the case differs it stays, but both use the same template file on the flash drive.
+			// The form drops spaces from the saved name.
+			$storedName = preg_replace('/\s+/', '', (string)($storedTemplate['Name'] ?? ""));
+			$sameNames = preg_grep('/^'.preg_quote($storedName, '/').'$/Di', array_column($alreadyInstalled, 'Name'));
+			if ( $storedName !== "" && $sameNames ) {
+				$replaced = in_array($storedName, $sameNames, true);
+				$nameNote = sprintf(
+					$replaced ? tr('A container named <strong>%s</strong> already exists, and Apply replaces it. To keep it, enter a name that no other container has before you click Apply.')
+						: tr('A container named <strong>%s</strong> already exists. Unraid uses one template file for both names, so the settings of one container could be lost. Enter a name that no other container has before you click Apply.'),
+					htmlspecialchars($replaced ? $storedName : reset($sameNames), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+				);
+				$portAdjustMessage = ["type" => "warning", "title" => tr("Name already in use"), "text" => $nameNote.(isset($portAdjustMessage) ? "<br><br>".$portAdjustMessage["text"] : "")];
 			}
 		}
 	}
@@ -3755,10 +3764,11 @@ function convert_docker() {
 		$dockerfile['Repository'] = $resolvedTag !== '' ? "$imageName:$resolvedTag" : $imageName;
 	}
 
-	$existing_templates = array_diff(scandir($dockerManPaths['templates-user']),[".",".."]);
-	foreach ( $existing_templates as $template ) {
-		if ( strtolower($dockerfile['Name']) == strtolower(str_replace(["my-",".xml"],["",""],$template)) )
-			$dockerfile['Name'] .= "-1";
+	// Pick a name that no saved template and no container has. dockerMan would replace that container.
+	$takenNames = array_merge(scandir($dockerManPaths['templates-user']) ?: [], array_map(function($container) { return "my-{$container['Name']}.xml"; }, getAllInfo(true)));
+	$takenNames = array_map('strtolower', $takenNames);
+	while ( in_array(strtolower("my-{$dockerfile['Name']}.xml"), $takenNames, true) ) {
+		$dockerfile['Name'] .= "-1";
 	}
 
 	$dockerXML = makeXML($dockerfile);

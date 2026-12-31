@@ -4702,7 +4702,7 @@ function getCategories() {
 		data.selectionView = caSelectionView(restoreStateMenu);
 		enableMultiInstall();
 		$(menuItem).parent().show();
-		$(menuItem).next().show();
+		$(menuItem).next(".subCategory").show();
 		/* If the restored item is a sub-item nested inside a `<li class='subCategory'>`
 		   wrapper (e.g. Media Servers → Photos), the immediate parent is the inner
 		   `<ul>` — but the .subCategory wrapper is what's hidden by the wholesale
@@ -4907,7 +4907,7 @@ function setFavourite(button) {
 	   visible feedback enough. */
 	post({action:'toggleFavourite',repository:repo},function(data) {
 		$(".favCardBackground").each(function() {
-			if ( $(this).data("repository") == data.fav.replace("'","") )
+			if ( data.fav && $(this).data("repository") == data.fav )
 				$(this).addClass("favCardBackgroundShow").removeClass("favCardBackgroundHide");
 			else
 				$(this).removeClass("favCardBackgroundShow").addClass("favCardBackgroundHide");

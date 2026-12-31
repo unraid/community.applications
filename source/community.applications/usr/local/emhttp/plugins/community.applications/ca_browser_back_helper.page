@@ -97,7 +97,7 @@ $(function() {
 					swal({
 						title: note.title,
 						text: note.text,
-						type: "info",
+						type: note.type || "info",
 						html: true,
 						showConfirmButton: true,
 						confirmButtonText: offer ? offer.confirm : "_(OK)_",

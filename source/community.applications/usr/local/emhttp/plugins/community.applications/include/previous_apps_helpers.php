@@ -20,6 +20,76 @@ class PreviousAppsHelpers {
 	}
 
 	/**
+	 * Add the tag that Docker uses for an image without one.
+	 */
+	private static function addDefaultTag(string $repository): string {
+		return self::stripImageTag($repository) === $repository ? "$repository:latest" : $repository;
+	}
+
+	/**
+	 * Find the app that a branch belongs to. A branch has only a part of the list of branches.
+	 *
+	 * @param array<int, array<string, mixed>> $templates Application feed
+	 * @param int $index Index in $templates of an app or a branch
+	 * @return int Index of the app, which is the same index when it is not a branch
+	 */
+	private static function findAppOfBranch($templates, $index) {
+		if ( ! ($templates[$index]['BranchName'] ?? false) ) {
+			return $index;
+		}
+		foreach ($templates as $appIndex => $appTemplate) {
+			if ( ! ($appTemplate['BranchName'] ?? false) && in_array($templates[$index]['ID'], $appTemplate['BranchID'] ?? []) ) {
+				return $appIndex;
+			}
+		}
+		return $index;
+	}
+
+	/**
+	 * Find the app of a user template in the feed: by its template URL, then by its exact image,
+	 * then by its image without the tag, then by its image with any tag.
+	 *
+	 * Different apps can have one image and differ only by the tag, such as the SteamCMD games.
+	 * The image with any tag therefore counts only when it leads to one app.
+	 *
+	 * @param array<string, mixed> $userTemplate
+	 * @param array<int, array<string, mixed>> $templates Application feed
+	 * @return int|false Index in $templates
+	 */
+	private static function findInFeed($userTemplate, $templates) {
+		$search = ($userTemplate['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) : false;
+		if ( $search === false ) {
+			// A saved template can be without an image. The plugins in the feed have none either.
+			if ( ! is_string($userTemplate['Repository'] ?? null) || $userTemplate['Repository'] === "" ) {
+				return false;
+			}
+			$search = searchArray($templates,'Repository',$userTemplate['Repository']);
+		}
+		if ( $search === false ) {
+			$testRepo = self::stripImageTag($userTemplate['Repository']);
+			$search = searchArray($templates,'Repository',$testRepo);
+		}
+		if ( $search === false ) {
+			foreach ($templates as $index => $appTemplate) {
+				/* Match the catalog repo (sans tag) against $testRepo exactly —
+				   prefix matching previously let `space/foo` match against
+				   `space/foobar` and copy the wrong template's metadata. */
+				if ( self::stripImageTag($appTemplate['Repository'] ?? "") !== $testRepo ) {
+					continue;
+				}
+				$app = self::findAppOfBranch($templates, $index);
+				if ( $search === false ) {
+					$search = $app;
+				} elseif ( $app !== $search && ( ! ($templates[$app]['TemplateURL'] ?? false) || $templates[$app]['TemplateURL'] !== ($templates[$search]['TemplateURL'] ?? null) ) ) {
+					return false;
+				}
+			}
+		}
+
+		return $search === false ? false : self::findAppOfBranch($templates, $search);
+	}
+
+	/**
 	 * Remove per-tab JSON caches used when switching Previous Apps filters.
 	 */
 	public static function clearPreviousAppsCaches() {
@@ -131,6 +201,44 @@ class PreviousAppsHelpers {
 	}
 
 	/**
+	 * Set the moderation flags of the branch that the user has. A branch can have other flags than its
+	 * app, and the details in $template are those of the app.
+	 *
+	 * @param array<string, mixed> $template The app, with the details from the feed when it is in the feed
+	 * @param string|null $repository Image in the template that it was installed from
+	 * @param array<int, array<string, mixed>> $templates Application feed
+	 * @return array<string, mixed>
+	 */
+	private static function setBranchFlags($template, $repository, $templates) {
+		// A saved template that is not in the feed can have anything here.
+		$branchIDs = $template['BranchID'] ?? null;
+		if ( ! is_array($branchIDs) || ! is_string($repository) || $repository === "" ) {
+			return $template;
+		}
+
+		$image = self::addDefaultTag($repository);
+		foreach ($templates as $appTemplate) {
+			$appImage = $appTemplate['Repository'] ?? null;
+			if ( ! is_string($appImage) || self::addDefaultTag($appImage) !== $image ) {
+				continue;
+			}
+			// A branch can have the image of its app, which comes first in the feed. The app keeps its flags.
+			if ( ! ($appTemplate['BranchName'] ?? false) && ($appTemplate['BranchID'] ?? false) === $branchIDs ) {
+				return $template;
+			}
+			if ( in_array($appTemplate['ID'], $branchIDs) ) {
+				// The feed can have these as text for a branch. CABlacklist is from the moderators and wins.
+				$template['Blacklist'] = ($appTemplate['CABlacklist'] ?? false) || filter_var($appTemplate['Blacklist'] ?? false, FILTER_VALIDATE_BOOLEAN);
+				$template['Deprecated'] = filter_var($appTemplate['Deprecated'] ?? false, FILTER_VALIDATE_BOOLEAN);
+				$template['ModeratorComment'] = $appTemplate['ModeratorComment'] ?? null;
+				return $template;
+			}
+		}
+
+		return $template;
+	}
+
+	/**
 	 * Set the moderation flags: from the feed for an app that is in it, else from the moderation lists.
 	 *
 	 * An app in the feed has flags of its own, and it can share its image with a deprecated app. It is
@@ -147,17 +255,13 @@ class PreviousAppsHelpers {
 	 */
 	private static function setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated) {
 		$repository = $userTemplate['Repository'];
+		$template = self::setBranchFlags($template, $repository, $templates);
 		if ( searchArray($templates,'Repository',$repository) !== false ) {
 			return $template;
 		}
 
-		$index = ($userTemplate['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) : false;
-		if ( $index !== false ) {
-			/* The app has moved to another image. Installed Apps looks for the image, so
-			   $template can be the user's own, without the flags from the feed. */
-			$template['Blacklist'] = $templates[$index]['Blacklist'] ?? false;
-			$template['Deprecated'] = $templates[$index]['Deprecated'] ?? false;
-			$template['ModeratorComment'] = $templates[$index]['ModeratorComment'] ?? null;
+		// The app can have moved to another image.
+		if ( ($userTemplate['TemplateURL'] ?? false) && searchArray($templates,'TemplateURL',$userTemplate['TemplateURL']) !== false ) {
 			return $template;
 		}
 
@@ -206,11 +310,6 @@ class PreviousAppsHelpers {
 			$containerID = false;
 			$isRunning = false;
 			$userTemplate = $template;
-			/* Default $catalogRepo to the original (catalog) Repository so the
-			   update lookup still works when the search loop below finds a
-			   running container but no catalog template, and the Repository
-			   mutation never happens. */
-			$catalogRepo = $template['Repository'];
 
 			foreach ($info as $installedDocker) {
 				if ( $installedDocker['Name'] != $template['Name'] ) {
@@ -222,19 +321,9 @@ class PreviousAppsHelpers {
 				}
 
 				$isRunning = true;
-				$searchResult = searchArray($templates,'Repository',$template['Repository']);
-				if ( $searchResult === false ) {
-					$searchResult = searchArray($templates,'Repository',self::stripImageTag($template['Repository']));
-				}
-
+				$runningImage = $installedDocker['Image'];
+				$searchResult = self::findInFeed($template, $templates);
 				if ( $searchResult !== false ) {
-					if ( ($template['TemplateURL'] ?? false) ) {
-						if ( ($templates[$searchResult]['TemplateURL'] ?? INF) != $template['TemplateURL'] ) {
-							$search = searchArray($templates,'TemplateURL',$template['TemplateURL']);
-							$searchResult = $search === false ? $searchResult : $search;
-						}
-					}
-
 					$tempPath = $template['InstallPath'];
 					$containerID = $templates[$searchResult]['ID'];
 					$tmpOvr = $template['Overview'];
@@ -244,12 +333,7 @@ class PreviousAppsHelpers {
 					$template['CardDescription'] = $tmpOvr;
 					$template['InstallPath'] = $tempPath;
 					$template['SortName'] = str_replace("-"," ",$template['Name']);
-					/* Preserve the catalog Repository before we overwrite it with the
-					   running image name — $dockerUpdateStatus is keyed by the canonical
-					   catalog repository, and the running image often carries a tag or
-					   registry prefix that wouldn't match those keys. */
-					$catalogRepo = $template['Repository'];
-					$template['Repository'] = $installedDocker['Image'];
+					$template['Repository'] = $runningImage;
 				}
 
 				break;
@@ -264,20 +348,10 @@ class PreviousAppsHelpers {
 			$template = self::setModerationFlags($template, $userTemplate, $templates, $extraBlacklist, $extraDeprecated);
 
 			if ( $isActionCentre ) {
-				/* "Already tagged" means a colon AFTER the last slash — `registry:5000/repo`
-				   has a port, not a tag, and still needs `:latest` appended.
-				   Use $catalogRepo (saved before the running-image overwrite above)
-				   so the dockerUpdateStatus key matches what the catalog produced. */
-				$repoStr = $catalogRepo ?? $template['Repository'];
-				$lastSlash = strrpos($repoStr, "/");
-				$colonAfterPath = $lastSlash !== false ? strpos($repoStr, ":", $lastSlash) : strpos($repoStr, ":");
-				$tmpRepo = $colonAfterPath !== false ? $repoStr : $repoStr.":latest";
-				if ( strpos($tmpRepo,"/") === false ) {
-					$tmpRepo = "library/$tmpRepo";
-				}
-
-				$status = $dockerUpdateStatus[$tmpRepo]['status'] ?? null;
-				if ( $tmpRepo && ($status === "false" || $status === false) ) {
+				/* Unraid stores the update status by the image and tag that the container
+				   runs. The feed can list the app with another tag, or without one. */
+				$status = $dockerUpdateStatus[$runningImage]['status'] ?? null;
+				if ( $status === "false" || $status === false ) {
 					$template['actionCentre'] = true;
 					$template['UpdateAvailable'] = true;
 					$updateCount++;
@@ -342,26 +416,8 @@ class PreviousAppsHelpers {
 				continue;
 			}
 
-			/* Find the app in the feed: by its template URL, then by its exact image,
-			   then by its image with any tag. */
 			$userTemplate = $template;
-			$search = ($template['TemplateURL'] ?? false) ? searchArray($templates,'TemplateURL',$template['TemplateURL']) : false;
-			if ( $search === false ) {
-				$search = searchArray($templates,'Repository',$template['Repository']);
-			}
-			if ( $search === false ) {
-				$testRepo = self::stripImageTag($template['Repository']);
-				foreach ($templates as $index => $appTemplate) {
-					/* Match the catalog repo (sans tag) against $testRepo exactly —
-					   prefix matching previously let `space/foo` match against
-					   `space/foobar` and copy the wrong template's metadata. */
-					if ( self::stripImageTag($appTemplate['Repository'] ?? "") === $testRepo ) {
-						$search = $index;
-						break;
-					}
-				}
-			}
-
+			$search = self::findInFeed($template, $templates);
 			if ( $search !== false ) {
 				$template = $templates[$search];
 				$template['Overview'] = $userTemplate['Overview'];

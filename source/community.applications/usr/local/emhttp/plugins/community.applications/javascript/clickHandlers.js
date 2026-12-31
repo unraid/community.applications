@@ -696,7 +696,7 @@ function caInitializeClickHandlers() {
 			$(".allApps").addClass("selectedMenu");
 		}
 		if (!isParentWithSubs) $(this).addClass("selectedMenu");
-		if (slideFlag && !$(this).parent().hasClass("actionCentre")) $(this).next().show("fast");
+		if (slideFlag) $(this).next(".subCategory").show("fast");
 		/* Hide other peek-only expansions. Branches that hold the active
 		   selection stay fully expanded — we never collapse the one the user
 		   has actually picked from. The exclude argument shields:
