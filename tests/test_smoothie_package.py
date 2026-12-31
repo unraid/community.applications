@@ -8,11 +8,7 @@ python3 scripts/create-reproducible-tar.py source/ca.smoothie packages/ca.smooth
 from pathlib import Path
 import hashlib
 import importlib.util
-import os
-import re
-import subprocess
 import tarfile
-import tempfile
 import xml.etree.ElementTree as ET
 
 import chatty
@@ -31,7 +27,7 @@ def files(installer):
 
 
 def smoothie(installer):
-	found = [file for file in files(installer) if file.get('Method') is None and 'ca.smoothie' in (file.findtext('INLINE') or '')]
+	found = [file for file in files(installer) if 'ca.smoothie' in file.get('Name', '')]
 	assert len(found) == 1, 'the installer adds Smoothie once'
 	return found[0]
 
@@ -40,41 +36,10 @@ class SmoothiePackage(chatty.TestCase):
 	def setUp(self):
 		self.installer = INSTALLER.read_bytes()
 		self.file = smoothie(self.installer)
-		self.script = self.file.findtext('INLINE')
-		self.package = ROOT / 'packages' / re.search(r'/packages/([^/"]+)"', self.script)[1]
-
-	def install(self, folder, downloads):
-		"""Run the installer's script with its programs replaced. Return the exit code and the commands it ran."""
-		commands = Path(folder) / 'commands'
-		commands.write_text('')
-		stubs = {
-			'wget': f'cp "{self.package}" "${{@: -2:1}}"' if downloads else 'exit 4',
-			'upgradepkg': 'true',
-		}
-		for name, body in stubs.items():
-			stub = Path(folder) / name
-			stub.write_text(f'#!/bin/bash\necho {name} >> "{commands}"\n{body}\n')
-			stub.chmod(0o755)
-		script = self.script.replace('/boot/config/plugins/community.applications', folder)
-		result = subprocess.run(['bash', '-c', script], env={**os.environ, 'PATH': f"{folder}:{os.environ['PATH']}"}, capture_output=True, text=True)
-		return result.returncode, commands.read_text().split(), result.stdout
-
-	def test_a_failed_download_does_not_stop_the_installer(self):
-		with tempfile.TemporaryDirectory() as folder:
-			code, commands, output = self.install(folder, downloads=False)
-			self.assertEqual((code, commands), (0, ['wget']))
-			self.assertIn('Could not download Smoothie Charts', output)
-			self.assertFalse((Path(folder) / self.package.name).exists(), 'nothing incomplete stays on the flash drive')
-
-	def test_downloaded_once(self):
-		with tempfile.TemporaryDirectory() as folder:
-			self.assertEqual(self.install(folder, downloads=True)[:2], (0, ['wget', 'upgradepkg']))
-			self.assertEqual(self.install(folder, downloads=False)[:2], (0, ['upgradepkg']), 'the next start needs no network')
-			(Path(folder) / self.package.name).write_text('damaged')
-			self.assertEqual(self.install(folder, downloads=True)[:2], (0, ['wget', 'upgradepkg']), 'a damaged file is downloaded again')
+		self.package = ROOT / 'packages' / Path(self.file.get('Name')).name
 
 	def test_checksum(self):
-		self.assertIn(hashlib.md5(self.package.read_bytes()).hexdigest(), self.script)
+		self.assertEqual(self.file.findtext('MD5'), hashlib.md5(self.package.read_bytes()).hexdigest())
 
 	def test_package_holds_the_source(self):
 		with tarfile.open(self.package) as tar:
@@ -91,16 +56,18 @@ class SmoothiePackage(chatty.TestCase):
 		self.assertIn(f"""$responsiveOS = version_compare($GLOBALS['caSettings']['unRaidVersion'],"{limit}",">");""", page)
 
 	def test_installed_after_ca(self):
-		order = [ET.tostring(file) for file in files(self.installer)]
-		main = next(i for i, file in enumerate(files(self.installer)) if '/community.applications-' in file.get('Name', ''))
-		self.assertGreater(order.index(ET.tostring(self.file)), main)
+		names = [file.get('Name', '') for file in files(self.installer)]
+		main = next(i for i, name in enumerate(names) if '/community.applications-' in name)
+		self.assertGreater(names.index(self.file.get('Name')), main)
 		# The installer deletes older packages of CA by this name.
 		self.assertFalse(self.package.name.startswith('community.applications'))
 
 	def test_release_downloads_it_from_master(self):
 		released = smoothie(release.installer_for(self.installer, self.installer))
-		# Not from archive, where a release keeps only the packages that master already has.
-		self.assertIn(f'"https://raw.githubusercontent.com/unraid/community.applications/master/packages/{self.package.name}"', released.findtext('INLINE'))
+		self.assertEqual(released.findtext('URL'),
+			f'https://raw.githubusercontent.com/unraid/community.applications/master/packages/{self.package.name}')
+		# A release keeps only the packages in archive that master already has.
+		self.assertNotIn('/archive/', released.findtext('URL'))
 
 	def test_removed_with_ca(self):
 		remove = next(file for file in files(self.installer) if file.get('Method') == 'remove')

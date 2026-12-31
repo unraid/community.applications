@@ -2620,22 +2620,11 @@ The 'source' file.
 </FILE>
 
 <!--
-Smoothie Charts, which Unraid itself only has from 7.2 on. Only the charts need it, so this is a script:
-a plain FILE with a URL would stop the installation of CA when the download fails.
+Smoothie Charts, which Unraid itself only has from 7.2 on.
 -->
-<FILE Run="/bin/bash" Max="7.1.9999">
-<INLINE>
-package="/boot/config/plugins/&name;/&smoothie;.txz"
-complete() { [[ "$(md5sum "$package" 2&#62;/dev/null | cut -d' ' -f1)" == "&smoothieMD5;" ]]; }
-complete || wget -q --prefer-family=IPv4 --timeout=10 --tries=2 -O "$package" "https://raw.githubusercontent.com/&github;/next/packages/&smoothie;.txz"
-if complete; then
-  upgradepkg --install-new --reinstall "$package"
-else
-  rm -f "$package"
-  echo "Could not download Smoothie Charts. The charts in Apps are missing until the next restart or update."
-fi
-exit 0
-</INLINE>
+<FILE Name="/boot/config/plugins/&name;/&smoothie;.txz" Run="upgradepkg --install-new --reinstall" Max="7.1.9999">
+<URL>https://raw.githubusercontent.com/&github;/next/packages/&smoothie;.txz</URL>
+<MD5>&smoothieMD5;</MD5>
 </FILE>
 
 <!--
