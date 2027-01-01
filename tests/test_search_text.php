@@ -12,7 +12,7 @@ register_shutdown_function(function () use ($dir) {
 });
 $paths = [];
 foreach (['community-templates-info', 'community-templates-displayed', 'community-templates-allSearchResults', 'community-templates-catSearchResults',
-	'repositoriesDisplayed', 'repositoryList', 'dockerSearchActive', 'startupDisplayed', 'home-sections'] as $name) $paths[$name] = "$dir/$name";
+	'repositoriesDisplayed', 'repositoryList', 'dockerSearchActive', 'startupDisplayed', 'homeSectionIDs'] as $name) $paths[$name] = "$dir/$name";
 define('CA_PATHS', $paths);
 touch(CA_PATHS['community-templates-info']);
 

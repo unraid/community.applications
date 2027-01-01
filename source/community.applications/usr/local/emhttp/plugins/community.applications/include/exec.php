@@ -110,6 +110,7 @@ function caLoadGlobals(string $action): void {
 		'hydrateFullFeed',
 		'keepOrphanedImage',
 		'onStartupScreen',
+		'populateAutoComplete',
 		'registerTab',
 		'removeOrphanedImage',
 		'showKeptImages',
@@ -1267,7 +1268,8 @@ function updatePluginSupport($templates) {
 				$dom->preserveWhiteSpace = false;
 				$dom->formatOutput = true;
 				$dom->loadXML($xml->asXML());
-				ca_file_put_contents($plugin, $dom->saveXML());
+				$pluginXml = $dom->saveXML();
+				ca_file_put_contents($plugin, $pluginXml);
 			}
 		}
 	}
@@ -1344,201 +1346,129 @@ function downloadDebugging() {
 }
 
 /**
- * Pick the cohort of templates that fills the current home-screen row.
+ * The ordered template IDs of every Home section, worked out in one pass over the feed.
  *
- * Behaviour depends on $GLOBALS['caSettings']['startup'] (random, onlynew,
- * topperforming, topPlugins, trending, spotlight, featured). For "random" the
- * selection is cached in CA_PATHS['appOfTheDay'] and re-used for the rest of
- * the calendar day. Mutates global $sortOrder for the other modes.
+ * The result is saved in CA_PATHS['homeSectionIDs'] and used until the next feed
+ * download, which deletes the whole tempFiles folder. The lists are only made again
+ * without a download when a setting that hides apps changes. The same feed and settings
+ * always give the same lists, so it does not matter which tab makes them.
+ *
+ * Nothing here may depend on what is installed, because that changes without a feed
+ * download. See homeSectionInstalledFilter() for those checks.
  *
  * @param  array<int,array<string,mixed>>  $file  Application templates.
- * @return array<int,int|string> List of template IDs chosen for the row.
+ * @return array<string,mixed> 'sections' holds the template IDs per section type. 'generation'
+ *                             tells the lists of one feed and settings from any other.
  */
-function appOfDay($file, $max = 6) {
-	global $sortOrder,$dynamixSettings;
+function appOfDay($file) {
+	/* The generation says which feed and settings the lists are for. IDs mean something else
+	   in another feed, and a request that still uses the old one can save its lists late. */
+	$feed = $GLOBALS['templatesVersion'] ?? "";
+	$generation = md5($feed."|".($GLOBALS['caSettings']['hideIncompatible'] ?? "")."|".($GLOBALS['caSettings']['hideDeprecated'] ?? ""));
+	$saved = $feed === "" ? [] : readJsonFile(CA_PATHS['homeSectionIDs']);
+	if ( ($saved['generation'] ?? "") === $generation ) return $saved;
 
-	/* A null limit collects the complete ordered cohort for Home paging. */
-	$appOfDay = [];
+	/* ID => the value the section is sorted by. */
+	$keys = ["featured"=>[], "onlynew"=>[], "spotlight"=>[], "trending"=>[], "topperforming"=>[], "topPlugins"=>[]];
+	$random = [];
+	foreach ($file as $template) {
+		$id = $template['ID'];
+		if ( $template['Featured'] ?? false ) $keys['featured'][$id] = strtolower((string)$template['Featured']);
+		if ( ! checkRandomApp($template) ) continue;
 
-	switch ($GLOBALS['caSettings']['startup']) {
-		case "random":
-			$oldAppDay = @filemtime(CA_PATHS['appOfTheDay']);
-			$oldAppDay = $oldAppDay ?: 1;
-			$oldAppDay = intval($oldAppDay / 86400);
-			$currentDay = intval(time() / 86400);
-			if ( $oldAppDay == $currentDay ) {
-				$cachedApps = readJsonFile(CA_PATHS['appOfTheDay']);
-				/* Keep the daily order of survivors when a hidden or removed app drops out. */
-				foreach ($cachedApps as $testApp) {
-					if ( isset($file[$testApp]) && checkRandomApp($file[$testApp]) ) {
-						$appOfDay[] = $testApp;
-					}
-				}
-			}
-			if ( $appOfDay && ($max === null || count($appOfDay) < $max) ) {
-				/* Preserve today's ordering and append newly eligible IDs. */
-				$have = array_flip($appOfDay);
-				shuffle($file);
-				foreach ($file as $template) {
-					if ( isset($have[$template['ID']]) ) continue;
-					if ( ! checkRandomApp($template) ) continue;
-					$appOfDay[] = $template['ID'];
-					if ( count($appOfDay) == $max ) break;
-				}
-			}
-			if ( ! $appOfDay ) {
-				shuffle($file);
-				foreach ($file as $template) {
-					if ( ! checkRandomApp($template) ) continue;
-					$appOfDay[] = $template['ID'];
-					if (count($appOfDay) == $max) break;
-				}
-			}
-			writeJsonFile(CA_PATHS['appOfTheDay'],$appOfDay);
+		/* Mixed up, but the same for every tab that makes the lists from this feed. */
+		$random[$id] = md5("$feed|$id");
+		if ( $template['FirstSeen'] > 1538357652 ) $keys['onlynew'][$id] = $template['FirstSeen'];
+		if ( $template['RecommendedDate'] ?? false ) $keys['spotlight'][$id] = strtolower((string)$template['RecommendedDate']);
+		if ( isset($template['PluginURL']) && ($template['previousMonthDownloads'] ?? 0) > 0 ) {
+			$keys['topPlugins'][$id] = $template['previousMonthDownloads'];
+		}
 
-			break;
-		case "onlynew":
-			$sortOrder['sortBy'] = "FirstSeen";
-			$sortOrder['sortDir'] = "Down";
-			mySort($file);
-			foreach ($file as $template) {
-				if ( ! $template['Compatible'] == "true" && $GLOBALS['caSettings']['hideIncompatible'] == "true" ) continue;
-				if ( $template['FirstSeen'] > 1538357652 ) {
-					if ( checkRandomApp($template) ) {
-						$appOfDay[] = $template['ID'];
-						if ( count($appOfDay) == $max ) break;
-					}
-				}
-			}
-			break;
-		case "topperforming":
-			$sortOrder['sortBy'] = "trending";
-			$sortOrder['sortDir'] = "Down";
-			mySort($file);
-			$repos = [];
-			foreach ($file as $template) {
-				if ( ! isset($template['trends']) ) continue;
-				if ( count($template['trends']) < 6 ) continue;
-				if ( startsWith($template['Repository'],"ich777/steamcmd") ) continue; // because a ton of apps all use the same repo
-				if ( ($template['trending'] ?? false) && ! ($template['PluginURL']??false) && ($template['downloads'] > 100000) ) {   // plugins have their own "Most Popular Plugins" home section
-					if ( checkRandomApp($template) ) {
-						if ( in_array($template['Repository'],$repos) )
-							continue;
-						$repos[] = $template['Repository'];
-						$appOfDay[] = $template['ID'];
-						if ( count($appOfDay) == $max ) break;
-					}
-				}
-			}
-			break;
-		case "topPlugins":
-			$sortOrder['sortBy'] = "previousMonthDownloads";
-			$sortOrder['sortDir'] = "Down";
-			mySort($file);
-			$repos = [];
-			foreach ($file as $template) {
-				if ( !isset($template['PluginURL']) ) continue;
-				if ( ($template['previousMonthDownloads'] ?? 0) <= 0 ) continue;
-
-				// don't show patch within top installs on home page if it's already installed and featured is displayed
-
-				if ( $template['Name'] == "Unraid Patch" && ($GLOBALS['caSettings']['featuredDisable'] == "no" || is_file("/var/log/plugins/unraid.patch.plg")) ) continue;
-
-				if ( checkRandomApp($template) ) {
-					$repos[] = $template['Repository'];
-					$appOfDay[] = $template['ID'];
-					if ( count($appOfDay) == $max ) break;
-
-				}
-			}
-			break;
-		case "trending":
-			$sortOrder['sortBy'] = "trendDelta";
-			$sortOrder['sortDir'] = "Down";
-			mySort($file);
-			$repos = [];
-			foreach ($file as $template) {
-				if ( isset($template['trends']) && count($template['trends'] ) < 3 ) continue;
-				if ( startsWith($template['Repository'],"ich777/steamcmd") ) continue; // because a ton of apps all use the same repo`
-				if ( isset($template['trending']) && ! ($template['PluginURL']??false) && ($template['downloads'] > 10000) ) {   // plugins have their own "Most Popular Plugins" home section
-					if ( checkRandomApp($template) ) {
-						if ( in_array($template['Repository'],$repos) )
-							continue;
-						$repos[] = $template['Repository'];
-						$appOfDay[] = $template['ID'];
-						if ( count($appOfDay) == $max ) break;
-					}
-				}
-			}
-			break;
-		case "spotlight":
-			$sortOrder['sortBy'] = "RecommendedDate";
-			$sortOrder['sortDir'] = "Down";
-			mySort($file);
-			foreach($file as $template) {
-				if ($template['RecommendedDate'] ?? false) {
-					if ( ! checkRandomApp($template) ) continue;
-
-					$appOfDay[] = $template['ID'];
-					if ( count($appOfDay) == $max ) break;
-				} else {
-					break;
-				}
-			}
-			break;
-		case "featured":
-			$containers = getAllInfo();
-			$sortOrder['sortBy'] = "Featured";
-			$sortOrder['sortDir'] = "Down";
-			mySort($file);
-			foreach($file as $template) {
-				if ( ! ($template['Featured'] ?? false) )
-					break;
-					// Don't show it if the plugin is installed
-
-				if ( ($template['PluginURL']??false) && is_file("/var/log/plugins/".basename($template['PluginURL'])) ) {
-					if ( checkPluginUpdate($template['PluginURL']) ) {
-						$appOfDay[] = $template['ID'];
-						if ( count($appOfDay) == $max )
-							break;
-						continue;
-					}
-				}
-				if ( ($template['PluginURL']??false) && is_file("/var/log/plugins/".basename($template['PluginURL'])) && ! ($template['UninstallOnly']??false) )
-					continue;
-				// Don't show it if the container is installed
-				if ( ! ($template['PluginURL']??false) ) {
-					$selected = false;
-
-					if ( caIsDockerRunning() ) {
-						foreach ($containers as $testDocker) {
-							if ( ($template['Repository'] == $testDocker['Image'] ) || ($template['Repository'].":latest" == $testDocker['Image']) || (str_replace(":latest","",$template['Repository']) == $testDocker['Image']) ) {
-								$selected = true;
-								break;
-							}
-						}
-					}
-					if ( $selected )
-						continue;
-				}
-				$appOfDay[] = $template['ID'];
-				if ( count($appOfDay) == $max ) break;
-			}
+		if ( $template['PluginURL'] ?? false ) continue; // plugins have their own "Most Popular Plugins" home section
+		if ( startsWith($template['Repository'],"ich777/steamcmd") ) continue; // because a ton of apps all use the same repo
+		$downloads = $template['downloads'] ?? 0;
+		if ( isset($template['trending']) && $downloads > 10000 && ( ! isset($template['trends']) || count($template['trends']) >= 3 ) ) {
+			$keys['trending'][$id] = $template['trendDelta'] ?? "";
+		}
+		if ( ($template['trending'] ?? false) && $downloads > 100000 && count($template['trends'] ?? []) >= 6 ) {
+			$keys['topperforming'][$id] = $template['trending'];
+		}
 	}
-	return $max === null ? ($appOfDay ?: []) : array_slice($appOfDay ?: [], 0, $max);
+
+	$sections = [];
+	foreach ($keys as $type => $values) {
+		arsort($values);
+		$sections[$type] = array_keys($values);
+	}
+	/* Show a docker image once, as its highest placed app. */
+	foreach (["trending","topperforming"] as $type) {
+		$repos = [];
+		foreach ($sections[$type] as $index => $id) {
+			$repo = $file[$id]['Repository'];
+			if ( isset($repos[$repo]) ) unset($sections[$type][$index]);
+			$repos[$repo] = true;
+		}
+		$sections[$type] = array_values($sections[$type]);
+	}
+
+	asort($random, SORT_STRING);
+	$sections['random'] = array_keys($random);
+
+	$lists = ['generation'=>$generation, 'sections'=>$sections];
+	if ( $feed !== "" ) writeJsonFile(CA_PATHS['homeSectionIDs'], $lists);
+	return $lists;
+}
+
+/**
+ * Remove the apps a Home section leaves out because of what is installed right now.
+ *
+ * @param  string                          $type  Section type.
+ * @param  array<int,int|string>           $ids   The section's IDs from appOfDay().
+ * @param  array<int,array<string,mixed>>  $file  Application templates.
+ * @return array<int,int|string>
+ */
+function homeSectionInstalledFilter($type, $ids, $file) {
+	if ( $type === "topPlugins" ) {
+		// don't show patch within top installs on home page if it's already installed and featured is displayed
+		if ( $GLOBALS['caSettings']['featuredDisable'] != "no" && ! is_file("/var/log/plugins/unraid.patch.plg") ) return $ids;
+		return array_values(array_filter($ids, function($id) use ($file) {
+			return ($file[$id]['Name'] ?? "") != "Unraid Patch";
+		}));
+	}
+	if ( $type !== "featured" || ! $ids ) return $ids;
+
+	$containers = caIsDockerRunning() ? getAllInfo() : [];
+	$show = [];
+	foreach ($ids as $id) {
+		if ( ! isset($file[$id]) ) continue;
+		$template = $file[$id];
+		if ( $template['PluginURL'] ?? false ) {
+			// Don't show it if the plugin is installed, unless it has an update or can only be uninstalled
+			if ( is_file("/var/log/plugins/".basename($template['PluginURL'])) && ! checkPluginUpdate($template['PluginURL']) && ! ($template['UninstallOnly'] ?? false) ) continue;
+		} else {
+			// Don't show it if the container is installed
+			$repository = $template['Repository'];
+			$images = [$repository, "$repository:latest", str_replace(":latest","",$repository)];
+			foreach ($containers as $testDocker) {
+				if ( in_array($testDocker['Image'], $images) ) continue 2;
+			}
+		}
+		$show[] = $id;
+	}
+	return $show;
 }
 
 /** Render a bounded slice of a saved Home cohort without searching or sorting again. */
 function display_home_section() {
-	$cache = readJsonFile(CA_PATHS['home-sections']);
+	$cache = appOfDay($GLOBALS['templates']);
 	$section = getPost('section', '');
 	$generation = getPost('generation', '');
-	if (!is_string($section) || !is_string($generation) || !$cache ||
-		$generation !== ($cache['generation'] ?? '') || !isset($cache['sections'][$section])) {
+	if (!is_string($section) || !is_string($generation) ||
+		$generation !== $cache['generation'] || !isset($cache['sections'][$section])) {
 		postReturn(['stale' => true]);
 		return;
 	}
-	$ids = $cache['sections'][$section];
+	$ids = homeSectionInstalledFilter($section, $cache['sections'][$section], $GLOBALS['templates']);
 	$offset = max(0, (int)getPost('offset', 0));
 	$limit = max(1, min(12, (int)getPost('limit', 6)));
 	$batch = array_slice($ids, $offset, $limit);
@@ -1667,7 +1597,8 @@ function displayRepositories($filter = "") {
 		array_unshift($combinedRepos,$fav);
 	}
 
-	writeJsonFile(CA_PATHS['repositoriesDisplayed'],['community' => $combinedRepos]);
+	$displayed = ['community' => $combinedRepos];
+	writeJsonFile(CA_PATHS['repositoriesDisplayed'],$displayed);
 }
 
 
@@ -1993,7 +1924,8 @@ function display_content() {
  */
 function dismiss_warning() {
 
-	ca_file_put_contents(CA_PATHS['warningAccepted'],"warning dismissed");
+	$contents = "warning dismissed";
+	ca_file_put_contents(CA_PATHS['warningAccepted'],$contents);
 	unset($GLOBALS['caSettings']['NoInstalls']);
 	write_ini_file(CA_PATHS['pluginSettings'],$GLOBALS['caSettings']);
 	postReturn(['status'=>"warning dismissed"]);
@@ -2364,10 +2296,12 @@ function statistics() {
 }
 
 /**
- * Build and return the autocomplete suggestion list for the search box.
+ * Return the autocomplete suggestion list for the search box.
  *
- * Waits for templates to be available, seeds with category names, walks each
- * template through PopulateAutoCompleteHelpers, and returns via postReturn().
+ * The list is made once per feed and saved in CA_PATHS['autoComplete'], which the next
+ * feed download deletes with the rest of tempFiles. It is also made again when a setting
+ * that hides apps changes, or when the translated category names do. The templates are
+ * only loaded when the list has to be made.
  *
  * @return void
  */
@@ -2375,12 +2309,31 @@ function populateAutoComplete() {
 
 	require_once __DIR__ . '/populate_autocomplete_helpers.php';
 
-	$templates = PopulateAutoCompleteHelpers::waitForTemplates();
 	$autoComplete = PopulateAutoCompleteHelpers::buildBaseSuggestions();
+	$madeFrom = md5(serialize([
+		$GLOBALS['caSettings']['hideDeprecated'] ?? "",
+		$GLOBALS['caSettings']['hideIncompatible'] ?? "",
+		$autoComplete, tr("language"), tr("Language")
+	]));
+	$feed = caTemplatesVersion();
+	$saved = $feed === "" ? [] : readJsonFile(CA_PATHS['autoComplete']);
+	if ( ($saved['feed'] ?? "") === $feed && ($saved['madeFrom'] ?? "") === $madeFrom ) {
+		postReturn(['autocomplete'=>$saved['suggestions']]);
+		return;
+	}
+
+	getGlobals();
+	$templates = PopulateAutoCompleteHelpers::waitForTemplates();
 	$autoComplete = PopulateAutoCompleteHelpers::addTemplateSuggestions($templates, $autoComplete);
 	$autoComplete[tr("language")] = tr("Language");
+	$suggestions = PopulateAutoCompleteHelpers::finalizeSuggestions($autoComplete);
 
-	postReturn(['autocomplete'=>PopulateAutoCompleteHelpers::finalizeSuggestions($autoComplete)]);
+	$feed = $GLOBALS['templatesVersion'] ?? "";
+	if ( $templates && $feed !== "" ) {
+		$list = ['feed'=>$feed, 'madeFrom'=>$madeFrom, 'suggestions'=>$suggestions];
+		writeJsonFile(CA_PATHS['autoComplete'], $list);
+	}
+	postReturn(['autocomplete'=>$suggestions]);
 }
 
 /**
@@ -3967,11 +3920,13 @@ function showInApps() {
 		   returns nothing and the category menu ends up fully disabled, the
 		   same as a zero result search, rather than re-enabling the prior
 		   view's categories. */
-		writeJsonFile(CA_PATHS['community-templates-displayed'], ['community' => []]);
+		$displayed = ['community' => []];
+		writeJsonFile(CA_PATHS['community-templates-displayed'], $displayed);
 		postReturn(['display_data' => ["header"=>"<div class='ca_NoAppsFound'>".tr("No Matching Applications Found")."</div>", "cards"=>[], "scripts"=>"", "totalApps"=>0, "pageNumber"=>1]]);
 		return;
 	}
-	writeJsonFile(CA_PATHS['community-templates-displayed'], ['community' => [$GLOBALS['templates'][$index]]]);
+	$displayed = ['community' => [$GLOBALS['templates'][$index]]];
+	writeJsonFile(CA_PATHS['community-templates-displayed'], $displayed);
 	/* Return the Name too so a TemplateURL deep link (which has no Name on the
 	   client) can show the friendly Name in the search box. */
 	postReturn([

@@ -236,7 +236,7 @@ foreach ($listed as $action) {
 }
 
 // Proof that the check follows real code: these are known to read the templates.
-foreach (["get_categories", "populateAutoComplete", "pinnedApps", "feedHasFeatured", "showInApps"] as $action) {
+foreach (["get_categories", "get_content", "pinnedApps", "feedHasFeatured", "showInApps"] as $action) {
 	$use = $newUse();
 	$use->follow($cases[$action]);
 	ok("$action is seen to read the templates", count($use->reads) > 0);

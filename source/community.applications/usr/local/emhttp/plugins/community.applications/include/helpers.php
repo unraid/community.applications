@@ -55,6 +55,17 @@ function caSettingSwitchInputs(string $name, array $caDefaults): string {
 }
 
 /**
+ * Identify the templates cache on disk. Every write replaces the file, so this changes too.
+ *
+ * @return string Empty when there is no cache.
+ */
+function caTemplatesVersion() {
+	clearstatcache(true, CA_PATHS['community-templates-info']);
+	$stat = @stat(CA_PATHS['community-templates-info']);
+	return $stat ? "{$stat['ino']}-{$stat['mtime']}-{$stat['size']}" : "";
+}
+
+/**
  * Populate $GLOBALS['templates'] from the on-disk templates JSON when not already set.
  *
  * Also calls getSettings(). Clears the stat cache so file_exists() is fresh.
@@ -65,6 +76,8 @@ function getGlobals() {
 	clearstatcache();
 	if ( is_file(CA_PATHS['community-templates-info']) ) {
 		if ( ! isset($GLOBALS['templates']) ) {
+			/* Taken before reading, so it can never be newer than the templates. */
+			$GLOBALS['templatesVersion'] = caTemplatesVersion();
 			$GLOBALS['templates'] = is_array($t = readJsonFile(CA_PATHS['community-templates-info'])) ? $t : [];
 		}
 	} else {
@@ -178,7 +191,7 @@ function caStartupDisplayed() {
  * @param  array<int,array<string,mixed>>  $templates
  * @return void
  */
-function writeGlobals($templates) {
+function writeGlobals(&$templates) {
 	if ( ! is_array($templates) || empty($templates) ) {
 		@unlink(CA_PATHS['community-templates-info']);
 		@unlink(CA_PATHS['community-templates-info-full']);
@@ -559,7 +572,7 @@ function caIsDockerRunning() {
  * @param array $jsonArray
  * @return void
  */
-function writeJsonFile($filename,$jsonArray) {
+function writeJsonFile($filename,&$jsonArray) {
 	debug(($_POST['action']??'Unknown')." - Write JSON File $filename");
 	clearstatcache(true, CA_PATHS['jsonFormat']);
 	$data = caIsAdmin() && is_file(CA_PATHS['jsonFormat'])
@@ -577,11 +590,12 @@ function writeJsonFile($filename,$jsonArray) {
 	if ( $filename == CA_PATHS['community-templates-info'] ) {
 		// array_values re-indexes to a flat JSON array - post_plugin_checks reads
 		// this with an index loop ($db[$i]), so the keys must be sequential.
-		ca_file_put_contents(CA_PATHS['community-templates-info-old'],json_encode(array_values(array_map(function($t) {
+		$pluginJson = json_encode(array_values(array_map(function($t) {
 			return ["PluginURL"=>$t['PluginURL']??null,"Support"=>$t['Support']??null];
 		},array_filter($jsonArray, function($t1) {
 			return $t1['Plugin']??false;
-		}))),JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+		}))),JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+		ca_file_put_contents(CA_PATHS['community-templates-info-old'],$pluginJson);
 	}
 	return $result !== false;
 }
@@ -594,8 +608,8 @@ function writeJsonFile($filename,$jsonArray) {
  * @param int $flags
  * @return int|false Bytes written or false
  */
-function ca_file_put_contents($filename,$data,$flags=0) {
-	$data = (string)$data;
+function ca_file_put_contents($filename,&$data,$flags=0) {
+	$contents = (string)$data; // not back into $data, that would change the caller's variable
 	$dir = dirname($filename);
 	if (!is_dir($dir)) @mkdir($dir, 0777, true);
 	// Unique staging files keep concurrent writers from sharing an inode.
@@ -606,7 +620,7 @@ function ca_file_put_contents($filename,$data,$flags=0) {
 			// tempnam can fall back to the system temp directory: refuse that.
 			if (realpath(dirname($tmp)) === realpath($dir)) {
 				$mode = is_file($filename) ? (fileperms($filename) & 0777) : (0666 & ~umask());
-				$ok = @file_put_contents($tmp, $data, $flags) === strlen($data)
+				$ok = @file_put_contents($tmp, $contents, $flags) === strlen($contents)
 					&& @chmod($tmp, $mode) && @rename($tmp, $filename);
 			}
 		} finally {
@@ -617,7 +631,7 @@ function ca_file_put_contents($filename,$data,$flags=0) {
 		debug("Failed to write to $filename");
 		$GLOBALS['script'] = "alert(".caJsArg("Failed to write to $filename").");";
 	}
-	return $ok ? strlen($data) : false;
+	return $ok ? strlen($contents) : false;
 }
 
 /**
@@ -2362,7 +2376,8 @@ function write_ini_file($file,$array) {
 		else
 			$res[] = $key.'="'.caIniScalar((string)$val).'"';
 	}
-	ca_file_put_contents($file,implode("\r\n", $res),LOCK_EX);
+	$contents = implode("\r\n", $res);
+	ca_file_put_contents($file,$contents,LOCK_EX);
 }
 /**
  * Read (and cache) the list of currently installed containers with their template info.
@@ -3837,7 +3852,8 @@ function caPluginCommits(string $pluginURL): ?array {
 	}, $commits ?: []);
 	$page = "https://github.com/$source/commits";
 	$result = $commits ? ['source' => $source, 'url' => $branch === "" ? $page : "$page/$branch", 'commits' => $commits] : [];
-	ca_file_put_contents($cachePath, json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE));
+	$json = json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE);
+	ca_file_put_contents($cachePath, $json);
 	return $result ?: null;
 }
 
@@ -3911,11 +3927,13 @@ function caContainerReleases(string $repository, string $project): ?array {
 		if ($releases === null) break;
 		if ($releases) {
 			$result = ['source' => $name, 'releases' => $releases];
-			ca_file_put_contents($cachePath, json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE));
+			$json = json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE);
+			ca_file_put_contents($cachePath, $json);
 			return $result;
 		}
 	}
-	ca_file_put_contents($cachePath, "[]");
+	$json = "[]";
+	ca_file_put_contents($cachePath, $json);
 	return null;
 }
 

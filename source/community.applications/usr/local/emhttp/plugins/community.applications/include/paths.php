@@ -82,7 +82,6 @@ define("CA_PATHS",[
 	'haveTemplates'                       => "/tmp/ca_haveTemplates",
 	'gettingTemplates'                    => "/tmp/ca_gettingTemplates", /* flag to indicate that the templates are being downloaded */
 	'fullFeedLock'                        => "/tmp/ca_fullFeed.lock", /* held while the full feed downloads, so only one request downloads it */
-	'home-sections'                     => "$tempFiles/homeSections{$caTabSuffix}.json", /* ordered IDs per home render */
 	'community-templates-displayed'       => "$tempFiles/displayed{$caTabSuffix}.json",        /* json file containing all of the templates currently displayed (per-tab) */
 	'community-templates-allSearchResults'=> "$tempFiles/allSearchResults{$caTabSuffix}.json", /* per-tab */
 	'community-templates-catSearchResults'=> "$tempFiles/catSearchResults{$caTabSuffix}.json", /* per-tab */
@@ -131,7 +130,8 @@ define("CA_PATHS",[
 	'dockerUpdateStatus'                  => "/var/lib/docker/unraid-update-status.json",
 	'pinnedV2'                            => "$flashDrive/pinned_appsV2.json",
 	'keptImages'                          => "$flashDrive/keptImages.json", /* orphaned images the user hides from the Action Centre: tags, or the ID of an image without one */
-	'appOfTheDay'                         => "$tempFiles/appOfTheDay.json",
+	'autoComplete'                        => "$tempFiles/autoComplete.json",                    /* search suggestions, for all tabs */
+	'homeSectionIDs'                      => "$tempFiles/homeSectionIDs.json",                  /* ordered IDs of every Home section, for all tabs */
 	'statistics'                          => "$tempFiles/statistics.json",
 	'statisticsURL'                       => "https://ca.unraid.net/assets/feed/statistics.json",
 	'pluginSettings'                      => "$flashDrive/community.applications.cfg",
