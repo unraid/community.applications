@@ -3224,6 +3224,8 @@ function caInitHomeScroll() {
 			}
 			if (!result.display || result.offset <= start) return;
 			succeeded = true;
+			/* Installing or removing an app in another tab can change the length of the row. */
+			state.total = result.total;
 			/* A scrollbar jump during the request must not paint the old window. */
 			var latest = range(row, state);
 			if (latest.first < start || latest.end > result.offset) return;
@@ -3233,7 +3235,6 @@ function caInitHomeScroll() {
 			$(state.after).before(result.display);
 			state.start = start;
 			state.count = result.offset - start;
-			state.total = result.total;
 			measure(row, state);
 			row.scrollLeft = scroll;
 			$row.find(".betaPopupText,.upgradePopupText,.LTOfficialPopupText").fitText(true);

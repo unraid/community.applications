@@ -27,8 +27,8 @@ This version (the beta) is about twice as fast to open as the normal version of 
 
 | Time until Home is ready | Normal version | This version | Difference |
 | --- | --- | --- | --- |
-| Feed already downloaded | 1,210 ms | 697 ms | 513 ms less |
-| Feed has to download | 2,216 ms | 1,314 ms | 902 ms less |
+| Feed already downloaded | 1,210 ms | 677 ms | 533 ms less |
+| Feed has to download | 2,216 ms | 1,289 ms | 927 ms less |
 
 Each time is the average of three loads on the same server in December 2026. The server has an Intel Core i9-10900, 64 GB of memory, and a 2.5 Gbps network link to a 3 Gbps internet connection, and runs Unraid OS 7.4.2-rc.1.2. The clock starts when the server begins to build the **Apps** page. It stops when Home is on screen and you can browse. Your own times depend on your internet connection, most of all when the feed has to download.
 
