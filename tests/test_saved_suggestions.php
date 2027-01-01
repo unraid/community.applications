@@ -8,7 +8,7 @@ define('CA_PATHS', ['community-templates-info'=>"$dir/templates", 'autoComplete'
 function readJsonFile($file, $default = []) { return is_file($file) ? unserialize(file_get_contents($file)) : $default; }
 function writeJsonFile($file, &$value) { return file_put_contents($file, serialize($value)); }
 function tr($text) { return $GLOBALS['words'][$text] ?? $text; }
-function getSettings() {}
+function getSettings() { $GLOBALS['caSettings'] = ($GLOBALS['settingsFile'] ?? []) + $GLOBALS['caSettings']; }
 function postReturn($result) { $GLOBALS['response'] = $result['autocomplete']; }
 caTestLoadFunctions('include/helpers.php', ['addMissingVars', 'startsWith', 'caTemplatesVersion', 'getGlobals']);
 /* The function requires its helpers by folder, and here that folder is tests/. */
@@ -41,6 +41,17 @@ try {
 	$caSettings['hideDeprecated'] = 'false';
 	eq('a changed hide setting makes the list again', [['Tools', 'plex', 'oldie', 'Language'], true], visit());
 	$caSettings['hideDeprecated'] = 'true';
+	visit();
+	feed([$app('plex'), $app('oldie', ['Deprecated'=>true]), $app('alien', ['Compatible'=>false])]);
+	foreach (['hideDeprecated', 'hideIncompatible'] as $setting) {
+		if ( is_file(CA_PATHS['autoComplete']) ) unlink(CA_PATHS['autoComplete']);
+		$settingsFile = [$setting=>'false'];
+		visit();
+		$settingsFile = [];
+		$caSettings[$setting] = 'true';
+		eq("$setting changes during a request: it is not mixed into the saved list", [['Tools', 'plex', 'Language'], false], visit());
+	}
+	feed([$app('plex'), $app('oldie', ['Deprecated'=>true])]);
 	visit();
 	$words = ['Tools:'=>'Werkzeuge:', 'Language'=>'Sprache'];
 	eq('another language makes the list again', [['Werkzeuge', 'plex', 'Sprache'], true], visit());

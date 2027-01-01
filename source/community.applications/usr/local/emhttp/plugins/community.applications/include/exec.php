@@ -2322,7 +2322,10 @@ function populateAutoComplete() {
 		return;
 	}
 
+	/* getGlobals() reads the settings again. Keep the ones that $madeFrom was made from. */
+	$settings = $GLOBALS['caSettings'];
 	getGlobals();
+	$GLOBALS['caSettings'] = $settings;
 	$templates = PopulateAutoCompleteHelpers::waitForTemplates();
 	$autoComplete = PopulateAutoCompleteHelpers::addTemplateSuggestions($templates, $autoComplete);
 	$autoComplete[tr("language")] = tr("Language");
