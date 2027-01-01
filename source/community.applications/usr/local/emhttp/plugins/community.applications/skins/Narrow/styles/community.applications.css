@@ -88,7 +88,7 @@ body:has(.sidenavShow) #footer {
 /* .caFooterProgress, the download progress in the middle of the page footer, comes from
    ca_browser_back_helper.page. These rules only fit it in with the dialogs and sidebar of CA. */
 /* The updating dialog shows the same progress itself. */
-body:has(.sweet-alert.showSweetAlert .caDownloadProgress) .caFooterProgress {
+body:has(.sweet-alert.showSweetAlert .caDownloadProgress:not(.ca_hide)) .caFooterProgress {
 	display: none;
 }
 /* Stop at the sidebar, so its buttons stay in view. */
@@ -104,7 +104,7 @@ body:has(.sidenavShow) .caFooterProgress {
 		bottom: calc(var(--ca-sidenav-bottom, 16px) - 16px);
 	}
 	/* The sidebar shows the same progress itself. */
-	body:has(.sidenavShow):has(.popupActionsAreaInner .caDownloadProgress) .caFooterProgress {
+	body:has(.sidenavShow):has(.popupActionsAreaInner .caDownloadProgress:not(.ca_hide)) .caFooterProgress {
 		display: none;
 	}
 }

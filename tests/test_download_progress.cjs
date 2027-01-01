@@ -173,3 +173,7 @@ for (let i = 0; i < 3; i++) {
 	page.sub.send('');
 }
 assert.equal(page.copies[0].hidden, false, 'short downloads that finish in between do not keep CA from showing the progress');
+
+const hides = read('skins/Narrow/styles/community.applications.css').match(/^.*\.caDownloadProgress.* \.caFooterProgress \{$/gm) || [];
+assert.equal(hides.length, 2, 'the dialog and the sidebar each have a rule that hides the footer copy');
+assert.ok(hides.every(rule => rule.includes('.caDownloadProgress:not(.ca_hide)')), 'the footer copy only hides while the other copy is visible');
