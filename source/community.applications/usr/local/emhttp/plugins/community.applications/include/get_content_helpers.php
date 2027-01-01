@@ -70,17 +70,9 @@ class GetContentHelpers {
 		return $context;
 	}
 
-	/** Return Random's full listing in the exact order saved for this tab's Home row. */
+	/** Return Random's full listing in the same order as the Home row. */
 	public static function randomHomeTemplates(array $templates) {
-		$cache = readJsonFile(CA_PATHS['home-sections']);
-		$ids = $cache['sections']['random'] ?? null;
-		if ($ids === null) {
-			/* The submenu can be opened before this tab has rendered Home. */
-			$startup = $GLOBALS['caSettings']['startup'];
-			$GLOBALS['caSettings']['startup'] = 'random';
-			$ids = appOfDay($templates, null);
-			$GLOBALS['caSettings']['startup'] = $startup;
-		}
+		$ids = appOfDay($templates)['sections']['random'];
 		$display = [];
 		foreach ($ids as $id) {
 			if (!isset($templates[$id]) || !checkRandomApp($templates[$id])) continue;
@@ -98,7 +90,7 @@ class GetContentHelpers {
 	/**
 	 * Render the multi-row Home startup screen (Featured / Spotlight / Trending / etc).
 	 *
-	 * Iterates the configured "startup types", calls appOfDay() per type, builds
+	 * Iterates the configured "startup types", gets their IDs from appOfDay(), builds
 	 * the HTML for each row, writes the per-tab community-templates-displayed
 	 * cache, and calls postReturn() to flush JSON to the browser. Returns true
 	 * when the caller should stop further processing (response already sent).
@@ -114,7 +106,8 @@ class GetContentHelpers {
 
 	// getConvertedTemplates();  // Only scan for private XMLs when going HOME
 
-		ca_file_put_contents(CA_PATHS['startupDisplayed'],"startup");
+		$marker = "startup";
+		ca_file_put_contents(CA_PATHS['startupDisplayed'],$marker);
 
 		if (count($file) <= 200) {
 			return false;
@@ -141,8 +134,8 @@ class GetContentHelpers {
 			return ($sectionOrder[$a['type']] ?? PHP_INT_MAX) <=> ($sectionOrder[$b['type']] ?? PHP_INT_MAX);
 		});
 
-		$homeCache = ['generation' => bin2hex(random_bytes(16)), 'sections' => []];
 		$o = ['display' => ""];
+		$homeLists = appOfDay($file);
 		foreach ($startupTypes as $type) {
 			$displayApplications = ['community' => []];
 
@@ -150,8 +143,7 @@ class GetContentHelpers {
 			$homeCount = 0;
 
 			$GLOBALS['caSettings']['startup'] = $type['type'];
-			$appsOfDay = appOfDay($file, null);
-			$homeCache['sections'][$type['type']] = $appsOfDay;
+			$appsOfDay = homeSectionInstalledFilter($type['type'], $homeLists['sections'][$type['type']] ?? [], $file);
 
 			if ( ! $appsOfDay || empty($appsOfDay) )
 				continue;
@@ -184,7 +176,7 @@ class GetContentHelpers {
 					$showMore = "<div role='button' tabindex='0' class='ca_homeMoreCard homeMore' data-des='{$des}' data-category='{$cat}' data-sortby='{$sby}' data-sortdir='{$sdir}' aria-label='{$label}'><span class='ca_homeMoreArrow' aria-hidden='true'></span><span class='ca_homeMoreTitle'><span>".tr("Show")."</span><span>".tr("More")."</span></span></div>";
 				}
 
-				$o['display'] .= "<div class='ca_homeTemplates home{$type['type']} $homeClass'><div class='ca_homeApps' tabindex='0' data-home-section='{$type['type']}' data-home-generation='{$homeCache['generation']}' data-home-offset='{$homeCount}' data-home-total='".count($appsOfDay)."'>".my_display_apps($display,"1",false,false,false,false)."</div>".$showMore."</div>";
+				$o['display'] .= "<div class='ca_homeTemplates home{$type['type']} $homeClass'><div class='ca_homeApps' tabindex='0' data-home-section='{$type['type']}' data-home-generation='{$homeLists['generation']}' data-home-offset='{$homeCount}' data-home-total='".count($appsOfDay)."'>".my_display_apps($display,"1",false,false,false,false)."</div>".$showMore."</div>";
 				$o['script'] = "$('#templateSortButtons,#sortButtons').hide();";
 
 			} else {
@@ -217,7 +209,6 @@ class GetContentHelpers {
 				return true;
 			}
 		}
-		writeJsonFile(CA_PATHS['home-sections'], $homeCache);
 		@unlink(CA_PATHS['community-templates-allSearchResults']);
 		@unlink(CA_PATHS['community-templates-catSearchResults']);
 		writeJsonFile(CA_PATHS['community-templates-displayed'],$displayApplications);

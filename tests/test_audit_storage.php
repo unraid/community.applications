@@ -7,12 +7,15 @@ mkdir($dir, 0700);
 define('CA_PATHS', ['templates-community'=>$dir.'/templates', 'gettingTemplates'=>$dir.'/feed']);
 caTestLoadFunctions('include/helpers.php', ['ca_file_put_contents','caJsArg']);
 mkdir($dir.'/destination');
-eq('failed publication returns false', false, ca_file_put_contents($dir.'/destination', 'new'));
+$new = 'new'; $updated = 'updated'; $number = 12;
+eq('failed publication returns false', false, ca_file_put_contents($dir.'/destination', $new));
 eq('failed publication cleans staging file', [], glob($dir.'/.ca-write-*'));
-eq('successful write returns length', 3, ca_file_put_contents($dir.'/new/file', 'new'));
+eq('successful write returns length', 3, ca_file_put_contents($dir.'/new/file', $new));
 eq('writes requested contents', 'new', file_get_contents($dir.'/new/file'));
 chmod($dir.'/new/file', 0600);
-ca_file_put_contents($dir.'/new/file', 'updated');
+ca_file_put_contents($dir.'/new/file', $updated);
+ca_file_put_contents($dir.'/new/file', $number);
+eq('the caller\'s variable is not changed', 12, $number);
 clearstatcache();
 eq('preserves destination permissions', 0600, fileperms($dir.'/new/file') & 0777);
 // The base revision lacks the added guards. Finish the writer assertions there.

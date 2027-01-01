@@ -77,4 +77,21 @@ scroll(rows[1],100);requests.at(-1).always();const failedCount=requests.length;
 rows[1].handler();assert.equal(requests.length,failedCount+1,'Failed requests can retry');
 requests.at(-1).callback({stale:true});requests.at(-1).always();
 assert.equal(context.stale,true, 'a stale answer is passed to the reload notice');const staleCount=requests.length;rows[1].handler();assert.equal(requests.length,staleCount, 'a stale row asks for nothing more');
+// Another tab installs or removes an app that the row leaves out, so the row gets shorter or longer.
+for (const [before, after] of [[20,19], [20,21], [40,32]]) {
+ const changed=row('topPlugins',before);rows.push(changed);context.caInitHomeScroll();
+ // A browser does not scroll past the end of what is drawn.
+ let position=0;
+ const drawn=()=>{const state=changed.data.homeWindow;return changed.cards.length*100+[state.before,state.after].reduce((sum,el)=>sum+parseFloat(el.style.flex.split(' ')[2]),0);};
+ Object.defineProperty(changed,'scrollLeft',{get:()=>Math.min(position,Math.max(0,drawn()-500)),set:value=>{position=value;}});
+ scroll(changed,before-5);
+ let answers=0;
+ while(changed.attrs['aria-busy']&&answers<5) {answers++;respond(requests.at(-1),after);}
+ assert.ok(answers<5,`A row that goes from ${before} to ${after} apps stops asking`);
+ assert.equal(changed.data.homeWindow.total,after,'The row takes over its new length');
+ const first=Math.min(before,after)-5;
+ assert.ok(changed.cards.includes(first),'The visible cards are drawn without another scroll');
+ scroll(changed,after-5);if(changed.attrs['aria-busy'])respond(requests.at(-1),after);
+ assert.equal(changed.cards.at(-1),after-1,'The last app of the changed row is reachable');
+}
 console.log('Home virtualization assertions passed (1000-card cohort, forward/backward/jumps/resize)');
