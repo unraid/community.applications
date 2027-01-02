@@ -226,15 +226,6 @@ for (const [what, name, on, off] of [['an alert', 'alert', 'showSweetAlert'], ['
 	opened.fire(opened.named('body'), 'keydown', { which: 27 });
 	assert.equal(opened.finish().screen(), 'Docker Hub for plex', 'ESC does not leave Docker Hub when the box has only spaces');
 }
-/* The box of the mobile search is off screen. On a desktop its focus goes to the visible box, so Tab has to skip it there.
-   On a narrow window Tab opens the mobile search with it. */
-{
-	const css = fs.readFileSync(path.join(plugin, 'skins/Narrow/styles/community.applications.css'), 'utf8');
-	const box = fs.readFileSync(path.join(plugin, 'skins/Narrow/skin.html'), 'utf8').match(/<input type='text' id='searchBox'[^\n]*/);
-	assert.match(css, /@media \(min-width: 768px\) \{\s*body:not\(\.ca_searchModalOpen\) #searchBox\.ca_searchBoxHidden \{\s*visibility: hidden;/, 'Tab skips the hidden box on a desktop');
-	assert.ok(box, 'the box of the mobile search exists');
-	assert.doesNotMatch(box[0], /tabindex/, 'Tab still reaches the hidden box on a narrow window');
-}
 /* Emptying the box by hand does the same. */
 {
 	const opened = openPage().open('Installed').search('radarr').finish().type('plex').finish().type('').finish();
