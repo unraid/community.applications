@@ -3,7 +3,6 @@
    this server does not have, uses the appdata folder of the Docker settings, and cleans the texts. */
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/load_functions.php';
-require_once dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/include/xml_libs.php';
 
 $dir = sys_get_temp_dir().'/catemplate'.bin2hex(random_bytes(4));
 if (! mkdir($dir) || ! mkdir("$dir/templates-user")) exit(1);
@@ -29,7 +28,7 @@ function getAllInfo() { return []; }
 function isTailScaleInstalled() { return $GLOBALS['tailscale']; }
 function caDropInfoCache() {}
 function debug($message) {}
-caTestLoadFunctions('include/helpers.php', ['startsWith', 'searchArray', 'fixAttributes', 'fixHostPath', 'fixPathCase', 'makeXML', 'caExtraParameter', 'caExtraNetworkNote']);
+caTestLoadFunctions('include/helpers.php', ['startsWith', 'searchArray', 'fixAttributes', 'fixHostPath', 'fixPathCase', 'makeXML', 'arrayToXml', 'caExtraParameter', 'caExtraNetworkNote']);
 caTestLoadFunctions('include/exec.php', ['createXML']);
 $caSettings = ['unRaidVersion' => '7.1.0', 'adjustPorts' => 'no'];
 $tailscale = false;

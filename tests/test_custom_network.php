@@ -81,8 +81,7 @@ foreach (['bridge' => true, $name => true, 'br0' => false, 'host' => false, 'non
 if (!function_exists('debug')) {
 	function debug($message) {}
 }
-caTestLoadFunctions('include/helpers.php', ['makeXML', 'fixAttributes']);
-require_once dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/include/xml_libs.php';
+caTestLoadFunctions('include/helpers.php', ['makeXML', 'arrayToXml', 'fixAttributes']);
 foreach (['8080/tcp' => '8081', '9000/tcp' => '8080'] as $used => $expected) {
 	$single = ['Name' => 'app', 'Overview' => '', 'Network' => $name, 'Config' => $port];
 	adjustTemplatePorts($single, [$used]);
