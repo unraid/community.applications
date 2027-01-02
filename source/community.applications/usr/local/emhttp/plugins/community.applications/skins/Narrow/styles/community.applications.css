@@ -4554,6 +4554,12 @@ input[type="button"] {
 		pointer-events: none !important;
 		flex: 0 0 0 !important;
 	}
+	/* On a desktop its focus goes to the visible box, so Tab could not leave that one. */
+	@media (min-width: 768px) {
+		body:not(.ca_searchModalOpen) #searchBox.ca_searchBoxHidden {
+			visibility: hidden;
+		}
+	}
 
 	#searchFilter .searchButton {
 		left: 0;
