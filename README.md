@@ -1,6 +1,6 @@
 # Community Applications: a visual walkthrough
 
-This guide walks through Community Applications (CA) in Unraid's **Apps** tab. The screenshots were taken on running test servers in December 2026, using Unraid OS 7.4 and CA 2026.12.12f to 2026.12.27. App names, counts, rankings, and resource readings change over time. The steps and screenshots show what was actually visible during this walkthrough.
+This guide walks through Community Applications (CA) in Unraid's **Apps** tab. The screenshots were taken on running test servers in December 2026 and January 2027, using Unraid OS 7.4 and CA 2026.12.12f or newer. App names, counts, rankings, and resource readings change over time. The steps and screenshots show what was actually visible during this walkthrough.
 
 ## Start here
 
@@ -10,6 +10,9 @@ Open **Apps** in the Unraid navigation bar. CA is a catalog for Docker container
 
 | New | Where to read about it |
 | --- | --- |
+| Searches look at names, authors, and repositories first, with a **More Results** button for everything else | [Section 2](#2-search-while-you-type) |
+| Official, favourite, and pinned apps come first in searches and categories | [Section 2](#which-apps-come-first) |
+| As many favourite repositories as you like | [Section 12](#add-favourite-repositories) |
 | CA finds Docker networks an app needs that do not exist, and offers to create them | [Section 6](#6-install-one-docker-app-from-spotlight) for one app, [section 8](#8-install-several-saved-docker-apps-through-ca) for a batch |
 | **Install Logs** on every Unraid page, for every task and container | [Section 9](#9-read-cas-install-logs) |
 | CA checks that apps really installed, and names any that did not | [Section 8](#8-install-several-saved-docker-apps-through-ca) |
@@ -44,24 +47,50 @@ The left side has these entries:
 | **Installed Apps** | Shows what is installed now. Choose **All**, **Docker**, or **Plugins**. |
 | **Previous Apps** | Shows apps whose saved templates can be installed again. Its **Docker** and **Plugins** filters are useful for batch selection. |
 | **Pinned Apps** | Shows apps you pinned from a details panel. |
-| **Favourite Repo** | Shows apps from repositories you marked as favourites. |
+| **Favourite Repo** | Shows the apps of all your [favourite repositories](#add-favourite-repositories). |
 | **Action Centre** | Collects apps that need attention, including available updates, and [Docker images that no container uses](#remove-orphaned-images). It shows only when there is something in it. |
 | **Categories** | Browse by purpose, such as Backup, Downloaders, Game Servers, Media Applications, Media Servers, Network Services, Plugins, Security, and Tools / Utilities. |
 | **All Apps** and **Repositories** | Browse the whole catalog or repository profiles. |
 
-The other visible categories are AI, Cloud, Crypto Currency, Drivers, Home Automation, Language, Other, and Productivity. The search box is above the results. The icons at the right end of that row are **Install Logs**, **Info**, and **Settings**. Install Logs shows only once there is a log. The sort control appears when you open a list or search. A card shows the app name, maintainer or repository, short description, actions, and badges such as **Running**, **Stopped**, **Installed**, **Update Available**, **Deprecated**, **Docker Official**, or **Unraid Official**.
+The other visible categories are AI, Cloud, Crypto Currency, Drivers, Home Automation, Language, Other, and Productivity. The search box is above the results. The icons at the right end of that row are **Install Logs**, **Info**, and **Settings**. Install Logs shows only once there is a log. The sort control appears when you open a list or search. A card shows the app name, maintainer or repository, short description, actions, and badges such as **Running**, **Stopped**, **Installed**, **Update Available**, **Deprecated**, **Docker Official**, **Unraid Official**, **Favourite**, or **Pinned**.
 
 ## 2. Search while you type
 
-Click the CA search box and type a few letters. The cards update as the query changes; you do not have to submit a form. With `se` typed, CA showed matching cards and a horizontal row of suggested terms above them. Those suggestions are **buttons**: click one to use it as the query. Spaces do not matter, so `userscripts` finds **User Scripts**. If the next letter you type matches nothing, the last suggestions stay on screen, so one typing mistake does not lose them.
+Click the CA search box and type a few letters. The cards update as the query changes; you do not have to submit a form. A horizontal row of suggested terms shows above the cards. Those suggestions are **buttons**: click one to use it as the query. If the next letter you type matches nothing, the last suggestions stay on screen, so one typing mistake does not lose them.
 
-![Live CA results and autocomplete buttons for se](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/46-search-live.jpg)
+Spaces do not matter, so `userscripts` finds **User Scripts**. A hyphen counts as a space, so `plex-media-server` and `plex media server` find the same apps.
 
-Clicking the `searxng` suggestion replaced the query and narrowed the visible results to ten in this capture. **Clear Search** in the left navigation, or the **×** in the search box, returns to browsing. The **DockerHub** button beside the result controls is available for any search and runs the same query against Docker Hub.
+**Clear Search** in the left navigation, the **×** in the search box, or Escape while you are typing in it clears the search and brings back what you were looking at before. The **DockerHub** button beside the result controls runs the same query against [Docker Hub](#7-search-docker-hub-from-ca).
 
-![Search after choosing the searxng autocomplete button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/47-search-chosen.jpg)
+### Limited results and More Results
 
-The exact result count can change with the feed. A search matches on app name, author, and repository. To also search descriptions, categories, and other details, select **More Results** at the bottom of the screen. **Limit Results** goes back. If no name, author, or repository matches, CA searches everything by itself. The button only appears when it would find more apps. A hyphen counts as a space, so `plex-media-server` and `plex media server` find the same apps.
+A search first looks only at app names, authors, and repositories. This keeps the list short and is how every search starts; there is no setting for it. In this capture, `invoices` found 2 apps.
+
+![Search for invoices with 2 results and the More Results button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/55-search-limited.jpg)
+
+Click **More Results** at the bottom of the screen to also search descriptions, categories, and other details. The same search then found 21 apps, because many apps mention invoices only in their description. Most of the extra apps come after the ones you already had. **Limit Results** goes back to the short list.
+
+![The same search after More Results, with 21 results and the Limit Results button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/56-search-more.jpg)
+
+- **More Results** shows only when it would find more apps.
+- If no name, author, or repository matches, CA searches everything by itself.
+- During a search, **All Apps** in the left navigation is called **All Results**. It means the results from all categories, not the wider search.
+
+### Which apps come first
+
+Among the apps whose name or repository matches, these are always at the top of a search, together in one group:
+
+- **Official** apps, with a **Docker Official** or **Unraid Official** badge
+- apps from your [favourite repositories](#add-favourite-repositories), with a **Favourite** badge
+- apps you [pinned](#12-pin-apps-and-choose-favourite-repositories), with a **Pinned** badge
+
+![Search for home with official, favourite and pinned apps in the first two rows](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/57-search-order.jpg)
+
+In this search for `home`, the first six cards are official, favourite, or pinned. **homeassistant** is both a favourite and pinned. The other apps start in the third row.
+
+After that group come apps with exactly the name you typed, then other names and repositories that match, and then weaker matches, such as an app where only the author or the description matches. An official, favourite, or pinned app that is only a weaker match stays with the weaker matches, like **invoice-collector** in the search for `invoices` above.
+
+Changing the sort order sorts each group by itself, so the first group stays at the top. An app you pin or favourite gets its badge straight away, and moves to the top the next time you search, sort, or open a category. Categories also show official, favourite, and pinned apps first. **All Apps** and the **Show More** lists from Home do not.
 
 ## 3. Browse a category without page buttons
 
@@ -77,7 +106,7 @@ The same card controls work wherever a card appears. The number at the top tells
 
 ## 4. Read a card before installing
 
-The **Spotlight** row is a useful place to see the full app details. This walkthrough opened **SearXNG** from Spotlight. Its details panel shows the app type, description, spotlight note, links to the project, support, and image registry, the maintainer, download information, and other metadata. **Pin** saves the app to Pinned Apps; the repository/profile controls lead to more apps by that maintainer.
+The **Spotlight** row is a useful place to see the full app details. This walkthrough opened **SearXNG** from Spotlight. Its details panel shows the app type, description, spotlight note, links to the project, support, and image registry, the maintainer, download information, and other metadata. **Pin** saves the app to Pinned Apps. Below it, **All Apps** and **Profile** lead to more apps by that maintainer, and **Favourite** [adds the repository to your favourites](#add-favourite-repositories).
 
 ![SearXNG Spotlight details panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/41-spotlight-details.jpg)
 
@@ -149,7 +178,9 @@ Search CA for `blah`. CA showed **No Matching Applications Found**. The **Docker
 
 ![CA search for blah with no catalog matches and the DockerHub button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/52-blah-no-results.jpg)
 
-The Docker Hub results appeared as cards in CA. In this capture the second card is **kglueck/blah**. Click **Install** on that card to let CA build a container template from the image information. The card's separate **Docker Hub** link opens the third-party registry page.
+The Docker Hub results appeared as cards in CA. In this capture the second card is **kglueck/blah**. Click **Install** on that card to let CA build a container template from the image information. The card's separate **Docker Hub** link opens the third-party registry page. If the same image is also in CA's own catalog, the card has a **Show in Apps** button as well, which opens that app.
+
+You can also start from an app: **Search Docker Hub** in a container's details panel searches Docker Hub for its image name.
 
 ![Docker Hub search results inside CA including kglueck/blah](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/53-blah-dockerhub-results.jpg)
 
@@ -251,21 +282,43 @@ Each row shows the image's size and age, and the app it came from when CA can te
 
 CA does not list or remove an image that a container uses, even when that container is stopped.
 
-## 12. Pin apps and browse repositories
+## 12. Pin apps and choose favourite repositories
 
-Use **Pin** in an app's details panel when you want a shortcut in **Pinned Apps**. In a repository profile, **Favourite** adds that repository to **Favourite Repo**. Pinned apps and apps from your favourite repository have a **Pinned** or **Favourite** badge on their card and at the top of their details panel. The **Repositories** view shows repository cards; **Details** opens a profile with its description, links, and catalog statistics. **See All Apps** then lists that repository's apps.
+**Pin** in an app's details panel adds that one app to **Pinned Apps**. A **favourite** is a whole repository: all of its apps show under **Favourite Repo**. You can have as many of both as you like. Both get a badge on their cards and in the details panel, and both [come first in searches and categories](#which-apps-come-first).
 
-![Repository cards in CA](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/51-repositories.jpg)
+The **Repositories** view shows a card for each repository, with your favourites first. **Details** opens a profile with its description, links, and catalog statistics. **See All Apps** then lists that repository's apps.
 
-![linuxserver repository profile with Favourite and See All Apps](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/43-repository-details.jpg)
+![Repository cards in CA, with the two favourites first and their checkboxes ticked](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/58-repositories.jpg)
+
+### Add favourite repositories
+
+There are two ways to add them. Use the one that suits where you are.
+
+**From the details panel, one at a time.** Open **Details** on any app and click **Favourite**, next to **All Apps** and **Profile**. The button in a repository's own profile does the same. It is saved straight away, and the button turns orange. Click it again to remove the favourite.
+
+![Details of homeassistant with the Pin and Favourite buttons on and both badges at the top](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/60-favourite-from-app.jpg)
+
+![linuxserver repository profile with the Favourite button on](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/61-repository-details.jpg)
+
+**From any list of repositories, several at once.**
+
+1. Open **Repositories**. During a search, it lists only the repositories of the apps that were found.
+2. Tick the repositories you want. Your favourites are already ticked; untick one to remove it.
+3. Click the button at the bottom of the screen. It says what it will do, such as **Add 2 to favourites** or **Add 2, Remove 1 from favourites**. Nothing is saved until you click it. Do that before you search again, click **More Results**, or open another list, because those clear the ticks you have not saved.
+
+![Repositories found by a search for plex, with two more ticked and the Add 2 to favourites button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/59-favourite-checkboxes.jpg)
+
+The new favourites then move to the top of the list. Favourites that are not in the list on screen stay as they are.
+
+If you had a favourite repository in an older version of CA, add it again. It is not carried over.
 
 ## 13. Adjust CA's own settings
 
 Click **Settings** above the catalog. These are CA display and behavior preferences, separate from the settings of any Docker container or plugin.
 
-![Community Applications settings panel](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/42-settings.jpg)
+![Community Applications settings panel with the Save, Exit and Default buttons](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/62-settings.jpg)
 
-**Save**, **Cancel**, and **Default** are at the top of the panel.
+**Save**, **Exit**, and **Default** are at the top of the panel. **Exit** changes to **Cancel** while you have unsaved changes. The old **Limit search results** setting is gone: every search now [starts limited](#limited-results-and-more-results), and **More Results** shows the rest.
 
 | Setting | What it does |
 | --- | --- |
@@ -285,7 +338,14 @@ Click **Settings** above the catalog. These are CA display and behavior preferen
 
 ### Save or cancel your changes
 
-Apart from **Clear** for kept images, nothing changes until you click **Save**, which saves everything in the panel and then reloads the page. **Save** is available only when you have changed something. **Cancel** closes the panel and discards your changes. Clicking outside the panel or pressing Escape does not close it.
+Apart from **Clear** for kept images, nothing changes until you click **Save**, which saves everything in the panel and then reloads the page. **Save** is available only when you have changed something.
+
+The red button next to it depends on whether you have changed something:
+
+- **Exit** closes the panel. It shows while there is nothing to save. Clicking outside the panel does the same.
+- **Cancel** undoes your changes and leaves the panel open. The button then says **Exit** again. Clicking outside the panel does nothing while you have unsaved changes.
+
+Pressing Escape does not close the panel.
 
 **Default** puts the settings back to their defaults, and is available only when something differs from them. Click **Save** afterwards to keep the result.
 
@@ -294,10 +354,10 @@ Apart from **Clear** for kept images, nothing changes until you click **Save**, 
 1. On **Home page order**, click **Change**.
 2. Drag the rows into the order you want. You can also select a row and move it with the up and down arrow keys.
 3. To go back to CA's own order, click **Default**.
-4. Click **OK** to keep the order shown, or **Cancel** to leave it as it was.
-5. Click **Save** in the settings panel.
+4. Click **Save** to keep the order shown. **Cancel** undoes your changes, and **Exit** closes the popup.
+5. Click **Save** in the settings panel as well. The new order is not stored until you do.
 
-![Home page order popup with Random Apps moved up the list](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/28-home-page-order.png)
+![Home page order popup with Random Apps moved up the list](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/63-home-page-order.jpg)
 
 The new order applies to the rows on the Home page and to the menu under **Home**. The featured row is listed only when there are featured apps and **Disable Featured Applications** is off.
 
@@ -340,6 +400,6 @@ On the narrowest screens, below 768 pixels, Install Logs is not in the top row. 
 
 ### About this capture
 
-The screenshots show test servers on 12, 18, 27, and 29 December 2026. The one from 18 December is the **Home page order** popup, using Unraid OS 7.4.2-rc.0.10. Those from 27 December use Unraid OS 7.4.2-rc.1.1 and CA 2026.12.27, and cover Home, searching, Media Servers, the repositories, the details of SearXNG and frigate, the README and change log, the network messages, the details of a previous app, Install Logs, the container badges, the usage dials and graph, the repository profile, the settings panel, Info, and Statistics. The one from 29 December is the orphaned images list, using Unraid OS 7.4.2-rc.1.2. Some older screenshots show an earlier layout, with a yellow beta banner, four cards in a row, and names on the **Install Logs**, **Info**, and **Settings** buttons.
+The screenshots show test servers on 12, 27, and 29 December 2026 and 2 January 2027. Those from 27 December use Unraid OS 7.4.2-rc.1.1 and CA 2026.12.27, and cover Home, Media Servers, the searches for `blah`, the details of SearXNG and frigate, the README and change log, the network messages, the details of a previous app, Install Logs, the container badges, the usage dials and graph, Info, and Statistics. The one from 29 December is the orphaned images list, using Unraid OS 7.4.2-rc.1.2. Those from 2 January use Unraid OS 7.4.2-rc.2, and cover the other searches, the repositories and favourites, the settings panel, and the **Home page order** popup. Controls that only CA's developers see were hidden for them. Some older screenshots show an earlier layout, with a yellow beta banner, four cards in a row, and names on the **Install Logs**, **Info**, and **Settings** buttons.
 
 Names, paths, ports, and catalog data are examples. The only apps installed for the walkthrough were the two saved Docker apps in section 8. SearXNG, kglueck/blah, and immich-machine-learning-cpu were opened to their Unraid templates but not applied, and none of these steps created a network or installed a plugin or update. The Install Logs capture also lists other installs, uninstalls and updates that were done on the test server that day.
