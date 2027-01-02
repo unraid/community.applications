@@ -324,7 +324,7 @@ function caInitializeClickHandlers() {
 			mqCaMenuMobile.addListener(caMenuMqHandler);
 		}
 	}
-	$(".mainArea").on("click", ".actionsButton,.ca_multiselect,.ca_favouriteCheck", function() {
+	$(".mainArea").on("click", ".actionsButton,.ca_holder .ca_checkboxArea,.ca_multiselect,.ca_favouriteCheck", function() {
 		data.actions = true;
 	});
 	$(".searchButton").on("mousedown", function(e) {

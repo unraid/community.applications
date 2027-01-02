@@ -22,5 +22,9 @@ echo json_encode([
 		'two rows' => displayCard($two),
 		'four rows' => displayCard($two + ['Official'=>true, 'Deprecated'=>true, 'Compatible'=>false, 'Beta'=>true]),
 	],
+	'ticks' => [
+		'app' => displayCard($app + ['Removable'=>true]),
+		'repository' => displayCard($app + ['RepositoryTemplate'=>true]),
+	],
 	'sidebars' => ['hidden' => caBuildSidebarFlag($app), 'shown' => caBuildSidebarFlag($app + ['Pinned'=>true])],
 ]);
