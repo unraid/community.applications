@@ -488,17 +488,19 @@ function caPrepareTrendVisuals(array &$template, &$templateDescription) {
 /**
  * Resolve pinned/unpinned state for templates based on user preferences.
  *
- * Sets `$template['pinnedClass']` to `pinned` or `unpinned`.
+ * Sets `$template['pinnedClass']` to `pinned` or `unpinned`, and `$template['pinKey']`
+ * to the key that the marker on the card also has.
  *
  * @param  array<string,mixed> $template   Template entry; modified in place.
- * @param  array<string,mixed> $pinnedApps Pinned-apps map keyed by `Repository&SortName`.
+ * @param  array<string,mixed> $pinnedApps Pinned apps from caPinnedApps().
  * @return void
  */
 function caResolvePinnedState(array &$template, array $pinnedApps) {
 		/* Mirrors the favourite-repo button: static label, state shown via
 		   `.pinned` / `.unpinned` colour classes. pinApp() in Apps.page just
 		   toggles those — no text/title swap. */
-		$template['pinnedClass'] = ($pinnedApps["{$template['Repository']}&{$template['SortName']}"] ?? false)
+		$template['pinKey'] = caPinKey($template['Repository'], $template['SortName']);
+		$template['pinnedClass'] = isset($pinnedApps[$template['pinKey']])
 			? "pinned"
 			: "unpinned";
 	}
@@ -1943,10 +1945,7 @@ function caRenderFavouriteSpan(array $template, string $repoName, bool $reposito
  * @return string HTML span markup (hidden when not pinned).
  */
 function caRenderPinnedSpan(array $template): string {
-	$repository = $template['Repository'] ?? "";
-	$pindata = (strpos($repository, "/") !== false) ? $repository : "library/{$repository}";
-	$sortName = $template['SortName'] ?? "";
-	$pinnedData = caHtml($pindata.$sortName);
+	$pinnedData = caHtml(caPinKey($template['Repository'] ?? "", $template['SortName'] ?? ""));
 	$pinStyle = !empty($template['Pinned']) ? "" : "display:none;";
 
 	return "<span class='pinnedCard' title='".htmlentities(tr("This application is pinned for later viewing"))."' data-pindata='{$pinnedData}' style='{$pinStyle}'></span>";

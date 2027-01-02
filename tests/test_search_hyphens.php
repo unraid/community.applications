@@ -4,7 +4,9 @@ require_once __DIR__ . "/lib.php";
 require_once __DIR__ . "/load_functions.php";
 function tr($text) { return $text; }
 function debug($message) {}
-caTestLoadFunctions("include/helpers.php",["endsWith","searchText","filterMatch"]);
+function readJsonFile($file) { return []; }
+define("CA_PATHS",["pinnedV2"=>""]);
+caTestLoadFunctions("include/helpers.php",["endsWith","searchText","filterMatch","mySort","caPinKey","caPinnedApps"]);
 require_once dirname(__DIR__) . "/source/community.applications/usr/local/emhttp/plugins/community.applications/include/get_content_helpers.php";
 
 foreach (["plex-media-server","plex media server","plex - media","-plex","plex-","Plex--Media"] as $typed)
@@ -22,7 +24,8 @@ $bucket = function(string $name, string $typed): string {
 	$found = [];
 	$template = ["Name"=>$name,"SortName"=>str_replace("-"," ",$name),"Category"=>"Tools:","RepoName"=>"A's Repository","Repository"=>"a/b"];
 	GetContentHelpers::handleFilteredTemplate($template,$typed,$found);
-	return implode(",",array_keys($found));
+	GetContentHelpers::sortSearchResultsBuckets($found,$typed);
+	return implode(",",array_keys(array_filter($found)));
 };
 foreach (["my-app","my app","My-App"] as $typed)
 	eq("'$typed' is the exact name of my-app","fullNameHit",$bucket("my-app",$typed));

@@ -1609,7 +1609,7 @@ function displayRepositories($filter = "") {
 /**
  * Build the main Apps grid for the current category/filter and return the HTML.
  *
- * Reads POST keys (filter, category, newApp, mobileDevice,
+ * Reads POST keys (filter, category, newApp, mobileDevice, homeSection,
  * startupDisplay, maxPerPage), dispatches into GetContentHelpers for filtering /
  * special-category handling, writes the per-tab displayed JSON, and calls
  * postReturn() with rendered HTML.
@@ -1624,6 +1624,8 @@ function get_content() {
 	$categoryRaw  = getPost("category",false);
 	$newApp       = filter_var(getPost("newApp",false),FILTER_VALIDATE_BOOLEAN);
 	$mobileDevice = filter_var(getPost("mobileDevice",false),FILTER_VALIDATE_BOOLEAN);
+	/* Show More of a Home row, such as Recently Added, is one list in the order of that row. */
+	$homeSection  = filter_var(getPost("homeSection",false),FILTER_VALIDATE_BOOLEAN);
 
 	// If the templates cache is missing/empty, show the existing bottom banner and reload.
 	clearstatcache();
@@ -1775,7 +1777,13 @@ function get_content() {
 		$displayApplications['community']      = $merged['community'];
 		$displayApplications['searchSections'] = $merged['searchSections'];
 		$displayApplications['filter']         = $filter;   // stored so a later sort change can re-sort each section faithfully
+	} elseif ( $categoryRegex && ! $homeSection ) {
+		$sections = ['nameHit' => $display];
+		unset($display);
+		GetContentHelpers::sortSearchResultsBuckets($sections, "");
+		$displayApplications = GetContentHelpers::mergeSearchResults($sections);
 	} else {
+		/* All Apps, Show More of a Home row, and the private, deprecated and similar lists are one list. */
 		mySort($display);
 		$displayApplications['community'] = $display;
 	}
@@ -2071,7 +2079,7 @@ function updatePLGstatus() {
 	$superCategories = array_keys($displayed);
 	foreach ($superCategories as $category) {
 		foreach ($displayed[$category] as $template) {
-			if ( strpos($template['PluginURL'],$filename) )
+			if ( strpos($template['PluginURL'] ?? "",$filename) )
 				$template['UpdateAvailable'] = checkPluginUpdate($filename);
 
 			$newDisplayed[$category][] = $template;
@@ -2131,11 +2139,14 @@ function pinApp() {
 	$repository = getPost("repository","oops");
 	$name = getPost("name","oops");
 	$pinnedApps = is_array($p = readJsonFile(CA_PATHS['pinnedV2'])) ? $p : [];
-	if (isset($pinnedApps["$repository&$name"]) )
-		$pinnedApps["$repository&$name"] = false;
-	else
-	$pinnedApps["$repository&$name"] = "$repository&$name";
 	$pinnedApps = array_filter($pinnedApps);
+	$key = caPinKey($repository, $name);
+	if ( isset(caPinnedApps()[$key]) ) {
+		/* It may be saved with or without :latest, or both. */
+		$pinnedApps = array_filter($pinnedApps, fn($pinned) => ! is_string($pinned) || caPinKey(...(explode("&", $pinned, 2) + ["", ""])) !== $key);
+	} else {
+		$pinnedApps["$repository&$name"] = "$repository&$name";
+	}
 	writeJsonFile(CA_PATHS['pinnedV2'],$pinnedApps);
 	postReturn(['status' => in_array(true,$pinnedApps)]);
 }
@@ -2175,7 +2186,7 @@ function pinnedApps() {
 
 	require_once __DIR__ . '/pinned_apps_helpers.php';
 
-	$pinnedApps = array_filter((array)readJsonFile(CA_PATHS['pinnedV2']));
+	$pinnedApps = caPinnedApps();
 	debug("pinned apps memory usage before: ".round(memory_get_usage()/1048576,2)." MB");
 	$templates = &$GLOBALS['templates'];
 	debug("pinned apps memory usage after: ".round(memory_get_usage()/1048576,2)." MB");
@@ -2193,10 +2204,6 @@ function pinnedApps() {
 	$hideDeprecated = ($GLOBALS['caSettings']['hideDeprecated'] ?? "false") === "true";
 
 	foreach ($pinnedApps as $pinned) {
-		if (!is_string($pinned) || strpos($pinned, '&') === false) {
-			continue;
-		}
-
 		$template = PinnedAppsHelpers::findPinnedTemplate($templates, $pinned, $hideIncompatible, $hideDeprecated);
 		if ($template !== null) {
 			$displayed[] = $template;
@@ -3596,8 +3603,7 @@ function changeSortOrder() {
 
 	if ( is_file(CA_PATHS['community-templates-displayed']) ) {
 		$displayed = readJsonFile(CA_PATHS['community-templates-displayed']);
-		if ($displayed['community'])
-			mySort($displayed['community']);
+		GetContentHelpers::resortSearchSections($displayed);
 		writeJsonFile(CA_PATHS['community-templates-displayed'],$displayed);
 	}
 	if ( is_file(CA_PATHS['community-templates-allSearchResults']) ) {

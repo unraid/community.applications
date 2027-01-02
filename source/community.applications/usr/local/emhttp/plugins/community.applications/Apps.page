@@ -2287,6 +2287,7 @@ function changeSortOrder(button,buttonClass,previousApps,callback) {
  * @param {string} description Human-readable title for the category row
  * @param {string} newApp Spotlight / new-app hint passed to PHP
  * @param {string} startupDisplay Startup screen cookie / default view key
+ * @param {boolean} [homeSection] Show More of a Home row: one list, without the official apps first
  */
 /**
  * Drop sticky Docker Hub mode and re-enable paged virtualization. Used
@@ -2302,7 +2303,7 @@ function caLeaveDockerMode() {
 	data.allLoaded = false;
 }
 
-function getContent(init,category,description,newApp,startupDisplay) {
+function getContent(init,category,description,newApp,startupDisplay,homeSection) {
 	data.currentpage = 1;
 	/* Any app-content load (a category, Installed/Previous/Pinned, Home, etc.)
 	   leaves Docker Hub mode — the docker flow never routes through getContent
@@ -2361,7 +2362,7 @@ function getContent(init,category,description,newApp,startupDisplay) {
 				data.listPost.always(function() { send(true); });
 				return;
 			}
-			data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchAllResults:data.searchAllResults ? "yes" : ""},function(result) {
+			data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,homeSection:!!homeSection,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchAllResults:data.searchAllResults ? "yes" : ""},function(result) {
 				if (data.listRequest === request) {
 					if (filter && ! data.committedSearchFilter) data.committedSearchFilter = $.trim(filter); // a category that failed had cleared it
 					caSetAllResults(result);
@@ -3223,7 +3224,7 @@ function checkPLGupdate() {
  * Toggle pinned state for a template, swap button labels, animate the pinned card, POST `pinApp`, refresh pinned-menu enabled state.
  *
  * @param {HTMLElement} button Pin control
- * @param {string} repository Repository portion of `data-pindata`
+ * @param {string} repository Repository as the app has it. The cards to mark share the button's `data-pindata`.
  * @param {string} name Application name portion
  */
 function pinApp(button,repository,name) {
@@ -3232,8 +3233,8 @@ function pinApp(button,repository,name) {
 	   in/out so the user sees state change there too. */
 	$(button).toggleClass("pinned unpinned");
 
-	var app = $.find(".pinnedCard[data-pindata='"+repository+name+"']");
-	$(app).toggle("slow");
+	var pin = $(button).attr("data-pindata");
+	$(".pinnedCard").filter(function() { return $(this).attr("data-pindata") === pin; }).toggle("slow");
 
 	post({action:'pinApp',repository:repository,name:name},function(data) {
 		if ( data.status ) {

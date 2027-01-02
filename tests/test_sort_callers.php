@@ -15,7 +15,7 @@ eq('no file passes mySort as a callback', [], $callbacks);
 eq('the plugin files were searched', true, $scanned > 10);
 
 /* A new sort order sorts every list CA has saved. */
-$keys = ['sortOrder','community-templates-displayed','community-templates-allSearchResults','community-templates-catSearchResults','repositoriesDisplayed'];
+$keys = ['sortOrder','pinnedV2','community-templates-displayed','community-templates-allSearchResults','community-templates-catSearchResults','repositoriesDisplayed'];
 $folder = sys_get_temp_dir().'/ca-sort-'.getmypid();
 mkdir($folder);
 define('CA_PATHS', array_combine($keys, array_map(fn($key) => "$folder/$key", $keys)));
@@ -24,7 +24,7 @@ function writeJsonFile($file, $value) { return file_put_contents($file, json_enc
 function postReturn($value) { $GLOBALS['response'] = $value; }
 function getPostArray($name) { return $_POST[$name]; }
 $GLOBALS['caSettings'] = ['favourite'=>'none'];
-caTestLoadFunctions('include/helpers.php', ['mySort','favouriteSort']);
+caTestLoadFunctions('include/helpers.php', ['mySort','caPinKey','caPinnedApps']);
 preg_match('/^function changeSortOrder\(.*?^\}/ms', file_get_contents("$plugin/include/exec.php"), $source);
 eval(str_replace('__DIR__', var_export("$plugin/include", true), $source[0]));
 

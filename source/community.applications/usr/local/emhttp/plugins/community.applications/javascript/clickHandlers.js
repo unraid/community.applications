@@ -782,7 +782,7 @@ function caInitializeClickHandlers() {
 		hideMultiInstall();
 		var request = data.listRequest;
 		post({ action: "changeSortOrder", sortOrder: sortOrder }, function() {
-			if (data.listRequest === request) getContent(false, category, description, false);
+			if (data.listRequest === request) getContent(false, category, description, false, undefined, true);
 		});
 	}
 	/* Partial "Show more" card at the end of a Home section. */
