@@ -85,6 +85,35 @@ body:has(.sidenavShow) {
 body:has(.sidenavShow) #footer {
 	visibility: hidden;
 }
+/* .caFooterProgress, the download progress in the middle of the page footer, comes from
+   ca_browser_back_helper.page. These rules only fit it in with the dialogs and sidebar of CA. */
+/* The updating dialog shows the same progress itself. */
+body:has(.sweet-alert.showSweetAlert .caDownloadProgress:not(.ca_hide)) .caFooterProgress {
+	display: none;
+}
+/* Stop at the sidebar, so its buttons stay in view. */
+body:has(.sidenavShow) .caFooterProgress {
+	right: min(90%, 70rem);
+	max-width: calc(100% - min(90%, 70rem));
+}
+@media (max-width: 1100px) {
+	/* Too little room beside the sidebar: sit above its buttons instead. */
+	body:has(.sidenavShow) .caFooterProgress {
+		right: 0;
+		max-width: 100%;
+		bottom: calc(var(--ca-sidenav-bottom, 16px) - 16px);
+	}
+	/* The sidebar shows the same progress itself. */
+	body:has(.sidenavShow):has(.popupActionsAreaInner .caDownloadProgress:not(.ca_hide)) .caFooterProgress {
+		display: none;
+	}
+}
+/* No footer to put it in. ca_browser_back_helper.page has the same rule for the pages without this file. */
+@media (max-width: 767.98px) {
+	body .caFooterProgress {
+		display: none;
+	}
+}
 /* Hide the built-in dynamix scroll controls within CA — we use our own
    .ca_back_to_top / .ca_move_to_end instead, but the dynamix scroll handler
    is left bound so other plugins that depend on it keep working. */
@@ -993,10 +1022,14 @@ body,
 	   before the background full-feed hydrate finishes — Install / Update
 	   / Edit etc. need Config blocks that only live in the full feed.
 	   Plain notice text, no button styling. */
-	.popupStickyActions > .caFeedPending {
+	.popupStickyActions > .caFeedPending,
+	.popupStickyActions > .caDownloadProgress {
 		font-style: italic;
 		opacity: 0.75;
 		padding: 0.4rem 0.5rem;
+	}
+	.popupStickyActions > .caDownloadProgress {
+		margin-top: 0;
 	}
 
 	/* Awesomplete suggestion chips — inherit the canonical `.caButton`
@@ -3138,9 +3171,8 @@ input[type="button"] {
 	.caDownloadProgress {
 		margin-top: 3rem;
 	}
-	.ca_quitUpdate {
-		vertical-align: middle;
-		margin-left: 1rem;
+	.ca_quitUpdateRow {
+		margin-top: 1.5rem;
 	}
 	.ca_displayCount {
 		display: inline-block;

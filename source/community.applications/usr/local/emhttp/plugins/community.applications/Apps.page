@@ -1029,6 +1029,10 @@ if ( version_compare($GLOBALS['caSettings']['unRaidVersion'],"7.0.0-rc1","<") ) 
 window.caEnableLegacyExternalLinkGuard = <?=version_compare($GLOBALS['caSettings']['unRaidVersion'],"6.12.15","<=") ? "true" : "false"?>;
 window.caAutoplayVideos = <?=($GLOBALS['caSettings']['autoplayVideos'] ?? "yes") === "yes" ? "true" : "false"?>;
 
+/* Made before the page is ready: nchan stops one made later as soon as anything on
+   the page downloads a file. */
+var downloadProgress = new NchanSubscriber('/sub/ca_downloadProgress',{subscriber:'websocket'});
+
 $(function(){
 	postNoSpin({action: 'getCaUpdateTasks'}, function(result) {
 		(result.ids || []).forEach(function(id) {
@@ -1330,23 +1334,38 @@ $(function(){
 	if ( "<?=$ServerDateCorrect?>" == "false" ) addBannerWarning("<?tr("Server Date and Time Incorrect.  Issues will result with Community Applications.  Fix this in Settings - Date And Time");?>",true,true);
 	context.init({preventDoubleContext:false,left:true,above:'auto'});
 
-	var downloadProgress = new NchanSubscriber('/sub/ca_downloadProgress',{subscriber:'websocket'});
-	var downloadProgressTimer;
+	/* The copy in the footer, with the same rules, is in ca_browser_back_helper.page. */
+	var downloadProgressStarted = 0;
+	var downloadProgressShown = false;
+	var downloadProgressHideTimer;
+	function hideDownloadProgress() {
+		downloadProgressStarted = 0;
+		downloadProgressShown = false;
+		$(".caDownloadProgress").addClass("ca_hide");
+		$(".caDownloadProgressText").text("");
+		caSyncSidenavBottomPadding();
+	}
 	downloadProgress.on('message', function(message) {
-		if ( !downloadProgressTimer ) {
-			downloadProgressTimer = setTimeout(function() {
-				$(".caDownloadProgress").removeClass("ca_hide");
-			}, 5000);
-		}
+		clearTimeout(downloadProgressHideTimer);
+		/* Any finished download sends an empty message, even while the full feed
+		   is still downloading. Wait for more progress before hiding. A download
+		   that was killed never sends one. */
+		downloadProgressHideTimer = setTimeout(hideDownloadProgress, message === "" ? 2000 : 60000);
+		if ( message === "" ) return;
+		/* The first message can be left over from a download that was killed. Only
+		   a later one proves that a download is going. */
+		if ( !downloadProgressStarted ) downloadProgressStarted = Date.now();
+		else if ( Date.now() - downloadProgressStarted >= 5000 ) downloadProgressShown = true;
+		if ( !downloadProgressShown ) return;
 		/* Only update the text-bearing child — leaves any sibling controls
-		   (eg. the static Abort button baked into the Updating-Applications
+		   (eg. the static Continue button baked into the Updating-Applications
 		   swal) untouched between ticks. .text() instead of .html() so a
 		   progress payload can't inject markup. */
 		$(".caDownloadProgressText").text(message);
-		if ( message == "" ) {
-			clearTimeout(downloadProgressTimer);
-			downloadProgressTimer = null;
-			$(".caDownloadProgress").addClass("ca_hide");
+		/* A sidebar opened during the download starts with its copy hidden. */
+		if ( $(".caDownloadProgress.ca_hide").length ) {
+			$(".caDownloadProgress").removeClass("ca_hide");
+			caSyncSidenavBottomPadding();
 		}
 	});
 	downloadProgress.start();
@@ -1540,7 +1559,7 @@ $(function(){
 			downloadStatistics();
 		} else {
 			post({action:"defaultSortOrder"},function() {
-				myAlert("","<div class='ca_center caLogoIcon'></div><?tr('Community Applications');?><br><br><?tr('Updating Applications');?><br><span class='updateContent-swal'>"+tr('Please Wait')+"</span><div class='caDownloadProgress ca_hide'><span class='caDownloadProgressText'></span><div class='caButton ca_quitUpdate'>"+tr('Abort')+"</div></div>","","",false,false,false,"");
+				myAlert("","<div class='ca_center caLogoIcon'></div><?tr('Community Applications');?><br><br><?tr('Updating Applications');?><br><span class='updateContent-swal'>"+tr('Please Wait')+"</span><div class='caDownloadProgress ca_hide'><span class='caDownloadProgressText'></span><div class='ca_quitUpdateRow'><div class='caButton ca_quitUpdate'>"+tr('Continue in background')+"</div></div></div>","","",false,false,false,"");
 
 				updateContent(false,false);
 			// clearTimeout(downloadStatusTimer);

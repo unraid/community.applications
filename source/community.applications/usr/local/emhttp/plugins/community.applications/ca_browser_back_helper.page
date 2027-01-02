@@ -126,3 +126,85 @@ $(function() {
 });
 </script>
 
+<style>
+.caFooterProgress {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 2147483647;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	width: max-content;
+	max-width: 100%;
+	min-height: 3rem;
+	margin: 0 auto;
+	padding: 0 1rem;
+	pointer-events: none;
+}
+@media (max-width: 767.98px) {
+	.caFooterProgress {
+		display: none;
+	}
+}
+</style>
+
+<script>
+// Show the progress of a CA download in the middle of the footer, on every page.
+// Apps.page shows the same messages in its own dialog and sidebar.
+// Made before the page is ready: nchan stops one made later as soon as anything on the
+// page downloads a file, such as the diagnostics or the syslog.
+var caFooterProgress = null;
+try {
+	caFooterProgress = new NchanSubscriber("/sub/ca_downloadProgress", { subscriber: "websocket", reconnectTimeout: 5000 });
+} catch (e) { /* no-op */ }
+$(function() {
+	if (!caFooterProgress) return;
+	try {
+		var $bar = null;
+		var started = 0;
+		var hideTimer;
+
+		function hide() {
+			clearTimeout(hideTimer);
+			if ($bar) $bar.remove();
+			$bar = null;
+			started = 0;
+		}
+
+		function hideAfter(delay) {
+			clearTimeout(hideTimer);
+			hideTimer = setTimeout(hide, delay);
+		}
+
+		function show() {
+			var $footer = $("#footer");
+			var background = $footer.css("background-color");
+			if (!background || background === "transparent" || background === "rgba(0, 0, 0, 0)") background = $("body").css("background-color");
+			$bar = $("<div class='caFooterProgress'></div>").css({ color: $footer.css("color") || "", backgroundColor: background });
+			// On a narrow screen the footer is not fixed and can be several lines high.
+			if ($footer.css("position") === "fixed") $bar.css("min-height", $footer.outerHeight());
+			$bar.appendTo("body");
+		}
+
+		caFooterProgress.on("message", function(message) {
+			// Every finished download sends an empty message, even while another one
+			// is still going. Wait for more progress before hiding.
+			if (message === "") {
+				hideAfter(2000);
+				return;
+			}
+			// A new page first gets the last message sent, which can be left over from a
+			// download that was killed. Only a later message proves that one is going.
+			if (!started) started = Date.now();
+			else if (!$bar && Date.now() - started >= 5000) show();
+			if ($bar) $bar.text(message);
+			// A download that was killed never sends the empty message. A very slow one can
+			// go a while without a new message, as the same text is not sent twice.
+			hideAfter(60000);
+		});
+		caFooterProgress.start();
+	} catch (e) { /* no-op */ }
+});
+</script>

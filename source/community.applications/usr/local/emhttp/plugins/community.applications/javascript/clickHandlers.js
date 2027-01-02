@@ -1053,7 +1053,11 @@ function caDownloadDebugging() {
 	var filename = "CA-Logging-" + localISOTime.substr(0, 16).replace(/[-:]/g, "").replace("T", "-") + ".zip";
 	post({ action: "downloadDebugging", file: filename }, function(result) {
 		if (result && result.zip) {
-			location = result.zip;
+			/* Setting location instead would fire beforeunload, which stops every nchan
+			   subscriber made after the page was ready, such as the container stats. */
+			var $link = $("<a>").attr({ href: result.zip, download: filename }).appendTo("body");
+			$link[0].click();
+			$link.remove();
 		}
 	});
 }
