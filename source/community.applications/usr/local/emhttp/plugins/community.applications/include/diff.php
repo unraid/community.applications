@@ -298,12 +298,16 @@ function caCollapseEmptyTags(string $xml): string {
 /**
  * Promote appfeed "value" keys to arrayToXml()'s "@value" shape so paired
  * (@attributes,value) nodes serialize as text-bearing elements rather than as
- * extra <value> children. Acts in place, recursing.
+ * extra <value> children. A "value" that is an array holds the tags inside
+ * this one, as in <FILE Name="x"><INLINE>…</INLINE></FILE> of a plugin, and
+ * those become its children. Acts in place, recursing.
  */
 function caNormalizeForXml(array &$arr): void {
 	if (array_key_exists('@attributes', $arr) && array_key_exists('value', $arr) && !array_key_exists('@value', $arr)) {
-		$arr['@value'] = $arr['value'];
+		$value = $arr['value'];
 		unset($arr['value']);
+		if (is_array($value)) $arr += $value;
+		else $arr['@value'] = $value;
 	}
 	foreach ($arr as &$v) {
 		if (is_array($v)) caNormalizeForXml($v);

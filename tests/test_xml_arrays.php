@@ -47,5 +47,12 @@ eq('a template reads back as it was written', $template + ['Description'=>$templ
 $single = ['Name'=>'app', 'Overview'=>'text', 'Config'=>$setting('config', '/x')];
 eq('a template with one setting too', $single + ['Description'=>'text'], xmlToArray(makeXML($single)));
 
+/* The template diff writes what it read from a template or a plugin. */
+caTestLoadFunctions('include/diff.php', ['caNormalizeForXml', 'caRenderFeedAsXml']);
+$plugin = '<PLUGIN><FILE Name="/tmp/a" Run="bash"><INLINE>echo first</INLINE></FILE><FILE Name="/tmp/b"><URL>https://x/b</URL><MD5 type="hex">1</MD5></FILE><FILE Name="/tmp/c"/><NOTE lang="en">text</NOTE></PLUGIN>';
+$log = [];
+eq('the diff keeps the tags inside a tag with attributes', xmlToArray($plugin), xmlToArray(caRenderFeedAsXml(xmlToArray($plugin), 'PLUGIN', true)));
+eq('the diff leaves nothing out', [], $log);
+
 eq('no PHP warnings', [], $warnings);
 suite_done();
