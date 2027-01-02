@@ -470,7 +470,8 @@ body {
 	body {
 		--caMemoryWarningHeight: 14rem;
 	}
-	.caMemoryWarning {
+	.caMemoryWarning,
+	.caAllResultsBar {
 		left: 0;
 	}
 

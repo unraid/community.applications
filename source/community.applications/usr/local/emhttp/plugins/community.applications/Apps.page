@@ -293,7 +293,10 @@ data.prevpage = 0;
 data.currentpage = 1;
 data.searchFlag = false;
 data.searchActive = false; // Sets whether changepage re-sorts the displayed templates.
-data.searchLimitOverride = ""; // Replaces the searchLimitToName setting for the current search only: "yes" from a sidebar search link, "no" from Show All Results, empty to follow the setting.
+data.searchAllResults = false; // The current search looks at everything, not only at names, authors and repositories.
+data.searchNoNames = false; // No name, author or repository matched the current search, so the server showed all results.
+data.searchNoMore = false; // All Results would not add anything to the list on screen.
+data.searchSent = 0; // The searchEpoch of the last search that was sent to the server.
 data.searchEpoch = 0; // Per-search token. Bumped on each doSearch and on any clearSearchBox; live-search callbacks compare their captured value against the current and bail out if the user has moved on.
 data.searchInProgress = false;
 data.deprecated = false; // Only set by reinstalling a deprecated plugin
@@ -2015,7 +2018,7 @@ function doSidebarSearch(newSearch) {
 	}
 	/* These links search the app store, also from Docker Hub results. */
 	caLeaveDockerMode();
-	doSearch(false, term, "yes");
+	doSearch(false, term, false);
 }
 
 /**
@@ -2023,9 +2026,9 @@ function doSidebarSearch(newSearch) {
  *
  * @param {*} button Legacy; often `false` means “use current `#searchBox` value”
  * @param {string|false} [newSearch] When a string, pre-fills the search box before filtering
- * @param {string} [limitToName] "yes" or "no" replaces the "Limit searches to name" setting for this search only
+ * @param {boolean} [allResults] true looks at everything, false only at names, authors and repositories. Runs the same term again
  */
-function doSearch(button,newSearch,limitToName) {
+function doSearch(button,newSearch,allResults) {
 	if ( data.searchInProgress )
 		return;
 
@@ -2042,14 +2045,17 @@ function doSearch(button,newSearch,limitToName) {
 	   This needs the committed term, which is cleared below. */
 	if (filter && typeof caInlineSearchCaptureSnapshot === "function") caInlineSearchCaptureSnapshot();
 
-	/* The override belongs to the search that asked for it. Any other search
-	   follows the setting again. Clearing the committed term lets the same term
-	   run again with a different limit. */
-	if (limitToName) {
-		data.searchLimitOverride = limitToName;
+	/* All Results belongs to the search that asked for it. Clearing the
+	   committed term lets the same term run again. */
+	if (typeof allResults === "boolean") {
+		data.searchAllResults = allResults;
+		data.searchNoNames = false;
+		data.searchNoMore = false;
 		data.committedSearchFilter = "";
 	} else if (filter !== $.trim(String(data.committedSearchFilter || ""))) {
-		data.searchLimitOverride = "";
+		data.searchAllResults = false;
+		data.searchNoNames = false;
+		data.searchNoMore = false;
 	}
 
 	/* Sticky Docker Hub search: once a Docker Hub search has run, keep search
@@ -2187,13 +2193,18 @@ function doSearch(button,newSearch,limitToName) {
 			data.listPost.always(send);
 			return;
 		}
-		data.listPost = postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchLimitOverride:data.searchLimitOverride},function(result) {
+		data.searchSent = myEpoch;
+		data.listPost = postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchAllResults:data.searchAllResults ? "yes" : ""},function(result) {
 			if (myEpoch !== data.searchEpoch) return; // user moved on
 			enableButtons();
-			$(".selectedMenu").removeClass("selectedMenu");
-			$(".subCategory").hide();
-			$(".allApps").addClass("selectedMenu");
-			updateDisplay(result.display_data || result.display);
+			caSetAllResults(result);
+			/* A category opened during the search stays selected, and shows its own list. */
+			if (data.listRequest === request) {
+				$(".selectedMenu").removeClass("selectedMenu");
+				$(".subCategory").hide();
+				$(".allApps").addClass("selectedMenu");
+				updateDisplay(result.display_data || result.display);
+			}
 			caSyncSearchFilterCollapsed();
 			data.section = "AppStore";
 			postNoSpin({action:'getCategoriesPresent'},function(result) {
@@ -2342,19 +2353,29 @@ function getContent(init,category,description,newApp,startupDisplay) {
 		// $(".category").html(description);
 		}
 		var request = data.listRequest;
-		data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchLimitOverride:data.searchLimitOverride},function(result) {
-			if (data.listRequest === request) {
-				if (filter && ! data.committedSearchFilter) data.committedSearchFilter = $.trim(filter); // a category that failed had cleared it
-				updateDisplay(result.display_data || result.display);
+		var epoch = data.searchEpoch;
+		(function send(waited) {
+			if (waited && (data.listRequest !== request || data.searchEpoch !== epoch || window.ca_memoryReload)) return; // user moved on, or the page is about to reload
+			/* The server keeps one list for each tab, so the list of a running search must not be stored after this one. */
+			if (filter && data.searchInProgress && data.searchSent === data.searchEpoch && data.listPost && data.listPost.readyState === 1) {
+				data.listPost.always(function() { send(true); });
+				return;
 			}
-			if ( initialize ) {
-				populateAutoComplete();
-				downloadStatistics();
-			}
-		});
-		data.listPost.fail(function() {
-			if (data.listRequest === request) data.committedSearchFilter = ""; // so the same term can be searched again
-		});
+			data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchAllResults:data.searchAllResults ? "yes" : ""},function(result) {
+				if (data.listRequest === request) {
+					if (filter && ! data.committedSearchFilter) data.committedSearchFilter = $.trim(filter); // a category that failed had cleared it
+					caSetAllResults(result);
+					updateDisplay(result.display_data || result.display);
+				}
+				if ( initialize ) {
+					populateAutoComplete();
+					downloadStatistics();
+				}
+			});
+			data.listPost.fail(function() {
+				if (data.listRequest === request) data.committedSearchFilter = ""; // so the same term can be searched again
+			});
+		})();
 	}
 }
 
@@ -4101,17 +4122,7 @@ function caUpdateDisplayCount() {
 	if (!$el.length) return;
 	var loaded = $.isArray(caCardCache.cache) ? caCardCache.cache.length : 0;
 	var total = parseInt(data.totalApps, 10) || 0;
-	var committed = $.trim(String(data.committedSearchFilter || ""));
-	/* The caShowInApps single template view also carries an ALL RESULTS
-	   affordance. One click runs a normal Apps search for the box term, even
-	   though only one card is present. It is detected by the subtitle override
-	   still belonging to the current committed term, the same signal the
-	   subtitle uses, so it self clears the moment the user searches or navigates. */
-	var inShowInApps = !!(data.committedSearchSubtitleFor && data.committedSearchSubtitleFor === committed);
-	/* A search limited by a link also offers ALL RESULTS for a single match. */
-	var searchOn = committed !== "" && !!(data.searchActive || data.searchFlag);
-	var limitedByLink = searchOn && data.searchLimitOverride === "yes";
-	if ((total < 2 && !inShowInApps && !limitedByLink) || loaded === 0) {
+	if (total < 2 || loaded === 0) {
 		$el.empty().hide();
 		return;
 	}
@@ -4138,25 +4149,34 @@ function caUpdateDisplayCount() {
 	if (typeof caUpdateAlphaActive === "function") caUpdateAlphaActive(first - 1);
 
 	var countText = first + " - " + last + " " + tr("of") + " " + total;
-	/* Append an "ALL RESULTS" affordance when the user has narrowed search
-	   via the "Limit search results" setting or a search link and a search is actually
-	   active — one click to widen the current search. Skipped while the
-	   one-shot override is already in effect, and on Docker Hub search
-	   (different code path on the server, the setting doesn't apply). */
-	var limitedByName = $("#caSettingsFlags").hasClass("ca_searchLimitToName");
-	var isDockerSearch = !!data.docker;
-	if (!isDockerSearch && (inShowInApps || limitedByLink || (searchOn && limitedByName && !data.searchLimitOverride))) {
-		var allTx = stripTags(tr("ALL RESULTS"));
-		$el.html(
-			$("<span></span>").text(countText).prop("outerHTML")
-			+ " — "
-			+ "<span class='caShowAllResults' role='button' tabindex='0'>"
-			+ $("<span></span>").text(allTx).html()
-			+ "</span>"
-		).show();
-	} else {
-		$el.text(countText).show();
-	}
+	$el.text(countText).show();
+}
+
+/** Run the current search again, on everything or only on names, authors and repositories. */
+function caSearchAgain(allResults) {
+	var filter = $.trim($("#searchBox").val() || "");
+	if (filter) doSearch(false, filter, allResults);
+}
+
+/** Remember which results the server showed. It shows all of them by itself when no name matches. */
+function caSetAllResults(result) {
+	if (typeof result.allResults !== "boolean") return; // a category or the repositories of the same search
+	data.searchNoMore = !result.allResults && !result.moreResults;
+	if (!result.allResults || data.searchAllResults) return;
+	data.searchAllResults = true;
+	data.searchNoNames = true;
+}
+
+/** The button at the bottom of the screen during a search: More Results, or Limit Results when it already shows them. */
+function caUpdateAllResults() {
+	var committed = $.trim(String(data.committedSearchFilter || ""));
+	/* One app from Show in Apps. All Results searches for its name. */
+	var inShowInApps = committed !== "" && data.committedSearchSubtitleFor === committed;
+	var searchOn = committed !== "" && !!(data.searchActive || data.searchFlag);
+	$(".caShowAllResults").toggleClass("ca_hide", data.searchAllResults);
+	$(".caLimitResults").toggleClass("ca_hide", !data.searchAllResults);
+	/* No button when the other list would be the same. */
+	$(".caAllResultsBar").toggleClass("ca_hide", !!data.docker || data.searchNoNames || data.searchNoMore || !(inShowInApps || searchOn));
 }
 
 /**
@@ -4274,6 +4294,7 @@ function updateDisplay(content, append) {
 		setTimeout(window.caReevaluateJump, 30);
 	}
 	caUpdateDisplayCount();
+	caUpdateAllResults();
 	if (typeof caUpdateScrollControls === "function") caUpdateScrollControls();
 	enableSearch();
 
@@ -4383,7 +4404,9 @@ function saveState() {
 	};
 	if (!isHome) {
 		state.filter        = $("#searchBox").val() || "";
-		state.searchLimit   = data.searchLimitOverride;
+		state.searchAllResults = data.searchAllResults;
+		state.searchNoNames = data.searchNoNames;
+		state.searchNoMore = data.searchNoMore;
 		state.installMulti  = $(".multi_installDiv").is(":visible");
 		state.selectedMenu  = $(".selectedMenu").data("category") || "";
 		/* Home "Show More" sections are .caHomeSectionItem rows keyed by
@@ -4424,7 +4447,9 @@ function restoreState(s) {
 
 	$("#searchBox").val(s.filter || "");
 	data.committedSearchFilter = $.trim(s.filter || "");
-	data.searchLimitOverride = s.searchLimit || "";
+	data.searchAllResults = s.searchAllResults === true;
+	data.searchNoNames = s.searchNoNames === true;
+	data.searchNoMore = s.searchNoMore === true;
 	data.searchActive = (s.filter || "") !== "";
 	/* Restore searchFlag too, not just searchActive. The category-menu click
 	   handler clears the search box and committed term unless data.searchFlag is
@@ -6320,7 +6345,9 @@ function caShowInApps(templateURL, name) {
 	$(".caInlineSearchClear").removeClass("ca_hide");
 	if (typeof caInlineSearchSetCommitted === "function") caInlineSearchSetCommitted(boxTerm);
 	data.committedSearchFilter = boxTerm;
-	data.searchLimitOverride = "";
+	data.searchAllResults = false;
+	data.searchNoNames = false;
+	data.searchNoMore = false;
 	data.searchActive = true;
 	data.searchFlag = true;
 	/* Subtitle override: show the URL on the Clear Search line while the box

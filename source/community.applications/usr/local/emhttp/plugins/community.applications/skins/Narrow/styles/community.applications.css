@@ -1197,10 +1197,14 @@ body,
 		top: 50%;
 		left: 50%;
 		transform: translate(-50%, -50%);
-
+		max-width: 90vw;
+	}
+	/* The message card of the reload banner. An empty list uses it too. */
+	.ca_bottomBanner,
+	.ca_NoAppsFound,
+	.ca_NoDockerAppsFound {
 		padding: 1.25rem 2rem;
 		min-width: 24rem;
-		max-width: 90vw;
 
 		background: linear-gradient(145deg, var(--ca-bottomBanner-bg-from), var(--ca-bottomBanner-bg-to));
 		border: 1px solid color-mix(in srgb, var(--brand-orange) 50%, transparent);
@@ -1226,7 +1230,7 @@ body,
 	/* CA is unusable until the fatal error banner is ignored. visibility keeps the
 	   layout and the scroll position for when it comes back. Dialogs are included
 	   because one can still open after the banner, when another request finishes. */
-	body.caFatalError :is(.mainArea, .mobileMenu, .menuItems, .searchAreaHolder, .sidebar, .ca_modal_overlay, #caDiffView, .mfp-bg, .mfp-wrap, .ca_back_to_top, .ca_move_to_end),
+	body.caFatalError :is(.mainArea, .caAllResultsBar, .mobileMenu, .menuItems, .searchAreaHolder, .sidebar, .ca_modal_overlay, #caDiffView, .mfp-bg, .mfp-wrap, .ca_back_to_top, .ca_move_to_end),
 	body.caFatalError :is(.mainArea, .mobileMenu, .menuItems, .searchAreaHolder, .sidebar, #caDiffView, .mfp-wrap) *,
 	body:is(.caFatalError, .caMemoryReload) :is(.sweet-overlay, .sweet-alert, .sweet-alert *) {
 		visibility: hidden !important;
@@ -1862,9 +1866,9 @@ body,
 
 	.ca_NoAppsFound,
 	.ca_NoDockerAppsFound {
-		font-size: 3rem;
-		margin: auto;
-		text-align: center;
+		margin: 25vh auto 0;
+		width: fit-content;
+		max-width: 90%;
 	}
 	/* The Action Centre opens without cards when it only has orphaned images. */
 	body:has(.actionCentre.selectedMenu) #templates_content .ca_NoAppsFound {
@@ -1945,19 +1949,6 @@ body,
 		font-size: 1.3rem;
 		line-height: 1.2;
 	}
-	/* Sub-line under the "No Matching Applications Found" message when the
-	   "Limit searches to name" setting is on — explains the empty result
-	   and offers a one-click "Show All Results" to widen the search.
-	   flex-basis:100% forces it onto its own row inside the flex-wrap
-	   .ca_templatesDisplay container; without it .ca_NoAppsFound's
-	   margin:auto shoves this note out to the far right of the same line. */
-	.ca_searchLimitNote {
-		flex-basis: 100%;
-		font-size: 1.3rem;
-		margin: 0.5rem auto 0;
-		text-align: center;
-		opacity: 0.8;
-	}
 	/* Capped Docker Hub search note: full-row banner above the result cards when
 	   Docker Hub had more matches than the top 100 we show. */
 	.ca_dockerSearchNote {
@@ -1968,10 +1959,6 @@ body,
 		text-align: center;
 		font-style: italic;
 		opacity: 0.8;
-	}
-	.ca_searchLimitNote .caShowAllResults {
-		display: inline-block;
-		margin-top: 0.5rem;
 	}
 
 	/* 3.4) Links, badges, and metadata */
@@ -3005,8 +2992,7 @@ body,
 		margin-top: 2rem;
 	}
 
-	.enabledIcon,
-	.caShowAllResults {
+	.enabledIcon {
 		cursor: pointer;
 		color: var(--brand-orange) !important;
 	}
@@ -3183,6 +3169,35 @@ input[type="button"] {
 	}
 	.ca_creditTitle {
 		font-size: 5rem;
+	}
+
+	/* More Results or Limit Results, at the bottom of the screen during a search. Only the button takes clicks. */
+	.caAllResultsBar {
+		position: absolute;
+		left: 18.5rem;
+		right: 0;
+		bottom: 1.5rem;
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.ca_display_area.caHasMemoryWarning .caAllResultsBar {
+		bottom: calc(1.5rem + var(--caMemoryWarningHeight));
+	}
+	.caAllResultsBar .caButton {
+		pointer-events: auto;
+		margin: 0;
+		background: var(--brand-orange);
+		color: var(--ca-white-color);
+		box-shadow: 0 2px 10px var(--ca-dark-overlay-color);
+	}
+	.caAllResultsBar .caButton:hover {
+		background: color-mix(in srgb, var(--brand-orange) 78%, black);
+		color: var(--ca-white-color);
+	}
+	/* Room to scroll the last row out from under the button. */
+	.ca_display_area:has(.caAllResultsBar:not(.ca_hide)) #templates_content {
+		padding-bottom: 6rem;
 	}
 
 	.multi_installDiv {

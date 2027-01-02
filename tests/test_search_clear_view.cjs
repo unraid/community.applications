@@ -169,7 +169,7 @@ const starts = {
 	'a typed search': opened => opened.type('radarr').finish(),
 	'a search from a link': opened => opened.click('link').finish(),
 	'a search started directly': opened => opened.search('radarr').finish(),
-	'a search limited to names': opened => { opened.context.doSearch(false, 'radarr', 'yes'); opened.finish(); },
+	'a search limited to names': opened => { opened.context.doSearch(false, 'radarr', false); opened.finish(); },
 	'one app shown from its link': opened => { opened.context.caShowInApps('https://example.com/app.xml'); opened.finish(); },
 };
 const clears = { 'the clear X': 'clear', 'the Clear Search menu item': 'Home', 'the clear button of the mobile search': 'modal clear' };
@@ -238,12 +238,12 @@ for (const name of ['Previous parent', 'Photos']) {
 	assert.deepEqual(state(opened), cleared('Installed'), `clearing brings back Installed after a click on ${name}, which opens nothing`);
 }
 /* Results without a known view before them, as after a page reload. */
-for (const limit of [undefined, 'no']) {
+for (const allResults of [undefined, true]) {
 	const opened = openPage().type('plex').finish();
 	opened.context.caInlineSearchClearSnapshot();
-	opened.context.doSearch(false, limit ? 'plex' : 'radarr', limit);
+	opened.context.doSearch(false, allResults ? 'plex' : 'radarr', allResults);
 	opened.finish().open('clear');
-	assert.deepEqual(state(opened), cleared('Home'), `clearing goes Home when the view before the search is not known${limit ? ', also after Show All Results' : ''}`);
+	assert.deepEqual(state(opened), cleared('Home'), `clearing goes Home when the view before the search is not known${allResults ? ', also after More Results' : ''}`);
 }
 /* A menu item that can no longer be opened. */
 {

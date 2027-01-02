@@ -1947,6 +1947,16 @@ function caIsPublicHttpUrl(string $url): bool {
 }
 
 /**
+ * Prepare the text of a search: hyphens count as spaces, and extra spaces are removed.
+ *
+ * @param  string|null  $text
+ * @return string
+ */
+function searchText($text) {
+	return trim(preg_replace('/[\s-]+/'," ",(string)$text));
+}
+
+/**
  * Test whether a filter string matches one or more candidate strings.
  *
  * In exact mode every filter word must match at least one candidate; in
@@ -1958,10 +1968,11 @@ function caIsPublicHttpUrl(string $url): bool {
  * @return bool
  */
 function filterMatch($filter,$searchArray,$exact=true) {
+	$filter = searchText($filter);
+	if ( $filter === "" ) return false;
 	$filterwords = explode(" ",$filter);
-	$foundword = null;
+	$foundword = 0;
 	foreach ( $filterwords as $testfilter) {
-		if ( ! trim($testfilter) ) continue;
 		foreach ($searchArray as $search) {
 			if ( ! $search ) continue;
 			if ( stripos($search,$testfilter) !== false ) {

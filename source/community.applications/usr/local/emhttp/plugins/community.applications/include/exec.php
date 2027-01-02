@@ -1174,7 +1174,7 @@ function saveSettings() {
 	   this instead of every default.cfg key stops a crafted POST from flipping
 	   non-UI settings (eg. `debugging`) that happen to be booleans. */
 	$switches = [
-		"defaultReinstall", "updateCheck", "searchLimitToName",
+		"defaultReinstall", "updateCheck",
 		"displayUsageGraphs", "hideDeprecated", "hideIncompatible",
 		"featuredDisable", "adjustPorts", "dev", "autoplayVideos",
 		"useCloudflareCDN",
@@ -1514,11 +1514,12 @@ function checkRandomApp($test) {
  * "bio" repos from the rest, places the user's favourite first, and writes
  * CA_PATHS['repositoriesDisplayed']. Reads $GLOBALS['caSettings'].
  *
- * @return void
+ * @return bool True when no name matched the text, so everything was searched.
  */
 function displayRepositories($filter = "") {
 
 	$repositories = readJsonFile(CA_PATHS['repositoryList']);
+	$allResults = false;
 	if ( is_file(CA_PATHS['community-templates-allSearchResults']) ) {
 		$temp = readJsonFile(CA_PATHS['community-templates-allSearchResults']);
 		$templates = $temp['community'] ?? [];
@@ -1536,9 +1537,13 @@ function displayRepositories($filter = "") {
 	if ( $filter && ($temp['filter'] ?? null) !== $filter ) {
 		$searchResults = [];
 		$displayFlags = ['displayDeprecated' => false, 'displayIncompatible' => false, 'displayPrivates' => false];
-		foreach ($GLOBALS['templates'] ?? [] as $template) {
-			if ( ! GetContentHelpers::shouldSkipTemplate($template,$displayFlags) )
-				GetContentHelpers::handleFilteredTemplate($template,$filter,$searchResults);
+		/* The same as a search: names first, and everything when no name matches. */
+		foreach ([false, true] as $allResults) {
+			foreach ($GLOBALS['templates'] ?? [] as $template) {
+				if ( ! GetContentHelpers::shouldSkipTemplate($template,$displayFlags) )
+					GetContentHelpers::handleFilteredTemplate($template,$filter,$searchResults,$allResults);
+			}
+			if ( $searchResults ) break;
 		}
 		$templates = array_merge(...array_values($searchResults));
 	}
@@ -1595,6 +1600,8 @@ function displayRepositories($filter = "") {
 
 	$displayed = ['community' => $combinedRepos];
 	writeJsonFile(CA_PATHS['repositoriesDisplayed'],$displayed);
+
+	return $allResults;
 }
 
 
@@ -1646,7 +1653,7 @@ function get_content() {
 	}
 
 	if ( $categoryContext['action'] === 'repos' ) {
-			displayRepositories($filter); // writes repositoriesDisplayed cache
+			if ( displayRepositories($filter) ) $o['allResults'] = true; // writes repositoriesDisplayed cache
 			$o['display_data'] = display_apps(1, false, false, true);
 			postReturn($o);
 		return;
@@ -1703,49 +1710,64 @@ function get_content() {
 
 	changeMax(getPost("maxPerPage",$GLOBALS['caSettings']['maxPerPage']));
 
-	/* Replaces the "Limit searches to name" setting for this request only:
-	   "yes" from a sidebar search link, "no" from "Show All Results". Set it
-	   after changeMax(), which saves the settings. */
-	$limitOverride = getPost("searchLimitOverride","");
-	if ( in_array($limitOverride,["yes","no"],true) ) {
-		$GLOBALS['caSettings']['searchLimitToName'] = $limitOverride;
-	}
+	/* A search only looks at names, authors and repositories. All Results looks at everything. */
+	$allResults = getPost("searchAllResults","") === "yes";
+	$askedForAll = $allResults;
+	$foundElsewhere = false; // A name in another category matches
+	$moreResults = false; // All Results would find apps that this search does not
+	/* All Results searches every app, so a category says nothing about it. */
+	$wholeSearch = $filter && ! $categoryRegex && ! array_filter($displayFlags);
 
 	$displayApplications = [];
 	$display  = [];
 	$searchResults = [];
 
-	foreach ($file as $template) {
-		$template['NoInstall'] = $noInstallComment;
+	do {
+		foreach ($file as $template) {
+			$template['NoInstall'] = $noInstallComment;
 
-		if ( GetContentHelpers::handleSpecialTemplateDisplays($template, $display, $displayFlags) ) {
-			continue;
+			if ( GetContentHelpers::handleSpecialTemplateDisplays($template, $display, $displayFlags) ) {
+				continue;
+			}
+
+			if ( GetContentHelpers::shouldSkipTemplate($template, $displayFlags) ) {
+				continue;
+			}
+
+			if ( $categoryRegex && ! preg_match($categoryRegex,$template['Category']) ) {
+				if ( $filter && ! $allResults && ! $foundElsewhere ) {
+					$unused = [];
+					$foundElsewhere = GetContentHelpers::handleFilteredTemplate($template,$filter,$unused);
+				}
+				continue;
+			}
+			if ( $categoryRegex === "/spotlight:/i" ) {
+				$template['class'] = "ca_appTemplate";
+			}
+
+			if ( ($template['Plugin']??null) && file_exists("/var/log/plugins/".basename($template['PluginURL'])) ) {
+				$template['InstallPath'] = $template['PluginURL'];
+			}
+
+			$template['NewApp'] = $newApp;
+
+			if ( $filter ) {
+				$found = GetContentHelpers::handleFilteredTemplate($template,$filter,$searchResults,$allResults);
+				/* One is enough to know, so stop looking after the first. */
+				if ( $wholeSearch && ! $found && ! $allResults && ! $moreResults ) {
+					$unused = [];
+					$moreResults = GetContentHelpers::handleFilteredTemplate($template,$filter,$unused,true);
+				}
+				continue;
+			}
+
+			$display[] = $template;
 		}
 
-		if ( GetContentHelpers::shouldSkipTemplate($template, $displayFlags) ) {
-			continue;
-		}
-
-		if ( $categoryRegex && ! preg_match($categoryRegex,$template['Category']) ) {
-			continue;
-		}
-		if ( $categoryRegex === "/spotlight:/i" ) {
-			$template['class'] = "ca_appTemplate";
-		}
-
-		if ( ($template['Plugin']??null) && file_exists("/var/log/plugins/".basename($template['PluginURL'])) ) {
-			$template['InstallPath'] = $template['PluginURL'];
-		}
-
-		$template['NewApp'] = $newApp;
-
-		if ( $filter ) {
-			GetContentHelpers::handleFilteredTemplate($template,$filter,$searchResults);
-			continue;
-		}
-
-		$display[] = $template;
-	}
+		/* No name matches, so look at everything instead. A category does this when the search of all apps does. */
+		$searchAgain = ! $allResults && ! $searchResults && ($moreResults || ($filter && $categoryRegex && ! $foundElsewhere));
+		if ( $searchAgain ) $allResults = true;
+	} while ( $searchAgain );
 
 	if ( $filter ) {
 		GetContentHelpers::sortSearchResultsBuckets($searchResults, $filter);
@@ -1761,6 +1783,10 @@ function get_content() {
 	GetContentHelpers::cacheDisplayApplications($categoryRegex, $filter, $displayApplications);
 
 	$o['display_data'] = display_apps(1, false, false, true);
+	if ( $wholeSearch || $allResults !== $askedForAll ) {
+		$o['allResults'] = $allResults;
+		$o['moreResults'] = $moreResults;
+	}
 
 	postReturn($o);
 }

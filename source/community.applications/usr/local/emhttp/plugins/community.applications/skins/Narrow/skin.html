@@ -160,6 +160,11 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 			<input type='button' class='multi_deleteButton' style='display:none' value='<?tr("Remove");?>'>
 		</div>
 	</div>
+	<!-- Shown by caUpdateAllResults() during a search, one button at a time. -->
+	<div class='caAllResultsBar ca_hide'>
+		<div class='caShowAllResults caButton'><?tr("More Results");?></div>
+		<div class='caLimitResults caButton ca_hide'><?tr("Limit Results");?></div>
+	</div>
 </div>
 <!-- CA's own scroll controls — visibility & click are handled in
      caInitInfiniteScroll (Apps.page); independent of dynamix's .back_to_top
@@ -655,15 +660,6 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 						</div>
 						<div class='ca_settingDescription'><?tr("Enable background checks for application updates.");?></div>
 					</div>
-
-					<div class='ca_settingCard'>
-						<div class='ca_settingHeader'>
-							<span><?tr("Limit search results");?></span>
-							<?=caSettingSwitchInputs('searchLimitToName', $caDefaults)?>
-						</div>
-						<div class='ca_settingDescription'><?tr("Limits results to name, author, repository.");?></div>
-					</div>
-
 
 					<?php /* Always rendered; caBindSettingsFormHandlers()
 					         disables the switch when <html> lacks
