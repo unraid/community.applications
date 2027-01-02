@@ -1088,10 +1088,12 @@ function caPinnedApps(): array {
  * hand, so a byte order mark is left out, and so are lines that are not UTF-8: these would
  * make every answer to the page empty.
  *
+ * @param  string|null $text Contents of the file when the caller has read it
  * @return array<int,string>
  */
-function caFavouriteRepos(): array {
-	$text = preg_replace('/^\xEF\xBB\xBF/', "", (string)@file_get_contents(CA_PATHS['favouriteRepos']));
+function caFavouriteRepos(?string $text = null): array {
+	$text ??= (string)@file_get_contents(CA_PATHS['favouriteRepos']);
+	$text = preg_replace('/^\xEF\xBB\xBF/', "", $text);
 	$lines = array_filter(preg_split('/[\r\n]+/', $text), fn($line) => trim($line) !== "" && preg_match('//u', $line));
 	return array_values(array_unique($lines));
 }
