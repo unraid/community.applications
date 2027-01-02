@@ -199,7 +199,7 @@ async function windowTest() {
 		}
 		const hub = decode(cardsOf(await tab.request({action: 'search_dockerhub', filter: 'hubapp', page: 1})));
 		assert.match(hub, /hubuser\/hubapp/, 'The Docker Hub fixture must render');
-		const button = hub.match(/dockerConvert\('([^']*)','([^']*)'\)/);
+		const button = hub.match(/ca_dockerInstall' data-repo='([^']*)' data-description='([^']*)'/);
 		await check('a Docker Hub result cannot be installed', () => {
 			return routeIsClosed(button, () => tab.ctx.dockerConvert(button[1], button[2]));
 		});

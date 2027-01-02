@@ -3260,7 +3260,6 @@ input[type="button"] {
 	.spotlightCardBackground,
 	.warningCardBackground,
 	.betaCardBackground,
-	.greenCardBackground,
 	.stoppedCardBackground,
 	.installedCardBackground {
 		padding: 0.35rem 0.75rem;
@@ -3297,10 +3296,6 @@ input[type="button"] {
 	}
 	.betaCardBackground {
 		background-color: var(--brand-orange);
-	}
-	.greenCardBackground {
-		background-color: var(--ca-dark-green-color);
-		color: var(--ca-white-color-literal);
 	}
 	.stoppedCardBackground {
 		background-color: var(--brand-orange);

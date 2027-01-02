@@ -324,7 +324,7 @@ function caInitializeClickHandlers() {
 			mqCaMenuMobile.addListener(caMenuMqHandler);
 		}
 	}
-	$(".mainArea").on("click", ".actionsButtonContext,.actionsButton,.ca_multiselect", function() {
+	$(".mainArea").on("click", ".actionsButton,.ca_multiselect", function() {
 		data.actions = true;
 	});
 	$(".searchButton").on("mousedown", function(e) {
@@ -974,6 +974,13 @@ function caInitializeClickHandlers() {
 				caShowTransientBanner(tr("The stuck tasks could not be cleared"));
 			}).always(myCloseSpinner);
 		});
+	});
+	$("body").on("click", ".ca_searchDockerHub", function() {
+		closeSidebar();
+		caSearchDockerHub($(this).attr("data-search"));
+	});
+	$("body").on("click", ".ca_dockerInstall", function() {
+		dockerConvert($(this).attr("data-repo"), $(this).attr("data-description"));
 	});
 	$("body").on("click", ".similarSearch", function() {
 		var term = String($(this).data("search") || "");
