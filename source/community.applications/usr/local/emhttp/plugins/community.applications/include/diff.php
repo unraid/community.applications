@@ -311,7 +311,7 @@ function caNormalizeForXml(array &$arr): void {
 		if (!is_array($value)) {
 			unset($arr['value']);
 			$arr['@value'] = $value;
-		} elseif (!isset($value[0]) && !array_intersect_key($value, $arr)) {
+		} elseif (!isset($value[0]) && !array_intersect_key($value, array_diff_key($arr, ['value'=>1]))) {
 			unset($arr['value']);
 			$arr += $value;
 		}

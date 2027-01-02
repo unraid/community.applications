@@ -49,7 +49,7 @@ eq('a template with one setting too', $single + ['Description'=>'text'], xmlToAr
 
 /* The template diff writes what it read from a template or a plugin. */
 caTestLoadFunctions('include/diff.php', ['caNormalizeForXml', 'caRenderFeedAsXml']);
-$plugin = '<PLUGIN><FILE Name="/tmp/a" Run="bash"><INLINE>echo first</INLINE></FILE><FILE Name="/tmp/b"><URL>https://x/b</URL><MD5 type="hex">1</MD5></FILE><FILE Name="/tmp/c"/><NOTE lang="en">text</NOTE></PLUGIN>';
+$plugin = '<PLUGIN><FILE Name="/tmp/a" Run="bash"><INLINE>echo first</INLINE></FILE><FILE Name="/tmp/b"><URL>https://x/b</URL><MD5 type="hex">1</MD5></FILE><FILE Name="/tmp/c"/><NOTE lang="en">text</NOTE><SET id="1"><value>v</value></SET></PLUGIN>';
 $log = [];
 eq('the diff keeps the tags inside a tag with attributes', xmlToArray($plugin), xmlToArray(caRenderFeedAsXml(xmlToArray($plugin), 'PLUGIN', true)));
 $entry = ['a'=>['@attributes'=>['n'=>'1'], 'value'=>['p','q']], 'b'=>['@attributes'=>['n'=>'2'], 'c'=>'outer', 'value'=>['c'=>'inner']], 'd'=>['@attributes'=>['n'=>'3'], 'value'=>[]]];
