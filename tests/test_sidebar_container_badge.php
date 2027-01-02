@@ -21,7 +21,7 @@ function caInitializeDockerState($client) { return [$GLOBALS['cached'], $GLOBALS
 function caLocateTemplate($displayed, $path) { return [$GLOBALS['currentTemplate'], 0]; }
 function caPrepareLanguagePack($template, &$language) { return ""; }
 function caFormatOverview($template) { throw new CapturedTemplate($template); }
-caTestLoadFunctions('include/helpers.php', ['addMissingVars']);
+caTestLoadFunctions('include/helpers.php', ['addMissingVars', 'caPinKey', 'caPinnedApps']);
 caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caCollectBadges', 'caResolveSelectionState', 'caDockerInstalledName', 'caTemplateContainerRunning']);
 $helperSource = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin_helpers.php');
 if (strpos($helperSource, 'function caApplyModerationOverrides(') !== false) {

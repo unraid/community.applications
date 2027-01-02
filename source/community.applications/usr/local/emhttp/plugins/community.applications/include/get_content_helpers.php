@@ -281,10 +281,9 @@ class GetContentHelpers {
 	/**
 	 * Score a single template against the user's search filter and bucket it.
 	 *
-	 * Buckets are: fullNameHit, officialHit, nameHit, favNameHit, anyHit,
-	 * extraHit (latter for ExtraSearchTerms). The translated-category column is
-	 * computed in-place for downstream display. Reads
-	 * $GLOBALS['caSettings']['favourite'].
+	 * Buckets are: nameHit, anyHit, extraHit (latter for ExtraSearchTerms).
+	 * sortSearchResultsBuckets splits nameHit further. The translated-category
+	 * column is computed in-place for downstream display.
 	 *
 	 * @param  array<string,mixed>                       $template
 	 * @param  string                                    $filter         Raw filter text (may contain "/" or " Repository").
@@ -303,11 +302,6 @@ class GetContentHelpers {
 			return false;
 		}
 
-		if ( filterMatch($filter,[$template['SortName']]) && $GLOBALS['caSettings']['favourite'] == $template['RepoName']) {
-			$searchResults['favNameHit'][] = $template;
-			return true;
-		}
-
 		if ( strpos($filter,"/") !== false && filterMatch($filter,[$template['Repository']]) ) {
 			$searchResults['nameHit'][] = $template;
 			return true;
@@ -322,22 +316,8 @@ class GetContentHelpers {
 			: [$template['SortName']??null, $template['RepoName']??null];
 
 		if ( filterMatch($filter,$nameLikeFields) ) {
-			if ( ($template['LTOfficial']??false) || ($template['Official']??false) ) {
-				$searchResults['officialHit'][] = $template;
-				return true;
-			} else {
-				if ( $template['Official']??false) {
-					$searchResults['officialHit'][] = $template;
-					return true;
-				} else {
-					if ( strtolower(searchText($template['Name'])) == strtolower(searchText($filter)) ) {
-						$searchResults['fullNameHit'][] = $template;
-						return true;
-					}
-					$searchResults['nameHit'][] = $template;
-					return true;
-				}
-			}
+			$searchResults['nameHit'][] = $template;
+			return true;
 		}
 
 		$anyHitFields = $allResults
@@ -345,11 +325,7 @@ class GetContentHelpers {
 			: [$template['Author']??null, $template['RepoName']??null];
 
 		if ( filterMatch($filter,$anyHitFields) ) {
-			if ( $template['RepoName'] == ($GLOBALS['caSettings']['favourite']??null) ) {
-				$searchResults['nameHit'][] = $template;
-			} else {
-				$searchResults['anyHit'][] = $template;
-			}
+			$searchResults['anyHit'][] = $template;
 			return true;
 		}
 
@@ -363,40 +339,49 @@ class GetContentHelpers {
 	}
 
 	/**
-	 * Sort each search-result bucket via mySort and apply favouriteSort to nameHit when applicable.
+	 * Split the apps that match by name, or all apps of a category, and sort each bucket via mySort.
 	 *
-	 * Initializes empty buckets so downstream array_merge can rely on them.
-	 * Reads $GLOBALS['caSettings']['favourite'].
+	 * officialHit gets the official apps, the favourite repository and the pinned
+	 * apps together, fullNameHit the apps with exactly the searched name, and
+	 * nameHit the rest. This runs again for a new sort order, so it uses the
+	 * favourite and the pinned apps of that moment. Initializes empty buckets.
 	 *
 	 * @param  array<string,array<int,array<string,mixed>>>  $searchResults  By reference.
-	 * @param  string                                        $filter
+	 * @param  string                                        $filter         Empty for a category.
 	 * @return void
 	 */
 	public static function sortSearchResultsBuckets(&$searchResults, $filter) {
 
-		$buckets = ['fullNameHit','officialHit','nameHit','favNameHit','anyHit','extraHit'];
-		foreach ($buckets as $bucket) {
-			if ( isset($searchResults[$bucket]) ) {
-				mySort($searchResults[$bucket]);
+		$favourite = $GLOBALS['caSettings']['favourite'] ?? "";
+		$pinned = caPinnedApps();
+		$matches = array_merge($searchResults['officialHit'] ?? [], $searchResults['fullNameHit'] ?? [], $searchResults['nameHit'] ?? []);
+		$searchResults['officialHit'] = $searchResults['fullNameHit'] = $searchResults['nameHit'] = [];
+		foreach ($matches as $template) {
+			if ( ($template['LTOfficial']??false) || ($template['Official']??false)
+				|| ($favourite && ($template['RepoName']??"") === $favourite)
+				|| isset($pinned[caPinKey($template['Repository']??"", $template['SortName']??"")]) ) {
+				$searchResults['officialHit'][] = $template;
+			} elseif ( $filter && isset($template['Name']) && strtolower(searchText($template['Name'])) == strtolower(searchText($filter)) ) {
+				$searchResults['fullNameHit'][] = $template;
 			} else {
-				$searchResults[$bucket] = [];
+				$searchResults['nameHit'][] = $template;
 			}
 		}
+		unset($matches);
 
-		if ( isset($searchResults['nameHit']) && strpos($filter," Repository") === false ) {
-			if ( $GLOBALS['caSettings']['favourite'] && $GLOBALS['caSettings']['favourite'] !== "none" ) {
-				usort($searchResults['nameHit'],"favouriteSort");
-			}
+		foreach (self::SEARCH_SECTION_ORDER as $bucket) {
+			$searchResults[$bucket] = $searchResults[$bucket] ?? [];
+			mySort($searchResults[$bucket]);
 		}
 	}
 
 	/* Relevance section order for merged search results. handleFilteredTemplate
-	   buckets every match by how strongly it matched (official, full name, name,
-	   and so on). The merged list always lays the buckets out in this order so
+	   buckets every match by how strongly it matched, and sortSearchResultsBuckets
+	   puts the official, favourite and pinned apps first. The merged list always lays the buckets out in this order so
 	   the most relevant sections stay on top no matter which sort the user picks.
 	   Kept as one source of truth so the initial search merge and the later
 	   per-section re-sort (resortSearchSections) can never drift apart. */
-	const SEARCH_SECTION_ORDER = ['officialHit','fullNameHit','nameHit','favNameHit','anyHit','extraHit'];
+	const SEARCH_SECTION_ORDER = ['officialHit','fullNameHit','nameHit','anyHit','extraHit'];
 
 	/**
 	 * Merge the sorted relevance buckets into the flat community list plus a
@@ -428,13 +413,13 @@ class GetContentHelpers {
 	 * Re-sort a cached search result set one relevance section at a time.
 	 *
 	 * Slices the flat community list back into its buckets using the stored
-	 * section index, applies the current sort to each section on its own (so
-	 * favourites still float to the top of nameHit), then re-merges in the same
-	 * relevance order. The sections themselves never move; only the order within
-	 * each section changes. Falls back to a flat sort when the cache predates the
+	 * section index, applies the current sort to each section on its own, then
+	 * re-merges in the same relevance order. The sections themselves never move.
+	 * An app only changes section when it was pinned, or the favourite changed,
+	 * since the list was made. Falls back to a flat sort when the cache predates the
 	 * section index so a legacy cache still resorts sanely. mySort reads the
-	 * freshly written global sort; the stored filter drives the favouriteSort
-	 * decision exactly as the original search did.
+	 * freshly written global sort. The stored filter tells which names match
+	 * exactly; a category has none.
 	 *
 	 * @param  array<string,mixed>  $cache  Search cache dict, mutated by reference.
 	 * @return void

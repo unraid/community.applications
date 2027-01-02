@@ -23,8 +23,7 @@ class PinnedAppsHelpers {
 	 *
 	 * Resolves a pinned app id into its concrete template, skipping blacklisted
 	 * duplicates, mismatched SortName entries, and (when requested) incompatible
-	 * apps. Falls back to a `library/`-stripped repository lookup when the
-	 * initial search fails.
+	 * apps. Compares by caPinKey, so `library/`, `_/` and `:latest` do not matter.
 	 *
 	 * @param  array<int,array<string,mixed>>  $templates         Template feed (passed by reference for memory).
 	 * @param  string                          $pinned            "Repository&SortName" identifier.
@@ -32,50 +31,25 @@ class PinnedAppsHelpers {
 	 * @return array<string,mixed>|null Matching template, or null when nothing matches.
 	 */
 	public static function findPinnedTemplate(&$templates, $pinned, $hideIncompatible, $hideDeprecated = false) {
-		$search = explode("&", $pinned);
-		if (count($search) < 2) {
+		[$repository, $sortName] = explode("&", $pinned, 2) + [1 => null];
+		if ($sortName === null) {
 			return null;
 		}
 
-		list($repository, $sortName) = $search;
-		$startIndex = 0;
+		$key = caPinKey($repository, $sortName);
+		$found = null;
+		$image = fn($name) => preg_replace('~^(library|_)/~', '', (string)$name);
+		foreach ($templates as $template) {
+			if (($template['SortName'] ?? null) !== $sortName || caPinKey($template['Repository'] ?? "", $sortName) !== $key) continue;
+			if (!empty($template['Blacklist'])) continue; #This handles things like duplicated templates
+			if ($hideIncompatible && empty($template['Compatible'])) continue;
+			if ($hideDeprecated && !empty($template['Deprecated'])) continue;
 
-		while (true) {
-			$index = searchArray($templates, "Repository", $repository, $startIndex);
-			if ($index === false && strpos($repository, "library/") !== false) {
-				$index = searchArray($templates, "Repository", str_replace("library/", "", $repository), $startIndex);
-			}
-
-			if ($index === false) {
-				break;
-			}
-
-			$template = $templates[$index];
-
-			if (!empty($template['Blacklist'])) { #This handles things like duplicated templates
-				$startIndex = $index + 1;
-				continue;
-			}
-
-			if (($template['SortName'] ?? null) !== $sortName) {
-				$startIndex = $index + 1;
-				continue;
-			}
-
-			if ($hideIncompatible && empty($template['Compatible'])) {
-				$startIndex = $index + 1;
-				continue;
-			}
-
-			if ($hideDeprecated && !empty($template['Deprecated'])) {
-				$startIndex = $index + 1;
-				continue;
-			}
-
-			return $template;
+			/* Two apps can differ only by :latest. Then the one that was pinned wins. */
+			if ($image($template['Repository']) === $image($repository)) return $template;
+			$found = $found ?? $template;
 		}
 
-		return null;
+		return $found;
 	}
 }
-

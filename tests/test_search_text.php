@@ -11,7 +11,7 @@ register_shutdown_function(function () use ($dir) {
 	rmdir($dir);
 });
 $paths = [];
-foreach (['community-templates-info', 'community-templates-displayed', 'community-templates-allSearchResults', 'community-templates-catSearchResults',
+foreach (['community-templates-info', 'pinnedV2', 'community-templates-displayed', 'community-templates-allSearchResults', 'community-templates-catSearchResults',
 	'repositoriesDisplayed', 'repositoryList', 'dockerSearchActive', 'startupDisplayed', 'homeSectionIDs'] as $name) $paths[$name] = "$dir/$name";
 define('CA_PATHS', $paths);
 touch(CA_PATHS['community-templates-info']);
@@ -28,7 +28,7 @@ function debug($message) {}
 function readJsonFile($file) { return is_file($file) ? json_decode(file_get_contents($file), true) : []; }
 function writeJsonFile($file, $content) { file_put_contents($file, json_encode($content)); }
 function mySort(&$list) { usort($list, fn($a, $b) => strcasecmp($a['SortName'], $b['SortName'])); }
-caTestLoadFunctions('include/helpers.php', ['startsWith', 'endsWith', 'searchText', 'filterMatch', 'caStartupDisplayed']);
+caTestLoadFunctions('include/helpers.php', ['caPinKey', 'caPinnedApps', 'startsWith', 'endsWith', 'searchText', 'filterMatch', 'caStartupDisplayed']);
 caTestLoadFunctions('include/exec.php', ['displayRepositories']);
 /* get_content loads its helpers from its own folder */
 $include = dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/include';

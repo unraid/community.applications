@@ -22,7 +22,7 @@ function caProcessDockerTemplate($template, $info, $updates) { throw new Capture
 function caInitializeDockerState($client) { return [[], [], []]; }
 function caLocateTemplate($displayed, $path) { return [$GLOBALS['currentTemplate'], 0]; }
 function caPrepareLanguagePack($template, &$language) { throw new CapturedTemplate($template); }
-caTestLoadFunctions('include/helpers.php', ['addMissingVars']);
+caTestLoadFunctions('include/helpers.php', ['addMissingVars', 'caPinKey', 'caPinnedApps']);
 caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caSliceDisplayedTemplates', 'caCollectBadges']);
 // Load the old helper when running this regression test at the base commit.
 $helperSource = file_get_contents(dirname(__DIR__).'/source/community.applications/usr/local/emhttp/plugins/community.applications/skins/Narrow/skin_helpers.php');

@@ -164,6 +164,7 @@ function displayPopup($template) {
 	$Beta = $Beta ?? false;
 	$SortName = $SortName ?? "";
 	$pinnedClass = $pinnedClass ?? "";
+	$pinKey = $pinKey ?? "";
 	$display_icon = $display_icon ?? "";
 	$display_ovr = $display_ovr ?? "";
 	$Category = $Category ?? "";
@@ -705,7 +706,7 @@ function displayPopup($template) {
 						<div class='popupSupportRow'>
 							<?php foreach ($supportContext as $_scIdx => $sc): ?>
 								<?php if ($showPin && $_scIdx === $pinInsertIdx): ?>
-									<div class='caButton supportPopup pinPopup <?= htmlspecialchars((string)$pinnedClass, ENT_QUOTES) ?>' data-repository='<?= htmlspecialchars((string)$Repository, ENT_QUOTES) ?>' data-name='<?= htmlspecialchars((string)$SortName, ENT_QUOTES) ?>'><span><?= tr("Pin") ?></span></div>
+									<div class='caButton supportPopup pinPopup <?= htmlspecialchars((string)$pinnedClass, ENT_QUOTES) ?>' data-pindata='<?= htmlspecialchars((string)$pinKey, ENT_QUOTES) ?>' data-repository='<?= htmlspecialchars((string)$Repository, ENT_QUOTES) ?>' data-name='<?= htmlspecialchars((string)$SortName, ENT_QUOTES) ?>'><span><?= tr("Pin") ?></span></div>
 								<?php endif; ?>
 								<?php
 								/* Optional caller-supplied extra class (e.g. ca_devMode for
@@ -720,7 +721,7 @@ function displayPopup($template) {
 								<?php endif; ?>
 							<?php endforeach; ?>
 							<?php if ($showPin && $pinInsertIdx >= count($supportContext)): ?>
-								<div class='caButton supportPopup pinPopup <?= htmlspecialchars((string)$pinnedClass, ENT_QUOTES) ?>' data-repository='<?= htmlspecialchars((string)$Repository, ENT_QUOTES) ?>' data-name='<?= htmlspecialchars((string)$SortName, ENT_QUOTES) ?>'><span><?= tr("Pin") ?></span></div>
+								<div class='caButton supportPopup pinPopup <?= htmlspecialchars((string)$pinnedClass, ENT_QUOTES) ?>' data-pindata='<?= htmlspecialchars((string)$pinKey, ENT_QUOTES) ?>' data-repository='<?= htmlspecialchars((string)$Repository, ENT_QUOTES) ?>' data-name='<?= htmlspecialchars((string)$SortName, ENT_QUOTES) ?>'><span><?= tr("Pin") ?></span></div>
 							<?php endif; ?>
 						</div>
 					<?php endif; ?>
@@ -879,7 +880,7 @@ function displayPopup($template) {
  * @param bool $returnArray When true, return HTML string only (no echo path)
  * @return array|string|void
  */
-function caBuildAlphaBar($list) {
+function caBuildAlphaBar($list, $sections = []) {
 	global $sortOrder;
 
 	// Apps A-Z index is 7.2+ only (relies on the responsive layout CSS vars).
@@ -894,15 +895,35 @@ function caBuildAlphaBar($list) {
 	switch ( $sortOrder['sortBy'] ?? "" ) {
 		case "Name":
 		case "SortName":
-			return caBuildAlphaBarAlpha($list);
+			$build = "caBuildAlphaBarAlpha";
+			break;
 		case "downloads":
 		case "previousMonthDownloads":
 			return null;
 		case "FirstSeen":
-			return caBuildAlphaBarDate($list);
+			$build = "caBuildAlphaBarDate";
+			break;
 		default:
 			return null;
 	}
+
+	/* Each section, such as the official apps, is sorted by itself, so its letters or dates start over. */
+	$out    = [];
+	$offset = 0;
+	foreach ($sections ?: [['size'=>count($list)]] as $section) {
+		$entries = $build(array_slice($list, $offset, $section['size']));
+		/* Apps without a letter or date at the top of a section get its first label, not that of the section above. */
+		$starts = array_column($entries, 'i');
+		if ( $starts ) $entries[array_search(min($starts), $starts)]['i'] = 0;
+		foreach ($entries as $entry) {
+			$entry['i'] += $offset;
+			$out[] = $entry;
+		}
+		$offset += $section['size'];
+	}
+	/* One date for every app says nothing. */
+	if ( $build === "caBuildAlphaBarDate" && count(array_unique(array_column($out, 'fl'))) < 2 ) return null;
+	return $out ?: null;
 }
 
 function caBuildAlphaBarAlpha($list) {
@@ -919,9 +940,6 @@ function caBuildAlphaBarAlpha($list) {
 		if ( ! isset($first[$key]) ) {
 			$first[$key] = $i;
 		}
-	}
-	if ( ! $first ) {
-		return null;
 	}
 
 	$out = [];
@@ -960,7 +978,7 @@ function caBuildAlphaBarDate($list) {
 			$prevMon = $mon;
 		}
 	}
-	return count($out) >= 2 ? $out : null;
+	return $out;
 }
 
 function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$returnArray=false) {
@@ -990,7 +1008,7 @@ function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$returnAr
 	if ($totalApplications) {
 		$result = my_display_apps($communityApplications,$pageNumber,$selectedApps,$startup,$returnArray);
 		if ($returnArray && is_array($result) && $usedPath === (CA_PATHS['community-templates-displayed'] ?? null)) {
-			$alphaBar = caBuildAlphaBar($communityApplications);
+			$alphaBar = caBuildAlphaBar($communityApplications, $file['searchSections'] ?? []);
 			if ($alphaBar) {
 				$result['alphaBar'] = $alphaBar;
 			}
@@ -1025,7 +1043,7 @@ function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$returnAr
 function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,$returnArray=false,$emitNavScript=true) {
 
 	$repositories = readJsonFile(CA_PATHS['repositoryList']);
-	$pinnedApps = is_array($p = readJsonFile(CA_PATHS['pinnedV2'])) ? $p : [];
+	$pinnedApps = caPinnedApps();
 
 	$ct = "";
 	$cardsArray = [];
@@ -1085,11 +1103,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 		$template['actionsContext'] = $actionsContext;
 
 		$template['ca_fav'] = $GLOBALS['caSettings']['favourite'] && ($GLOBALS['caSettings']['favourite'] == $template['RepoName']);
-		if (strpos($template['Repository'], "/") === false) {
-			$template['Pinned'] = $pinnedApps["library/{$template['Repository']}&{$template['SortName']}"] ?? false;
-		} else {
-			$template['Pinned'] = $pinnedApps["{$template['Repository']}&{$template['SortName']}"] ?? false;
-		}
+		$template['Pinned'] = $pinnedApps[caPinKey($template['Repository'], $template['SortName'])] ?? false;
 
 		if (isset($template['Repo'])) {
 			$template['Twitter'] = $template['Twitter'] ?? ($repositories[$template['Repo']]['Twitter'] ?? null);
@@ -1191,8 +1205,7 @@ function getPopupDescriptionSkin($appNumber) {
 
 	$allRepositories = readJsonFile(CA_PATHS['repositoryList'], []);
 	$allRepositories = is_array($allRepositories) ? $allRepositories : [];
-	$pinnedApps = readJsonFile(CA_PATHS['pinnedV2'], []);
-	$pinnedApps = is_array($pinnedApps) ? $pinnedApps : [];
+	$pinnedApps = caPinnedApps();
 
 	$templateDescription = "";
 

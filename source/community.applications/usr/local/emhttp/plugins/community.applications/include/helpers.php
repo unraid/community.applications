@@ -1031,19 +1031,6 @@ function repositorySort($a,$b) {
 }
 
 /**
- * Sort comparator: favourite repository first (Repo field).
- *
- * @param array<string,mixed> $a
- * @param array<string,mixed> $b
- * @return int
- */
-function favouriteSort($a,$b) {
-
-	if ( $a['Repo'] == $GLOBALS['caSettings']['favourite'] ) return -1;
-	if ( $b['Repo'] == $GLOBALS['caSettings']['favourite'] ) return 1;
-	return 0;
-}
-/**
  * Locate the first index in $array whose [$key] equals $value.
  *
  * Returns the index, or `false` when not found. Iteration starts at
@@ -1078,6 +1065,37 @@ function searchArray($array,$key,$value,$startingIndex=0,$caseInsensitive=false)
 		}
 	}
 	return false;
+}
+
+/**
+ * The key that a pinned app is compared by: "repository&sortName".
+ *
+ * An installed app always has a tag, and Docker Hub writes official images as
+ * library/name or _/name, so none of those make it another app.
+ * Unlike caNormalizeDockerRepo this keeps the registry: ghcr.io/me/app and
+ * me/app can be different apps.
+ *
+ * @param string|null $repository
+ * @param string|null $sortName
+ * @return string
+ */
+function caPinKey($repository, $sortName): string {
+	return preg_replace(['~^(library|_)/~', '~:latest$~'], '', (string)$repository)."&".$sortName;
+}
+
+/**
+ * The pinned apps, by caPinKey.
+ *
+ * @return array<string,string> The name each app has in the saved list.
+ */
+function caPinnedApps(): array {
+	$keys = [];
+	foreach (array_filter((array)readJsonFile(CA_PATHS['pinnedV2'])) as $pinned) {
+		if ( ! is_string($pinned) || strpos($pinned, "&") === false ) continue;
+		[$repository, $sortName] = explode("&", $pinned, 2);
+		$keys[caPinKey($repository, $sortName)] = $pinned;
+	}
+	return $keys;
 }
 
 /**
