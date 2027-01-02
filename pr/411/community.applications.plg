@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2027.01.02-pr411-a35bfb5">
-<!ENTITY md5       "854617ec3399d006b3a2b636012a78bc">
+<!ENTITY version   "2027.01.02-pr411-9d3d331">
+<!ENTITY md5       "8c7b6ccd0aba1d0bef6deca33cf9c3d7">
 <!ENTITY smoothie  "ca.smoothie-1.37-noarch-1">
 <!ENTITY smoothieMD5 "b9d5d7c6dc309c9b97742a475c2c801a">
 <!ENTITY launch    "Apps">
@@ -2625,7 +2625,7 @@ if [[ -e /tmp/community.applications/tempFiles/templates.json ]]; then rm /tmp/c
 The 'source' file.
 -->
 <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/411/community.applications-2027.01.02-pr411-a35bfb5-x86_64-1.txz</URL>
+<URL>https://raw.githubusercontent.com/unraid/community.applications/pr-previews/pr/411/community.applications-2027.01.02-pr411-9d3d331-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>
 </FILE>
 
