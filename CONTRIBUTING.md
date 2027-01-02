@@ -7,7 +7,6 @@ Thanks for helping. Please read this before you open a pull request (PR).
 - Open your PR against `beta`. If it is for CA Next, the public beta version of CA, open it against `next`. Never open one against `master`.
 - Do not change `plugins/CHANGES.md`, any `.plg` file, any `.txz` file or `ca.md5`. The release process and the maintainers handle those.
 - Make sure your change works on Unraid 6.12 and every later version.
-- Add tests for what you change.
 - Resolve every CodeRabbit comment, with a fix or a reason.
 - Write the PR title for users, because it becomes the release note when the plugin changes.
 
@@ -83,11 +82,9 @@ The exception is a feature that only exists on some Unraid versions. A change to
 
 If you could not test one of these, say so in the PR.
 
-## Add tests
+## Run the tests
 
-A fix needs a test that fails without the fix and passes with it. A feature needs tests for what it adds. If something cannot be tested automatically, explain why in the PR and say how you checked it.
-
-Put new tests in the `tests/` folder. Name them `test_*.php` or `test_*.cjs`, and put test data in `tests/fixtures/`.
+If you add tests, put them in the `tests/` folder. Name them `test_*.php` or `test_*.cjs`, and put test data in `tests/fixtures/`.
 
 Run one test like this:
 
