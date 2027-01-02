@@ -118,6 +118,17 @@ open_page(['category' => 'Media:', 'filter' => 'emby']);
 ok('a category says nothing about All Results', ! isset($answer['allResults']) && ! isset($answer['moreResults']));
 repositories('emby');
 ok('nor do the repositories', ! isset($answer['allResults']) && ! isset($answer['moreResults']));
+/* A category opened before the search of all apps has answered, or after it failed */
+@unlink(CA_PATHS['community-templates-allSearchResults']);
+eq('a category looks at everything when no name matches', ['Plex Tools'], in_media('movies'));
+eq('and the page is told', true, $answer['allResults'] ?? null);
+@unlink(CA_PATHS['community-templates-allSearchResults']);
+@unlink(CA_PATHS['community-templates-displayed']);
+eq('the repositories do so too', ["One's Repository"], repositories('movies'));
+eq('and tell the page as well', true, $answer['allResults'] ?? null);
+$templates[2]['Overview'] = 'an extra';
+eq('not when a name in another category matches', [], in_media('extra'));
+$templates[2]['Overview'] = 'text';
 search('emby');
 open_page(['category' => 'Tools:', 'filter' => 'emby']);
 eq('a category does not add apps that the search did not find', [], saved('community-templates-catSearchResults'));

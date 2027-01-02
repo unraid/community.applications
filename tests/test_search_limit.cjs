@@ -98,6 +98,31 @@ context.doSidebarSearch('Plex');
 assert.deepEqual(last(), ['Plex', ''], 'a link leaves Docker Hub mode');
 
 // The button at the bottom of the screen.
+/* A category that is opened during a search */
+function openedDuringSearch(meanwhile) {
+	const sent = [];
+	const source = ['getContent', 'caSetAllResults'].map(name => page.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0]).join('\n');
+	const find = selector => selector === '#searchBox' ? { val: () => 'movies' } : nothing;
+	Object.assign(find, { trim: $.trim, find: () => null });
+	let finished;
+	const running = { readyState: 1, always(callback) { finished = callback; } };
+	const state = { listRequest: 1, searchEpoch: 1, searchSent: 1, searchInProgress: true, searchAllResults: false, listPost: running };
+	const context = { data: state, $: find, inlineSearchAwesomplete: null, cssVar: () => '', getMaxPerPage: () => 12,
+		post(options) { sent.push(options); return { fail() {} }; } };
+	for (const name of ['caLeaveDockerMode', 'enableSearch', 'caRefreshSortMenu', 'updateDisplay']) context[name] = () => {};
+	context.window = context;
+	vm.runInNewContext(source + '\ngetContent(false, "Media:", "", false);', context);
+	assert.equal(sent.length, 0, 'a category waits for the running search');
+	if (meanwhile) meanwhile(state);
+	running.readyState = 4;
+	context.caSetAllResults({ allResults: true, moreResults: false });
+	finished();
+	return sent.map(options => [options.category, options.filter, options.searchAllResults]);
+}
+assert.deepEqual(openedDuringSearch(), [['Media:', 'movies', 'yes']], 'then it looks at all results, the same as the search');
+assert.deepEqual(openedDuringSearch(state => { state.listRequest++; }), [], 'it is not sent when another list was opened meanwhile');
+assert.deepEqual(openedDuringSearch(state => { state.searchEpoch++; }), [], 'or when the search was left');
+
 const update = page.match(/^function caUpdateAllResults\([\s\S]*?^\}/m);
 assert.ok(update, 'caUpdateAllResults exists');
 function shown(state) {

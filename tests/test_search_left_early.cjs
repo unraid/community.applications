@@ -185,6 +185,15 @@ for (const [way, leave] of [['left for a category', opened => { opened.context.c
 	assert.equal(opened.menu(), 'caMenuEnabled', 'every category can be opened again, whatever the search before left');
 	assert.deepEqual([opened.drawn, opened.context.data.searchInProgress], [['plex in MediaApp'], false], 'a category opened while a search waits stays on screen');
 }
+/* The same when the search was already sent: its answer does not replace the category. */
+{
+	const opened = openPage();
+	opened.type('plex');
+	opened.context.changeCategory('MediaApp');
+	opened.finish();
+	assert.deepEqual([opened.drawn, opened.context.data.searchInProgress], [['plex in MediaApp'], false], 'a category opened during a search stays on screen');
+	assert.equal(opened.most(), 1, 'and waits for that search, so the server stores the list of the category last');
+}
 /* When that category fails, the term can be searched again. A failed category that was left changes nothing. */
 {
 	const opened = openPage();

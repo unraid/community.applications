@@ -1518,11 +1518,12 @@ function checkRandomApp($test) {
  * "bio" repos from the rest, places the user's favourite first, and writes
  * CA_PATHS['repositoriesDisplayed']. Reads $GLOBALS['caSettings'].
  *
- * @return void
+ * @return bool True when no name matched the text, so everything was searched.
  */
 function displayRepositories($filter = "") {
 
 	$repositories = readJsonFile(CA_PATHS['repositoryList']);
+	$allResults = false;
 	if ( is_file(CA_PATHS['community-templates-allSearchResults']) ) {
 		$temp = readJsonFile(CA_PATHS['community-templates-allSearchResults']);
 		$templates = $temp['community'] ?? [];
@@ -1540,9 +1541,13 @@ function displayRepositories($filter = "") {
 	if ( $filter && ($temp['filter'] ?? null) !== $filter ) {
 		$searchResults = [];
 		$displayFlags = ['displayDeprecated' => false, 'displayIncompatible' => false, 'displayPrivates' => false];
-		foreach ($GLOBALS['templates'] ?? [] as $template) {
-			if ( ! GetContentHelpers::shouldSkipTemplate($template,$displayFlags) )
-				GetContentHelpers::handleFilteredTemplate($template,$filter,$searchResults);
+		/* The same as a search: names first, and everything when no name matches. */
+		foreach ([false, true] as $allResults) {
+			foreach ($GLOBALS['templates'] ?? [] as $template) {
+				if ( ! GetContentHelpers::shouldSkipTemplate($template,$displayFlags) )
+					GetContentHelpers::handleFilteredTemplate($template,$filter,$searchResults,$allResults);
+			}
+			if ( $searchResults ) break;
 		}
 		$templates = array_merge(...array_values($searchResults));
 	}
@@ -1599,6 +1604,8 @@ function displayRepositories($filter = "") {
 
 	$displayed = ['community' => $combinedRepos];
 	writeJsonFile(CA_PATHS['repositoriesDisplayed'],$displayed);
+
+	return $allResults;
 }
 
 
@@ -1650,7 +1657,7 @@ function get_content() {
 	}
 
 	if ( $categoryContext['action'] === 'repos' ) {
-			displayRepositories($filter); // writes repositoriesDisplayed cache
+			if ( displayRepositories($filter) ) $o['allResults'] = true; // writes repositoriesDisplayed cache
 			$o['display_data'] = display_apps(1, false, false, true);
 			postReturn($o);
 		return;
@@ -1709,6 +1716,8 @@ function get_content() {
 
 	/* A search only looks at names, authors and repositories. All Results looks at everything. */
 	$allResults = getPost("searchAllResults","") === "yes";
+	$askedForAll = $allResults;
+	$foundElsewhere = false; // A name in another category matches
 	$moreResults = false; // All Results would find apps that this search does not
 	/* All Results searches every app, so a category says nothing about it. */
 	$wholeSearch = $filter && ! $categoryRegex && ! array_filter($displayFlags);
@@ -1730,6 +1739,10 @@ function get_content() {
 			}
 
 			if ( $categoryRegex && ! preg_match($categoryRegex,$template['Category']) ) {
+				if ( $filter && ! $allResults && ! $foundElsewhere ) {
+					$unused = [];
+					$foundElsewhere = GetContentHelpers::handleFilteredTemplate($template,$filter,$unused);
+				}
 				continue;
 			}
 			if ( $categoryRegex === "/spotlight:/i" ) {
@@ -1755,8 +1768,8 @@ function get_content() {
 			$display[] = $template;
 		}
 
-		/* Nothing was found, so look at everything instead. */
-		$searchAgain = $moreResults && ! $allResults && ! $searchResults;
+		/* No name matches, so look at everything instead. A category does this when the search of all apps does. */
+		$searchAgain = ! $allResults && ! $searchResults && ($moreResults || ($filter && $categoryRegex && ! $foundElsewhere));
 		if ( $searchAgain ) $allResults = true;
 	} while ( $searchAgain );
 
@@ -1774,7 +1787,7 @@ function get_content() {
 	GetContentHelpers::cacheDisplayApplications($categoryRegex, $filter, $displayApplications);
 
 	$o['display_data'] = display_apps(1, false, false, true);
-	if ( $wholeSearch ) {
+	if ( $wholeSearch || $allResults !== $askedForAll ) {
 		$o['allResults'] = $allResults;
 		$o['moreResults'] = $moreResults;
 	}

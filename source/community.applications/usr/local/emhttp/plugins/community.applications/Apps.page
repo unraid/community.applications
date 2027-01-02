@@ -296,6 +296,7 @@ data.searchActive = false; // Sets whether changepage re-sorts the displayed tem
 data.searchAllResults = false; // The current search looks at everything, not only at names, authors and repositories.
 data.searchNoNames = false; // No name, author or repository matched the current search, so the server showed all results.
 data.searchNoMore = false; // All Results would not add anything to the list on screen.
+data.searchSent = 0; // The searchEpoch of the last search that was sent to the server.
 data.searchEpoch = 0; // Per-search token. Bumped on each doSearch and on any clearSearchBox; live-search callbacks compare their captured value against the current and bail out if the user has moved on.
 data.searchInProgress = false;
 data.deprecated = false; // Only set by reinstalling a deprecated plugin
@@ -2192,14 +2193,18 @@ function doSearch(button,newSearch,allResults) {
 			data.listPost.always(send);
 			return;
 		}
+		data.searchSent = myEpoch;
 		data.listPost = postNoSpin({action:'get_content',filter:filter,maxPerPage:data.maxPerPage,searchAllResults:data.searchAllResults ? "yes" : ""},function(result) {
 			if (myEpoch !== data.searchEpoch) return; // user moved on
 			enableButtons();
-			$(".selectedMenu").removeClass("selectedMenu");
-			$(".subCategory").hide();
-			$(".allApps").addClass("selectedMenu");
 			caSetAllResults(result);
-			updateDisplay(result.display_data || result.display);
+			/* A category opened during the search stays selected, and shows its own list. */
+			if (data.listRequest === request) {
+				$(".selectedMenu").removeClass("selectedMenu");
+				$(".subCategory").hide();
+				$(".allApps").addClass("selectedMenu");
+				updateDisplay(result.display_data || result.display);
+			}
 			caSyncSearchFilterCollapsed();
 			data.section = "AppStore";
 			postNoSpin({action:'getCategoriesPresent'},function(result) {
@@ -2348,20 +2353,29 @@ function getContent(init,category,description,newApp,startupDisplay) {
 		// $(".category").html(description);
 		}
 		var request = data.listRequest;
-		data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchAllResults:data.searchAllResults ? "yes" : ""},function(result) {
-			if (data.listRequest === request) {
-				if (filter && ! data.committedSearchFilter) data.committedSearchFilter = $.trim(filter); // a category that failed had cleared it
-				caSetAllResults(result);
-				updateDisplay(result.display_data || result.display);
+		var epoch = data.searchEpoch;
+		(function send(waited) {
+			if (waited && (data.listRequest !== request || data.searchEpoch !== epoch || window.ca_memoryReload)) return; // user moved on, or the page is about to reload
+			/* The server keeps one list for each tab, so the list of a running search must not be stored after this one. */
+			if (filter && data.searchInProgress && data.searchSent === data.searchEpoch && data.listPost && data.listPost.readyState === 1) {
+				data.listPost.always(function() { send(true); });
+				return;
 			}
-			if ( initialize ) {
-				populateAutoComplete();
-				downloadStatistics();
-			}
-		});
-		data.listPost.fail(function() {
-			if (data.listRequest === request) data.committedSearchFilter = ""; // so the same term can be searched again
-		});
+			data.listPost = post({action:'get_content',maxPerPage:data.maxPerPage,filter:filter,category:category,newApp:newApp,startupDisplay:startupDisplay,maxHomeApps:maxHomeApps,mobileDevice:cssVar("--mobileDevice"),searchAllResults:data.searchAllResults ? "yes" : ""},function(result) {
+				if (data.listRequest === request) {
+					if (filter && ! data.committedSearchFilter) data.committedSearchFilter = $.trim(filter); // a category that failed had cleared it
+					caSetAllResults(result);
+					updateDisplay(result.display_data || result.display);
+				}
+				if ( initialize ) {
+					populateAutoComplete();
+					downloadStatistics();
+				}
+			});
+			data.listPost.fail(function() {
+				if (data.listRequest === request) data.committedSearchFilter = ""; // so the same term can be searched again
+			});
+		})();
 	}
 }
 
