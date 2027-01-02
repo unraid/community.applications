@@ -4189,14 +4189,14 @@ function caUpdateAllResults() {
 	$(".caLimitResults").toggleClass("ca_hide", noResults || !data.searchAllResults);
 
 	var changes = caFavouriteChanges();
-	var labels = [];
-	if (changes.remove.length)
-		labels.push(sprintf(changes.remove.length == 1 ? "<?tr("Remove %s repo from favourites");?>" : "<?tr("Remove %s repos from favourites");?>",changes.remove.length));
-	if (changes.add.length)
-		labels.push(sprintf(changes.add.length == 1 ? "<?tr("Add %s repo to favourites");?>" : "<?tr("Add %s repos to favourites");?>",changes.add.length));
-	$(".caChangeFavourites").html(labels.join(", ")).toggleClass("ca_hide", !labels.length);
+	var add = changes.add.length, remove = changes.remove.length;
+	var label = "";
+	if (add && remove) label = sprintf("<?tr("Add %s, Remove %s from favourites");?>",add,remove);
+	else if (add) label = sprintf("<?tr("Add %s to favourites");?>",add);
+	else if (remove) label = sprintf("<?tr("Remove %s from favourites");?>",remove);
+	$(".caChangeFavourites").html(label).toggleClass("ca_hide", !label);
 
-	$(".caAllResultsBar").toggleClass("ca_hide", noResults && !labels.length);
+	$(".caAllResultsBar").toggleClass("ca_hide", noResults && !label);
 }
 
 /**

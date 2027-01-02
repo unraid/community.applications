@@ -45,7 +45,7 @@ function open(favourites, names = NAMES) {
 	const context = vm.createContext({
 		$: query,
 		data: { favourites: null, favouriteChanges: {}, searchAllResults: false },
-		sprintf: (text, value) => text.replace('%s', value),
+		sprintf: (text, ...values) => values.reduce((done, value) => done.replace('%s', value), text),
 		caReloadInPlace() { server.reloads++; },
 		clearMultiInstall() {}, caNextListRequest() {},
 		post(request, done) {
@@ -106,13 +106,13 @@ test('favourites are ticked, and there is no button before something changes', (
 test('the one button counts what will be removed and added', () => {
 	const opened = open([NAMES[0], NAMES[1]]);
 	opened.tick(NAMES[2]);
-	assert.equal(opened.button(), 'Add 1 repo to favourites');
+	assert.equal(opened.button(), 'Add 1 to favourites');
 	opened.tick(NAMES[3]);
-	assert.equal(opened.button(), 'Add 2 repos to favourites');
+	assert.equal(opened.button(), 'Add 2 to favourites');
 	opened.tick(NAMES[0]);
-	assert.equal(opened.button(), 'Remove 1 repo from favourites, Add 2 repos to favourites');
+	assert.equal(opened.button(), 'Add 2, Remove 1 from favourites');
 	opened.tick(NAMES[1]);
-	assert.equal(opened.button(), 'Remove 2 repos from favourites, Add 2 repos to favourites');
+	assert.equal(opened.button(), 'Add 2, Remove 2 from favourites');
 	assert.equal(opened.bar(), true, 'the bar at the bottom is on screen');
 	for (const name of NAMES.slice(0, 4)) opened.tick(name);
 	assert.deepEqual([opened.button(), opened.bar()], ['', false], 'ticking everything back leaves nothing to save');
@@ -134,7 +134,7 @@ test('a change that could not be saved stays ticked', () => {
 	opened.server.saves = false;
 	opened.tick(NAMES[1]);
 	opened.save();
-	assert.deepEqual([opened.ticks(), opened.button()], [[NAMES[0], NAMES[1]], 'Add 1 repo to favourites']);
+	assert.deepEqual([opened.ticks(), opened.button()], [[NAMES[0], NAMES[1]], 'Add 1 to favourites']);
 	assert.equal(opened.server.reloads, 0, 'the order is the same, so the list stays');
 });
 test('a box that is clicked while the button saves keeps its tick', () => {
@@ -144,7 +144,7 @@ test('a box that is clicked while the button saves keeps its tick', () => {
 	opened.save();
 	opened.tick(NAMES[1]);
 	opened.server.held();
-	assert.deepEqual([opened.badges(), opened.ticks(), opened.button()], [[NAMES[0]], [NAMES[0], NAMES[1]], 'Add 1 repo to favourites']);
+	assert.deepEqual([opened.badges(), opened.ticks(), opened.button()], [[NAMES[0]], [NAMES[0], NAMES[1]], 'Add 1 to favourites']);
 });
 test('cards that scroll back into view show the ticks and badges of now', () => {
 	const opened = open([NAMES[0]]);
@@ -152,7 +152,7 @@ test('cards that scroll back into view show the ticks and badges of now', () => 
 	opened.tick(NAMES[0]);
 	opened.tick(NAMES[2]);
 	opened.redraw([]);
-	assert.equal(opened.button(), 'Remove 1 repo from favourites, Add 1 repo to favourites', 'changes on cards out of view still count');
+	assert.equal(opened.button(), 'Add 1, Remove 1 from favourites', 'changes on cards out of view still count');
 	opened.redraw();
 	assert.deepEqual([opened.ticks(), opened.badges()], [[NAMES[1], NAMES[2]], [NAMES[0], NAMES[1]]]);
 });
