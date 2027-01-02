@@ -112,6 +112,8 @@ function getTemplateDiff() {
 			postReturn(["ok"=>false, "message"=>tr("Could not parse source XML")]);
 			return;
 		}
+		/* An empty tag is false here, which would be shown as the word "false". */
+		array_walk_recursive($sourceArr, function(&$value) { if ($value === false) $value = ""; });
 		$detectedRoot = caDetectSourceRoot($raw);
 		if ($detectedRoot !== "") $rootName = $detectedRoot;
 		/* xmlToArray() returns the root element's *children* and
@@ -300,14 +302,19 @@ function caCollapseEmptyTags(string $xml): string {
  * (@attributes,value) nodes serialize as text-bearing elements rather than as
  * extra <value> children. A "value" that is an array holds the tags inside
  * this one, as in <FILE Name="x"><INLINE>…</INLINE></FILE> of a plugin, and
- * those become its children. Acts in place, recursing.
+ * those become its children. It stays a <value> tag if it is a list, or has a
+ * name that is already there, so nothing is lost. Acts in place, recursing.
  */
 function caNormalizeForXml(array &$arr): void {
 	if (array_key_exists('@attributes', $arr) && array_key_exists('value', $arr) && !array_key_exists('@value', $arr)) {
 		$value = $arr['value'];
-		unset($arr['value']);
-		if (is_array($value)) $arr += $value;
-		else $arr['@value'] = $value;
+		if (!is_array($value)) {
+			unset($arr['value']);
+			$arr['@value'] = $value;
+		} elseif (!isset($value[0]) && !array_intersect_key($value, $arr)) {
+			unset($arr['value']);
+			$arr += $value;
+		}
 	}
 	foreach ($arr as &$v) {
 		if (is_array($v)) caNormalizeForXml($v);

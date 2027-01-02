@@ -52,6 +52,8 @@ caTestLoadFunctions('include/diff.php', ['caNormalizeForXml', 'caRenderFeedAsXml
 $plugin = '<PLUGIN><FILE Name="/tmp/a" Run="bash"><INLINE>echo first</INLINE></FILE><FILE Name="/tmp/b"><URL>https://x/b</URL><MD5 type="hex">1</MD5></FILE><FILE Name="/tmp/c"/><NOTE lang="en">text</NOTE></PLUGIN>';
 $log = [];
 eq('the diff keeps the tags inside a tag with attributes', xmlToArray($plugin), xmlToArray(caRenderFeedAsXml(xmlToArray($plugin), 'PLUGIN', true)));
+$entry = ['a'=>['@attributes'=>['n'=>'1'], 'value'=>['p','q']], 'b'=>['@attributes'=>['n'=>'2'], 'c'=>'outer', 'value'=>['c'=>'inner']], 'd'=>['@attributes'=>['n'=>'3'], 'value'=>[]]];
+eq('the diff also shows a list, and a name that is there twice', '<a n="1"><value>p</value><value>q</value></a><b n="2"><c>outer</c><value><c>inner</c></value></b><d n="3"/>', preg_replace('/^.*?<x>|<\/x>\s*$|\n\s*/s', '', caRenderFeedAsXml($entry, 'x', true)));
 eq('the diff leaves nothing out', [], $log);
 
 eq('no PHP warnings', [], $warnings);
