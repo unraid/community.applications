@@ -24,19 +24,21 @@ function open(favourites, names = NAMES) {
 	const button = { label: '', hidden: true };
 	const bar = { hidden: true };
 	const menu = { enabled: null };
+	const sidebar = []; // Favourite buttons
 	const nothing = { toggleClass() { return nothing; }, hide() { return nothing; }, html() { return nothing; } };
 	const wrap = item => ({
 		attr: name => { assert.equal(name, 'data-repository', 'the repository is read as text'); return item.name; },
 		toggle(show) { assert.equal(typeof show, 'boolean', 'the badge is told to show or hide'); item.shown = show; },
 		prop(name, value) { item[name] = value; },
 		hasClass: name => item.classes.has(name),
-		toggleClass(names) { names.split(' ').forEach(name => item.classes.has(name) ? item.classes.delete(name) : item.classes.add(name)); return this; },
+		toggleClass(names, on) { names.split(' ').forEach(name => (on === undefined ? item.classes.has(name) : !on) ? item.classes.delete(name) : item.classes.add(name)); return this; },
 	});
 	const query = selector => {
 		if (typeof selector !== 'string') return wrap(selector);
 		if (selector === '.favouriteCardBackground' || selector === '.ca_favouriteCheck') return { each(callback) { cards.forEach(item => callback.call(item)); } };
 		if (selector === '.caChangeFavourites') return { html(text) { button.label = text; return this; }, toggleClass(name, on) { button.hidden = on; return this; } };
 		if (selector === '.caAllResultsBar') return { toggleClass(name, on) { bar.hidden = on; } };
+		if (selector === '.ca_favouriteRepo') return { each(callback) { sidebar.forEach(item => callback.call(item)); } };
 		if (selector === '.favouriteRepo') return { toggleClass(name, on) { if (name === 'caMenuEnabled') menu.enabled = on; return this; } };
 		return nothing;
 	};
@@ -62,7 +64,7 @@ function open(favourites, names = NAMES) {
 	context.caSetFavourites(server.favourites.slice());
 	const shown = key => cards.filter(item => item[key]).map(item => item.name);
 	return {
-		server, context, menu,
+		server, context, menu, sidebar,
 		badges: () => shown('shown'), ticks: () => shown('checked'),
 		button: () => button.hidden ? '' : button.label, bar: () => !bar.hidden,
 		tick(name) { const item = cards.find(item => item.name === name); item.checked = !item.checked; context.tick.call(item); },
@@ -215,4 +217,12 @@ test('the reload is dropped when something else was opened', () => {
 	for (const key of ['listRequest', 'searchEpoch'])
 		assert.deepEqual(reloadAt(0, context => { context.data[key]++; }), ['display_content 1 of 12'], key);
 	assert.deepEqual(reloadAt(0, context => { context.caCardCache.generation++; }), ['display_content 1 of 12'], 'generation');
+});
+test('a sidebar that was opened during a save gets the right button', () => {
+	const opened = open([NAMES[0]]);
+	opened.sidebar.push({ name: NAMES[0], classes: new Set(['fav']) }, { name: NAMES[2], classes: new Set(['nonfav']) });
+	opened.tick(NAMES[0]);
+	opened.tick(NAMES[2]);
+	opened.save();
+	assert.deepEqual(opened.sidebar.map(item => [...item.classes].join()), ['nonfav', 'fav']);
 });

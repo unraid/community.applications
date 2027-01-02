@@ -7230,9 +7230,10 @@ function caInitInfiniteScroll() {
 		var targetPage = Math.floor((targetRow * pos.perRow) / perPage) + 1;
 		data.loadingMore = true;
 		var postFn = data.searchInProgress ? postNoSpin : post;
+		var reqGen = caCardCache.generation || 0;
 		var reqEpoch = data.searchEpoch || 0;
 		postFn({action:'display_content', pageNumber:targetPage, selected:data.selected, maxPerPage:perPage}, function(result) {
-			if ((data.searchEpoch || 0) !== reqEpoch) return;
+			if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			/* Land by ROW in the freshly-rendered layout, not the pixel scrollTop
 			   captured before the fetch. The fetched page's cards start at the top
@@ -7366,9 +7367,10 @@ function caInitInfiniteScroll() {
 		var lastPage = Math.max(1, Math.ceil(total / perPage));
 		data.currentpage = lastPage;
 		var postFnEnd = data.searchInProgress ? postNoSpin : post;
+		var reqGen = caCardCache.generation || 0;
 		var reqEpoch = data.searchEpoch || 0;
 		postFnEnd({action:'display_content', pageNumber:lastPage, selected:data.selected, maxPerPage:perPage}, function(result) {
-			if ((data.searchEpoch || 0) !== reqEpoch) return;
+			if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			/* Drop straight to the bottom; the top spacer holds the (empty) space
 			   for all earlier pages, which backfill on scroll-up. */
@@ -7546,9 +7548,10 @@ function caInitInfiniteScroll() {
 		var targetPage = Math.floor(G / newMax) + 1;
 		data.loadingMore = true;
 		var postFn = data.searchInProgress ? postNoSpin : post;
+		var reqGen = caCardCache.generation || 0;
 		var reqEpoch = data.searchEpoch || 0;
 		postFn({action:'display_content', pageNumber:targetPage, selected:data.selected, maxPerPage:newMax}, function(result) {
-			if ((data.searchEpoch || 0) !== reqEpoch) return;
+			if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			var ma = $(".mainArea")[0];
 			var $c = $("#templates_content .ca_templatesDisplay").find(".ca_holder");

@@ -42,6 +42,12 @@ $before = file_get_contents($file);
 foreach (["Bad\r\nOther", "Bad\nOther", "Bad\0", '', ' ', ['array']] as $bad) {
 	ok('a name that is not one line is refused: '.json_encode($bad), isset(change(['add'=>['Good', $bad]])['error']) && file_get_contents($file) === $before);
 }
+chmod($file, 0);
+if ( @file_get_contents($file) === false ) {
+	eq('nothing is saved when the file can not be read', ['saved'=>false], change(['add'=>['Another']]));
+}
+chmod($file, 0644);
+eq('so the favourites are still there', $before, file_get_contents($file));
 eq('the last favourite can be removed', [], change(['remove'=>["binhex's Repository", '123', 'New']])['favourites']);
 file_put_contents($file, "One\nTwo\r\n\r\n  \r\nTwo\r\nThree");
 eq('a file that was edited by hand can have other line ends and empty lines', ['One','Two','Three'], caFavouriteRepos());

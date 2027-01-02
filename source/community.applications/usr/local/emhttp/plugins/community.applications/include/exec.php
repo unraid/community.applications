@@ -3617,6 +3617,12 @@ function changeFavourites() {
 		}
 	}
 
+	/* Without the favourites that are in the file, saving would delete them. */
+	if ( is_file(CA_PATHS['favouriteRepos']) && @file_get_contents(CA_PATHS['favouriteRepos']) === false ) {
+		postReturn(['saved'=>false]);
+		return;
+	}
+
 	$lines = "";
 	foreach (array_unique(array_merge(array_diff(caFavouriteRepos(), $remove), $add)) as $repository) {
 		$lines .= "$repository\r\n";

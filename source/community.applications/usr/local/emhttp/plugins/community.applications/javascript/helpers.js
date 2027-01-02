@@ -2831,6 +2831,11 @@ function caSetFavourites(favourites) {
 	$.each(data.favouriteChanges,function(repository,ticked) {
 		if ( ticked === (favourites.indexOf(repository) > -1) ) delete data.favouriteChanges[repository];
 	});
+	/* A sidebar that was opened during a save can have the button of before. */
+	$(".ca_favouriteRepo").each(function() {
+		var favourite = favourites.indexOf($(this).attr("data-repository")) > -1;
+		$(this).toggleClass("fav",favourite).toggleClass("nonfav",!favourite);
+	});
 	$(".favouriteRepo").toggleClass("caMenuEnabled",favourites.length > 0).toggleClass("caMenuDisabled",favourites.length === 0);
 	caSyncFavourites();
 }
