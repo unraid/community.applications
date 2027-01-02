@@ -4,8 +4,8 @@
 <!ENTITY author    "Lime Technology">
 <!ENTITY version   "2027.01.01">
 <!ENTITY md5       "797f81f0ec936f0e401f155fb0766d4a">
-<!ENTITY smoothie  "ca.smoothie-1.37-noarch-1">
-<!ENTITY smoothieMD5 "b9d5d7c6dc309c9b97742a475c2c801a">
+<!ENTITY smoothie  "ca.smoothie-1.37-noarch-2">
+<!ENTITY smoothieMD5 "dad6f0ca69b08d403c62a430001f7687">
 <!ENTITY launch    "Apps">
 <!ENTITY plugdir   "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github    "unraid/community.applications">
@@ -2630,7 +2630,8 @@ The 'source' file.
 </FILE>
 
 <!--
-Smoothie Charts, which Unraid itself only has from 7.2 on.
+Smoothie Charts, which Unraid itself only has from 7.2 on. It has its own plugin folder,
+community.applications.smoothie, so that it never mixes with the files of CA.
 -->
 <FILE Name="/boot/config/plugins/&name;/&smoothie;.txz" Run="upgradepkg --install-new --reinstall" Max="7.1.9999">
 <URL>https://raw.githubusercontent.com/&github;/next/packages/&smoothie;.txz</URL>
