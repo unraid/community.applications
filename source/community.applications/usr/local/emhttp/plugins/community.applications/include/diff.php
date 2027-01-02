@@ -30,7 +30,7 @@
  * Only available when dev mode is enabled. Locates the appfeed entry by Path /
  * InstallPath (using the full templates cache so Config/Network survive),
  * fetches the upstream source via caFetchCachedSource → download_url (shared
- * on-disk cache with the sidebar's Changes panel), parses it via TypeConverter,
+ * on-disk cache with the sidebar's Changes panel), parses it via xmlToArray(),
  * strips appfeed-only metadata from both sides, canonicalizes (recursive ksort
  * + pretty JSON), and renders a unified diff with per-line CSS classes.
  */
@@ -107,17 +107,17 @@ function getTemplateDiff() {
 			postReturn(["ok"=>false, "message"=>tr("Could not download source from")." ".htmlspecialchars($matchUrl, ENT_QUOTES)]);
 			return;
 		}
-		$sourceArr = @TypeConverter::xmlToArray($raw, TypeConverter::XML_GROUP);
+		$sourceArr = xmlToArray($raw);
 		if (!is_array($sourceArr) || empty($sourceArr)) {
 			postReturn(["ok"=>false, "message"=>tr("Could not parse source XML")]);
 			return;
 		}
 		$detectedRoot = caDetectSourceRoot($raw);
 		if ($detectedRoot !== "") $rootName = $detectedRoot;
-		/* TypeConverter::xmlToArray returns the root element's *children* and
+		/* xmlToArray() returns the root element's *children* and
 		   silently drops the root's own attributes (e.g. <Container version="2">
 		   loses version). Re-read them via simplexml and inject as @attributes
-		   so the source side keeps them through the Array2XML round-trip. */
+		   so the source side keeps them through the arrayToXml() round-trip. */
 		$rootAttrs = caExtractRootAttributes($raw);
 		if (!empty($rootAttrs)) {
 			$sourceArr['@attributes'] = $rootAttrs;
@@ -166,7 +166,7 @@ function getTemplateDiff() {
 		$leftOut  = caRenderFeedAsXml($leftArr,  $rootName, $isPlugin);
 		$rightOut = caRenderFeedAsXml($rightArr, $rootName, $isPlugin);
 		/* Collapse empty elements like <MyPath></MyPath> to <MyPath/> on both
-		   sides — Array2XML's saveXML() always emits the long form, and so do
+		   sides — arrayToXml() always emits the long form, and so do
 		   some upstream XMLs. */
 		$leftOut  = caCollapseEmptyTags($leftOut);
 		$rightOut = caCollapseEmptyTags($rightOut);
@@ -241,10 +241,10 @@ function caDetectSourceRoot(string $raw): string {
  * Pull attribute name=>value pairs off the root element of a raw XML string.
  * Returns [] when the document doesn't parse or the root has no attributes.
  *
- * TypeConverter::xmlToArray with XML_GROUP only returns the root's children —
+ * xmlToArray() only returns the root's children —
  * any attributes on the root element itself are silently dropped. Use this to
  * recover them and stamp them back as @attributes before round-tripping
- * through Array2XML, otherwise things like <Container version="2"> become
+ * through arrayToXml(), otherwise things like <Container version="2"> become
  * <Container> and the diff falsely "removes" the version attribute.
  *
  * @return array<string,string>
@@ -262,19 +262,18 @@ function caExtractRootAttributes(string $raw): array {
 
 /**
  * Convert an appfeed entry (or parsed source array) into a pretty-printed XML
- * string by running it through the Array2XML library directly. The only
- * pre-processing is a non-destructive value/@value promotion (Array2XML's
+ * string by running it through arrayToXml() directly. The only
+ * pre-processing is a non-destructive value/@value promotion (arrayToXml()'s
  * text-content convention) — no fixAttributes, no Config/Network rewriting,
  * no denylist. Everything in the array is preserved so genuine differences
  * surface in the diff.
  *
- * Returns "" on conversion error (e.g. an XML-illegal tag name).
+ * Returns "" on conversion error. An XML-illegal tag name is left out.
  */
 function caRenderFeedAsXml(array $entry, string $rootName, bool $isPlugin): string {
-	caNormalizeForArray2XML($entry);
+	caNormalizeForXml($entry);
 	try {
-		$doc = (new Array2XML())->createXML($rootName, $entry);
-		$out = ($doc instanceof DOMDocument) ? $doc->saveXML() : "";
+		$out = arrayToXml($rootName, $entry);
 		return is_string($out) ? $out : "";
 	} catch (Throwable $e) {
 		return "";
@@ -297,17 +296,17 @@ function caCollapseEmptyTags(string $xml): string {
 }
 
 /**
- * Promote appfeed "value" keys to Array2XML's "@value" shape so paired
+ * Promote appfeed "value" keys to arrayToXml()'s "@value" shape so paired
  * (@attributes,value) nodes serialize as text-bearing elements rather than as
  * extra <value> children. Acts in place, recursing.
  */
-function caNormalizeForArray2XML(array &$arr): void {
+function caNormalizeForXml(array &$arr): void {
 	if (array_key_exists('@attributes', $arr) && array_key_exists('value', $arr) && !array_key_exists('@value', $arr)) {
 		$arr['@value'] = $arr['value'];
 		unset($arr['value']);
 	}
 	foreach ($arr as &$v) {
-		if (is_array($v)) caNormalizeForArray2XML($v);
+		if (is_array($v)) caNormalizeForXml($v);
 	}
 }
 

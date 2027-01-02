@@ -1386,11 +1386,10 @@ function fixPathCase($path) {
  * Build a dockerMan-compatible XML string from a CA template array.
  *
  * Promotes Overview into Description, normalizes Network/Config attributes,
- * sanitizes Requires links, and delegates to Array2XML.
+ * sanitizes Requires links, and delegates to arrayToXml().
  *
  * @param  array<string,mixed>  $template
- * @return string|false XML document, or false when the template contains
- *                       characters invalid in XML tag/attribute names.
+ * @return string|false False when PHP could not write the XML.
  */
 function makeXML($template) {
 	# ensure its a v2 template if the Config entries exist
@@ -1407,17 +1406,10 @@ function makeXML($template) {
 		// The marks are the ones that caProtectSearchMarkers and caApplySidebarSearchLinksJs know: //name\\, //**name**\\ and //URL:address\\
 		$template['Requires'] = preg_replace('~(?<!:)//(?:\*\*([^*\\\\\r\n]{1,200})\*\*|(URL:[^\\\\\s]{1,196}?)|((?:(?!//)[^\\\\\x00-\x1f]){1,200}?))(?:\\\\|&#92;){2}~i','$1$2$3',$template['Requires']);
 	}
-	$Array2XML = new Array2XML();
-	try {
-		$xml = $Array2XML->createXML("Container",$template);
-	} catch (Throwable $e) {
-		debug("makeXML: Array2XML failed for ".($template['Name'] ?? 'unknown')." - ".$e->getMessage());
-		return false;
-	}
-	return $xml->saveXML();
+	return arrayToXml("Container",$template);
 }
 /**
- * Reshape appfeed-style Network/Config entries into the Array2XML form (in place).
+ * Reshape appfeed-style Network/Config entries into the form of arrayToXml() (in place).
  *
  * Single-entry @attributes/value pairs get wrapped into a list; existing list
  * entries are pivoted to @attributes/@value.
@@ -1531,7 +1523,7 @@ function readXmlFile($xmlfile,$generic=false,$stats=true) {
 
 	if ( ! $xmlfile || ! is_file($xmlfile) ) return false;
 	$xml = file_get_contents($xmlfile);
-	$o = TypeConverter::xmlToArray($xml,TypeConverter::XML_GROUP);
+	$o = xmlToArray($xml);
 	if ( ! $o || ! is_array($o) ) return false;
 	removeXMLtags($o);
 	$o = addMissingVars($o);
@@ -3479,16 +3471,100 @@ function caBuildXmlConfigFromImageConfig(array $imageConfig): array {
 }
 
 /**
- * Lazy-load the bundled XML <-> array libraries (TypeConverter / Array2XML /
- * XML2Array). spl_autoload_register only fires when one of these class names
- * is first referenced, so the ~800-line third-party block lives in its own
- * file and stays out of every PHP request that doesn't touch XML conversion.
+ * Convert XML to an array. Tags with the same name become a list, and a tag
+ * with attributes has the keys "@attributes" and "value". An empty tag is false.
+ * The attributes of the root tag are not returned.
+ *
+ * Based on TypeConverter, Copyright 2006-2012, Miles Johnson
+ * http://milesj.me/code/php/type-converter
+ * MIT License: http://opensource.org/licenses/mit-license.php
+ *
+ * @param  string|SimpleXMLElement  $xml
+ * @return array<string,mixed>|string|false  False when it is not valid XML.
  */
-spl_autoload_register(static function ($class) {
-	if ($class === "TypeConverter" || $class === "Array2XML" || $class === "XML2Array") {
-		require_once __DIR__ . "/xml_libs.php";
+function xmlToArray($xml) {
+	// Without LIBXML_NOCDATA, a tag with only CDATA counts as empty
+	if ( is_string($xml) ) $xml = @simplexml_load_string($xml,"SimpleXMLElement",LIBXML_NONET | LIBXML_NOCDATA);
+	if ( ! $xml ) return false;
+	if ( ! count($xml->children()) ) return (string)$xml;
+
+	$array = [];
+	foreach ($xml->children() as $name => $node) {
+		if ( count($node->attributes()) ) {
+			$data = ["@attributes"=>[],"value"=>count($node->children()) ? xmlToArray($node) : (string)$node];
+			foreach ($node->attributes() as $attribute => $value) $data['@attributes'][$attribute] = (string)$value;
+		} else
+			$data = xmlToArray($node);
+
+		if ( count($xml->{$name}) > 1 )
+			$array[$name][] = $data;
+		else
+			$array[$name] = $data;
 	}
-});
+	return $array;
+}
+
+/**
+ * Convert an array to XML text. A list of values becomes tags with the same
+ * name. "@attributes" are the attributes of a tag, and "@value" or "@cdata" is
+ * its text. A tag or attribute with a name that XML does not allow is left out,
+ * and a value that is not text becomes empty.
+ *
+ * Based on Array2XML by Lalit Patel, rewritten as one function
+ * http://www.lalit.org/lab/convert-php-array-to-xml-with-attributes
+ * Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * @param  string           $name    Name of the tag.
+ * @param  mixed            $data
+ * @param  DOMElement|null  $parent  Only for the calls to itself.
+ * @return string|false|null  The XML, or null for the calls to itself.
+ */
+function arrayToXml($name,$data,$parent=null) {
+	$text = function($value) use ($name) {
+		if ( is_bool($value) ) return $value ? "true" : "false";
+		if ( $value === null || is_scalar($value) ) return (string)$value;
+		debug("arrayToXml: left out a value of '$name' that is not text");
+		return "";
+	};
+
+	if ( $parent )
+		$document = $parent->ownerDocument;
+	else {
+		$parent = $document = new DOMDocument("1.0","UTF-8");
+		$document->formatOutput = true;
+	}
+	try {
+		$node = $parent->appendChild($document->createElement($name));
+	} catch (Throwable $e) {
+		debug("arrayToXml: left out the tag '$name': ".$e->getMessage());
+		return null;
+	}
+
+	if ( is_array($data) ) {
+		foreach ($data['@attributes'] ?? [] as $attribute => $value) {
+			try {
+				$node->setAttribute($attribute,$text($value));
+			} catch (Throwable $e) {
+				debug("arrayToXml: left out the attribute '$attribute' of '$name': ".$e->getMessage());
+			}
+		}
+		unset($data['@attributes']);
+
+		if ( isset($data['@value']) )
+			$node->appendChild($document->createTextNode($text($data['@value'])));
+		elseif ( isset($data['@cdata']) )
+			$node->appendChild($document->createCDATASection($text($data['@cdata'])));
+		else {
+			foreach ($data as $key => $value) {
+				$several = is_array($value) && is_numeric(key($value));
+				foreach ($several ? $value : [$value] as $one) arrayToXml($key,$one,$node);
+			}
+		}
+	} else
+		$node->appendChild($document->createTextNode($text($data)));
+
+	return $parent === $document ? $document->saveXML() : null;
+}
 
 
 
