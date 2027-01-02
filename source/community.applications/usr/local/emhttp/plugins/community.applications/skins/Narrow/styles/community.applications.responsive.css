@@ -549,6 +549,10 @@ body {
 }
 
 @media (min-width: 768px) {
+	/* The box of the mobile search is off screen here. Its focus goes to the visible box, so Tab could not leave that one. */
+	body:not(.ca_searchModalOpen) #searchBox.ca_searchBoxHidden {
+		visibility: hidden;
+	}
 	.op-tray {
 		translate: 0 -1rem;
 	}

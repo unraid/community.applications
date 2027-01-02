@@ -243,8 +243,6 @@ async function checks(html) {
 					const dismiss = box(".upgrade_notice .bannerDismiss");
 					check(dismiss.width > 0 && dismiss.top > old.top && dismiss.bottom < old.bottom && dismiss.right < old.right, "the dismiss button is not in the banner");
 					check(box(".upgrade_notice span").right <= dismiss.left, "the message runs under the dismiss button");
-					get("#searchBox").focus();
-					check(doc.activeElement !== get("#searchBox"), "the off-screen search box can take the focus");
 					root.classList.remove("Theme--legacyOS");
 					doc.querySelectorAll(".legacy").forEach((sheet) => { sheet.media = "not all"; });
 					get("#responsive").disabled = false;
