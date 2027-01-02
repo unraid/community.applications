@@ -277,7 +277,7 @@ class OrphanedImages {
 			$size = self::formatSize((int)array_sum(array_column($listed, 'Size')));
 			$summary = count($listed) === 1
 				? sprintf(tr("1 image, up to %s can be freed"), $size)
-				: sprintf(tr("%1\$s images, up to %2\$s can be freed"), count($listed), $size);
+				: sprintf(tr("%s images, up to %s can be freed"), count($listed), $size);
 		}
 
 		$html = "<div class='caOrphansHeader'><div><div class='caOrphansTitle'>".tr("Orphaned Images")."</div><div class='caOrphanNote'>$summary</div></div>";
