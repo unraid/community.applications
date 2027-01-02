@@ -73,6 +73,8 @@ test('links find headings by the names GitHub gives them', () => {
 		[['\u{1F680} Start'], '-start', 0],
 		[['\u2699\uFE0F Setup'], '%EF%B8%8F-setup', 0],
 		[['Picture first'], '-picture-first', 0],
+		[['Setup', ' Setup', 'Setup'], '-setup', 1],
+		[['Setup', ' Setup', 'Setup'], 'setup-1', 2],
 		[['Français'], 'fran%C3%A7ais', 0],
 		[['Setup'], 'Setup', 0],
 		[['100% free'], '100%-free', null],

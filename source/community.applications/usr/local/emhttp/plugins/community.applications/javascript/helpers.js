@@ -2529,7 +2529,7 @@ function caLinkReadmeHeadings($section, sourceUrl) {
 	var $body = $section.find(".ca_readme_body");
 	var headings = Object.create(null);
 	$body.find("h1,h2,h3,h4,h5,h6").each(function() {
-		var name = $(this).text().trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+		var name = $(this).text().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
 		var unique = name;
 		for (var i = 1; headings[unique]; i++) unique = name + "-" + i;
 		headings[unique] = this;
@@ -2541,7 +2541,8 @@ function caLinkReadmeHeadings($section, sourceUrl) {
 		var name = href.substring(page.length);
 		try { name = decodeURIComponent(name); } catch (e) { /* Not encoded, use it as it is. */ }
 		name = name.toLowerCase();
-		/* GitHub's name starts with a dash when a picture comes before the text. */
+		/* GitHub's name starts with a dash when a picture comes before the text.
+		   A picture written in HTML is not in the sidebar, nor is its dash. */
 		var heading = headings[name] || headings[name.replace(/^-+/, "")];
 		if (!heading) {
 			$link.replaceWith($link.contents());
