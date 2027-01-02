@@ -613,7 +613,8 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 		}
 
 		$o['Blacklist'] = ($o['CABlacklist']??null) ? true : ($o['Blacklist']??false);
-		$o['MinVer'] = max([($o['MinVer']??null),($o['UpdateMinVer']??null)]);
+		if ( ($o['UpdateMinVer'] ?? "") && version_compare($o['UpdateMinVer'],$o['MinVer'] ?? "",">") )
+			$o['MinVer'] = $o['UpdateMinVer'];
 		$tag = explode(":",$o['Repository']);
 		if (! isset($tag[1]))
 			$tag[1] = "latest";
@@ -631,11 +632,6 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 		$o = fixTemplates($o);
 		if ( ! $o ) continue;
 
-		if ( is_array($o['trends']??null) && count($o['trends']) > 1 ) {
-			$o['trendDelta'] = round(end($o['trends']) - $o['trends'][0],4);
-			$o['trendAverage'] = round(array_sum($o['trends'])/count($o['trends']),4);
-		}
-
 		$o['Category'] = str_replace("Status:Beta","",$o['Category']);    # undo changes LT made to my xml schema for no good reason
 		$o['Category'] = str_replace("Status:Stable","",$o['Category']);
 		$myTemplates[$i] = $o;
@@ -645,7 +641,7 @@ function processApplicationFeed(array $ApplicationFeed, string $currentFeed): bo
 
 		$ApplicationFeed['repositories'][$o['RepoName']]['downloads']++;
 		$ApplicationFeed['repositories'][$o['RepoName']]['trending'] += $o['trending']??null;
-		if ( ! ($o['ModeratorComment']??null) == "Duplicated Template" ) {
+		if ( ($o['ModeratorComment'] ?? "") != "Duplicated Template" ) {
 			$oFirstSeen = $o['FirstSeen'] ?? null;
 			if ($oFirstSeen !== null) {
 				$repoFirstSeen = $ApplicationFeed['repositories'][$o['RepoName']]['FirstSeen'] ?? null;
@@ -1388,7 +1384,7 @@ function appOfDay($file) {
 		if ( startsWith($template['Repository'],"ich777/steamcmd") ) continue; // because a ton of apps all use the same repo
 		$downloads = $template['downloads'] ?? 0;
 		if ( isset($template['trending']) && $downloads > 10000 && ( ! isset($template['trends']) || count($template['trends']) >= 3 ) ) {
-			$keys['trending'][$id] = $template['trendDelta'] ?? "";
+			$keys['trending'][$id] = $template['topTrending'] ?? "";
 		}
 		if ( ($template['trending'] ?? false) && $downloads > 100000 && count($template['trends'] ?? []) >= 6 ) {
 			$keys['topperforming'][$id] = $template['trending'];
@@ -1559,7 +1555,7 @@ function displayRepositories($filter = "") {
 		$repository['RepositoryTemplate'] = true;
 		$repository['RepoName'] = $repoName;
 		$repository['SortName'] = $repoName;
-		$repository['totalDownloads'] = $repository['previousMonthDownloads'] = (int)($repository['downloads'] ?? 0);
+		$repository['previousMonthDownloads'] = (int)($repository['downloads'] ?? 0);
 
 		return addMissingVars($repository);
 	};

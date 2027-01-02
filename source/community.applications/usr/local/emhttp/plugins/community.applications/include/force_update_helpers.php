@@ -144,7 +144,7 @@ class ForceUpdateHelpers {
 		);
 
 		if ($appfeedCA !== false) {
-			if (version_compare($GLOBALS['caSettings']['unRaidVersion'], $GLOBALS['templates'][$appfeedCA]['MinVer'], "<")) {
+			if (version_compare($GLOBALS['caSettings']['unRaidVersion'], $GLOBALS['templates'][$appfeedCA]['MinVer'] ?? "", "<")) {
 				$script .= "addBannerWarning('"
 					. tr("Deprecated OS version.  No further updates to Community Applications will be issued for this OS version")
 					. "');";

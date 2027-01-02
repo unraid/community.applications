@@ -996,7 +996,7 @@ function mySort(array &$list): void {
 	}
 
 	$sortBy = $sortOrder['sortBy'] == "Name" ? "SortName" : $sortOrder['sortBy'];
-	$isNumber = in_array($sortBy, ["downloads","trendDelta","trending","previousMonthDownloads","totalDownloads"], true);
+	$isNumber = in_array($sortBy, ["downloads","topTrending","trending","previousMonthDownloads"], true);
 
 	$keys = [];
 	foreach ($list as $index => $item) {
@@ -1257,7 +1257,7 @@ function computePluginTrendsFromStats(&$template) {
 /**
  * Repair common template authoring mistakes so the rest of the pipeline can trust the row.
  *
- * Fixes default MinVer, derives Date/BrandNewApp, normalizes Deprecated /
+ * Drops the unused Date, normalizes Deprecated /
  * Blacklist into real booleans, applies DeprecatedMaxVer, and clears
  * boilerplate "Container Path:" descriptions from Config entries. Also
  * synthesizes plugin-side trend arrays from pluginStats so the sidebar
@@ -1282,25 +1282,7 @@ function fixTemplates($template) {
 		$template['previousMonthDownloads'] = -1;
 	}
 
-	if ( $template['PluginURL'] ?? false ) {
-		$template['totalDownloads'] = is_array($template['pluginStats'] ?? null)
-			? (int)($template['pluginStats']['T'] ?? 0)
-			: -1;
-	} else if ( isset($template['downloads']) && is_numeric($template['downloads']) ) {
-		$template['totalDownloads'] = (int)$template['downloads'];
-	} else {
-		$template['totalDownloads'] = -1;
-	}
-
-	if ( ! $template['MinVer'] ) $template['MinVer'] = ($template['Plugin']??false) ? "6.1" : "6.0";
-	if ( ! ($template['Date']??null) ) $template['Date'] = (is_numeric($template['DateInstalled']??null)) ? $template['DateInstalled'] : 0;
-	$template['Date'] = max($template['Date']??null,$template['FirstSeen']??null);
-	if ($template['Date'] == 1) $template['Date'] = null;
-	$firstSeen = $template['FirstSeen'] ?? null;
-	if ( $firstSeen !== null && ($template['Date'] == $firstSeen) && ($firstSeen >= 1538357652) ) {# 1538357652 is when the new appfeed first started
-		$template['BrandNewApp'] = true;
-		$template['Date'] = null;
-	}
+	unset($template['Date']); # in the feed, but not used
 
 	# fix where template author includes <Blacklist> or <Deprecated> entries in template (CA used booleans, but appfeed winds up saying "FALSE" which equates to be true
 	$template['Deprecated'] = filter_var($template['Deprecated']??null,FILTER_VALIDATE_BOOLEAN);
@@ -1584,7 +1566,8 @@ function moderateTemplates() {
 		if ( ($template["DeprecatedMaxVer"]??null) && version_compare($GLOBALS['caSettings']['unRaidVersion'],$template["DeprecatedMaxVer"],">") )
 			$template['Deprecated'] = true;
 
-		$template['ModeratorComment'] = $template['CaComment'] ?? ($template['ModeratorComment']??null);
+		if ( isset($template['CaComment']) )
+			$template['ModeratorComment'] = $template['CaComment'];
 		$o[] = $template;
 	}
 	pluginDupe();
@@ -2996,9 +2979,9 @@ function addMissingVars($o) {
 
 	// Static array to avoid recreation on each call
 	static $requiredVars = [
-		'Category', 'CategoryList', 'CABlacklist', 'Blacklist', 'MinVer', 'MaxVer', 'UpdateMinVer',
-		'Plugin', 'PluginURL', 'Date', 'Branch', 'OriginalOverview',
-		'DateInstalled', 'Config', 'trending', 'CAComment', 'ModeratorComment', 'DeprecatedMaxVer',
+		'Category', 'CategoryList', 'CABlacklist', 'Blacklist', 'MaxVer',
+		'Plugin', 'PluginURL', 'Branch', 'OriginalOverview',
+		'Config', 'trending', 'CAComment', 'DeprecatedMaxVer',
 		'downloads', 'FirstSeen', 'OriginalDescription', 'Deprecated', 'RecommendedRaw', 'Language',
 		'RequiresFile', 'Requires', 'trends', 'Description', 'Overview', 'Repository', 'Tag',
 		'CaComment', 'IncompatibleVersion', 'Private', 'BranchName', 'display', 'RepositoryTemplate',
@@ -3006,7 +2989,7 @@ function addMissingVars($o) {
 		'actionCentre', 'SupportLanguage', 'DockerHub', 'Official', 'Removable', 'IconFA',
 		'imageNoClick', 'RecommendedDate', 'UpdateAvailable', 'Installed', 'Uninstall',
 		'caTemplateExists', 'Support', 'Beta', 'Project', 'Trusted', 'InstallPath', 'LanguagePack',
-		'trendDelta', 'RepoTemplate', 'ExtraSearchTerms', 'Icon', 'LanguageDefault',
+		'topTrending', 'RepoTemplate', 'ExtraSearchTerms', 'Icon', 'LanguageDefault',
 		'translatedCategories', 'RepoShort', 'LanguageLocal', 'ExtraPriority', 'Registry',
 		'caTemplateURL', 'Changes', 'ChangeLogPresent', 'Photo', 'Screenshot', 'Video',
 		'RecommendedReason', 'stars', 'LanguageURL', 'LastUpdate', 'RecommendedWho', 'RepoName',

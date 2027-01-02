@@ -2320,7 +2320,7 @@ function getContent(init,category,description,newApp,startupDisplay) {
 			category = "";
 		}
 		var el_dl_last = $.find(".sortIcons[data-sortby='previousMonthDownloads']");
-		var el_dl_total = $.find(".sortIcons[data-sortby='totalDownloads']");
+		var el_dl_total = $.find(".sortIcons[data-sortby='downloads']");
 		var el_tr = $.find(".sortIcons[data-sortby='trending']");
 
 		if ( category == "repos" ) {

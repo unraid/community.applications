@@ -27,16 +27,16 @@ eq('the list passed in is not changed', $before, $seed);
 
 $apps = [
 	['ID'=>'absent'],
-	['ID'=>'low', 'trendDelta'=>-1.5],
-	['ID'=>'null', 'trendDelta'=>null],
-	['ID'=>'high', 'trendDelta'=>12],
-	['ID'=>'mid', 'trendDelta'=>2],
+	['ID'=>'low', 'topTrending'=>-1.5],
+	['ID'=>'null', 'topTrending'=>null],
+	['ID'=>'high', 'topTrending'=>12],
+	['ID'=>'mid', 'topTrending'=>2],
 ];
 foreach (['Down'=>['high','mid','low','absent','null'], 'Up'=>['absent','null','low','mid','high']] as $direction => $expected) {
-	$GLOBALS['sortOrder'] = ['sortBy'=>'trendDelta', 'sortDir'=>$direction];
+	$GLOBALS['sortOrder'] = ['sortBy'=>'topTrending', 'sortDir'=>$direction];
 	$sorted = $apps;
 	mySort($sorted);
-	eq("trendDelta $direction with missing values", $expected, array_column($sorted, 'ID'));
+	eq("topTrending $direction with missing values", $expected, array_column($sorted, 'ID'));
 }
 $GLOBALS['sortOrder'] = ['sortBy'=>'Name', 'sortDir'=>'Up'];
 $named = [['SortName'=>'beta'], ['SortName'=>'Alpha'], ['SortName'=>'Gamma']];
@@ -46,7 +46,7 @@ eq('Name ignores case', ['Alpha','beta','Gamma'], array_column($named, 'SortName
 /* The order must stay what the old usort() callback gave, for every kind of value. */
 function oldCompare($a, $b) {
 	$by = $GLOBALS['sortOrder']['sortBy'];
-	$number = in_array($by, ['downloads','trendDelta','trending','previousMonthDownloads','totalDownloads'], true);
+	$number = in_array($by, ['downloads','topTrending','trending','previousMonthDownloads'], true);
 	$c = $number ? ($a[$by] ?? "") : strtolower($a[$by] ?? "");
 	$d = $number ? ($b[$by] ?? "") : strtolower($b[$by] ?? "");
 	if (!is_numeric($c)) {

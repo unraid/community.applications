@@ -920,7 +920,7 @@ function caBuildAlphaBar($list) {
 		case "Name":
 		case "SortName":
 			return caBuildAlphaBarAlpha($list);
-		case "totalDownloads":
+		case "downloads":
 		case "previousMonthDownloads":
 			return null;
 		case "FirstSeen":
@@ -1310,7 +1310,7 @@ function getPopupDescriptionSkin($appNumber) {
 		$template['display_icon'] = "<img class='{$iconClass}' src='{$safeIconAttr}' alt='Application Icon' referrerpolicy='no-referrer'>";
 	}
 
-	$template['ModeratorComment'] = caApplySidebarSearchLinks($template['ModeratorComment']);
+	$template['ModeratorComment'] = caApplySidebarSearchLinks($template['ModeratorComment'] ?? "");
 	$template['CAComment'] = caApplySidebarSearchLinks($template['CAComment']);
 	/* Requires is no longer server-rendered — emitted raw + JSON-encoded into
 	   the popup HTML (above) and processed client-side by caRenderSidebarRequires. */
