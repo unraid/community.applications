@@ -3,7 +3,7 @@
 
 After a change in source/ca.smoothie, build it again under a new version or build number, and
 put its name and MD5 in the installer:
-python3 scripts/create-reproducible-tar.py source/ca.smoothie packages/ca.smoothie-1.37-noarch-1.txz 1798675200
+python3 scripts/create-reproducible-tar.py source/ca.smoothie packages/ca.smoothie-1.37-noarch-2.txz 1798675200
 """
 from pathlib import Path
 import hashlib
@@ -16,6 +16,10 @@ import chatty
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'source/ca.smoothie'
 INSTALLER = ROOT / 'plugins/community.applications.plg'
+# Installers that are already on servers still download these, so they stay as they are.
+PUBLISHED = {
+	'ca.smoothie-1.37-noarch-1.txz': 'b9d5d7c6dc309c9b97742a475c2c801a',
+}
 
 spec = importlib.util.spec_from_file_location('release', ROOT / 'scripts/release.py')
 release = importlib.util.module_from_spec(spec)
@@ -41,6 +45,10 @@ class SmoothiePackage(chatty.TestCase):
 	def test_checksum(self):
 		self.assertEqual(self.file.findtext('MD5'), hashlib.md5(self.package.read_bytes()).hexdigest())
 
+	def test_published_packages_stay(self):
+		for name, checksum in PUBLISHED.items():
+			self.assertEqual(hashlib.md5((ROOT / 'packages' / name).read_bytes()).hexdigest(), checksum, name)
+
 	def test_package_holds_the_source(self):
 		with tarfile.open(self.package) as tar:
 			packed = {member.name.removeprefix('./'): tar.extractfile(member).read() for member in tar if member.isfile()}
@@ -48,6 +56,13 @@ class SmoothiePackage(chatty.TestCase):
 		source = {path.relative_to(SOURCE).as_posix(): path.read_bytes()
 			for path in SOURCE.rglob('*') if path.is_file() and path.name != '.DS_Store'}
 		self.assertEqual(packed, source)
+
+	def test_stays_out_of_the_ca_folder(self):
+		# Otherwise copying the CA folder from a server would add Smoothie to CA's own code.
+		with tarfile.open(self.package) as tar:
+			for member in tar:
+				if member.isfile():
+					self.assertTrue(member.name.startswith('./usr/local/emhttp/plugins/community.applications.smoothie/'), member.name)
 
 	def test_versions_match_the_page(self):
 		# Max includes the version itself, and the page looks for anything after it.

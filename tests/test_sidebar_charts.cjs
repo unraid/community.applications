@@ -53,10 +53,15 @@ test('Smoothie comes from Unraid from 7.2 on, and from the CA installer before t
 	const page = read('Apps.page').replace(/\s+/g, ' ');
 	const script = (condition, url) => `<? if ( ${condition} ): ?> <script src='<?autov("${url}");?>'></script> <? endif; ?>`;
 	assert.ok(page.includes(script('$responsiveOS', '/webGui/javascript/smoothie.js')), 'the copy in Unraid');
-	assert.ok(page.includes(script('! $responsiveOS', '/plugins/community.applications/javascript/smoothie.js')), 'the copy from the installer');
-	assert.ok(!fs.existsSync(path.join(plugin, 'javascript/smoothie.js')), 'CA itself does not contain it');
+	assert.ok(page.includes(script('! $responsiveOS', '/plugins/community.applications.smoothie/javascript/smoothie.js')), 'the copy from the installer');
+	const library = /function SmoothieChart\s*\(/;
+	const copies = fs.readdirSync(plugin, { recursive: true }).filter(name => fs.statSync(path.join(plugin, name)).isFile()
+		&& (/smoothie/i.test(name) || library.test(read(name))));
+	assert.deepEqual(copies, [], 'CA itself does not contain it, under any name');
 	const context = {};
-	vm.runInNewContext(fs.readFileSync(path.join(plugin.replace('source/community.applications', 'source/ca.smoothie'), 'javascript/smoothie.js'), 'utf8'), context);
+	const source = fs.readFileSync(path.join(__dirname, '../source/ca.smoothie/usr/local/emhttp/plugins/community.applications.smoothie/javascript/smoothie.js'), 'utf8');
+	assert.match(source, library, 'the search above would find the library');
+	vm.runInNewContext(source, context);
 	assert.equal(typeof context.SmoothieChart, 'function', 'the copy from the installer defines SmoothieChart');
 	assert.equal(typeof context.TimeSeries, 'function', 'the copy from the installer defines TimeSeries');
 });

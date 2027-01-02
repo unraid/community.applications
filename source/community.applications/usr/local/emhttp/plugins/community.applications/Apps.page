@@ -243,12 +243,12 @@ function tr($string,$ret=false) {
 <script src='<?autov("/plugins/dynamix.docker.manager/javascript/markdown.js");?>'></script>
 <!-- SmoothieCharts draws the sidebar charts and the live usage graphs. Unraid
      ships it from 7.2 on. On older versions the CA installer adds it, from its
-     own package. -->
+     own package and in its own plugin folder. -->
 <? if ( $responsiveOS ): ?>
 <script src='<?autov("/webGui/javascript/smoothie.js");?>'></script>
 <? endif; ?>
 <? if ( ! $responsiveOS ): ?>
-<script src='<?autov("/plugins/community.applications/javascript/smoothie.js");?>'></script>
+<script src='<?autov("/plugins/community.applications.smoothie/javascript/smoothie.js");?>'></script>
 <? endif; ?>
 
 <?php /* Settings-difference flags. Class list is `ca_KEY` (one entry per
