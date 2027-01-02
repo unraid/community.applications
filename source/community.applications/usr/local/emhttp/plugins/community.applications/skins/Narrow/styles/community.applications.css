@@ -4595,7 +4595,6 @@ input[type="button"] {
 	.caSortIndIcon.ca_sortInd_nameDesc::before { content: "\f15e"; } /* fa-sort-alpha-desc (Z→A) */
 	.caSortIndIcon.ca_sortInd_numAsc::before   { content: "\f162"; }
 	.caSortIndIcon.ca_sortInd_numDesc::before  { content: "\f163"; }
-	.caSortIndIcon.ca_sortInd_downloads::before{ content: "\f019"; } /* fa-download */
 	.caSortIndIcon.ca_sortInd_date::before     { content: "\f073"; } /* fa-calendar */
 	.dockerSearch::before {
 		content: "\e90b";              /* Unraid icon font — docker, same glyph .appDocker uses */

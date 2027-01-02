@@ -70,12 +70,12 @@ try {
 
  // Every section rule, in one feed.
  $app = fn($id, $more) => $more + ['ID'=>$id, 'Name'=>"App $id", 'Repository'=>"repo/$id", 'FirstSeen'=>1, 'Compatible'=>true, 'Displayable'=>true, 'Blacklist'=>false, 'Deprecated'=>false];
- $busy = ['trending'=>1.5, 'trendDelta'=>1, 'downloads'=>200000, 'trends'=>[1,2,3,4,5,6]];
+ $busy = ['trending'=>1.5, 'topTrending'=>1, 'downloads'=>200000, 'trends'=>[1,2,3,4,5,6]];
  $rules = [
   1=>$app(1, $busy),
-  2=>$app(2, ['trending'=>9, 'trendDelta'=>9] + $busy),
-  3=>$app(3, ['Repository'=>'repo/2', 'trending'=>5, 'trendDelta'=>5] + $busy),
-  4=>$app(4, ['downloads'=>50000, 'trendDelta'=>-3] + $busy),
+  2=>$app(2, ['trending'=>9, 'topTrending'=>9] + $busy),
+  3=>$app(3, ['Repository'=>'repo/2', 'trending'=>5, 'topTrending'=>5] + $busy),
+  4=>$app(4, ['downloads'=>50000, 'topTrending'=>-3] + $busy),
   5=>$app(5, ['trends'=>[1,2]] + $busy),
   6=>$app(6, ['Repository'=>'ich777/steamcmd:x'] + $busy),
   7=>$app(7, ['PluginURL'=>'https://x/seven.plg', 'previousMonthDownloads'=>10] + $busy),
@@ -86,7 +86,7 @@ try {
   12=>$app(12, ['RecommendedDate'=>300]),
   13=>$app(13, ['Featured'=>true]),
   14=>$app(14, ['Featured'=>true, 'Blacklist'=>true]),
-  15=>$app(15, ['trending'=>1, 'trendDelta'=>0.5, 'downloads'=>200000]),
+  15=>$app(15, ['trending'=>1, 'topTrending'=>0.5, 'downloads'=>200000]),
   16=>$app(16, ['FirstSeen'=>1538357653]),
   17=>$app(17, ['FirstSeen'=>1538357652]),
  ];

@@ -2613,8 +2613,7 @@ function caSortIndicatorClass() {
 function caSortGlyphClass(by, dir) {
 	by  = (by  || "").toLowerCase();
 	dir = (dir || "").toLowerCase();
-	if (by === "downloads") return "ca_sortInd_downloads";
-	if (by === "previousmonthdownloads" || by === "totaldownloads")
+	if (by === "previousmonthdownloads" || by === "downloads")
 		return (dir === "down") ? "ca_sortInd_numDesc" : "ca_sortInd_numAsc";
 	if (by === "firstseen") return "ca_sortInd_date";
 	return (dir === "down") ? "ca_sortInd_nameDesc" : "ca_sortInd_nameAsc";
