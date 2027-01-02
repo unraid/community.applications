@@ -1562,7 +1562,10 @@ function displayCard($template) {
 
 	$type = caResolveCheckboxType($appType);
 	$previousAppName = !empty($template['Plugin']) ? ($template['PluginURL'] ?? "") : $name;
-	$card .= caRenderCheckbox($template, $previousAppName, $name, $type);
+	$checkbox = caRenderCheckbox($template, $previousAppName, $name, $type);
+	if ($checkbox) {
+		$card .= "<label class='ca_checkboxArea'>{$checkbox}</label>";
+	}
 
 	$card .= "</div>";
 	$card .= "<div class='{$cardClass} {$backgroundClickable}'>";
