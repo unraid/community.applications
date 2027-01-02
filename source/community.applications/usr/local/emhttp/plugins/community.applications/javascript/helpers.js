@@ -2499,11 +2499,77 @@ function caSanitizeRenderedHtml(rendered) {
 function caScrollToSectionTop($box) {
 	var sidenav = $box.closest('.sidenav')[0];
 	if (!sidenav) return;
-	var visibleTop = sidenav.getBoundingClientRect().top;
-	var header = $('.popupCloseArea:visible')[0];
-	if (header) visibleTop = Math.max(visibleTop, header.getBoundingClientRect().bottom);
-	var hidden = visibleTop + 10 - $box[0].getBoundingClientRect().top;
+	var hidden = caSidebarVisibleTop(sidenav) + 10 - $box[0].getBoundingClientRect().top;
 	if (hidden > 0) sidenav.scrollTop -= hidden;
+}
+
+/**
+ * Where the visible part of the sidebar starts, below its fixed header.
+ *
+ * @param {HTMLElement} sidenav
+ * @returns {number} Pixels from the top of the window
+ */
+function caSidebarVisibleTop(sidenav) {
+	var top = sidenav.getBoundingClientRect().top;
+	var header = $('.popupCloseArea:visible')[0];
+	return header ? Math.max(top, header.getBoundingClientRect().bottom) : top;
+}
+
+/**
+ * Make the links from one part of a sidebar README to another scroll there.
+ * caResolveReadmeUrls has pointed them at the README's page on GitHub, and the
+ * headings have no ids, so match them by the names GitHub gives headings.
+ * A link to something that is not in the sidebar becomes plain text.
+ *
+ * @param {jQuery} $section  The .ReadmeSection, with its README in place
+ * @param {string} sourceUrl Where the README came from
+ */
+function caLinkReadmeHeadings($section, sourceUrl) {
+	var page = $(caResolveReadmeUrls("<a href='#'></a>", sourceUrl)).attr("href");
+	var $body = $section.find(".ca_readme_body");
+	var headings = Object.create(null);
+	$body.find("h1,h2,h3,h4,h5,h6").each(function() {
+		var name = $(this).text().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+		var unique = name;
+		for (var i = 1; headings[unique]; i++) unique = name + "-" + i;
+		headings[unique] = this;
+	});
+	$body.find("a[href]").each(function() {
+		var $link = $(this);
+		var href = $link.attr("href");
+		if (href.indexOf(page) !== 0) return;
+		var name = href.substring(page.length);
+		try { name = decodeURIComponent(name); } catch (e) { /* Not encoded, use it as it is. */ }
+		name = name.toLowerCase();
+		/* GitHub's name starts with a dash when a picture comes before the text.
+		   A picture written in HTML is not in the sidebar, nor is its dash. */
+		var heading = headings[name] || headings[name.replace(/^-+/, "")];
+		if (!heading) {
+			$link.replaceWith($link.contents());
+			return;
+		}
+		$link.removeAttr("href target rel").on("click", function() { caScrollToReadmeHeading($section, heading); });
+	});
+}
+
+/**
+ * Scroll the sidebar to a heading of its README, opening the README first when
+ * it is collapsed.
+ *
+ * @param {jQuery} $section      The .ReadmeSection
+ * @param {HTMLElement} heading
+ */
+function caScrollToReadmeHeading($section, heading) {
+	var $content = $section.children(".caReadmoreContent");
+	if ($content.hasClass("readmore-js-collapsed")) $section.children(".readmore-js-toggle").first().trigger("click");
+	/* Before Unraid 7.2 the section opens with an animation. */
+	$content.promise().done(function() {
+		var sidenav = $section.closest(".sidenav")[0];
+		if (!sidenav) return;
+		/* The row with Show Less stays in view above the README. */
+		var row = $section.children(".popupSectionHeader").outerHeight() || 0;
+		sidenav.scrollTop += heading.getBoundingClientRect().top - caSidebarVisibleTop(sidenav) - row - 10;
+	});
 }
 
 /**

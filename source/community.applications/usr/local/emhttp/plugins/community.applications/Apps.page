@@ -5836,6 +5836,7 @@ function caLoadSidebarReadmeSections($scope) {
 				return;
 			}
 			$current.find(".ca_readme_body").html(html);
+			caLinkReadmeHeadings($current, url);
 			if ($current.attr("data-readme-expanded") !== "1") caInitSidebarReadmore($current);
 		}
 		function locateCurrent() {

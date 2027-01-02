@@ -302,6 +302,7 @@ async function loadReadme(inPopup, { fetchFails = false, auto = false } = {}) {
 		execURL: '/exec',
 		caIsPublicHttpUrlJs: publicUrl,
 		caSanitizeReadme(value, sourceUrl) { calls.sanitizer.push(value); calls.sourceUrl = sourceUrl; return '<p>sanitized README</p>'; },
+		caLinkReadmeHeadings(target, sourceUrl) { calls.linked = target === section && sourceUrl === attrs['data-readme-url'] && calls.html.length === 1; },
 		caShowReadmeFrame(target, value, sourceUrl) { calls.frames.push(value); calls.sourceUrl = sourceUrl; return true; },
 		caInitSidebarReadmore() { assert.fail('expanded README should not collapse'); },
 	};
@@ -321,6 +322,7 @@ for (const inPopup of [false, true]) {
 		assert.deepEqual(calls.frames, inPopup ? [raw] : [], `${inPopup ? 'the popup passes the raw README to the frame' : 'the sidebar uses no frame'}`);
 		assert.equal(calls.sourceUrl, calls.posts[0].params.url, 'the address of the README is used to resolve its links');
 		assert.deepEqual(calls.html, inPopup ? [] : ['<p>sanitized README</p>'], `${inPopup ? 'the popup writes nothing into the page itself' : 'the sidebar shows only the sanitized README'}`);
+		assert.equal(calls.linked, inPopup ? undefined : true, `${inPopup ? 'the popup keeps its own links' : 'links to headings are set up after the README is drawn'}`);
 		assert.equal(calls.hidden, false, 'the section stays visible');
 	});
 }

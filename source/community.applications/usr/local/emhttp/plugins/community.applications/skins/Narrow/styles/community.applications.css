@@ -5679,8 +5679,16 @@ input[type="button"] {
 		background-color: revert !important;
 	}
 
+	/* The table scrolls when it is too wide, and its columns never get narrower
+	   than their longest word. */
 	.ReadmeSection table {
+		display: block;
+		width: auto;
 		max-width: 100%;
+		margin: 1rem 0;
+		overflow-x: auto;
+		overflow-wrap: break-word;
+		word-break: normal;
 	}
 
 	.ReadmeSection pre {
@@ -5705,7 +5713,11 @@ input[type="button"] {
 		white-space: inherit;
 	}
 
-	.ReadmeSection table td {
+	.ReadmeSection table :is(th, td) {
+		height: auto;
+		padding: 0.6rem 1.2rem;
+		border: 1px solid color-mix(in srgb, var(--text-color) 25%, transparent);
+		line-height: 1.5;
 		white-space: normal;
 	}
 
