@@ -2,7 +2,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2027.01.02">
+<!ENTITY version   "2027.01.02a">
 <!ENTITY md5       "a64e0ceb58a0860385d15e45c5333991">
 <!ENTITY smoothie  "ca.smoothie-1.37-noarch-2">
 <!ENTITY smoothieMD5 "dad6f0ca69b08d403c62a430001f7687">
@@ -12,10 +12,13 @@
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: f537a661be1bc37f2873d645af05b98dd0fa4d83 -->
+<!-- next-merge: 91bf4519b2bba91247a4e8ac1bf622445fd6000a -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2027.01.02a
+- Chore: Internal maintenance
+
 ###2027.01.02
 - Added: Green confirm and red cancel buttons in the dialogs on the Apps page
 - Fixed: Keep template text that is written in CDATA
