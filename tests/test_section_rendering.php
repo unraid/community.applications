@@ -21,6 +21,7 @@ function postReturn($value) { $GLOBALS['response'] = $value; }
 function getPost($name, $default) { return $_POST[$name] ?? $default; }
 function tr($text) { return $text; }
 function debug($message) {}
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 function startsWith($text, $starts) { foreach ((array)$starts as $start) if (strpos($text, $start) === 0) return true; return false; }
 function addMissingVars($template) { return $template + array_fill_keys(['RepositoryTemplate','Language','Plugin','NoInstall','Uninstall'], false); }
 function caDockerContext() { return ['info'=>[], 'dockerUpdateStatus'=>[]]; }
@@ -38,7 +39,7 @@ caTestLoadFunctions('include/exec.php', ['updatePLGstatus']);
 preg_match('/^function pinnedApps\(.*?^\}/ms', file_get_contents("$plugin/include/exec.php"), $source);
 eval(str_replace('__DIR__', var_export("$plugin/include", true), $source[0]));
 
-$caSettings = ['favourite'=>'', 'NoInstalls'=>true, 'maxPerPage'=>1, 'unRaidVersion'=>'7.2.0'];
+$caSettings = ['NoInstalls'=>true, 'maxPerPage'=>1, 'unRaidVersion'=>'7.2.0'];
 $sortOrder = ['sortBy'=>'Name', 'sortDir'=>'Up'];
 function app(string $name, string $repository): array { return ['Name'=>$name, 'SortName'=>$name, 'Repository'=>$repository, 'RepoName'=>'Other', 'Compatible'=>true]; }
 function cards(array $apps): array { $GLOBALS['caSettings']['maxPerPage'] = 24; return my_display_apps($apps, 1, false, false, true, false)['cards']; }

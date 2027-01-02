@@ -115,7 +115,6 @@ function getSettings() {
 	$GLOBALS['caSettings'] = parse_plugin_cfg("community.applications");
 	$GLOBALS['caSettings']['dockerSearch']  = "yes";
 	$GLOBALS['caSettings']['unRaidVersion'] = $unRaidSettings['version'];
-	$GLOBALS['caSettings']['favourite']     = isset($GLOBALS['caSettings']['favourite']) ? str_replace("*","'",$GLOBALS['caSettings']['favourite']) : "";
 
 	// $GLOBALS['caSettings']['maxPerPage']    = (integer)$GLOBALS['caSettings']['maxPerPage'] ?: 12; // Handle possible corruption on file
 	//if ( $GLOBALS['caSettings']['maxPerPage'] < 6 ) $GLOBALS['caSettings']['maxPerPage'] = 12;
@@ -1017,20 +1016,6 @@ function mySort(array &$list): void {
 }
 
 /**
- * Sort comparator: favourite repository first (RepoName).
- *
- * @param array<string,mixed> $a
- * @param array<string,mixed> $b
- * @return int
- */
-function repositorySort($a,$b) {
-
-	if ( $a['RepoName'] == $GLOBALS['caSettings']['favourite'] ) return -1;
-	if ( $b['RepoName'] == $GLOBALS['caSettings']['favourite'] ) return 1;
-	return 0;
-}
-
-/**
  * Locate the first index in $array whose [$key] equals $value.
  *
  * Returns the index, or `false` when not found. Iteration starts at
@@ -1096,6 +1081,19 @@ function caPinnedApps(): array {
 		$keys[caPinKey($repository, $sortName)] = $pinned;
 	}
 	return $keys;
+}
+
+/**
+ * The favourite repositories, in the order they were added. The file can be edited by
+ * hand, so a byte order mark is left out, and so are lines that are not UTF-8: these would
+ * make every answer to the page empty.
+ *
+ * @return array<int,string>
+ */
+function caFavouriteRepos(): array {
+	$text = preg_replace('/^\xEF\xBB\xBF/', "", (string)@file_get_contents(CA_PATHS['favouriteRepos']));
+	$lines = array_filter(preg_split('/[\r\n]+/', $text), fn($line) => trim($line) !== "" && preg_match('//u', $line));
+	return array_values(array_unique($lines));
 }
 
 /**
@@ -1173,14 +1171,6 @@ function caLanguageSelectionAllowed(string $language, string $root): bool {
 	$real = realpath($root."/".$language);
 	if ( $realRoot === false || $real === false || !is_dir($real) ) return false;
 	return $real === $realRoot.DIRECTORY_SEPARATOR.$language;
-}
-
-/**
- * Settings values are written as one quoted INI line. A quote or newline
- * would close that line and create another key.
- */
-function caSettingsValueIsSingleLine(string $value): bool {
-	return preg_match('/[\r\n\0"\\\\]/', $value) !== 1;
 }
 
 /**

@@ -25,17 +25,18 @@ function tr($text) { return $text; }
 function versionCheck($template) { return true; }
 function addMissingVars($template) { return $template; }
 function debug($message) {}
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 function readJsonFile($file) { return is_file($file) ? json_decode(file_get_contents($file), true) : []; }
 function writeJsonFile($file, $content) { file_put_contents($file, json_encode($content)); }
 function mySort(&$list) { usort($list, fn($a, $b) => strcasecmp($a['SortName'], $b['SortName'])); }
 caTestLoadFunctions('include/helpers.php', ['caPinKey', 'caPinnedApps', 'startsWith', 'endsWith', 'searchText', 'filterMatch', 'caStartupDisplayed']);
-caTestLoadFunctions('include/exec.php', ['displayRepositories']);
+caTestLoadFunctions('include/exec.php', ['displayRepositories', 'caSortRepositories']);
 /* get_content loads its helpers from its own folder */
 $include = dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/include';
 preg_match('/^function get_content\(.*?^\}/ms', file_get_contents("$include/exec.php"), $source);
 eval(str_replace('__DIR__', var_export($include, true), $source[0]));
 
-$caSettings = ['favourite' => '', 'hideDeprecated' => 'false', 'hideIncompatible' => 'false', 'maxPerPage' => 24];
+$caSettings = ['hideDeprecated' => 'false', 'hideIncompatible' => 'false', 'maxPerPage' => 24];
 $templates = [];
 foreach ([['A Plex Tools Extra', 'Tools:', 'Three'], ['Emby', 'Media:', 'Two'], ['Plex Tools', 'Media:', "One's Repository"]] as [$name, $category, $repository])
 	$templates[] = ['Name' => $name, 'SortName' => $name, 'Category' => $category, 'RepoName' => $repository, 'Repo' => $repository, 'Author' => 'me',

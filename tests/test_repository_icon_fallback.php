@@ -19,13 +19,14 @@ function caIsAdmin() { return false; }
 function validURL($url) { return true; }
 
 function tr($text) { return $text; }
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 
 caTestLoadFunctions('include/helpers.php', ['caHtml']);
 caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caBuildIconMarkup', 'caBuildSidebarFlag', 'caStackBadges', 'caCollectBadges', 'caFavouriteBadge']);
 caTestLoadFunctions('skins/Narrow/skin.php', ['getRepoDescriptionSkin']);
 
 $GLOBALS['templates'] = [];
-$GLOBALS['caSettings'] = ['favourite' => '', 'dev' => 'no'];
+$GLOBALS['caSettings'] = ['dev' => 'no'];
 
 foreach ([
 	'missing' => [],
@@ -47,8 +48,8 @@ foreach ([
 
 $shown = "data-repository='Example' style=''";
 ok('the profile of another repository hides the Favourite badge', ! str_contains(getRepoDescriptionSkin('Example')['description'], $shown));
-$GLOBALS['caSettings']['favourite'] = 'Example';
-ok('the profile of the favourite repository shows the Favourite badge', str_contains(getRepoDescriptionSkin('Example')['description'], $shown));
+$GLOBALS['favourites'] = ['Other', 'Example'];
+ok('the profile of a favourite repository shows the Favourite badge', str_contains(getRepoDescriptionSkin('Example')['description'], $shown));
 
 $app = caBuildIconMarkup(['Icon' => ''], false);
 ok('ordinary app keeps question image fallback', str_contains($app, 'question.png'));

@@ -127,9 +127,9 @@ const update = page.match(/^function caUpdateAllResults\([\s\S]*?^\}/m);
 assert.ok(update, 'caUpdateAllResults exists');
 function shown(state) {
 	const hidden = {};
-	const query = selector => ({ toggleClass(name, on) { assert.equal(name, 'ca_hide'); assert.equal(typeof on, 'boolean'); hidden[selector] = on; } });
+	const query = selector => ({ html() { return this; }, toggleClass(name, on) { assert.equal(name, 'ca_hide'); assert.equal(typeof on, 'boolean'); hidden[selector] = on; } });
 	query.trim = $.trim;
-	vm.runInNewContext(update[0] + '\ncaUpdateAllResults();', { $: query,
+	vm.runInNewContext(update[0] + '\ncaUpdateAllResults();', { $: query, caFavouriteChanges: () => ({ add: [], remove: [] }),
 		data: { searchActive: true, searchFlag: false, searchAllResults: false, searchNoNames: false, searchNoMore: false, committedSearchFilter: 'Redis', docker: '', ...state } });
 	if (hidden['.caAllResultsBar']) return '';
 	return ['.caShowAllResults', '.caLimitResults'].filter(name => !hidden[name]).join();

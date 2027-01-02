@@ -30,7 +30,7 @@ const MENU = [
 	['Installed Docker', 'caMenuItem sectionMenu', 'inst_docker', 'installed'],
 	['Previous parent', 'caMenuItem sectionMenu', 'previous_apps'],
 	['Pinned', 'caMenuItem sectionMenu caPinnedMenu', 'pinned_apps'],
-	['Favourite', 'caMenuItem favouriteRepo', undefined],
+	['Favourites', 'caMenuItem sectionMenu favouriteRepo', 'favourite_repos'],
 	['Media parent', 'categoryMenu caMenuItem', 'MediaApp:'],
 	['Media', 'categoryMenu caMenuItem caCategoryAll', 'MediaApp:', 'media'],
 	['Photos', 'categoryMenu caMenuItem', 'MediaApp:Photos', 'media'],
@@ -52,7 +52,6 @@ function openPage() {
 	nodes.find(n => n.name === 'diff').id = 'caDiffView';
 	nodes[menu.length].id = 'defaultSort';
 	for (const name of ['searchBox', 'caInlineSearchBox']) nodes.find(n => n.name === name).id = name;
-	nodes.find(n => n.name === 'Favourite').attrs['data-repository'] = 'radarr';
 	const matches = (n, selector) => String(selector).split(',').some(part => {
 		part = part.trim();
 		if (part === 'body') return n.name === 'body';
@@ -115,6 +114,7 @@ function openPage() {
 		if (options.action === 'get_content') list = options.filter ? `results for ${options.filter}` + (options.category ? ` in ${VIEWS[options.category]}` : '') : options.category === 'NONE' ? 'Home' : VIEWS[options.category || ''];
 		if (options.action === 'previous_apps') list = options.filter === 'docker' ? 'Installed Docker' : 'Installed';
 		if (options.action === 'pinnedApps') list = 'Pinned';
+		if (options.action === 'favouriteApps') list = 'Favourites';
 		if (options.action === 'showInApps') list = 'one app';
 		if (options.action === 'search_dockerhub') list = `Docker Hub for ${options.filter}`;
 		return { display: list, name: options.action === 'showInApps' ? 'One App' : undefined };
@@ -237,10 +237,10 @@ for (const typed of [false, true]) {
 	for (const unsorted of [false, true]) {
 		const opened = openPage().open('Installed');
 		if (unsorted) opened.unsort();
-		opened.open('Favourite');
-		if (typed) opened.type('plex').finish();
-		opened.open('clear');
-		assert.deepEqual(state(opened), cleared('Home'), `clearing goes Home after Favourite Repo${typed ? ' and then a typed search' : ''}${unsorted ? ' without a sort order' : ''}`);
+		opened.open('Favourites');
+		assert.equal(opened.screen(), 'Favourites', 'the apps of the favourite repositories are on screen');
+		if (typed) opened.type('plex').finish().open('clear');
+		assert.deepEqual(state(opened), cleared('Favourites'), `${typed ? 'clearing a typed search brings back Favourite Repo' : 'Favourite Repo is not a search'}${unsorted ? ' without a sort order' : ''}`);
 	}
 }
 /* A category opened inside the results is where the user was last. */
@@ -333,7 +333,6 @@ for (const [what, start] of Object.entries({ 'a search': opened => opened.search
 /* Without a sort order, a search first asks for one. A view opened during that request stays. */
 const waiting = {
 	'a repository link': opened => opened.click('link'),
-	'Favourite Repo': opened => opened.click('Favourite'),
 	'the search button': opened => { opened.named('body').classes.add('ca_searchModalOpen'); opened.named('searchBox').value = 'radarr'; opened.click('Search'); },
 	'Enter in the search box': opened => { opened.named('searchBox').value = 'radarr'; opened.fire(opened.named('searchBox'), 'keydown', { which: 13 }); },
 	'a suggestion': opened => { opened.named('searchBox').value = 'radarr'; opened.context.awesompleteSearch(); },
@@ -348,7 +347,7 @@ for (const [from, start] of Object.entries(waiting)) {
 		opened.finish();
 		assert.equal(opened.screen(), 'results for radarr', `a search from ${from} is shown after the sort order arrived`);
 	}
-	for (const view of ['Home', 'Installed', 'Pinned', 'Backup', 'All Apps', 'Recent']) {
+	for (const view of ['Home', 'Installed', 'Pinned', 'Favourites', 'Backup', 'All Apps', 'Recent']) {
 		const opened = openPage().open(view === 'Recent' ? 'Home' : 'Recent').unsort();
 		start(opened);
 		opened.click(view).finish();
@@ -365,7 +364,7 @@ for (const [from, start] of Object.entries(waiting)) {
 }
 /* The other way round: a search started while a view waits for its own sort order is not given up for that view. */
 for (const [from, start] of Object.entries(waiting)) {
-	for (const view of ['Installed', 'Pinned', 'Backup', 'Repositories']) {
+	for (const view of ['Installed', 'Pinned', 'Favourites', 'Backup', 'Repositories']) {
 		const opened = openPage().open('Recent').unsort().click(view);
 		assert.deepEqual(opened.running.map(request => request.options.action), ['defaultSortOrder'], `${view} waits for the sort order`);
 		start(opened);

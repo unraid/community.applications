@@ -536,10 +536,6 @@ body,
 	box-shadow: 0 0 12px 2px var(--ca-shadow-color);
 }
 
-.ca_holderFav {
-	background-color: var(--template-favourite) !important;
-}
-
 /* 2.2) Home Templates Section */
 .ca_homeTemplates {
 	display: flex;
@@ -1794,7 +1790,8 @@ body,
 	========================================================================== */
 
 	/* 3.1) Utility Classes */
-	.ca_multiselect {
+	.ca_multiselect,
+	.ca_favouriteCheck {
 		float: right;
 		cursor: pointer;
 		padding-right: 1rem;
@@ -2546,19 +2543,6 @@ body,
 		font-size: 1.5rem;
 	}
 
-	.ca_non_favouriteRepo {
-		font-size: 2rem;
-		cursor: pointer;
-		margin-left: 2.5rem !important;
-		cursor: pointer;
-		padding: 0.3rem 0.5rem 0.3rem 0.3rem;
-	}
-
-	.ca_non_favouriteRepo::before {
-		content: "\f2be";
-		font-family: fontAwesome;
-	}
-
 	.ca_popupIconArea {
 		display: flex;
 		align-items: center;
@@ -3152,6 +3136,8 @@ input[type="button"] {
 		right: 0;
 		bottom: 1.5rem;
 		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem;
 		justify-content: center;
 		pointer-events: none;
 	}

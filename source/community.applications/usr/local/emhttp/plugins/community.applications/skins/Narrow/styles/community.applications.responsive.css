@@ -474,6 +474,10 @@ body {
 	.caAllResultsBar {
 		left: 0;
 	}
+	/* The favourites button can have two lines here, with More Results above it. */
+	.ca_display_area:has(.caAllResultsBar .caChangeFavourites:not(.ca_hide)) #templates_content {
+		padding-bottom: 14rem;
+	}
 
 	#templates_content {
 		margin-bottom: 0;

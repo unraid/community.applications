@@ -12,6 +12,7 @@ class CapturedTemplate extends Exception {
 	public function __construct(public array $template) { parent::__construct('captured'); }
 }
 function tr($text) { return $text; }
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 function readJsonFile($path, $default = []) { return $path === 'pins' ? $GLOBALS['pins'] : []; }
 $pins = [];
 function searchArray($array, $key, $value) {
@@ -52,7 +53,7 @@ try {
 
 	$flags = function(array $pins, string $favourite): array {
 		$GLOBALS['pins'] = $pins;
-		$GLOBALS['caSettings']['favourite'] = $favourite;
+		$GLOBALS['favourites'] = array_filter(['First', $favourite]);
 		$GLOBALS['live'] = $GLOBALS['cached'] = [];
 		/* Old values from the saved list must not count. */
 		$GLOBALS['currentTemplate'] = ['Name'=>'web', 'SortName'=>'web', 'RepoName'=>'Acme', 'Repository'=>'acme/web', 'Path'=>'/templates/web.xml', 'Pinned'=>! $pins, 'ca_fav'=>$favourite !== 'Acme'];
@@ -64,7 +65,7 @@ try {
 		return [];
 	};
 	eq('the sidebar of a pinned app', [true, false], $flags(['acme/web:latest&web'=>'acme/web:latest&web'], ''));
-	eq('the sidebar of an app from the favourite repository', [false, true], $flags([], 'Acme'));
+	eq('the sidebar of an app from a favourite repository', [false, true], $flags([], 'Acme'));
 	eq('the sidebar of any other app', [false, false], $flags([], 'Other'));
 } finally {
 	unlink($sentinel);

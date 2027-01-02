@@ -30,6 +30,7 @@ if (strpos($helperSource, 'function caApplyModerationOverrides(') !== false) {
 	caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caApplyModerationOverrides']);
 }
 caTestLoadFunctions('skins/Narrow/skin.php', ['my_display_apps', 'getPopupDescriptionSkin']);
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 $GLOBALS['caSettings'] = ['NoInstalls'=>false, 'maxPerPage'=>24];
 try {
 	foreach ([false, true] as $deprecated) {

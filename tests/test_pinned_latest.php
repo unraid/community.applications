@@ -12,6 +12,7 @@ function readJsonFile($file) { return json_decode(file_get_contents($file), true
 function writeJsonFile($file, $value) { file_put_contents($file, json_encode($value)); }
 function getPost($name, $default) { return $_POST[$name] ?? $default; }
 function tr($text) { return $text; }
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 function postReturn($value) { $GLOBALS['response'] = $value; }
 caTestLoadFunctions('include/helpers.php', ['mySort','searchText','searchArray','caHtml']);
 /* They are missing when this test runs on the code from before the fix. */
@@ -25,7 +26,6 @@ function pins(string ...$pins): void { writeJsonFile(CA_PATHS['pinnedV2'], array
 function app(string $repository, array $extra = []): array { return $extra + ['Name'=>'App', 'SortName'=>'App', 'Repository'=>$repository, 'RepoName'=>'Other', 'Compatible'=>true]; }
 function press(string $repository): array { $_POST = ['repository'=>$repository, 'name'=>'App']; pinApp(); return array_keys(readJsonFile(CA_PATHS['pinnedV2'])); }
 $sortOrder = ['sortBy'=>'Name', 'sortDir'=>'Up'];
-$caSettings = ['favourite'=>''];
 
 foreach ([
 	['me/app:latest', 'me/app', true],
