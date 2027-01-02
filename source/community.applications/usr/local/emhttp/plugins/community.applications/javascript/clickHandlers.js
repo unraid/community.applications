@@ -1800,6 +1800,13 @@ function caInitializeEventHandlers() {
 					closeMenu();
 					return;
 				}
+				/* Desktop search box: same as its clear (X) button. */
+				if ($("#caInlineSearchBox").is(":focus") && $.trim($("#caInlineSearchBox").val()) !== "") {
+					e.preventDefault();
+					e.stopPropagation();
+					$(".caInlineSearchClear").trigger("click");
+					return;
+				}
 				if ($("#searchBox").is(":focus") && !$("#searchBox").prop("disabled")) {
 					e.preventDefault();
 					e.stopPropagation();
