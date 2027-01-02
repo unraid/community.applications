@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "community.applications">
 <!ENTITY author    "Lime Technology">
-<!ENTITY version   "2026.12.31">
-<!ENTITY md5       "fa41f4b469e35681f8c90eea0b74e024">
+<!ENTITY version   "2027.01.01">
+<!ENTITY md5       "797f81f0ec936f0e401f155fb0766d4a">
 <!ENTITY smoothie  "ca.smoothie-1.37-noarch-1">
 <!ENTITY smoothieMD5 "b9d5d7c6dc309c9b97742a475c2c801a">
 <!ENTITY launch    "Apps">
@@ -12,10 +12,15 @@
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/next/plugins/&name;.plg">
 ]>
 
-<!-- next-merge: afb1ce82efc634c5b8ea68c1b44fe1c8df4c4cdc -->
+<!-- next-merge: 5e05b620d0db0db69ce1ba7d8823fc935e7068c2 -->
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" min="6.12.0" support="https://forums.unraid.net/topic/38582-plug-in-community-applications" icon="users">
 
 <CHANGES>
+###2027.01.01
+- Fixed: Make badges readable in the gray and azure themes
+- Changed: Open Home faster by working out its rows once per feed
+- Added: Show the progress of app feed downloads on every page
+
 ###2026.12.31
 - Fixed: Apps no longer replace a container with the same name, and six smaller fixes
 - Added: Settings shows Exit until something changes, and Cancel undoes the changes
