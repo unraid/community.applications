@@ -3370,9 +3370,9 @@ function createXML() {
 			foreach ($portChanges as $c) {
 				$label = htmlspecialchars($c['label'] ?? "", ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 				if ( $label !== "" )
-					$lines[] = sprintf(tr('<strong>%1$s</strong> port <strong>%2$s</strong> to <strong>%3$s</strong>'), $label, $c['from'], $c['to']);
+					$lines[] = sprintf(tr('<strong>%s</strong> port <strong>%s</strong> to <strong>%s</strong>'), $label, $c['from'], $c['to']);
 				else
-					$lines[] = sprintf(tr('port <strong>%1$s</strong> to <strong>%2$s</strong>'), $c['from'], $c['to']);
+					$lines[] = sprintf(tr('port <strong>%s</strong> to <strong>%s</strong>'), $c['from'], $c['to']);
 			}
 			// Translate everything here, where CA's language tables are loaded. The
 			// AddContainer page that ultimately shows this has no access to CA's tr()
@@ -3428,9 +3428,9 @@ function createXML() {
 				$lines = [];
 				foreach ( findTemplatePortConflicts($storedTemplate, $portsInUse) as $c ) {
 					if ( $c['label'] !== "" )
-						$lines[] = sprintf(tr('<strong>%1$s</strong> port <strong>%2$s</strong>'), htmlspecialchars($c['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), $c['port']);
+						$lines[] = sprintf(tr('<strong>%s</strong> port <strong>%s</strong>'), htmlspecialchars($c['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), $c['port']);
 					else
-						$lines[] = sprintf(tr('port <strong>%1$s</strong>'), $c['port']);
+						$lines[] = sprintf(tr('port <strong>%s</strong>'), $c['port']);
 				}
 				if ( $lines )
 					$portAdjustMessage = [
