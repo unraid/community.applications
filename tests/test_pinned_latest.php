@@ -17,7 +17,7 @@ caTestLoadFunctions('include/helpers.php', ['mySort','searchText','searchArray',
 /* They are missing when this test runs on the code from before the fix. */
 if (str_contains(file_get_contents("$plugin/include/helpers.php"), 'function caPinKey(')) caTestLoadFunctions('include/helpers.php', ['caPinKey','caPinnedApps']);
 caTestLoadFunctions('include/exec.php', ['pinApp']);
-caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caResolvePinnedState','caRenderPinnedSpan']);
+caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caResolvePinnedState','caPinnedBadge']);
 require_once "$plugin/include/pinned_apps_helpers.php";
 require_once "$plugin/include/get_content_helpers.php";
 
@@ -58,7 +58,7 @@ foreach ([
 	$template = app($image);
 	caResolvePinnedState($template, caPinnedApps());
 	eq("the Pin button: a pin of $pin $is $image", $same ? 'pinned' : 'unpinned', $template['pinnedClass']);
-	eq("the marker of $pin ".($same ? 'is also that of' : 'is not that of')." $image", $same, str_contains(caRenderPinnedSpan(app($pin)), "data-pindata='".caHtml($template['pinKey'])."'"));
+	eq("the marker of $pin ".($same ? 'is also that of' : 'is not that of')." $image", $same, str_contains(caPinnedBadge(app($pin)), "data-pindata='".caHtml($template['pinKey'])."'"));
 	eq("pressing Pin on $image with a pin of $pin", $same ? [] : ["$pin&App", "$image&App"], press($image));
 }
 

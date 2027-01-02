@@ -662,8 +662,9 @@ function displayPopup($template) {
 			<?php endif; ?>
 			<?php /* Status badges sit above the icon/name block — same supersession
 			         rules as the card corner badges (caBuildSidebarFlag → shared
-			         caCollectBadges helper). Returns empty string when no badges
-			         apply, so the row collapses cleanly on plain templates. */ ?>
+			         caStackBadges helper). The row keeps its height without a
+			         visible badge, so that Pin and Favourite do not move when
+			         they are clicked. */ ?>
 			<?= caBuildSidebarFlag($template) ?>
 			<div class='ca_popupIconArea'>
 				<div class='popupIcon'><?= $display_icon ?></div>
@@ -1269,6 +1270,8 @@ function getPopupDescriptionSkin($appNumber) {
 	   falls back to the plain INSTALLED badge. $info is cached, so the live match
 	   decides whether the container still exists, as it does for the buttons. */
 	$template['Running'] = $selected === true ? caTemplateContainerRunning($template, $info) : null;
+	$template['Pinned'] = isset($pinnedApps[caPinKey($template['Repository'], $template['SortName'])]);
+	$template['ca_fav'] = ! empty($GLOBALS['caSettings']['favourite']) && $GLOBALS['caSettings']['favourite'] == $template['RepoName'];
 
 	$template['display_ovr'] = caFormatOverview($template);
 
@@ -1397,8 +1400,11 @@ function getRepoDescriptionSkin($repository) {
 		$repoDuplicatesButton = "<div class='caButton ca_repoDuplicates' data-repository='{$encodedRepository}'>".tr("Duplicates")."</div>";
 	}
 
+	$badges = caBuildSidebarFlag(['RepositoryTemplate' => true, 'RepoName' => $repository, 'ca_fav' => $favRepoClass === "fav"]);
+
 	$popupContent = "
 		<div class='popupContent'>
+			{$badges}
 			<div class='ca_popupIconArea'>
 				<div class='popupIcon'>
 					{$repoIconMarkup}
@@ -1551,8 +1557,6 @@ function displayCard($template) {
 		$card .= caDockerInstallButton($template);
 	}
 	$card .= "<span class='{$appType}' title='".htmlentities($typeTitle)."'></span>";
-	/* Favourite + pinned glyphs no longer render as corner overlays — they
-	   live inline ahead of the author/name lines (see caBuildApplicationHeader). */
 
 	$type = caResolveCheckboxType($appType);
 	$previousAppName = !empty($template['Plugin']) ? ($template['PluginURL'] ?? "") : $name;
@@ -1570,8 +1574,9 @@ function displayCard($template) {
 	$descClass = !empty($template['RepositoryTemplate']) ? "cardDescriptionRepo" : "cardDescription";
 	$card .= "<div class='{$descClass} {$backgroundClickable}'><div class='cardDesc'>{$overview}</div></div>";
 
+	$spotlight = "";
 	if (!empty($template['RecommendedDate'])) {
-		$card .= "
+		$spotlight = "
 			<div class='homespotlightIconArea ca_center'>
 				<div><svg class='spotlightIcon' role='img' aria-label='Spotlight'><use href='#ca-monthly-spotlight'></use></svg></div>
 				<div class='spotlightDate'>".tr(date("M Y", $template['RecommendedDate']), 0)."</div>
@@ -1583,12 +1588,14 @@ function displayCard($template) {
 
 	$cardEnd = "</div>";
 
-	/* The corner-badge stack is rendered inside .ca_holder so it can position
+	/* The Spotlight logo comes after the badges in one corner block, so extra
+	   rows of badges push it down.
+	   The corner block is rendered inside .ca_holder so it can position
 	   absolutely against the card itself rather than relying on negative-margin
 	   sibling tricks against an outer wrapper. Stack renders all applicable
 	   badges, not just the highest-priority one — see caBuildCardFlag for the
 	   priority ordering and wrap behavior. */
-	$cardFinish = "{$cardStart}{$cardFlag}{$card}{$cardEnd}";
+	$cardFinish = "{$cardStart}<div class='cardCorner'>{$cardFlag}{$spotlight}</div>{$card}{$cardEnd}";
 
 	return str_replace(["\t", "\n"], "", $cardFinish);
 }

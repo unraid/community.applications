@@ -22,7 +22,7 @@ function caDockerHubUrlFromRepo($repo) { return ''; }
 function caFetchDockerImageConfig() { return null; }
 caTestLoadFunctions('include/helpers.php', ['getPost', 'caHtml', 'caPinKey']);
 caTestLoadFunctions('include/exec.php', ['convert_docker', 'caDockerNameFromRepo']);
-caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caDockerHubImage', 'caAppsByImage', 'buildDockerHubResult', 'caDockerInstallButton', 'caBuildBottomLineSection', 'caRenderFavouriteSpan', 'caRenderPinnedSpan']);
+caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caDockerHubImage', 'caAppsByImage', 'buildDockerHubResult', 'caDockerInstallButton', 'caBuildBottomLineSection']);
 
 $hub = fn(string $description, string $repo = 'me/app') => ['Repository'=>$repo, 'Name'=>'app', 'Description'=>$description, 'IconFA'=>'docker', 'ID'=>3];
 

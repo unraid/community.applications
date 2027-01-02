@@ -3039,44 +3039,18 @@ body,
 		color: var(--ca-white-color) !important;
 	}
 
-	.favCardBackground {
-		color: var(--ca-light-grey-color);
-		font-size: 1.75rem;
-		margin-left: 0.75rem;
-		vertical-align: middle;
-	}
-
-	.favCardBackground::before {
-		content: "\f004";
-		font-family: fontAwesome;
-	}
-
-	.favCardBackgroundShow {
-		display: inline-block;
-	}
-
-	.favCardBackgroundHide {
-		display: none;
-	}
-
 	.featuredIncompatible {
 		color: var(--brand-orange);
 	}
 
 	.homespotlightIconArea {
-		/* Anchored to the card itself (.ca_holder is position:relative) so it sits
-		   in a fixed spot no matter where it lands in the DOM flow, instead of
-		   being dragged up from after the description with negative margins. top
-		   clears the corner badge row; right matches the badge stack inset
-		   (.cardFlagStack right:0.75rem). width:fit-content takes the svg's width
-		   so the date below centers under the icon. Tune top to sit beneath the
-		   badges once the icon width is settled. */
-		position: absolute;
-		top: 5.5rem;
-		right: 1.75rem;
+		/* Below the badges in .cardCorner. width:fit-content takes the svg's width
+		   so the date below lines up with the icon. */
+		margin: 0.4rem 1rem 0 0;
 		width: fit-content;
 		text-align: center;
 		cursor: pointer;
+		pointer-events: auto;
 	}
 	.homespotlightIconArea .spotlightIcon {
 		/* Size knob for the home card icon. Scoped here so it overrides the
@@ -3215,29 +3189,35 @@ input[type="button"] {
 
 	/* 3.11) Corner badges, pagination, and popup details
 
-	   `.cardFlagStack` is the absolute-positioned wrapper that anchors the
-	   whole badge group in the card's top-right corner. Individual badges
+	   `.cardCorner` anchors the badges, and the Spotlight logo below them, in
+	   the card's top-right corner. `.cardFlagStack` is the badge group. Badges
 	   are flex items inside it — `row-reverse` keeps the highest-priority
 	   badge (first in DOM order) at the corner, with lower-priority badges
 	   filling leftward along the row. `flex-wrap: wrap` lets the stack drop
 	   to a new row BELOW when more badges than fit in `max-width` accumulate
 	   (rather than letting them slide left over the card icon).
 
-	   `max-width: 28rem` on a 36rem card fits three badges on a row before the
-	   fourth wraps below; badges wrap (never slide over the icon), and a
-	   three-badge row's natural width still clears the card icon on the left. */
-	.cardFlagStack {
+	   `max-width: 26.5rem` is the space beside the icon on a 36rem card. */
+	.cardCorner {
 		position: absolute;
 		top: 0.75rem;
 		right: 0.75rem;
-		max-width: 28rem;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		z-index: 2;
+		pointer-events: none;
+	}
+	.cardFlagStack {
+		max-width: 26.5rem;
+		/* Room for two rows, so the Spotlight logo only moves for a third. */
+		min-height: 4.35rem;
+		align-content: flex-start;
 		display: flex;
 		flex-direction: row-reverse;
 		flex-wrap: wrap;
 		justify-content: flex-start;
 		gap: 0.4rem;
-		z-index: 2;
-		pointer-events: none;
 	}
 	/* Sidebar variant: in-flow row above the icon/name block. No
 	   position:absolute (cards put the stack in the corner; sidebar
@@ -3252,6 +3232,9 @@ input[type="button"] {
 		flex-wrap: wrap;
 		justify-content: flex-start;
 		gap: 0.4rem;
+		/* One row, also without a visible badge: Pin and Favourite show theirs
+		   when clicked, and must not move from under the pointer. */
+		min-height: 1.8rem;
 		margin-bottom: 0.75rem;
 		pointer-events: none;
 	}
@@ -3261,6 +3244,8 @@ input[type="button"] {
 	.warningCardBackground,
 	.betaCardBackground,
 	.stoppedCardBackground,
+	.pinnedCardBackground,
+	.favouriteCardBackground,
 	.installedCardBackground {
 		padding: 0.35rem 0.75rem;
 		border-radius: 0.4rem;
@@ -3301,6 +3286,17 @@ input[type="button"] {
 		background-color: var(--brand-orange);
 		color: var(--black);
 	}
+	.pinnedCardBackground {
+		background-color: var(--ca-teal-color);
+	}
+	.favouriteCardBackground {
+		background-color: var(--ca-pink-color);
+	}
+	/* For their tooltips. */
+	.pinnedCardBackground,
+	.favouriteCardBackground {
+		pointer-events: auto;
+	}
 
 	.installedCardText {
 		display: inline-block;
@@ -3324,18 +3320,6 @@ input[type="button"] {
 		width: 100%;
 		overflow: hidden;
 		height: 2.5rem;
-	}
-
-	.pinnedCard {
-		color: var(--ca-teal-color);
-		font-size: 1.75rem;
-		margin-left: 0.75rem;
-		vertical-align: middle;
-	}
-
-	.pinnedCard::before {
-		content: "\f08d";
-		font-family: fontAwesome;
 	}
 
 	.plugin::after {

@@ -32,7 +32,7 @@ function caTemplateContainerRunning() { return null; }
 function displayCard($template) { return $template['Repository'].($template['Pinned'] ? ' pinned' : ''); }
 function checkPluginUpdate($file) { return true; }
 caTestLoadFunctions('include/helpers.php', ['mySort','caHtml','caPinKey','caPinnedApps']);
-caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caResolvePinnedState','caRenderPinnedSpan']);
+caTestLoadFunctions('skins/Narrow/skin_helpers.php', ['caResolvePinnedState','caPinnedBadge']);
 caTestLoadFunctions('skins/Narrow/skin.php', ['my_display_apps','display_apps','caBuildAlphaBar','caBuildAlphaBarAlpha','caBuildAlphaBarDate']);
 caTestLoadFunctions('include/exec.php', ['updatePLGstatus']);
 preg_match('/^function pinnedApps\(.*?^\}/ms', file_get_contents("$plugin/include/exec.php"), $source);
@@ -50,7 +50,7 @@ eq('a card shows its pin in every form of its image name', ['me/app pinned','me/
 /* The Pin button of the popup needs the same data-pindata as the card */
 preg_match_all("~<div class='caButton supportPopup pinPopup .*</div>~", file_get_contents("$plugin/skins/Narrow/skin.php"), $buttons);
 eq('the popup has one Pin button', 1, count($buttons[0]));
-preg_match("~data-pindata='[^']*'~", caRenderPinnedSpan(app("O'App", 'me/app:latest')), $marker);
+preg_match("~data-pindata='[^']*'~", caPinnedBadge(app("O'App", 'me/app:latest')), $marker);
 foreach ($buttons[0] as $button) {
 	$template = app("O'App", 'me/app');
 	caResolvePinnedState($template, caPinnedApps());

@@ -3221,20 +3221,20 @@ function checkPLGupdate() {
 }
 
 /**
- * Toggle pinned state for a template, swap button labels, animate the pinned card, POST `pinApp`, refresh pinned-menu enabled state.
+ * Toggle pinned state for a template, show or hide its Pinned badges, POST `pinApp`, refresh pinned-menu enabled state.
  *
  * @param {HTMLElement} button Pin control
- * @param {string} repository Repository as the app has it. The cards to mark share the button's `data-pindata`.
+ * @param {string} repository Repository as the app has it. The badges to change share the button's `data-pindata`.
  * @param {string} name Application name portion
  */
 function pinApp(button,repository,name) {
 	/* Toggle the colour class only — the button text is static now (matches
-	   the Favourite-repo pattern). The on-card .pinnedCard glyph is animated
-	   in/out so the user sees state change there too. */
+	   the Favourite-repo pattern). The Pinned badge on the cards and in the
+	   sidebar follows the button. */
 	$(button).toggleClass("pinned unpinned");
 
 	var pin = $(button).attr("data-pindata");
-	$(".pinnedCard").filter(function() { return $(this).attr("data-pindata") === pin; }).toggle("slow");
+	$(".pinnedCardBackground").filter(function() { return $(this).attr("data-pindata") === pin; }).toggle($(button).hasClass("pinned"));
 
 	post({action:'pinApp',repository:repository,name:name},function(data) {
 		if ( data.status ) {
@@ -4940,7 +4940,7 @@ function setToolTipForFavourite() {
 }
 
 /**
- * Toggle favourite repository for a repo card: POST `toggleFavourite`, show transient banner, repaint backgrounds, {@link setFavRepoSearch}.
+ * Toggle favourite repository for a repo card: POST `toggleFavourite`, show or hide the Favourite badges, {@link setFavRepoSearch}.
  *
  * @param {HTMLElement} button `.ca_fav` control with `data-repository`
  */
@@ -4950,14 +4950,11 @@ function setFavourite(button) {
 
 	/* No transient banner: this is virtually always invoked from inside the
 	   sidebar, where the modal scrim would dim the banner anyway. The
-	   .favCardBackground repaint and the favourite-icon state change are
+	   Favourite badges and the button state change are
 	   visible feedback enough. */
 	post({action:'toggleFavourite',repository:repo},function(data) {
-		$(".favCardBackground").each(function() {
-			if ( data.fav && $(this).data("repository") == data.fav )
-				$(this).addClass("favCardBackgroundShow").removeClass("favCardBackgroundHide");
-			else
-				$(this).removeClass("favCardBackgroundShow").addClass("favCardBackgroundHide");
+		$(".favouriteCardBackground").each(function() {
+			$(this).toggle(Boolean(data.fav) && $(this).data("repository") == data.fav);
 		});
 		setFavRepoSearch();
 	});
