@@ -249,7 +249,7 @@ class OrphanedImages {
 		$created = $image['Created'] > 86400 ? tr((string)$DockerClient->humanTiming($image['Created']), 2) : "";
 
 		return "<div class='caOrphan' data-image='{$image['Id']}' data-name='{$escape($name)}' data-size='{$image['Size']}'>"
-			."<input type='checkbox' class='caOrphanSelect' aria-label='{$escape($name)}'>"
+			."<label class='ca_checkboxArea'><input type='checkbox' class='caOrphanSelect' aria-label='{$escape($name)}'></label>"
 			."<img class='caOrphanIcon' src='{$escape($icon)}' alt='' referrerpolicy='no-referrer'>"
 			."<div class='caOrphanText'><div class='caOrphanName' title='{$escape($name)}'>{$escape($name)}</div>"
 			."<div class='caOrphanNote'>{$escape(implode(" - ", $notes))}</div></div>"

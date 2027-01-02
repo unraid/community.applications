@@ -1797,6 +1797,21 @@ body,
 		padding-right: 1rem;
 	}
 
+	/* A click up to 1rem outside a checkbox still ticks it. The label takes
+	   the same space as the checkbox, so nothing around it moves. */
+	.ca_checkboxArea {
+		display: flex;
+		float: right;
+		position: relative;
+		z-index: 1;
+		cursor: pointer;
+	}
+	.ca_checkboxArea::after {
+		content: "";
+		position: absolute;
+		inset: -1rem;
+	}
+
 	.noClick {
 		cursor: default !important;
 	}
