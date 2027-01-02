@@ -6317,10 +6317,10 @@ function checkSortOrder() {
 }
 
 /**
- * Show in Apps from a Docker Hub result that matched an existing CA template:
- * leave Docker Hub mode and render just that one template (by TemplateURL) in
- * the app store. Posts the showInApps action, the single result counterpart to
- * doSearch.
+ * Show one app by TemplateURL, from a deep link or the Show in Apps button of a
+ * Docker Hub result that is also in Apps: leave Docker Hub mode and render just
+ * that one template in the app store. Posts the showInApps action, the single
+ * result counterpart to doSearch.
  *
  * @param {string} templateURL Matched template's TemplateURL.
  * @param {string} [name]      Matched template's display Name (shown in the box).
@@ -6433,6 +6433,32 @@ function initDockerSearch() {
 }
 
 /**
+ * Search Docker Hub for a name from any view, such as the image of the app in the sidebar.
+ *
+ * @param {string} name Text to search for
+ */
+function caSearchDockerHub(name) {
+	name = $.trim(String(name || ""));
+	if (!name) return;
+	/* The same as in doSearch: clearing brings back the view on screen now. */
+	if (typeof caInlineSearchCaptureSnapshot === "function") caInlineSearchCaptureSnapshot();
+	/* Give up a search or list that is still loading, so it cannot replace the results. */
+	data.searchEpoch = (data.searchEpoch || 0) + 1;
+	data.searchInProgress = false;
+	caNextListRequest();
+	$("#searchBox,#caInlineSearchBox").val(name);
+	$(".caInlineSearchClear").removeClass("ca_hide");
+	if (typeof caInlineSearchSetCommitted === "function") caInlineSearchSetCommitted(name);
+	data.committedSearchFilter = name;
+	data.searchAllResults = false;
+	data.searchNoNames = false;
+	data.searchNoMore = false;
+	data.searchActive = true;
+	data.searchFlag = true;
+	initDockerSearch();
+}
+
+/**
  * Query Docker Hub via PHP (`search_dockerhub`) and paint results (supports append for infinite scroll).
  *
  * @param {number|string} pageNumber Hub search page index
@@ -6488,16 +6514,10 @@ function dockerSearch() {
  * Convert a Docker Hub image to a CA XML template: optionally run test container (`dockerConvert.php`) or POST `convert_docker` and open Add Container.
  *
  * @param {string} repo Docker repository string
- * @param {string} descB64 Base64-encoded description from the card (wire format for PHP)
+ * @param {string} description Docker Hub description from the card
  */
-function dockerConvert(repo, descB64) {
-	/* descB64 is the card's Description as it was rendered, base64-encoded by
-	   the server so it survives passing through an onclick attribute string.
-	   We forward it as-is — `convert_docker` base64_decodes it. Single
-	   canonical decode point on the server side keeps the wire contract
-	   unambiguous.
-
-	   Used to prompt the user "Determine configuration?" — the YES path
+function dockerConvert(repo, description) {
+	/* Used to prompt the user "Determine configuration?" — the YES path
 	   spun up a test container via dockerConvert.php so `docker inspect`
 	   could surface ExposedPorts / Env / Mounts. The convert_docker action
 	   now pulls those same fields straight from the Docker Hub registry
@@ -6505,7 +6525,7 @@ function dockerConvert(repo, descB64) {
 	   more — the only path goes through convert_docker and the post()
 	   spinner covers the latency of the three API calls. */
 	saveState();
-	post({ action: 'convert_docker', repo: repo, description: descB64 }, function(result) {
+	post({ action: 'convert_docker', repo: repo, hubDescription: description }, function(result) {
 		if (result && result.feedPending) {
 			caShowFeedPending();
 			return;

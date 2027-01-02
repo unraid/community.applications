@@ -3017,10 +3017,10 @@ function addMissingVars($o) {
 		'bio', 'NoInstall', 'Twitter', 'Discord', 'Reddit', 'Facebook', 'ReadMe',
 		'actionCentre', 'SupportLanguage', 'DockerHub', 'Official', 'Removable', 'IconFA',
 		'imageNoClick', 'RecommendedDate', 'UpdateAvailable', 'Installed', 'Uninstall',
-		'caTemplateExists', 'Support', 'Beta', 'Project', 'Trusted', 'InstallPath', 'LanguagePack',
+		'Support', 'Beta', 'Project', 'Trusted', 'InstallPath', 'LanguagePack',
 		'topTrending', 'RepoTemplate', 'ExtraSearchTerms', 'Icon', 'LanguageDefault',
 		'translatedCategories', 'RepoShort', 'LanguageLocal', 'ExtraPriority', 'Registry',
-		'caTemplateURL', 'Changes', 'ChangeLogPresent', 'Photo', 'Screenshot', 'Video',
+		'Changes', 'ChangeLogPresent', 'Photo', 'Screenshot', 'Video',
 		'RecommendedReason', 'stars', 'LanguageURL', 'LastUpdate', 'RecommendedWho', 'RepoName',
 		'SortName', 'ca_fav', 'Pinned'
 	];

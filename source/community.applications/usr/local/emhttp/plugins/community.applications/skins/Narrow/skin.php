@@ -683,31 +683,33 @@ function displayPopup($template) {
 					         in .popupStickyActions below this block and get
 					         relocated to the close area by JS. The Pin button
 					         used to live in .popupStickyActions too; now it
-					         sits at the end of this row, slotted in just
-					         before the first dev-mode button (if any) so the
+					         sits at the end of this row with Search Docker Hub,
+					         just before the first dev-mode button (if any) so the
 					         dev-only stuff stays grouped at the far end. */ ?>
 					<?php
 					$showPin = ($LanguagePack !== "en_US" && ! $Blacklist && ! $NoPin);
-					/* Index where the pin should be inserted in the support
-					   row. Default: after all support buttons (length). If a
-					   support entry carries `ca_devMode` in its class field,
-					   the pin slots in just before it instead. */
-					$pinInsertIdx = $showPin ? count($supportContext) : -1;
-					if ($showPin) {
-						foreach ($supportContext as $_pinIdx => $_pinSc) {
-							if (strpos((string)($_pinSc['class'] ?? ''), 'ca_devMode') !== false) {
-								$pinInsertIdx = $_pinIdx;
-								break;
-							}
+					$hubSearch = (! $Plugin && ! $Language && caCanSearchDockerHub()) ? caDockerImageName((string)$Repository) : "";
+					/* Pin and Search Docker Hub go after all support buttons, but
+					   before the first one that carries `ca_devMode` in its class. */
+					$ownButtonsIdx = count($supportContext);
+					foreach ($supportContext as $_scIdx => $sc) {
+						if (strpos((string)($sc['class'] ?? ''), 'ca_devMode') !== false) {
+							$ownButtonsIdx = $_scIdx;
+							break;
 						}
 					}
+					$ownButtons = "";
+					if ($showPin) {
+						$ownButtons .= "<div class='caButton supportPopup pinPopup ".caHtml((string)$pinnedClass)."' data-pindata='".caHtml((string)$pinKey)."' data-repository='".caHtml((string)$Repository)."' data-name='".caHtml((string)$SortName)."'><span>".tr("Pin")."</span></div>";
+					}
+					if ($hubSearch !== "") {
+						$ownButtons .= "<div class='caButton supportPopup ca_searchDockerHub' data-search='".caHtml($hubSearch)."'><span class='ca_fa-docker'> ".tr("Search Docker Hub")."</span></div>";
+					}
 					?>
-					<?php if (!empty($supportContext) || $showPin): ?>
+					<?php if (!empty($supportContext) || $ownButtons !== ""): ?>
 						<div class='popupSupportRow'>
 							<?php foreach ($supportContext as $_scIdx => $sc): ?>
-								<?php if ($showPin && $_scIdx === $pinInsertIdx): ?>
-									<div class='caButton supportPopup pinPopup <?= htmlspecialchars((string)$pinnedClass, ENT_QUOTES) ?>' data-pindata='<?= htmlspecialchars((string)$pinKey, ENT_QUOTES) ?>' data-repository='<?= htmlspecialchars((string)$Repository, ENT_QUOTES) ?>' data-name='<?= htmlspecialchars((string)$SortName, ENT_QUOTES) ?>'><span><?= tr("Pin") ?></span></div>
-								<?php endif; ?>
+								<?= $_scIdx === $ownButtonsIdx ? $ownButtons : "" ?>
 								<?php
 								/* Optional caller-supplied extra class (e.g. ca_devMode for
 								   dev-mode-only buttons) — appended to the static caButton +
@@ -720,9 +722,7 @@ function displayPopup($template) {
 									<div class='caButton supportPopup<?= $scExtraClass ?>'><a href='<?= htmlspecialchars($sc['link'], ENT_QUOTES) ?>' target='_blank'><span class='<?= $sc['icon'] ?>'> <?= $sc['text'] ?></span></a></div>
 								<?php endif; ?>
 							<?php endforeach; ?>
-							<?php if ($showPin && $pinInsertIdx >= count($supportContext)): ?>
-								<div class='caButton supportPopup pinPopup <?= htmlspecialchars((string)$pinnedClass, ENT_QUOTES) ?>' data-pindata='<?= htmlspecialchars((string)$pinKey, ENT_QUOTES) ?>' data-repository='<?= htmlspecialchars((string)$Repository, ENT_QUOTES) ?>' data-name='<?= htmlspecialchars((string)$SortName, ENT_QUOTES) ?>'><span><?= tr("Pin") ?></span></div>
-							<?php endif; ?>
+							<?= $ownButtonsIdx === count($supportContext) ? $ownButtons : "" ?>
 						</div>
 					<?php endif; ?>
 
@@ -1445,13 +1445,13 @@ function displaySearchResults($pageNumber, $returnArray=false) {
 	$apiTotal = (int)($searchData['num_results'] ?? 0);
 	if ($apiTotal <= 0) $apiTotal = (int)($numPages * 25);
 	$results = $searchData['results'] ?? [];
-	$templates = &$GLOBALS['templates'];
+	$apps = caAppsByImage($GLOBALS['templates'] ?? []);
 	$GLOBALS['caSettings']['NoInstalls'] = !is_file(CA_PATHS['warningAccepted']);
 
 	$searchTerm = (string)($searchData['filter'] ?? "");
 	$cards = array_map(
-		function ($result) use ($templates, $searchTerm) {
-			$preparedResult = buildDockerHubResult($result, $templates, $GLOBALS['caSettings']['NoInstalls'], $searchTerm);
+		function ($result) use ($apps, $searchTerm) {
+			$preparedResult = buildDockerHubResult($result, $apps, $GLOBALS['caSettings']['NoInstalls'], $searchTerm);
 			return displayCard($preparedResult);
 		},
 		$results
@@ -1530,7 +1530,6 @@ function displayCard($template) {
 	$id = $template['ID'] ?? "";
 	$holderClass = "";
 	$cardClass = "ca_appPopup";
-	$actionsContext = $template['actionsContext'] ?? [];
 	$name = $template['Name'] ?? "";
 
 	if (!empty($template['RepositoryTemplate'])) {
@@ -1538,7 +1537,6 @@ function displayCard($template) {
 		$holderClass = $repositoryContext['holderClass'];
 		$cardClass = $repositoryContext['cardClass'];
 		$id = $repositoryContext['id'];
-		$actionsContext = $repositoryContext['actionsContext'];
 		$name = $repositoryContext['name'];
 		$author = $repositoryContext['author'];
 		$template = array_merge($template, $repositoryContext['overrides']);
@@ -1549,8 +1547,8 @@ function displayCard($template) {
 
 	[$cardStart, $card, $backgroundClickable] = caBuildBottomLineSection($template, $cardClass, $popupType, $holderClass, $class, $name, $repoName);
 
-	if (!empty($template['DockerHub'])) {
-		$card .= caRenderActionsButtons($actionsContext, $template['PluginURL'] ?? "", $template['LanguagePack'] ?? "", $name, (string) $id);
+	if (!empty($template['DockerHub']) && !empty($template['dockerInstall'])) {
+		$card .= caDockerInstallButton($template);
 	}
 	$card .= "<span class='{$appType}' title='".htmlentities($typeTitle)."'></span>";
 	/* Favourite + pinned glyphs no longer render as corner overlays — they

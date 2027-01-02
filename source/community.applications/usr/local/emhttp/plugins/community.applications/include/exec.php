@@ -3676,7 +3676,7 @@ function onStartupScreen() {
  * Convert a DockerHub search result into a dockerMan install XML file.
  *
  * Reads POST['repo'] (stable image identifier), looks up the cached search
- * result for extras, accepts an optional base64 POST['description'] override
+ * result for extras, accepts an optional POST['hubDescription'] override
  * from the click handler, writes a per-request install XML under tempFiles,
  * and returns its path via postReturn(). Uses global $dockerManPaths.
  *
@@ -3703,17 +3703,10 @@ function convert_docker() {
 
 	$dockerfile = [];
 	$dockerfile['Name'] = (string)($docker['Name'] ?? caDockerNameFromRepo($repo));
-	/* Prefer the description forwarded from the click handler — that's the
-	   description the user actually saw on the card. Falls back to whatever
-	   the cache has, then to empty. The wire format is base64 (encoded by
-	   skin_helpers so it survives an onclick attribute round-trip); decode
-	   here at the boundary. */
-	$clientDescription = "";
-	$postedDescription = (string)getPost("description", "");
-	if ($postedDescription !== "") {
-		$decoded = base64_decode($postedDescription, true);
-		$clientDescription = trim((string)($decoded !== false ? $decoded : ""));
-	}
+	/* Prefer the description on the card that was clicked, then the cached one.
+	   It is read without getPost(), which decodes again and would damage any text
+	   with a plus or percent sign. */
+	$clientDescription = is_string($_POST['hubDescription'] ?? null) ? trim($_POST['hubDescription']) : "";
 	$rawDescription = $clientDescription !== "" ? $clientDescription : (string)($docker['Description'] ?? "");
 	$description = str_replace("&", "&amp;", $rawDescription);
 	$dockerHubUrl = (string)($docker['DockerHub'] ?? caDockerHubUrlFromRepo($repo));
@@ -3920,10 +3913,10 @@ function search_dockerhub() {
 }
 
 /**
- * Render just the single CA template with the posted TemplateURL, the app store
- * view for a Docker Hub result that matched an existing template (the Show in
- * Apps button). Mirrors get_content render path (writes
- * community-templates-displayed, then display_apps) but scoped to one template.
+ * Render just the single CA template with the posted TemplateURL, for a deep
+ * link or the Show in Apps button of a Docker Hub result. Mirrors get_content
+ * render path (writes community-templates-displayed, then display_apps) but
+ * scoped to one template.
  *
  * @return void
  */

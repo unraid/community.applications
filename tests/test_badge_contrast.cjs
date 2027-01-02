@@ -44,7 +44,7 @@ const php = fs.readFileSync(path.join(skin, 'skin_helpers.php'), 'utf8');
 const badges = [...new Set([...php.matchAll(/<div class='(\w+CardBackground)'><div class='installedCardText/g)].map(match => match[1]))];
 
 test('only the rule of a badge sets its colors, with variables that every Unraid version has', () => {
-	assert.ok(badges.length >= 8, 'the badges are found in skin_helpers.php');
+	assert.ok(badges.length >= 7, 'the badges are found in skin_helpers.php');
 	const parts = new RegExp(`\\.(${[...badges, 'cardFlagStack', 'sidebarFlagStack', 'installedCardText'].join('|')})\\b`);
 	const other = styles.filter(rule => rule.values.some(([key]) => /^(color|background(-color)?)$/.test(key)))
 		.flatMap(rule => rule.selectors)

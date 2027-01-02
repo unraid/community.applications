@@ -47,19 +47,17 @@ writeJsonFile(CA_PATHS['pinnedV2'], ['me/app:latest&App'=>'me/app:latest&App', '
 eq('a card shows its pin in every form of its image name', ['me/app pinned','me/app:latest pinned','me/app:beta','web pinned','_/web pinned','other/web'],
 	cards([app('App','me/app'), app('App','me/app:latest'), app('App','me/app:beta'), app('Web','web'), app('Web','_/web'), app('Web','other/web')]));
 
-/* The popup has its Pin button in two places. Each needs the same data-pindata as the card */
+/* The Pin button of the popup needs the same data-pindata as the card */
 preg_match_all("~<div class='caButton supportPopup pinPopup .*</div>~", file_get_contents("$plugin/skins/Narrow/skin.php"), $buttons);
-eq('the popup has two places for the Pin button', 2, count($buttons[0]));
+eq('the popup has one Pin button', 1, count($buttons[0]));
 preg_match("~data-pindata='[^']*'~", caRenderPinnedSpan(app("O'App", 'me/app:latest')), $marker);
-foreach ($buttons[0] as $number => $button) {
+foreach ($buttons[0] as $button) {
 	$template = app("O'App", 'me/app');
 	caResolvePinnedState($template, caPinnedApps());
 	extract($template);
-	ob_start();
-	eval("?>$button");
-	$html = ob_get_clean();
-	ok("Pin button $number has the value of the marker on the card", str_contains($html, $marker[0]));
-	ok("Pin button $number sends the image name as the app has it", str_contains($html, "data-repository='me/app'"));
+	$html = eval("return \"$button\";");
+	ok("the Pin button has the value of the marker on the card", str_contains($html, $marker[0]));
+	ok("the Pin button sends the image name as the app has it", str_contains($html, "data-repository='me/app'"));
 }
 
 $templates = [app('App','me/app'), app('Web','web'), app('Zed','me/zed')];

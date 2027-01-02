@@ -15,7 +15,7 @@ function read(source, name) {
 	return found[0];
 }
 const functions = [
-	...['doSearch', 'clearSearchBox', 'caShowInApps', 'initDockerSearch', 'dockerSearch', 'caLeaveDockerMode', 'awesompleteSearch', 'getContent', 'changeCategory',
+	...['doSearch', 'clearSearchBox', 'caShowInApps', 'initDockerSearch', 'caSearchDockerHub', 'dockerConvert', 'dockerSearch', 'caLeaveDockerMode', 'awesompleteSearch', 'getContent', 'changeCategory',
 		'previousApps', 'getPrevApps', 'pinnedApps', 'pins', 'changeSortOrder', 'appStore', 'updateContent', 'initializeAppStore', 'caForgetSuggestions'].map(name => read(page, name)),
 	...['caNextListRequest', 'hideMultiInstall', 'caSearchWithSortOrder'].filter(name => name !== 'caSearchWithSortOrder' || helpers.includes(`function ${name}(`)).map(name => read(helpers, name)),
 	clicks,
@@ -47,7 +47,7 @@ function openPage() {
 	const nodes = MENU.map(([name, classes, category, sub]) => Object.assign(node(name, classes, { 'data-category': category, 'data-des': classes.includes('caHomeSectionItem') ? name : undefined, 'data-cat': 'All', 'data-sortby': 'FirstSeen' }), { sub }));
 	const menu = nodes.slice();
 	nodes.push(node('sort by name', 'sortIcons enabledIcon'), node('sort by date', 'sortIcons'), node('searchBox', ''), node('caInlineSearchBox', ''),
-		node('clear', 'caInlineSearchClear'), node('link', 'ca_repoSearchPopUp', { 'data-repository': 'radarr' }), node('Search', 'searchModalQueryBtn'), node('modal clear', 'searchModalClearBtn'), node('body', ''),
+		node('clear', 'caInlineSearchClear'), node('link', 'ca_repoSearchPopUp', { 'data-repository': 'radarr' }), node('hub link', 'ca_searchDockerHub', { 'data-search': 'plex' }), node('hub install', 'ca_dockerInstall', { 'data-repo': 'me/app', 'data-description': '{"a":1}' }), node('Search', 'searchModalQueryBtn'), node('modal clear', 'searchModalClearBtn'), node('body', ''),
 		node('alert', ''), node('diff', 'ca_hide'), node('sidebar', 'sidenav'), node('mobile menu', 'mobileMenu'));
 	nodes.find(n => n.name === 'diff').id = 'caDiffView';
 	nodes[menu.length].id = 'defaultSort';
@@ -75,7 +75,8 @@ function openPage() {
 			toggleClass(name, on) { list.forEach(n => n.classes[on ? 'add' : 'delete'](name)); return self; },
 			val(value) { if (value === undefined) return list.length ? list[0].value : undefined; list.forEach(n => { n.value = value; }); return self; },
 			attr(name, value) { if (value !== undefined) return self; return list.length ? list[0].attrs[name] : undefined; },
-			data: name => list.length ? list[0].attrs['data-' + name] : undefined,
+			/* As in jQuery, data() changes text that looks like another type. */
+			data(name) { const value = list.length ? list[0].attrs['data-' + name] : undefined; try { return JSON.parse(value); } catch { return value; } },
 			first: () => wrap(list.slice(0, 1)),
 			filter: test => wrap(list.filter(n => typeof test === 'function' ? test.call(n) : matches(n, test))),
 			not: selector => wrap(list.filter(n => !matches(n, selector))),
@@ -296,6 +297,32 @@ for (const allResults of [undefined, true]) {
 	assert.equal(opened.screen(), 'Docker Hub for plex', 'the Docker Hub results are on screen');
 	opened.open('clear');
 	assert.deepEqual(state(opened), cleared('Installed'), 'clearing Docker Hub results brings back Installed');
+}
+/* The Install button of a Docker Hub card sends its text as it is. */
+{
+	const opened = openPage().click('hub install');
+	assert.deepEqual({ ...opened.running[0]?.options }, { action: 'convert_docker', repo: 'me/app', hubDescription: '{"a":1}' }, 'Install on a Docker Hub card sends the image and the description');
+}
+/* Search Docker Hub in the sidebar of an app, from any view. */
+for (const view of ['Home', 'Installed', 'Pinned', 'Photos', 'All Apps']) {
+	const opened = openPage();
+	if (view !== 'Home') opened.open(view);
+	opened.open('hub link');
+	assert.deepEqual([opened.screen(), opened.boxes()], ['Docker Hub for plex', 'plex,plex'], `the sidebar of an app in ${view} searches Docker Hub for its image`);
+	opened.type('sonarr').finish();
+	assert.equal(opened.screen(), 'Docker Hub for sonarr', 'typing keeps searching Docker Hub');
+	opened.open('clear');
+	assert.deepEqual(state(opened), cleared(view), `clearing it brings back ${view}`);
+}
+{
+	const opened = openPage().open('Installed').type('radarr').finish().open('hub link').open('clear');
+	assert.deepEqual(state(opened), cleared('Installed'), 'clearing it after a search brings back the view before that search');
+}
+for (const [what, start] of Object.entries({ 'a search': opened => opened.search('radarr'), 'the Installed list': opened => opened.click('Installed') })) {
+	const opened = openPage().open('Backup');
+	start(opened);
+	opened.click('hub link').finish();
+	assert.equal(opened.screen(), 'Docker Hub for plex', `${what} that was still loading does not replace the Docker Hub results`);
 }
 /* A second search from the same page starts from the view that is on screen then. */
 {

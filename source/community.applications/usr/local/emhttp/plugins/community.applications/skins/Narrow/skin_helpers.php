@@ -180,7 +180,7 @@ function caFormatTemplateChanges(array &$template) {
 	// changes in the template XML. Both are fetched after the sidebar renders.
 	$templateURL = "";
 	if ($template['ChangeLogPresent']) {
-		$templateURL = (string)($template['caTemplateURL'] ?: ($template['TemplateURL']??""));
+		$templateURL = (string)($template['TemplateURL'] ?? "");
 	}
 	$image = empty($template['Language']) ? trim((string)($template['Repository'] ?? "")) : "";
 
@@ -341,7 +341,7 @@ function caBuildSupportContext(array $template, array $allRepositories) {
 		   with Content-Disposition: attachment and the browser saves it. The
 		   second arg is `asPlugin`: true requests the two-column raw vs.
 		   entity-decoded view, false is a single-column source dump. */
-		$templateUrl = (string)($template['caTemplateURL'] ?: ($template['TemplateURL'] ?? ""));
+		$templateUrl = (string)($template['TemplateURL'] ?? "");
 		if ($templateUrl !== "") {
 			$templateUrlJs = json_encode($templateUrl, $jsFlags);
 			$supportContext[] = ["icon"=>"ca_fa-template","action"=>"caShowDevSource({$templateUrlJs},false)","text"=>tr("Template"), "class"=>"ca_devMode"];
@@ -1432,36 +1432,60 @@ function caBuildRepoStatsSection(array $repo, array $totals): string {
 }
 
 /**
- * Attempt to find a template matching a repository name (with :latest fallback).
+ * The Docker Hub name of an image in one form: without the address of Docker Hub, library/, tag and digest.
  *
- * @param  array<int,array<string,mixed>> $templates  Full template listing.
- * @param  string                         $repository Repository name to match.
- * @return int|false Matching index, or false if not found.
+ * An image in another registry keeps its address, so it never equals one on Docker Hub.
+ *
+ * @param  string $repository Repository of a template or a Docker Hub result.
+ * @return string
  */
-function findTemplateMatch(array $templates, string $repository) {
-	$templateIndex = searchArray($templates, "Repository", $repository);
-
-	if ($templateIndex === false) {
-		$templateIndex = searchArray($templates, "Repository", "{$repository}:latest");
-	}
-
-	return $templateIndex;
+function caDockerHubImage(string $repository): string {
+	return preg_replace([
+		'~@.*$~',
+		'~:[^/:]*$~',
+		'~^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io|registry\.hub\.docker\.com|hub\.docker\.com)/~',
+		'~^(?:library|_)/~',
+	], '', strtolower(trim($repository)));
 }
 
 /**
- * Enrich a Docker Hub search result with CA metadata/actions.
+ * The app to show for each image, for the Show in Apps button of Docker Hub results.
  *
- * Merges in icon/description/actions from a matching CA template (when present),
- * and base64-encodes the description so click-through install can survive cache eviction.
+ * Skips deprecated and blacklisted apps, and those without a TemplateURL, which the
+ * button needs. An app that uses the latest tag goes before one that uses another tag.
+ *
+ * @param  array<int,array<string,mixed>> $templates Full template listing.
+ * @return array<string,array{url:string,name:string,latest:bool}> By caDockerHubImage().
+ */
+function caAppsByImage(array $templates): array {
+	$apps = [];
+	foreach ($templates as $template) {
+		$repository = (string)($template['Repository'] ?? "");
+		if ($repository === "" || !empty($template['Plugin']) || !empty($template['Deprecated']) || !empty($template['Blacklist']) || empty($template['TemplateURL'])) continue;
+		$image = caDockerHubImage($repository);
+		$latest = !preg_match('~[:@](?!latest$)[^/]*$~', $repository);
+		if (isset($apps[$image]) && ($apps[$image]['latest'] || !$latest)) continue;
+		$apps[$image] = ['url' => (string)$template['TemplateURL'], 'name' => (string)($template['Name'] ?? ""), 'latest' => $latest];
+	}
+
+	return $apps;
+}
+
+/**
+ * Prepare a Docker Hub search result for its card.
+ *
+ * The card always shows what Docker Hub returned. When Apps has a template for
+ * the same image, the card only gains a Show in Apps button.
  *
  * @param  array<string,mixed>             $result           Raw Docker Hub search hit.
- * @param  array<int,array<string,mixed>>  $templates        Full CA template listing for cross-reference.
- * @param  bool                            $installsDisabled When true, omit the install action.
+ * @param  array<string,array<string,mixed>> $apps           The apps in Apps, from caAppsByImage().
+ * @param  bool                            $installsDisabled When true, omit the Install button.
  * @return array<string,mixed> Enriched result ready for displayCard().
  */
-function buildDockerHubResult(array $result, array $templates, bool $installsDisabled, string $searchTerm = ""): array {
+function buildDockerHubResult(array $result, array $apps, bool $installsDisabled, string $searchTerm = ""): array {
 	$result['Icon'] = $result['Icon'] ?? "/plugins/dynamix.docker.manager/images/question.png";
 	$result['Category'] = $result['Category'] ?? "Docker&nbsp;Hub&nbsp;Search";
+	$result['dockerDescription'] = (string)($result['Description'] ?? ""); // For the Install button, without the text below
 	$result['Description'] = $result['Description'] ?: tr("No description present");
 	$result['Compatible'] = true;
 	/* "Similar" repeats the search for this container's name, so it's pointless
@@ -1472,39 +1496,12 @@ function buildDockerHubResult(array $result, array $templates, bool $installsDis
 	   response carries no default tag, so none is appended. */
 	$result['Author'] = (string)($result['Repository'] ?? $result['Author'] ?? "");
 
-	if ($installsDisabled) {
-		unset($result['actionsContext']);
-	} else {
-		/* Pass the Repository (e.g. "library/nginx" or "user/repo") rather than
-		   the per-page integer ID — IDs reset 0..24 on every paged search,
-		   so a stale page in the cache combined with the user clicking an
-		   older result would install the wrong container. The card's
-		   Description is base64-encoded so the click handler can pass it
-		   through to the install path even when the server-side cache no
-		   longer contains this Repository (e.g. user paged past). */
-		$safeRepo = addslashes((string)$result['Repository']);
-		$descB64  = base64_encode((string)($result['Description'] ?? ""));
-		$result['actionsContext'] = [["icon" => "ca_fa-install", "text" => tr("Install"), "action" => "dockerConvert('{$safeRepo}','{$descB64}');"]];
-	}
+	$result['dockerInstall'] = !$installsDisabled;
 
-	$templateIndex = findTemplateMatch($templates, $result['Repository']);
-
-	if ($templateIndex !== false && ! $templates[$templateIndex]['Deprecated'] && ! $templates[$templateIndex]['Blacklist']) {
-		/* This Docker Hub image already has a CA template, so substitute the
-		   template icon and description and stash its TemplateURL. The card then
-		   renders a single Show in Apps button via caBuildBottomLineSection
-		   instead of the Docker Hub, Similar and Install affordances. That button
-		   jumps back to the app store and shows just this template via
-		   caShowInApps. */
-		$result['caTemplateExists'] = true;
-		$result['Icon'] = $templates[$templateIndex]['Icon'];
-		$result['Description'] = $templates[$templateIndex]['Overview'] ?: $templates[$templateIndex]['Description'];
-		unset($result['IconFA']);
-		$result['ID'] = $templates[$templateIndex]['ID'];
-		$result['caTemplateURL'] = $templates[$templateIndex]['TemplateURL'];
-		$result['caTemplateName'] = $templates[$templateIndex]['Name'];
-		$result['similarSearch'] = "";   // no Similar button on a matched card
-		$result['actionsContext'] = [];  // Show in Apps is the bottom line button
+	$app = $apps[caDockerHubImage((string)$result['Repository'])] ?? null;
+	if ($app) {
+		$result['caTemplateURL'] = $app['url'];
+		$result['caTemplateName'] = $app['name'];
 	}
 
 	return $result;
@@ -1762,7 +1759,6 @@ function caBuildRepositoryContext(array $template, string $repoName, string $aut
 		"fav",
 		"Beta",
 		"Requires",
-		"caTemplateExists",
 		"actionCentre",
 		"Overview",
 		"imageNoClick"
@@ -1775,7 +1771,6 @@ function caBuildRepositoryContext(array $template, string $repoName, string $aut
 		"holderClass" => "repositoryCard",
 		"cardClass" => "ca_repoinfo",
 		"id" => str_replace(" ", "", $repoName),
-		"actionsContext" => [],
 		"name" => $name,
 		"author" => "",
 		"overrides" => $overrides
@@ -1817,27 +1812,21 @@ function caBuildBottomLineSection(
 		$backgroundClickable = "dockerCardBackground";
 		$cardStart = "
 			<div class='ca_holder ca_dockerTemplate {$popupType}'>";
-		if (!empty($template['caTemplateExists'])) {
-			/* Already in Apps, so render a single Show in Apps button that jumps
-			   to the app store and shows just this template. No Docker Hub or
-			   Similar buttons here. */
-			$urlJs  = htmlspecialchars(json_encode((string)($template['caTemplateURL'] ?? "")), ENT_QUOTES);
+		$safeDockerHub = htmlspecialchars($template['DockerHub'], ENT_QUOTES);
+		$similarButton = empty($template['similarSearch'])
+			? ""
+			: "<div class='caButton actionsButton similarSearch' data-search='".htmlspecialchars((string)$template['similarSearch'], ENT_QUOTES)."'>".tr("Similar")."</div>";
+		$showInAppsButton = "";
+		if (!empty($template['caTemplateURL'])) {
+			$urlJs  = htmlspecialchars(json_encode((string)$template['caTemplateURL']), ENT_QUOTES);
 			$nameJs = htmlspecialchars(json_encode((string)($template['caTemplateName'] ?? "")), ENT_QUOTES);
-			$card .= "
-				<div class='ca_bottomLine {$bottomClass}'>
-				<div class='caButton actionsButton ca_showInApps' onclick='caShowInApps({$urlJs},{$nameJs});'>".tr("Show in Apps")."</div>
-				{$favSpan}{$pinnedSpan}";
-		} else {
-			$safeDockerHub = htmlspecialchars($template['DockerHub'], ENT_QUOTES);
-			$similarButton = empty($template['similarSearch'])
-				? ""
-				: "<div class='caButton actionsButton similarSearch' data-search='".htmlspecialchars((string)$template['similarSearch'], ENT_QUOTES)."'>".tr("Similar")."</div>";
-			$card .= "
-				<div class='ca_bottomLine {$bottomClass}'>
-				<div class='caButton infoButton_docker ca_href' data-href='{$safeDockerHub}'>".tr("Docker Hub")."</div>
-				{$favSpan}{$pinnedSpan}
-				{$similarButton}";
+			$showInAppsButton = "<div class='caButton actionsButton ca_showInApps' onclick='caShowInApps({$urlJs},{$nameJs});'>".tr("Show in Apps")."</div>";
 		}
+		$card .= "
+			<div class='ca_bottomLine {$bottomClass}'>
+			<div class='caButton infoButton_docker ca_href' data-href='{$safeDockerHub}'>".tr("Docker Hub")."</div>
+			{$favSpan}{$pinnedSpan}
+			{$similarButton}{$showInAppsButton}";
 	} else {
 		$backgroundClickable = "ca_backgroundClickable";
 		$dataPluginURL = empty($template['PluginURL']) ? "" : "data-pluginurl='".htmlspecialchars((string)$template['PluginURL'], ENT_QUOTES)."'";
@@ -1890,33 +1879,41 @@ function caBuildBottomLineSection(
 }
 
 /**
- * Render the Actions button/menu for a template card.
+ * Whether Docker Hub can be searched, the same as dockerNotEnabled in Apps.page.
  *
- * Single-action Install contexts collapse to a direct-action button.
- *
- * @param  array<int,array<string,mixed>> $actionsContext Action descriptors.
- * @param  string                         $pluginUrl      Plugin URL (data attribute).
- * @param  string                         $languagePack   Language pack code (data attribute).
- * @param  string                         $name           App name (used for sanitized DOM id).
- * @param  string                         $id             Template ID suffix for unique DOM id.
- * @return string HTML button markup, or empty string when no actions.
+ * @return bool
  */
-function caRenderActionsButtons(array $actionsContext, string $pluginUrl, string $languagePack, string $name, string $id): string {
-	if (empty($actionsContext)) {
-		return "";
-	}
+function caCanSearchDockerHub(): bool {
+	return caIsDockerRunning() || !empty($GLOBALS['caSettings']['NoInstalls']);
+}
 
-	if (count($actionsContext) === 1 && ($actionsContext[0]['text'] ?? "") === tr("Install")) {
-		/* htmlspecialchars + ENT_QUOTES so apostrophes inside the JS body don't
-		   collide with the surrounding onclick='...' delimiters. */
-		$safeAction = htmlspecialchars($actionsContext[0]['action'], ENT_QUOTES);
+/**
+ * The name of an image without its registry, owner, tag and digest.
+ *
+ * @param  string $repository Repository of a container, such as lscr.io/linuxserver/plex:latest.
+ * @return string Image name, such as plex.
+ */
+function caDockerImageName(string $repository): string {
+	$path = explode("/", explode("@", trim($repository))[0]);
 
-		return "<div class='caButton actionsButton' data-pluginURL='{$pluginUrl}' data-languagePack='{$languagePack}' onclick='{$safeAction}'>{$actionsContext[0]['text']}</div>";
-	}
+	return explode(":", end($path))[0];
+}
 
-	$sanitizedName = preg_replace("/[^a-zA-Z0-9]+/", "", $name).$id;
+/**
+ * Render the Install button of a Docker Hub card.
+ *
+ * clickHandlers.js reads the repository and description from the button. They
+ * come from the card and not the cached search, which a newer search replaces.
+ *
+ * @param  array<string,mixed> $template Docker Hub result from buildDockerHubResult().
+ * @return string HTML button markup.
+ */
+function caDockerInstallButton(array $template): string {
+	$repository = caHtml((string)($template['Repository'] ?? ""));
+	// displayCard() removes line breaks and tabs from the card, so write them as entities.
+	$description = str_replace(["\r", "\n", "\t"], ["&#13;", "&#10;", "&#9;"], caHtml((string)($template['dockerDescription'] ?? "")));
 
-	return "<div class='caButton actionsButton actionsButtonContext' data-pluginURL='{$pluginUrl}' data-languagePack='{$languagePack}' id='actions{$sanitizedName}' data-context='".json_encode($actionsContext, JSON_HEX_QUOT | JSON_HEX_APOS)."'>".tr("Actions")."</div>";
+	return "<div class='caButton actionsButton ca_dockerInstall' data-repo='{$repository}' data-description='{$description}'>".tr("Install")."</div>";
 }
 
 /**
@@ -2186,7 +2183,7 @@ function caNormalizeOverview(array $template, string $name): string {
  * `.sidebarFlagStack` for the sidebar).
  *
  * Priority order: UpdateAvailable, Running/Stopped/Installed, (Blacklist OR Deprecated),
- * caTemplateExists, Incompatible, (LTOfficial OR Official), Beta, Trusted.
+ * Incompatible, (LTOfficial OR Official), Beta, Trusted.
  * Supersession pairs (`OR`) emit at most one badge each — Blacklist hides
  * Deprecated, LTOfficial hides Official (LT-branded variant trumps plain).
  *
@@ -2230,10 +2227,6 @@ function caCollectBadges(array $template): array {
 		$badges[] = "<div class='warningCardBackground'><div class='installedCardText ca_center' title='".tr("This application template has been blacklisted")."'>".tr("Blacklisted")."</div></div>";
 	} elseif (!empty($template['Deprecated'])) {
 		$badges[] = "<div class='warningCardBackground'><div class='installedCardText ca_center' title='".tr("This application template has been deprecated")."'>".tr("Deprecated")."</div></div>";
-	}
-
-	if (!empty($template['caTemplateExists'])) {
-		$badges[] = "<div class='greenCardBackground'><div class='installedCardText ca_center' title='".tr("Template already exists in Apps")."'>".tr("Template")."</div></div>";
 	}
 
 	if (isset($template['Compatible']) && ! $template['Compatible']) {
