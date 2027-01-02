@@ -20,31 +20,6 @@
 require_once __DIR__.'/skin_helpers.php';
 
 /**
- * Build the "Settings limited the search results." note plus the "ALL RESULTS"
- * affordance shown beneath "No Matching Applications Found" when "Limit search
- * results" narrowed everything away. Returns "" when
- * the link shouldn't appear (no active search filter, or the search isn't
- * limited — get_content() applies any incoming
- * searchLimitOverride to $GLOBALS BEFORE this runs, so checking
- * searchLimitToName === "yes" covers both the setting and a search link).
- * The note is left out when a link, not the settings, limited the search.
- */
-function caBuildSearchLimitHintHtml(): string {
-	$filter = trim((string)getPost("filter", ""));
-	if ($filter === "") return "";
-	if (($GLOBALS['caSettings']['searchLimitToName'] ?? "no") !== "yes") return "";
-	$all = tr("ALL RESULTS");
-	$note = getPost("searchLimitOverride","") === "yes" ? "" : tr("Settings limited the search results.");
-	return "<div class='ca_searchLimitNote'>"
-		. "<div class='ca_searchLimitNoteText'>"
-		. htmlspecialchars($note, ENT_QUOTES, 'UTF-8')
-		. "</div>"
-		. "<span class='caShowAllResults' role='button' tabindex='0'>"
-		. htmlspecialchars($all, ENT_QUOTES, 'UTF-8')
-		. "</span></div>";
-}
-
-/**
  * Remove orphan and duplicate dividers from action arrays.
  *
  * Strips leading dividers, collapses consecutive dividers into one, and trims trailing dividers.
@@ -1023,7 +998,7 @@ function display_apps($pageNumber=1,$selectedApps=false,$startup=false,$returnAr
 		return $result;
 	}
 
-	$emptyHtml = "<div class='ca_NoAppsFound'>".tr("No Matching Applications Found")."</div>".caBuildSearchLimitHintHtml()."<script>$('.multi_installDiv').hide();hideSortIcons();</script>";
+	$emptyHtml = "<div class='ca_NoAppsFound'>".tr("No Matching Applications Found")."</div><script>$('.multi_installDiv').hide();hideSortIcons();</script>";
 
 	if ($returnArray) {
 		return [
@@ -1172,7 +1147,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 	$ct .= $navScript;
 
 	if (! $count) {
-		$displayHeader .= "<div class='ca_NoAppsFound'>".tr("No Matching Applications Found")."</div>".caBuildSearchLimitHintHtml()."<script>hideSortIcons();</script>";
+		$displayHeader .= "<div class='ca_NoAppsFound'>".tr("No Matching Applications Found")."</div><script>hideSortIcons();</script>";
 	}
 
 	/* Auto-opening the sidebar (or repo popup) when a query returns exactly

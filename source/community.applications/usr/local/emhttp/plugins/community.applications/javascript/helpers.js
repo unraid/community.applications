@@ -773,6 +773,7 @@ function caSyncHomeMenuLabel() {
 	var c = d ? $.trim(String(d.committedSearchFilter || "")) : "";
 	var hasActive = d && !!(d.searchActive || d.searchFlag || d.docker);
 	var inProgress = !!c || hasActive;
+	if (!c && typeof caUpdateAllResults === "function") caUpdateAllResults(); // the search was cleared
 	$(".caHomeMenuLabel").each(function() {
 		var $el = $(this);
 		var home = $el.attr("data-home-label") || "Home";

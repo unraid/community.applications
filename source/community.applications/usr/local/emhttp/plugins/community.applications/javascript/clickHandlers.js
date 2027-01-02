@@ -818,19 +818,11 @@ function caInitializeClickHandlers() {
 	$("body").on("click", ".ca_PluginUpdateInstall", function() { $("body").removeClass("caChangesOpen"); });
 	$(".dockerSearch").click(function() { initDockerSearch(); });
 	/**
-	 * "Show All Results" affordance on the display-count line: widens the
-	 * current search by running it again without the limit to names.
-	 * Delegated to body since caUpdateDisplayCount re-renders
-	 * .ca_displayCount on every refresh and would tear off a directly-
-	 * bound handler.
+	 * The buttons at the bottom of the screen: run the current search again on
+	 * everything, or only on names, authors and repositories.
 	 */
-	$("body").on("click keydown", ".caShowAllResults", function(e) {
-		if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
-		e.preventDefault();
-		var currentFilter = $.trim($("#searchBox").val() || "");
-		if (!currentFilter) return;
-		doSearch(false, currentFilter, "no");
-	});
+	$("body").on("click", ".caShowAllResults", function() { caSearchAgain(true); });
+	$("body").on("click", ".caLimitResults", function() { caSearchAgain(false); });
 	$(".multi_installClear").click(function() { clearMultiInstall(); });
 	$(".multi_deleteButton").click(function() { deleteMulti(); });
 	$(".multi_uninstallButton").click(function() { uninstallMulti(); });

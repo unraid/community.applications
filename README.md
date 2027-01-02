@@ -61,7 +61,7 @@ Clicking the `searxng` suggestion replaced the query and narrowed the visible re
 
 ![Search after choosing the searxng autocomplete button](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/47-search-chosen.jpg)
 
-The exact result count can change with the feed. In this walkthrough, the search moved from 4,995 matches for `se` to ten for `searxng`. To match only on app name, author, and repository, turn on **Limit search results** in [Settings](#13-adjust-cas-own-settings).
+The exact result count can change with the feed. A search matches on app name, author, and repository. To also search descriptions, categories, and other details, select **More Results** at the bottom of the screen. **Limit Results** goes back. If no name, author, or repository matches, CA searches everything by itself. The button only appears when it would find more apps. A hyphen counts as a space, so `plex-media-server` and `plex media server` find the same apps.
 
 ## 3. Browse a category without page buttons
 
@@ -271,7 +271,6 @@ Click **Settings** above the catalog. These are CA display and behavior preferen
 | --- | --- |
 | **Allow install of second instance** | Offers a reinstall option on apps you already have, so you can add another copy using the template's default values. |
 | **Allow CA to check for updates to applications** | Checks for app updates in the background. |
-| **Limit search results** | Searches only the app name, author, and repository. |
 | **Display usage graphs** | Shows the dials and graphs described in [section 10](#10-check-installed-apps-and-resource-use). Unraid 7.2 or later. |
 | **Autoplay videos** | Plays videos automatically in the media popup, and as muted previews in the details panel. |
 | **Use Cloudflare CDN** | Uses an alternative source for the application feed. |

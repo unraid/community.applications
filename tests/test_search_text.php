@@ -28,14 +28,14 @@ function debug($message) {}
 function readJsonFile($file) { return is_file($file) ? json_decode(file_get_contents($file), true) : []; }
 function writeJsonFile($file, $content) { file_put_contents($file, json_encode($content)); }
 function mySort(&$list) { usort($list, fn($a, $b) => strcasecmp($a['SortName'], $b['SortName'])); }
-caTestLoadFunctions('include/helpers.php', ['startsWith', 'endsWith', 'filterMatch', 'caStartupDisplayed']);
+caTestLoadFunctions('include/helpers.php', ['startsWith', 'endsWith', 'searchText', 'filterMatch', 'caStartupDisplayed']);
 caTestLoadFunctions('include/exec.php', ['displayRepositories']);
 /* get_content loads its helpers from its own folder */
 $include = dirname(__DIR__) . '/source/community.applications/usr/local/emhttp/plugins/community.applications/include';
 preg_match('/^function get_content\(.*?^\}/ms', file_get_contents("$include/exec.php"), $source);
 eval(str_replace('__DIR__', var_export($include, true), $source[0]));
 
-$caSettings = ['favourite' => '', 'hideDeprecated' => 'false', 'hideIncompatible' => 'false', 'maxPerPage' => 24, 'searchLimitToName' => 'no'];
+$caSettings = ['favourite' => '', 'hideDeprecated' => 'false', 'hideIncompatible' => 'false', 'maxPerPage' => 24];
 $templates = [];
 foreach ([['A Plex Tools Extra', 'Tools:', 'Three'], ['Emby', 'Media:', 'Two'], ['Plex Tools', 'Media:', "One's Repository"]] as [$name, $category, $repository])
 	$templates[] = ['Name' => $name, 'SortName' => $name, 'Category' => $category, 'RepoName' => $repository, 'Repo' => $repository, 'Author' => 'me',
@@ -96,5 +96,39 @@ unlink(CA_PATHS['community-templates-allSearchResults']);
 writeJsonFile(CA_PATHS['community-templates-displayed'], ['community' => [$templates[1]]]);
 eq('after Show in Apps, with its text', ['Two'], repositories('emby'));
 eq('after Show in Apps, with other text', ["One's Repository", 'Three'], repositories('plex'));
+
+/* Names, authors and repositories first. Everything else with All Results, or when nothing was found */
+$templates[0]['Overview'] = 'works with emby';
+$templates[2]['ExtraSearchTerms'] = 'movies';
+eq('a search looks at names', ['Emby'], search('emby'));
+eq('All Results would find more', true, $answer['moreResults']);
+eq('and says so', false, $answer['allResults']);
+open_page(['filter' => 'emby', 'searchAllResults' => 'yes']);
+eq('All Results looks at everything', ['Emby', 'A Plex Tools Extra'], saved('community-templates-allSearchResults'));
+eq('and says so', true, $answer['allResults']);
+eq('everything is used when no name matches', ['Plex Tools'], search('movies'));
+eq('and the page is told', true, $answer['allResults']);
+eq('an author counts as a name', 3, count(search('me')));
+eq('so nothing else is needed', false, $answer['allResults']);
+eq('nothing at all', [], search('nothing has this'));
+eq('so All Results has nothing more', false, $answer['moreResults']);
+eq('a name that is nowhere else', ['A Plex Tools Extra'], search('extra'));
+eq('has nothing more either', false, $answer['moreResults']);
+open_page(['category' => 'Media:', 'filter' => 'emby']);
+ok('a category says nothing about All Results', ! isset($answer['allResults']) && ! isset($answer['moreResults']));
+repositories('emby');
+ok('nor do the repositories', ! isset($answer['allResults']) && ! isset($answer['moreResults']));
+search('emby');
+open_page(['category' => 'Tools:', 'filter' => 'emby']);
+eq('a category does not add apps that the search did not find', [], saved('community-templates-catSearchResults'));
+$templates[1]['Repository'] = 'https://example.com/mail.plg'; // the address of a plugin does not have to contain its name
+foreach (['emby two', 'one plex', 'plex tools one', 'me', 'emby', 'plex-tools', 'tools - plex'] as $text) {
+	$limited = search($text);
+	open_page(['filter' => $text, 'searchAllResults' => 'yes']);
+	ok("All Results keeps every app that '$text' found", $limited && ! array_diff($limited, saved('community-templates-allSearchResults')));
+}
+eq('a hyphen counts as a space', ['Plex Tools', 'A Plex Tools Extra'], search('plex-tools'));
+$caSettings['searchLimitToName'] = 'no';
+eq('the old setting is ignored', ['Emby'], search('emby'));
 
 suite_done();

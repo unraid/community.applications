@@ -289,9 +289,10 @@ class GetContentHelpers {
 	 * @param  array<string,mixed>                       $template
 	 * @param  string                                    $filter         Raw filter text (may contain "/" or " Repository").
 	 * @param  array<string,array<int,array<string,mixed>>>  $searchResults  Buckets, appended by reference.
-	 * @return void
+	 * @param  bool                                      $allResults     Look at every field, not only names, authors and repositories.
+	 * @return bool True when the template matched.
 	 */
-	public static function handleFilteredTemplate($template, $filter, &$searchResults) {
+	public static function handleFilteredTemplate($template, $filter, &$searchResults, $allResults = false) {
 
 		$template['translatedCategories'] = "";
 		foreach (explode(" ",$template['Category']) as $trCat) {
@@ -299,60 +300,49 @@ class GetContentHelpers {
 		}
 
 		if ( endsWith($filter," Repository") && $template['RepoName'] !== $filter) {
-			return;
+			return false;
 		}
 
 		if ( filterMatch($filter,[$template['SortName']]) && $GLOBALS['caSettings']['favourite'] == $template['RepoName']) {
 			$searchResults['favNameHit'][] = $template;
-			return;
+			return true;
 		}
 
 		if ( strpos($filter,"/") !== false && filterMatch($filter,[$template['Repository']]) ) {
 			$searchResults['nameHit'][] = $template;
-			return;
+			return true;
 		}
 
-		/* "Limit search results" setting (Settings panel, default off) —
-		   when enabled, only Name and Author/RepoName count; Overview text,
-		   category translations, language metadata, maintainer-supplied
-		   ExtraSearchTerms, AND the docker-hub Repository path are excluded.
-		   Repository is dropped on purpose: a term like "test" would
-		   otherwise pull in every container tagged ":latest" (or anything
-		   with the word in its image path) and undo the narrowing the user
-		   asked for. Slash-path filters ("owner/container") still hit
-		   Repository via the dedicated branch above. Hoisted ahead of the
-		   SortName/RepoShort/Language block so that block can respect the
-		   same flag (Language / LanguageLocal are unambiguously non-name
-		   fields — they'd otherwise still match even when the user asked
-		   to narrow the search). */
-		$limitToName = ($GLOBALS['caSettings']['searchLimitToName'] ?? "no") === "yes";
+		/* Overview, categories, languages, ExtraSearchTerms and the image name only
+		   count for All Results. A word such as "test" would otherwise find far too
+		   many apps. A search with a slash ("owner/container") has its own check above. */
 
-		$nameLikeFields = $limitToName
-			? [$template['SortName']??null, $template['RepoName']??null]
-			: [$template['SortName']??null, $template['RepoShort']??null, $template['Language']??null, $template['LanguageLocal']??null];
+		$nameLikeFields = $allResults
+			? [$template['SortName']??null, $template['RepoName']??null, $template['RepoShort']??null, $template['Language']??null, $template['LanguageLocal']??null]
+			: [$template['SortName']??null, $template['RepoName']??null];
 
 		if ( filterMatch($filter,$nameLikeFields) ) {
 			if ( ($template['LTOfficial']??false) || ($template['Official']??false) ) {
 				$searchResults['officialHit'][] = $template;
-				return;
+				return true;
 			} else {
 				if ( $template['Official']??false) {
 					$searchResults['officialHit'][] = $template;
-					return;
+					return true;
 				} else {
-					if ( strtolower(trim($template['Name'])) == strtolower(trim($filter)) ) {
+					if ( strtolower(searchText($template['Name'])) == strtolower(searchText($filter)) ) {
 						$searchResults['fullNameHit'][] = $template;
-						return;
+						return true;
 					}
 					$searchResults['nameHit'][] = $template;
-					return;
+					return true;
 				}
 			}
 		}
 
-		$anyHitFields = $limitToName
-			? [$template['Author']??null, $template['RepoName']??null]
-			: [$template['Author']??null, $template['RepoName']??null, $template['Repository']??null, $template['Overview']??null, $template['translatedCategories']??null];
+		$anyHitFields = $allResults
+			? [$template['Author']??null, $template['RepoName']??null, $template['Repository']??null, $template['Overview']??null, $template['translatedCategories']??null]
+			: [$template['Author']??null, $template['RepoName']??null];
 
 		if ( filterMatch($filter,$anyHitFields) ) {
 			if ( $template['RepoName'] == ($GLOBALS['caSettings']['favourite']??null) ) {
@@ -360,13 +350,16 @@ class GetContentHelpers {
 			} else {
 				$searchResults['anyHit'][] = $template;
 			}
-			return;
+			return true;
 		}
 
-		if ( ! $limitToName && filterMatch($filter,[$template['ExtraSearchTerms']??null],false) ) {
+		if ( $allResults && filterMatch($filter,[$template['ExtraSearchTerms']??null],false) ) {
 			debug("extraHit: ".$template['Name']);
 			$searchResults['extraHit'][] = $template;
+			return true;
 		}
+
+		return false;
 	}
 
 	/**
