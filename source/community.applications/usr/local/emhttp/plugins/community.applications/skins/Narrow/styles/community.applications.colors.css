@@ -111,9 +111,10 @@
 	--ca-white-overlay: rgba(0, 0, 0, 1);
 
 	/* CA-specific accent colors with no Unraid-wide counterpart —
-	   dark-purple (Trusted chip), teal (pinned-card icon). */
+	   dark-purple (Trusted chip), teal (Pinned badge), pink (Favourite badge). */
 	--ca-dark-purple-color: #854153;
 	--ca-teal-color: #1fa67a;
+	--ca-pink-color: #f29bb5;
 
 	/* Installed-app corner badge background. Switches on the OS dark-mode flag
 	   that dynamix sets on <html> (`--theme-dark-mode`: 1 = dark, 0 = light):

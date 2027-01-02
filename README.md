@@ -253,7 +253,7 @@ CA does not list or remove an image that a container uses, even when that contai
 
 ## 12. Pin apps and browse repositories
 
-Use **Pin** in an app's details panel when you want a shortcut in **Pinned Apps**. In a repository profile, **Favourite** adds that repository to **Favourite Repo**. The **Repositories** view shows repository cards; **Details** opens a profile with its description, links, and catalog statistics. **See All Apps** then lists that repository's apps.
+Use **Pin** in an app's details panel when you want a shortcut in **Pinned Apps**. In a repository profile, **Favourite** adds that repository to **Favourite Repo**. Pinned apps and apps from your favourite repository have a **Pinned** or **Favourite** badge on their card and at the top of their details panel. The **Repositories** view shows repository cards; **Details** opens a profile with its description, links, and catalog statistics. **See All Apps** then lists that repository's apps.
 
 ![Repository cards in CA](https://raw.githubusercontent.com/unraid/community.applications/next/docs/images/51-repositories.jpg)
 

@@ -1801,13 +1801,6 @@ function caBuildBottomLineSection(
 	$bottomClass = "ca_bottomLineSpotLight";
 	$card = "";
 
-	/* Favourite + pinned indicators sit inline right after the Details/Docker
-	   Hub button — same row as the rest of the card buttons so they inherit
-	   the surrounding font size. Both spans always render; their Show/Hide
-	   classes (and pinApp()'s .toggle()) flip visibility without re-rendering. */
-	$favSpan    = caRenderFavouriteSpan($template, $repoName, !empty($template['RepositoryTemplate']));
-	$pinnedSpan = caRenderPinnedSpan($template);
-
 	if (!empty($template['DockerHub']) && validURL($template['DockerHub'])) {
 		$backgroundClickable = "dockerCardBackground";
 		$cardStart = "
@@ -1825,7 +1818,6 @@ function caBuildBottomLineSection(
 		$card .= "
 			<div class='ca_bottomLine {$bottomClass}'>
 			<div class='caButton infoButton_docker ca_href' data-href='{$safeDockerHub}'>".tr("Docker Hub")."</div>
-			{$favSpan}{$pinnedSpan}
 			{$similarButton}{$showInAppsButton}";
 	} else {
 		$backgroundClickable = "ca_backgroundClickable";
@@ -1871,7 +1863,6 @@ function caBuildBottomLineSection(
 			<div class='ca_bottomLine {$bottomClass}'>
 			<div class='caButton infoButton {$cardClass}'>".tr("Details")."</div>
 			{$installManageButton}
-			{$favSpan}{$pinnedSpan}
 		";
 	}
 
@@ -1917,35 +1908,37 @@ function caDockerInstallButton(array $template): string {
 }
 
 /**
- * Render the favourite indicator span used on template/repo cards.
+ * The FAVOURITE badge of a card, app sidebar or repository profile.
  *
- * @param  array<string,mixed> $template           Template entry (uses `ca_fav`).
- * @param  string              $repoName           Repository name for the data attribute.
- * @param  bool                $repositoryTemplate True when rendering a repo card.
- * @return string HTML span markup.
+ * Always rendered, and hidden when it does not apply: setFavourite() in Apps.page
+ * shows and hides it by its data-repository.
+ *
+ * @param  array<string,mixed> $template Template entry (uses RepoName/RepositoryTemplate/ca_fav).
+ * @return string Badge HTML.
  */
-function caRenderFavouriteSpan(array $template, string $repoName, bool $repositoryTemplate): string {
-	$repositoryAttr = caHtml($repoName);
+function caFavouriteBadge(array $template): string {
+	$repository = caHtml((string)($template['RepoName'] ?? ""));
+	$title = htmlentities(!empty($template['RepositoryTemplate']) ? tr("This is your favourite repository") : tr("This application is from your favourite repository"), ENT_QUOTES);
+	$style = !empty($template['ca_fav']) ? "" : "display:none;";
 
-	if (!empty($template['ca_fav'])) {
-		$favText = $repositoryTemplate ? tr("This is your favourite repository") : tr("This application is from your favourite repository");
-		return "<span class='favCardBackground favCardBackgroundShow' data-repository='{$repositoryAttr}' title='".htmlentities($favText)."'></span>";
-	}
-
-	return "<span class='favCardBackground favCardBackgroundHide' data-repository='{$repositoryAttr}'></span>";
+	return "<div class='favouriteCardBackground' data-repository='{$repository}' style='{$style}'><div class='installedCardText ca_center' title='{$title}'>".tr("Favourite")."</div></div>";
 }
 
 /**
- * Render the pinned indicator span for template cards.
+ * The PINNED badge of a card or app sidebar.
+ *
+ * Always rendered, and hidden when it does not apply: pinApp() in Apps.page
+ * shows and hides it by its data-pindata.
  *
  * @param  array<string,mixed> $template Template entry (uses Repository/SortName/Pinned).
- * @return string HTML span markup (hidden when not pinned).
+ * @return string Badge HTML.
  */
-function caRenderPinnedSpan(array $template): string {
-	$pinnedData = caHtml(caPinKey($template['Repository'] ?? "", $template['SortName'] ?? ""));
-	$pinStyle = !empty($template['Pinned']) ? "" : "display:none;";
+function caPinnedBadge(array $template): string {
+	$pinKey = caHtml(caPinKey($template['Repository'] ?? "", $template['SortName'] ?? ""));
+	$title = htmlentities(tr("This application is pinned for later viewing"), ENT_QUOTES);
+	$style = !empty($template['Pinned']) ? "" : "display:none;";
 
-	return "<span class='pinnedCard' title='".htmlentities(tr("This application is pinned for later viewing"))."' data-pindata='{$pinnedData}' style='{$pinStyle}'></span>";
+	return "<div class='pinnedCardBackground' data-pindata='{$pinKey}' style='{$style}'><div class='installedCardText ca_center' title='{$title}'>".tr("Pinned")."</div></div>";
 }
 
 /**
@@ -2268,6 +2261,18 @@ function caCollectBadges(array $template): array {
 }
 
 /**
+ * All badges of a card or sidebar: the status badges, then Pinned and Favourite.
+ *
+ * @param  array<string,mixed> $template Template entry.
+ * @return string Badge HTML.
+ */
+function caStackBadges(array $template): string {
+	$pinned = empty($template['RepositoryTemplate']) ? caPinnedBadge($template) : "";
+
+	return implode("", caCollectBadges($template)).$pinned.caFavouriteBadge($template);
+}
+
+/**
  * Runtime running-state for the RUNNING / STOPPED badge that replaces
  * INSTALLED on docker containers.
  * Returns true (running) / false (installed but stopped) for the
@@ -2294,7 +2299,7 @@ function caTemplateContainerRunning(array $template, array $info): ?bool {
 /**
  * Build the corner-badge stack for a template card.
  *
- * Emits ALL applicable badges (see {@link caCollectBadges} for the rules)
+ * Emits ALL applicable badges (see {@link caStackBadges})
  * inside `.cardFlagStack`, which positions the group top-right and flows
  * additional badges leftward via `flex-direction: row-reverse` +
  * `flex-wrap: wrap` in CSS. When the stack would overflow the card's safe
@@ -2305,21 +2310,17 @@ function caTemplateContainerRunning(array $template, array $info): ?bool {
  * lower-priority badges fill leftward.
  *
  * @param  array<string,mixed> $template Template entry.
- * @return string HTML for `.cardFlagStack` wrapper + zero-or-more badges,
- *                or empty string if no badges apply.
+ * @return string HTML for `.cardFlagStack` wrapper + badges.
  */
 function caBuildCardFlag(array $template): string {
-	$badges = caCollectBadges($template);
-	if (empty($badges)) return "";
-
-	return "<div class='cardFlagStack'>".implode("", $badges)."</div>";
+	return "<div class='cardFlagStack'>".caStackBadges($template)."</div>";
 }
 
 /**
  * Build the sidebar header badge row for a template popup.
  *
  * Same badge set / supersession rules as the card corner stack
- * ({@link caCollectBadges}), but rendered as an in-flow row ABOVE the
+ * ({@link caStackBadges}), but rendered as an in-flow row ABOVE the
  * sidebar's icon/name block. Sidebar is wider than a card so the full
  * width is available — single row by default, wraps to a second row if
  * the user somehow accumulates enough concurrent flags (rare in practice).
@@ -2327,12 +2328,8 @@ function caBuildCardFlag(array $template): string {
  * DOM order = visual priority: badges flow left-to-right.
  *
  * @param  array<string,mixed> $template Template entry.
- * @return string HTML for `.sidebarFlagStack` wrapper + zero-or-more
- *                badges, or empty string if no badges apply.
+ * @return string HTML for `.sidebarFlagStack` wrapper + badges.
  */
 function caBuildSidebarFlag(array $template): string {
-	$badges = caCollectBadges($template);
-	if (empty($badges)) return "";
-
-	return "<div class='sidebarFlagStack'>".implode("", $badges)."</div>";
+	return "<div class='sidebarFlagStack'>".caStackBadges($template)."</div>";
 }
