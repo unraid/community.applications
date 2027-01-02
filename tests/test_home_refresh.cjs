@@ -56,7 +56,7 @@ function run(name, {selected, homeRows, currentpage = 1}) {
 		},
 	};
 	vm.runInNewContext(refreshDisplay + callbacks, context);
-	context[name]();
+	context[name](name === 'pins' ? 'pinnedApps' : undefined);
 	return events;
 }
 

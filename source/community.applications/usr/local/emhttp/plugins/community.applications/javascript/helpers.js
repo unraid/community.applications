@@ -2790,6 +2790,73 @@ function caSyncSelection() {
 }
 
 /**
+ * The favourites that were ticked and unticked on the repository cards, and not saved yet.
+ *
+ * @returns {{add: string[], remove: string[]}} Repository names
+ */
+function caFavouriteChanges() {
+	var changes = {add:[], remove:[]};
+	$.each(data.favouriteChanges,function(repository,ticked) {
+		if ( ticked !== ((data.favourites || []).indexOf(repository) > -1) ) changes[ticked ? "add" : "remove"].push(repository);
+	});
+	return changes;
+}
+
+/**
+ * Show the favourites of now on the cards, the open sidebar and the button at the bottom.
+ * Cards that were scrolled out of view come back as the server first drew them.
+ */
+function caSyncFavourites() {
+	if ( data.favourites ) {
+		$(".favouriteCardBackground").each(function() {
+			$(this).toggle(data.favourites.indexOf($(this).attr("data-repository")) > -1);
+		});
+		$(".ca_favouriteCheck").each(function() {
+			var repository = $(this).attr("data-repository");
+			var changed = Object.prototype.hasOwnProperty.call(data.favouriteChanges,repository);
+			$(this).prop("checked",changed ? data.favouriteChanges[repository] : data.favourites.indexOf(repository) > -1);
+		});
+	}
+	caUpdateAllResults();
+}
+
+/**
+ * Remember the favourites that the server has saved, and show them.
+ *
+ * @param {string[]} favourites Repository names
+ */
+function caSetFavourites(favourites) {
+	data.favourites = favourites;
+	/* A box that now matches the saved list is no longer a change. */
+	$.each(data.favouriteChanges,function(repository,ticked) {
+		if ( ticked === (favourites.indexOf(repository) > -1) ) delete data.favouriteChanges[repository];
+	});
+	/* A sidebar that was opened during a save can have the button of before. */
+	$(".ca_favouriteRepo").each(function() {
+		var favourite = favourites.indexOf($(this).attr("data-repository")) > -1;
+		$(this).toggleClass("fav",favourite).toggleClass("nonfav",!favourite);
+	});
+	$(".favouriteRepo").toggleClass("caMenuEnabled",favourites.length > 0).toggleClass("caMenuDisabled",favourites.length === 0);
+	caSyncFavourites();
+}
+
+/**
+ * Save favourites that were added or removed. All others stay as they are.
+ *
+ * @param {{add: string[], remove: string[]}} change Repository names
+ * @param {function} [done] Called with whether it was saved, before the page shows it
+ * @param {boolean} [sort] Also sort the repositories on screen, which then have to be loaded again
+ */
+function caPostFavourites(change,done,sort) {
+	var request = {action:"changeFavourites",add:change.add,remove:change.remove};
+	if ( sort ) request.sort = true;
+	post(request,function(result) {
+		if ( done ) done(!!result.saved);
+		if ( result.favourites ) caSetFavourites(result.favourites);
+	});
+}
+
+/**
  * Give every card of the same installed app the tick of the card that was clicked.
  * A container with two saved templates has two cards, and both stand for that one container.
  *
@@ -2876,7 +2943,7 @@ function caSearchWithSortOrder(search, left) {
 }
 
 /**
- * Hide the multi-install chrome and drop any remembered selection.
+ * Hide the multi-install chrome and drop any remembered selection, also of favourites.
  *
  * The multi-install row is only ever shown for the Installed Apps and
  * Previous Apps subs and Action Centre, so hiding it means we are leaving
@@ -2889,6 +2956,8 @@ function hideMultiInstall() {
 	caNextListRequest();
 	$(".multi_installDiv").hide();
 	clearMultiInstall();
+	data.favouriteChanges = {};
+	caSyncFavourites();
 }
 
 

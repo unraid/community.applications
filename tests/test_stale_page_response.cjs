@@ -40,7 +40,7 @@ const rebase = source.match(/var caRebaseForViewport = function\(\) \{[\s\S]*?\n
 assert.ok(jump && rebase, 'scrollbar jump and resize handlers exist');
 
 const lateApplies = [];
-for (const [name, handler] of [['scrollbar jump', jump], ['viewport resize', rebase]]) {
+for (const newer of ['search', 'order']) for (const [name, handler] of [['scrollbar jump', jump], ['viewport resize', rebase]]) {
 	let lateCallback;
 	let lateApplied = 0;
 	const state = { searchEpoch: 1, totalApps: 48, maxPerPage: 12, nextpage: 5 };
@@ -63,11 +63,14 @@ for (const [name, handler] of [['scrollbar jump', jump], ['viewport resize', reb
 	vm.runInNewContext(handler[0] + '\nthis.startRequest = ' + (name === 'scrollbar jump' ? 'caJumpToPage' : 'caRebaseForViewport') + ';', env);
 	env.startRequest({ scrollTop: 1000, clientHeight: 100, getBoundingClientRect: () => ({ top: 0 }) });
 	assert.equal(typeof lateCallback, 'function', `${name} started a page request`);
-	state.searchEpoch++;
+	if (newer === 'search') state.searchEpoch++;
+	else env.caCardCache.generation = 1; // the favourites were sorted to the top
 	state.nextpage = 0;
 	lateCallback({ display_data: { cards: ['old result'], totalApps: 48 } });
 	lateApplies.push(lateApplied);
 }
-assert.deepEqual(lateApplies, [0, 0], 'jump and resize responses cannot repaint a newer search');
+assert.deepEqual(lateApplies, [0, 0, 0, 0], 'jump and resize responses cannot repaint a newer search, or a list in a new order');
+const moveToEnd = source.match(/postFnEnd\(\{[^]*?\n\t\t\tif \((.*)\) return;/);
+assert.match(moveToEnd[1], /generation \|\| 0\) !== reqGen .*searchEpoch \|\| 0\) !== reqEpoch/, 'nor can the response of the jump to the end');
 
 console.log('PASS: stale page responses do not replace a newer search');

@@ -253,7 +253,7 @@ function lists(sorted) {
 			page_.waiting.push(result => { request.readyState = 4; callback(result || {}); after.forEach(callback => callback()); });
 			return request;
 		} };
-	for (const other of ['clearCategory', 'setPageOne', 'caLeaveDockerMode', 'showSortIcons', 'enableMultiInstall', 'clearSearchBox', 'scrollToTop', 'getContent', 'showSpecials']) context[other] = () => {};
+	for (const other of ['clearCategory', 'setPageOne', 'caLeaveDockerMode', 'showSortIcons', 'enableMultiInstall', 'clearSearchBox', 'scrollToTop', 'getContent', 'showSpecials', 'caSyncFavourites']) context[other] = () => {};
 	context.$ = selector => { const element = { each(callback) { callback.call(element); return element; }, hasClass: className => className === 'enabledIcon' && sorted, addClass: () => element, removeClass: () => element, text: () => '', attr: () => 'Backup',
 		show() { if (selector === '.multi_installDiv') page_.bar = true; return element; }, hide() { if (selector === '.multi_installDiv') page_.bar = false; return element; }, trigger(name) { page_.events.push(name); return element; } }; return element; };
 	vm.createContext(context);
@@ -314,7 +314,7 @@ for (const [name, open] of Object.entries(late)) {
 		const opened = [], posts = [];
 		const context = load(['pinnedApps', 'showSpecialCategory', 'updateContent', 'appStore', 'initializeAppStore'], { data: {}, window: {}, startupTemplateURL: '', startupSearch: '', restoreStateMenu: false,
 			post(options, callback) { posts.push(callback); }, pins() { opened.push('view'); }, showSpecials() { opened.push('view'); }, changeCategory() { opened.push('view'); }, getContent() { opened.push('view'); },
-			populateAutoComplete() { opened.push('suggestions'); }, downloadStatistics() { opened.push('statistics'); }, clearMultiInstall() {}, scrollToTop() {}, showSortIcons() {}, console,
+			populateAutoComplete() { opened.push('suggestions'); }, downloadStatistics() { opened.push('statistics'); }, clearMultiInstall() {}, caSyncFavourites() {}, scrollToTop() {}, showSortIcons() {}, console,
 			$: () => { const element = { length: 0, each: () => element, find: () => element, filter: () => element, hasClass: () => false, next: () => element, closest: () => element, addClass: () => element, removeClass: () => element, hide: () => element, show: () => element, val: () => element, data: () => 'inst_docker' }; return element; } });
 		vm.runInContext(read(helpers, 'hideMultiInstall') + read(helpers, 'caNextListRequest') + homeSection + `var categoryClick = ${categoryClick};`, context);
 		for (const word of homeSection.match(/\bca[A-Z]\w*\b/g)) if (!(word in context)) context[word] = () => {};
@@ -337,7 +337,7 @@ for (const listOpened of [true, false]) {
 }
 
 /* Every request that stores a list on the server is one that the next list waits for. */
-for (const [name, action] of [['getContent', "'get_content'"], ['doSearch', "'get_content'"], ['pins', "'pinnedApps'"], ['caShowInApps', "'showInApps'"], ['getPrevApps', "'previous_apps'"]])
+for (const [name, action] of [['getContent', "'get_content'"], ['doSearch', "'get_content'"], ['pins', 'action'], ['caShowInApps', "'showInApps'"], ['getPrevApps', "'previous_apps'"]])
 	assert.match(read(page, name), new RegExp(`data\\.listPost = post(NoSpin)?\\(\\{ ?action: ?${action}`), `the next list waits for ${name}`);
 {
 	const posts = [];

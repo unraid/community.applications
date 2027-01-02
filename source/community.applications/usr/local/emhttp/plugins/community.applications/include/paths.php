@@ -129,6 +129,7 @@ define("CA_PATHS",[
 	'docker_cfg'                          => "/boot/config/docker.cfg",
 	'dockerUpdateStatus'                  => "/var/lib/docker/unraid-update-status.json",
 	'pinnedV2'                            => "$flashDrive/pinned_appsV2.json",
+	'favouriteRepos'                      => "$flashDrive/favouriteRepos.txt", /* one repository name per line, each line ends with CR/LF */
 	'keptImages'                          => "$flashDrive/keptImages.json", /* orphaned images the user hides from the Action Centre: tags, or the ID of an image without one */
 	'autoComplete'                        => "$tempFiles/autoComplete.json",                    /* search suggestions, for all tabs */
 	'homeSectionIDs'                      => "$tempFiles/homeSectionIDs.json",                  /* ordered IDs of every Home section, for all tabs */

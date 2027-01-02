@@ -95,6 +95,7 @@ function caLoadGlobals(string $action): void {
 	$withoutTemplates = [
 		'clearKeptImages',
 		'areAppsPinned',
+		'changeFavourites',
 		'checkModifiedCode',
 		'closeMemoryWarning',
 		'defaultSortOrder',
@@ -103,7 +104,7 @@ function caLoadGlobals(string $action): void {
 		'force_update',
 		'force_update_skip',
 		'getCaUpdateTasks',
-		'getFavourite',
+		'getFavourites',
 		'getInstallLogStatus',
 		'getOrphanedImages',
 		'getSortOrder',
@@ -366,11 +367,14 @@ switch ($_POST['action']) {
 	case 'getCategoriesPresent':
 		getCategoriesPresent();
 		break;
-	case 'toggleFavourite':
-		toggleFavourite();
+	case 'changeFavourites':
+		changeFavourites();
 		break;
-	case 'getFavourite':
-		getFavourite();
+	case 'getFavourites':
+		getFavourites();
+		break;
+	case 'favouriteApps':
+		favouriteApps();
 		break;
 	case 'changeSortOrder':
 		changeSortOrder();
@@ -1119,19 +1123,20 @@ function clearTempForReload() {
  * iframe completion reloaded the page before the reload-notice countdown could
  * run. Accepts only the boolean switches the Settings panel actually renders,
  * only with boolean values, and merges them into the saved cfg (read raw so
- * runtime-only keys and the escaped `favourite` value aren't corrupted).
+ * runtime-only keys aren't added to it).
  *
  * @return void
  */
 function saveSettings() {
 	/* Complete factory reset (the Settings panel "Delete all setting files"
-	   toggle): drop the saved settings cfg plus the pinned apps, the accepted-
+	   toggle): drop the saved settings cfg plus the pinned apps, the favourite repositories, the accepted-
 	   warning marker, the admin marker, the ignored-repositories list and the kept images, wipe
 	   the /tmp cache tree, and skip writing the toggles. The page reload that
 	   follows then comes up on stock defaults. */
 	if ( getPost("caFactoryReset", "") === "1" ) {
 		@unlink(CA_PATHS['pluginSettings']);
 		@unlink(CA_PATHS['pinnedV2']);
+		@unlink(CA_PATHS['favouriteRepos']);
 		@unlink(CA_PATHS['warningAccepted']);
 		@unlink(CA_PATHS['caAdmin']);
 		@unlink(CA_PATHS['jsonFormat']);
@@ -1508,11 +1513,43 @@ function checkRandomApp($test) {
 	return true;
 }
 /**
+ * Sort repositories: the favourites first, then those with a bio, then the rest.
+ *
+ * @param  array<int|string,array<string,mixed>> $repositories
+ * @return array<int,array<string,mixed>>
+ */
+function caSortRepositories(array $repositories): array {
+	$favourites = caFavouriteRepos();
+	$groups = [[], [], []];
+	foreach ($repositories as $repository) {
+		if ( in_array($repository['RepoName'] ?? null, $favourites, true) )
+			$groups[0][] = $repository;
+		else
+			$groups[empty($repository['bio']) ? 2 : 1][] = $repository;
+	}
+	foreach ($groups as &$group) mySort($group);
+	unset($group);
+	return array_merge(...$groups);
+}
+
+/**
+ * Sort the repositories that are on screen again.
+ *
+ * @return void
+ */
+function caSortDisplayedRepositories(): void {
+	if ( ! is_file(CA_PATHS['repositoriesDisplayed']) ) return;
+	$displayed = readJsonFile(CA_PATHS['repositoriesDisplayed']);
+	$displayed['community'] = caSortRepositories($displayed['community'] ?? []);
+	writeJsonFile(CA_PATHS['repositoriesDisplayed'],$displayed);
+}
+
+/**
  * Build the Repositories view dataset and write it to the per-tab cache file.
  *
- * Reads the current displayed-templates JSON, deduplicates per repo, separates
- * "bio" repos from the rest, places the user's favourite first, and writes
- * CA_PATHS['repositoriesDisplayed']. Reads $GLOBALS['caSettings'].
+ * Reads the current displayed-templates JSON, deduplicates per repo, orders them
+ * with caSortRepositories(), and writes CA_PATHS['repositoriesDisplayed'].
+ * Reads $GLOBALS['caSettings'].
  *
  * @return bool True when no name matched the text, so everything was searched.
  */
@@ -1553,8 +1590,6 @@ function displayRepositories($filter = "") {
 	}
 
 	$allRepos = [];
-	$bio = [];
-	$fav = null;
 
 	$prepareRepository = function ($repository, $repoName) {
 		$repository['RepositoryTemplate'] = true;
@@ -1573,32 +1608,10 @@ function displayRepositories($filter = "") {
 		$repoName = $template['RepoName'] ?? null;
 		if ( ! $repoName || ! isset($repositories[$repoName]) ) continue;
 
-		$repository = $repositories[$repoName];
-
-		if ( $repoName == $GLOBALS['caSettings']['favourite'] ) {
-			$fav = $prepareRepository($repository, $repoName);
-			continue;
-		}
-
-		$preparedRepository = $prepareRepository($repository, $repoName);
-
-		if ( isset($repository['bio']) ) {
-			$bio[$repoName] = $preparedRepository;
-		} else {
-			$allRepos[$repoName] = $preparedRepository;
-		}
+		$allRepos[$repoName] = $prepareRepository($repositories[$repoName], $repoName);
 	}
 
-	mySort($bio);
-	mySort($allRepos);
-
-	$combinedRepos = array_merge($bio,$allRepos);
-
-	if ( $fav !== null ) {
-		array_unshift($combinedRepos,$fav);
-	}
-
-	$displayed = ['community' => $combinedRepos];
+	$displayed = ['community' => caSortRepositories($allRepos)];
 	writeJsonFile(CA_PATHS['repositoriesDisplayed'],$displayed);
 
 	return $allResults;
@@ -2220,6 +2233,46 @@ function pinnedApps() {
 		'pinnedFlag' => true
 	];
 
+	writeJsonFile(CA_PATHS['community-templates-displayed'], $displayedApplications);
+	postReturn(["status" => "ok", "script" => $script ?? ""]);
+}
+
+/**
+ * Store the apps of every favourite repository as the list to display.
+ *
+ * @return void
+ */
+function favouriteApps() {
+
+	require_once __DIR__ . '/get_content_helpers.php';
+	require_once __DIR__ . '/pinned_apps_helpers.php';
+
+	PinnedAppsHelpers::clearPinnedCacheFiles([
+		'community-templates-allSearchResults',
+		'community-templates-catSearchResults',
+		'repositoriesDisplayed',
+		'startupDisplayed',
+		'dockerSearchActive'
+	]);
+
+	$favourites = caFavouriteRepos();
+	$displayFlags = ['displayDeprecated' => false, 'displayIncompatible' => false, 'displayPrivates' => false];
+	$displayed = [];
+	foreach ($GLOBALS['templates'] as $template) {
+		if ( ! in_array($template['RepoName'] ?? null, $favourites, true) ) continue;
+		if ( GetContentHelpers::shouldSkipTemplate($template, $displayFlags) ) continue;
+		if ( ($template['Plugin'] ?? false) && file_exists("/var/log/plugins/".basename($template['PluginURL'])) ) {
+			$template['InstallPath'] = $template['PluginURL'];
+		}
+		$displayed[] = $template;
+	}
+	mySort($displayed);
+
+	if (empty($displayed)) {
+		$script = "$('.favouriteRepo').addClass('caMenuDisabled').removeClass('caMenuEnabled');";
+	}
+
+	$displayedApplications = ['community' => $displayed];
 	writeJsonFile(CA_PATHS['community-templates-displayed'], $displayedApplications);
 	postReturn(["status" => "ok", "script" => $script ?? ""]);
 }
@@ -3544,42 +3597,52 @@ function getCategoriesPresent() {
 }
 
 /**
- * Toggle the saved favourite repository on/off.
+ * Add and remove favourite repositories.
  *
- * Reads POST['repository']; clears the favourite when the same value is set.
- * Persists to CA_PATHS['pluginSettings'] and calls postReturn().
+ * Reads the lists POST['add'] and POST['remove']. Favourites in neither list stay
+ * as they are. With POST['sort'] the repositories on screen are sorted again, so the
+ * page has to load them again. Returns whether the change was saved, and all favourites.
  *
  * @return void
  */
-function toggleFavourite() {
+function changeFavourites() {
 
-	$repository = html_entity_decode((string)getPost("repository",""),ENT_QUOTES);
-	if ( !caSettingsValueIsSingleLine($repository) ) {
-		postReturn(["error"=>"Invalid repository"]);
+	$add = getPostArray("add");
+	$remove = getPostArray("remove");
+	foreach (array_merge($add, $remove) as $repository) {
+		/* Each repository is one line of the file. */
+		if ( ! is_string($repository) || trim($repository) === "" || preg_match('/[\r\n\0]/', $repository) ) {
+			postReturn(["error"=>"Invalid repository"]);
+			return;
+		}
+	}
+
+	/* Without the favourites that are in the file, saving would delete them. */
+	$text = is_file(CA_PATHS['favouriteRepos']) ? @file_get_contents(CA_PATHS['favouriteRepos']) : "";
+	if ( $text === false ) {
+		postReturn(['saved'=>false]);
 		return;
 	}
-	if ( ($GLOBALS['caSettings']['favourite'] ?? "") == $repository )
-		$repository = "";
 
-	/* Update only the favourite key. Writing the whole runtime settings
-	   array let a newline in this value add dev or debugging lines. */
-	$cfg = @parse_ini_file(CA_PATHS['pluginSettings']) ?: [];
-	if ( !is_array($cfg) ) $cfg = [];
-	$cfg['favourite'] = str_replace("'", "*", $repository);
-	$GLOBALS['caSettings']['favourite'] = $repository;
-	write_ini_file(CA_PATHS['pluginSettings'],$cfg);
-	postReturn(['status'=>"ok",'fav'=>$repository]);
+	$lines = "";
+	foreach (array_unique(array_merge(array_diff(caFavouriteRepos($text), $remove), $add)) as $repository) {
+		$lines .= "$repository\r\n";
+	}
+	$saved = ca_file_put_contents(CA_PATHS['favouriteRepos'], $lines) !== false;
+	if ( $saved && getPost("sort",false) ) caSortDisplayedRepositories();
+	postReturn(['saved'=>$saved, 'favourites'=>caFavouriteRepos()]);
 }
 
 /**
- * Return the currently saved favourite repository (from caSettings).
+ * Return the favourite repositories.
  *
  * @return void
  */
-function getFavourite() {
+function getFavourites() {
 
-	postReturn(["favourite"=>$GLOBALS['caSettings']['favourite']]);
+	postReturn(['favourites'=>caFavouriteRepos()]);
 }
+
 /**
  * Update the current sort order and resort every cached display JSON.
  *
@@ -3616,21 +3679,7 @@ function changeSortOrder() {
 		GetContentHelpers::resortSearchSections($catSearchResults);
 		writeJsonFile(CA_PATHS['community-templates-catSearchResults'],$catSearchResults);
 	}
-	if ( is_file(CA_PATHS['repositoriesDisplayed']) ) {
-		$reposDisplayed = readJsonFile(CA_PATHS['repositoriesDisplayed']);
-		$bio = [];
-		$nonbio = [];
-		foreach ($reposDisplayed['community'] as $repo) {
-			if ($repo['bio'])
-				$bio[] = $repo;
-			else
-				$nonbio[] = $repo;
-		}
-		mySort($bio);
-		mySort($nonbio);
-		$reposDisplayed['community'] = array_merge($bio,$nonbio);
-		writeJsonFile(CA_PATHS['repositoriesDisplayed'],$reposDisplayed);
-	}
+	caSortDisplayedRepositories();
 	postReturn(['status'=>"ok"]);
 }
 /**

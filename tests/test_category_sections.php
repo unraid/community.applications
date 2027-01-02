@@ -1,5 +1,5 @@
 <?php
-/* A category and a search show the official apps, the favourite repository and the pinned apps together first, then the rest.
+/* A category and a search show the official apps, the favourite repositories and the pinned apps together first, then the rest.
    Each section is sorted by itself, also after the sort order changes. */
 require_once __DIR__.'/lib.php';
 require_once __DIR__.'/load_functions.php';
@@ -24,14 +24,16 @@ function changeMax($max) {}
 function display_apps() { return []; }
 function tr($text) { return $text; }
 function debug($message) {}
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 caTestLoadFunctions('include/helpers.php', ['mySort','caPinKey','caPinnedApps','startsWith','endsWith','searchText','filterMatch']);
 caTestLoadFunctions('skins/Narrow/skin.php', ['caBuildAlphaBar','caBuildAlphaBarAlpha','caBuildAlphaBarDate']);
-foreach (['get_content','changeSortOrder'] as $name) {
+foreach (['get_content','changeSortOrder','caSortDisplayedRepositories'] as $name) {
 	preg_match("/^function $name\(.*?^\}/ms", file_get_contents("$plugin/include/exec.php"), $source);
 	eval(str_replace('__DIR__', var_export("$plugin/include", true), $source[0]));
 }
 
-$caSettings = ['favourite'=>"Fav's Repository", 'hideDeprecated'=>'false', 'hideIncompatible'=>'false', 'maxPerPage'=>24];
+$favourites = ["Fav's Repository"];
+$caSettings = ['hideDeprecated'=>'false', 'hideIncompatible'=>'false', 'maxPerPage'=>24];
 $templates = [];
 foreach ([
 	['Delta', 'Media:', 'Other', []],
@@ -79,19 +81,22 @@ unlink(CA_PATHS['pinnedV2']);
 
 /* The favourite changes while a category is open */
 foreach (['Other'=>['Zulu','Mike','Delta','Alpha','Yankee','Bravo'], ''=>['Zulu','Mike','Yankee','Delta','Bravo','Alpha']] as $favourite => $expected) {
-	$caSettings['favourite'] = "Fav's Repository";
+	$favourites = ["Fav's Repository"];
 	browse(['category'=>'Media:']);
-	$caSettings['favourite'] = $favourite;
+	$favourites = array_filter([$favourite]);
 	eq("a new sort order uses the favourite of now: '$favourite'", $expected, resort('Down'));
 }
 
-$caSettings['favourite'] = '';
+$favourites = [];
 eq('without a favourite there are only official apps and the rest', ['Mike','Zulu','Alpha','Bravo','Delta','Yankee'], browse(['category'=>'Media:']));
+$favourites = ['Other', "Fav's Repository"];
+eq('the apps of every favourite repository are in the first section', ['Alpha','Bravo','Delta','Mike','Yankee','Zulu'], browse(['category'=>'Media:']));
+$favourites = [];
 eq('a category without apps stays empty', [], browse(['category'=>'Nothing:']));
 eq('a new sort order keeps it empty', [], resort('Down'));
 
 /* A search. The apps with exactly that name come after the first section, then other names, then other matches */
-$caSettings['favourite'] = "Fav's Repository";
+$favourites = ["Fav's Repository"];
 $all = $templates;
 $templates = [];
 foreach ([
@@ -115,7 +120,7 @@ function resort_search(string $direction): void { $_POST = ['sortOrder'=>['sortB
 resort_search('Down');
 eq('a new sort order changes each section of a search by itself', ['D Plex','C Plex','B Plex','Plex','A Plex','Fav Author','Author'], $results());
 writeJsonFile(CA_PATHS['pinnedV2'], ['x/a-plex&A Plex'=>'x/a-plex&A Plex', 'x/plex&Plex'=>'x/plex&Plex']);
-$caSettings['favourite'] = '';
+$favourites = [];
 resort_search('Up');
 eq('and uses the pinned apps and the favourite of now', ['A Plex','D Plex','Plex','B Plex','C Plex','Author','Fav Author'], $results());
 unlink(CA_PATHS['pinnedV2']);

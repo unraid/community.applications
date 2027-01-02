@@ -163,7 +163,6 @@
 	   from the bg toward contrast: slight darken on light themes, slight
 	   lighten on dark themes. */
 	--template-hover-background: color-mix(in srgb, var(--mild-background-color) 90%, var(--text-color) 10%);
-	--template-favourite: color-mix(in srgb, var(--mild-background-color) 70%, var(--text-color) 30%);
 
 	/* Bottom banner — fixed brand colors regardless of theme so the banner
 	   stays recognizable across light/dark themes. */

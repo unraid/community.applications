@@ -57,7 +57,6 @@ function ca_test_load_fixtures(): void {
 	$GLOBALS['caSettings'] = $GLOBALS['caSettings'] ?? [
 		"dockerSearch"     => "yes",
 		"unRaidVersion"    => "7.0.0",
-		"favourite"        => "",
 		"dynamixTheme"     => "black",
 		"NoInstalls"       => false,
 		"hideIncompatible" => "true",

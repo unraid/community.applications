@@ -167,7 +167,7 @@ $htmlClasses = implode(" ",$classList);
    compare its default value against the current $GLOBALS['caSettings']
    entry; if the user has flipped it from the shipped default, emit a
    `ca_<key>` class. Keys not present in default.cfg are skipped (so
-   runtime-only keys like unRaidVersion / favourite don't
+   runtime-only keys like unRaidVersion don't
    leak in). Lets CSS / future JS branch on user-configured deviations
    without re-reading the cfg files. The list rides on a hidden div near
    the top of the page body — never displayed, queried via JS or scoped
@@ -297,6 +297,8 @@ data.searchAllResults = false; // The current search looks at everything, not on
 data.searchNoNames = false; // No name, author or repository matched the current search, so the server showed all results.
 data.searchNoMore = false; // All Results would not add anything to the list on screen.
 data.searchSent = 0; // The searchEpoch of the last search that was sent to the server.
+data.favourites = null; // Names of the favourite repositories, or null until the server sent them
+data.favouriteChanges = {}; // Repositories whose favourite box was clicked, by name: true when ticked
 data.searchEpoch = 0; // Per-search token. Bumped on each doSearch and on any clearSearchBox; live-search callbacks compare their captured value against the current and bail out if the user has moved on.
 data.searchInProgress = false;
 data.deprecated = false; // Only set by reinstalling a deprecated plugin
@@ -3246,9 +3248,11 @@ function pinApp(button,repository,name) {
 }
 
 /**
- * Show pinned templates: ensure sort, then {@link pins}.
+ * Show a saved list of apps: ensure sort, then {@link pins}.
+ *
+ * @param {string} [action] Request that makes the list: `pinnedApps` or `favouriteApps`
  */
-function pinnedApps() {
+function pinnedApps(action = "pinnedApps") {
 	var sortButton = false;
 	$(".sortIcons").each(function() {
 		if ($(this).hasClass("enabledIcon") && ( ! $(this).hasClass("startupMore") ) ) {
@@ -3261,17 +3265,19 @@ function pinnedApps() {
 		post({action:"defaultSortOrder"},function() {
 			if (data.listRequest !== request) return; // user moved on
 			$("#defaultSort").addClass("enabledIcon");
-			pins();
+			pins(action);
 		});
 	} else {
-		pins();
+		pins(action);
 	}
 }
 
 /**
- * Load the pinned-apps grid (`pinnedApps` POST) and refresh the display; hides docker/template search and multi-install.
+ * Load the grid of pinned apps, or of the favourite repositories, and refresh the display; hides docker/template search and multi-install.
+ *
+ * @param {string} action See {@link pinnedApps}
  */
-function pins() {
+function pins(action) {
 	setPageOne();
 	caLeaveDockerMode();
 	clearSearchBox();
@@ -3280,7 +3286,7 @@ function pins() {
 //  $(".category").html("<?tr("Pinned Apps");?>");
 	$(".dockerSearch,.templateSearch").addClass("ca_hide");
 	hideMultiInstall();
-	data.listPost = post({action:'pinnedApps'},function(result) {
+	data.listPost = post({action:action},function(result) {
 		setPageOne();
 		changeSortOrder(null,null,null);
 		myCloseAlert();
@@ -4168,16 +4174,29 @@ function caSetAllResults(result) {
 	data.searchNoNames = true;
 }
 
-/** The button at the bottom of the screen during a search: More Results, or Limit Results when it already shows them. */
+/**
+ * The buttons at the bottom of the screen. During a search: More Results, or Limit Results when it already shows them.
+ * When favourites were ticked or unticked: the button that saves them.
+ */
 function caUpdateAllResults() {
 	var committed = $.trim(String(data.committedSearchFilter || ""));
 	/* One app from Show in Apps. All Results searches for its name. */
 	var inShowInApps = committed !== "" && data.committedSearchSubtitleFor === committed;
 	var searchOn = committed !== "" && !!(data.searchActive || data.searchFlag);
-	$(".caShowAllResults").toggleClass("ca_hide", data.searchAllResults);
-	$(".caLimitResults").toggleClass("ca_hide", !data.searchAllResults);
 	/* No button when the other list would be the same. */
-	$(".caAllResultsBar").toggleClass("ca_hide", !!data.docker || data.searchNoNames || data.searchNoMore || !(inShowInApps || searchOn));
+	var noResults = !!data.docker || data.searchNoNames || data.searchNoMore || !(inShowInApps || searchOn);
+	$(".caShowAllResults").toggleClass("ca_hide", noResults || data.searchAllResults);
+	$(".caLimitResults").toggleClass("ca_hide", noResults || !data.searchAllResults);
+
+	var changes = caFavouriteChanges();
+	var add = changes.add.length, remove = changes.remove.length;
+	var label = "";
+	if (add && remove) label = sprintf("<?tr("Add %s, Remove %s from favourites");?>",add,remove);
+	else if (add) label = sprintf("<?tr("Add %s to favourites");?>",add);
+	else if (remove) label = sprintf("<?tr("Remove %s from favourites");?>",remove);
+	$(".caChangeFavourites").html(label).toggleClass("ca_hide", !label);
+
+	$(".caAllResultsBar").toggleClass("ca_hide", noResults && !label);
 }
 
 /**
@@ -4277,6 +4296,8 @@ function updateDisplay(content, append) {
 		}
 	}
 	caSyncSelection();
+	if (isStructured && content.favourites) data.favourites = content.favourites;
+	caSyncFavourites();
 	if (!append) caSyncOrphanedImages();
 	caInitHomeScroll();
 	data.loadingMore = false;
@@ -4690,20 +4711,6 @@ function caRefreshInstalledMenuStates(quiet=false) {
 }
 
 /**
- * Fetch favourite repository name from PHP and enable/disable `.favouriteRepo` menu + `data-repository`.
- */
-function setFavRepoSearch() {
-	post({action:'getFavourite'},function(result) {
-		if (result.favourite) {
-			$(".favouriteRepo").addClass("caMenuEnabled").removeClass("caMenuDisabled");
-		} else {
-			$(".favouriteRepo").addClass("caMenuDisabled").removeClass("caMenuEnabled");
-		}
-		$(".favouriteRepo").attr("data-repository",result.favourite);
-	});
-}
-
-/**
  * Repaint category HTML from server, re-enable standard menu rows, sync favourite + pinned states, restore menu selection from cookies when applicable.
  */
 function getCategories() {
@@ -4722,7 +4729,7 @@ function getCategories() {
 		   *after* the wholesale caMenuEnabled reset above, otherwise our
 		   caMenuDisabled state gets clobbered when these two requests race. */
 		caRefreshInstalledMenuStates();
-		setFavRepoSearch();
+		post({action:'getFavourites'},function(result) { caSetFavourites(result.favourites); });
 
 		post({action:'areAppsPinned'},function(result) {
 			if (!result.status) {
@@ -4925,38 +4932,19 @@ function updateDocker(container) {
 }
 
 /**
- * Refresh `title` tooltips on `.ca_fav` favourite/non-favourite icons from server-side repository naming.
- */
-function setToolTipForFavourite() {
-	$(".ca_fav").each(function(){
-		if ( $(this).hasClass("ca_favouriteRepo") ) {
-			$(this).attr("title","<?tr("Click to remove favourite repository");?>");
-		} else {
-			var repository = $(this).data("repository");
-			repository = repository.replace("'s Repository","").replace("' Repository","").replace(" Repository","");
-			$(this).attr("title",sprintf("<?tr("Click to set %s as favourite repository")?>",repository));
-		}
-	});
-}
-
-/**
- * Toggle favourite repository for a repo card: POST `toggleFavourite`, show or hide the Favourite badges, {@link setFavRepoSearch}.
+ * The Favourite button of a repository or app: add its repository to the favourites, or remove it.
  *
- * @param {HTMLElement} button `.ca_fav` control with `data-repository`
+ * @param {HTMLElement} button Control with `data-repository`, and the class `fav` or `nonfav`
  */
 function setFavourite(button) {
+	var repository = $(button).attr("data-repository");
+	var change = $(button).hasClass("nonfav") ? {add:[repository]} : {remove:[repository]};
 	$(button).toggleClass("fav nonfav");
-	var repo = $(button).data("repository");
 
-	/* No transient banner: this is virtually always invoked from inside the
-	   sidebar, where the modal scrim would dim the banner anyway. The
-	   Favourite badges and the button state change are
-	   visible feedback enough. */
-	post({action:'toggleFavourite',repository:repo},function(data) {
-		$(".favouriteCardBackground").each(function() {
-			$(this).toggle(Boolean(data.fav) && $(this).data("repository") == data.fav);
-		});
-		setFavRepoSearch();
+	/* No banner: the button and the Favourite badges show the change. */
+	caPostFavourites(change,function(saved) {
+		if (!saved) $(button).toggleClass("fav nonfav");
+		else delete data.favouriteChanges[repository];
 	});
 }
 
@@ -7052,6 +7040,7 @@ function caVirtUpdate() {
 			caCardCache.firstInDom -= cardsToRestore;
 			caVirtSpacer().after(html);
 			caSyncSelection();
+			caSyncFavourites();
 			caVirtUpdateTopSpacer();
 			return;
 		}
@@ -7078,6 +7067,7 @@ function caVirtUpdate() {
 				caCardCache.lastInDom += cardsRestoreB;
 				caVirtBottomSpacer().before(htmlB);
 				caSyncSelection();
+				caSyncFavourites();
 				caVirtUpdateBottomSpacer();
 			}
 		}
@@ -7240,9 +7230,10 @@ function caInitInfiniteScroll() {
 		var targetPage = Math.floor((targetRow * pos.perRow) / perPage) + 1;
 		data.loadingMore = true;
 		var postFn = data.searchInProgress ? postNoSpin : post;
+		var reqGen = caCardCache.generation || 0;
 		var reqEpoch = data.searchEpoch || 0;
 		postFn({action:'display_content', pageNumber:targetPage, selected:data.selected, maxPerPage:perPage}, function(result) {
-			if ((data.searchEpoch || 0) !== reqEpoch) return;
+			if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			/* Land by ROW in the freshly-rendered layout, not the pixel scrollTop
 			   captured before the fetch. The fetched page's cards start at the top
@@ -7376,9 +7367,10 @@ function caInitInfiniteScroll() {
 		var lastPage = Math.max(1, Math.ceil(total / perPage));
 		data.currentpage = lastPage;
 		var postFnEnd = data.searchInProgress ? postNoSpin : post;
+		var reqGen = caCardCache.generation || 0;
 		var reqEpoch = data.searchEpoch || 0;
 		postFnEnd({action:'display_content', pageNumber:lastPage, selected:data.selected, maxPerPage:perPage}, function(result) {
-			if ((data.searchEpoch || 0) !== reqEpoch) return;
+			if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			/* Drop straight to the bottom; the top spacer holds the (empty) space
 			   for all earlier pages, which backfill on scroll-up. */
@@ -7556,9 +7548,10 @@ function caInitInfiniteScroll() {
 		var targetPage = Math.floor(G / newMax) + 1;
 		data.loadingMore = true;
 		var postFn = data.searchInProgress ? postNoSpin : post;
+		var reqGen = caCardCache.generation || 0;
 		var reqEpoch = data.searchEpoch || 0;
 		postFn({action:'display_content', pageNumber:targetPage, selected:data.selected, maxPerPage:newMax}, function(result) {
-			if ((data.searchEpoch || 0) !== reqEpoch) return;
+			if ((caCardCache.generation || 0) !== reqGen || (data.searchEpoch || 0) !== reqEpoch) return;
 			updateDisplay(result.display_data || result.display, false);
 			var ma = $(".mainArea")[0];
 			var $c = $("#templates_content .ca_templatesDisplay").find(".ca_holder");
@@ -7567,6 +7560,27 @@ function caInitInfiniteScroll() {
 			if (ma && $c.length && idxInPage >= 0 && idxInPage < $c.length) {
 				ma.scrollTop = $c[idxInPage].getBoundingClientRect().top - ma.getBoundingClientRect().top + ma.scrollTop;
 			}
+		});
+	};
+	/* Load the cards on screen again after the server gave the list another order.
+	   The scroll position stays, so other cards can be there now. */
+	window.caReloadInPlace = function() {
+		var ma = $(".mainArea")[0];
+		if (!ma) return;
+		var perPage = parseInt(data.maxPerPage, 10) || 12;
+		var targetPage = Math.floor(caCurrentTopGlobalIndex() / perPage) + 1;
+		/* Pages that are still loading have the old order, so they are dropped. */
+		caCardCache.generation = (caCardCache.generation || 0) + 1;
+		var reqGen = caCardCache.generation;
+		var reqEpoch = data.searchEpoch || 0;
+		var reqList = data.listRequest;
+		data.loadingMore = true;
+		post({action:'display_content', pageNumber:targetPage, selected:data.selected, maxPerPage:perPage}, function(result) {
+			if (caCardCache.generation !== reqGen || (data.searchEpoch || 0) !== reqEpoch || data.listRequest !== reqList) return;
+			var scrollTop = ma.scrollTop;
+			updateDisplay(result.display_data || result.display, false);
+			ma.scrollTop = scrollTop;
+			caJumpFill(4);
 		});
 	};
 	/* Zoom-out / window-resize can leave the page non-scrollable even though

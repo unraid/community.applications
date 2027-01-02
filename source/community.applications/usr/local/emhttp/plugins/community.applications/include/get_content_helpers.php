@@ -341,10 +341,10 @@ class GetContentHelpers {
 	/**
 	 * Split the apps that match by name, or all apps of a category, and sort each bucket via mySort.
 	 *
-	 * officialHit gets the official apps, the favourite repository and the pinned
+	 * officialHit gets the official apps, the favourite repositories and the pinned
 	 * apps together, fullNameHit the apps with exactly the searched name, and
 	 * nameHit the rest. This runs again for a new sort order, so it uses the
-	 * favourite and the pinned apps of that moment. Initializes empty buckets.
+	 * favourites and the pinned apps of that moment. Initializes empty buckets.
 	 *
 	 * @param  array<string,array<int,array<string,mixed>>>  $searchResults  By reference.
 	 * @param  string                                        $filter         Empty for a category.
@@ -352,13 +352,13 @@ class GetContentHelpers {
 	 */
 	public static function sortSearchResultsBuckets(&$searchResults, $filter) {
 
-		$favourite = $GLOBALS['caSettings']['favourite'] ?? "";
+		$favourites = caFavouriteRepos();
 		$pinned = caPinnedApps();
 		$matches = array_merge($searchResults['officialHit'] ?? [], $searchResults['fullNameHit'] ?? [], $searchResults['nameHit'] ?? []);
 		$searchResults['officialHit'] = $searchResults['fullNameHit'] = $searchResults['nameHit'] = [];
 		foreach ($matches as $template) {
 			if ( ($template['LTOfficial']??false) || ($template['Official']??false)
-				|| ($favourite && ($template['RepoName']??"") === $favourite)
+				|| in_array($template['RepoName']??null, $favourites, true)
 				|| isset($pinned[caPinKey($template['Repository']??"", $template['SortName']??"")]) ) {
 				$searchResults['officialHit'][] = $template;
 			} elseif ( $filter && isset($template['Name']) && strtolower(searchText($template['Name'])) == strtolower(searchText($filter)) ) {
@@ -415,7 +415,7 @@ class GetContentHelpers {
 	 * Slices the flat community list back into its buckets using the stored
 	 * section index, applies the current sort to each section on its own, then
 	 * re-merges in the same relevance order. The sections themselves never move.
-	 * An app only changes section when it was pinned, or the favourite changed,
+	 * An app only changes section when it was pinned, or the favourites changed,
 	 * since the list was made. Falls back to a flat sort when the cache predates the
 	 * section index so a legacy cache still resorts sanely. mySort reads the
 	 * freshly written global sort. The stored filter tells which names match

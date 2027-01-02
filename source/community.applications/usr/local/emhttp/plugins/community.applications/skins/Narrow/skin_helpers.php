@@ -1910,7 +1910,7 @@ function caDockerInstallButton(array $template): string {
 /**
  * The FAVOURITE badge of a card, app sidebar or repository profile.
  *
- * Always rendered, and hidden when it does not apply: setFavourite() in Apps.page
+ * Always rendered, and hidden when it does not apply: caSyncFavourites() in helpers.js
  * shows and hides it by its data-repository.
  *
  * @param  array<string,mixed> $template Template entry (uses RepoName/RepositoryTemplate/ca_fav).
@@ -1918,7 +1918,7 @@ function caDockerInstallButton(array $template): string {
  */
 function caFavouriteBadge(array $template): string {
 	$repository = caHtml((string)($template['RepoName'] ?? ""));
-	$title = htmlentities(!empty($template['RepositoryTemplate']) ? tr("This is your favourite repository") : tr("This application is from your favourite repository"), ENT_QUOTES);
+	$title = htmlentities(!empty($template['RepositoryTemplate']) ? tr("This is a favourite repository") : tr("This application is from a favourite repository"), ENT_QUOTES);
 	$style = !empty($template['ca_fav']) ? "" : "display:none;";
 
 	return "<div class='favouriteCardBackground' data-repository='{$repository}' style='{$style}'><div class='installedCardText ca_center' title='{$title}'>".tr("Favourite")."</div></div>";
@@ -2030,7 +2030,7 @@ function caCheckedState(array $template, string $name, array $checkedOffApps, ar
 }
 
 /**
- * Render the multi-select checkbox used for bulk install/update/uninstall flows.
+ * Render the multi-select checkbox used for bulk install/update/uninstall flows, or the favourite checkbox of a repository.
  *
  * @param  array<string,mixed> $template        Template entry.
  * @param  string              $previousAppName Identifier for previous-apps reinstall (Path/PluginURL).
@@ -2040,6 +2040,10 @@ function caCheckedState(array $template, string $name, array $checkedOffApps, ar
  */
 function caRenderCheckbox(array $template, string $previousAppName, string $name, string $type): string {
 	$checked = $template['checked'] ?? "";
+
+	if (!empty($template['RepositoryTemplate'])) {
+		return "<input class='ca_favouriteCheck' title='".tr("Check off the repositories you want as favourites")."' type='checkbox' data-repository='".caHtml((string)($template['RepoName'] ?? ""))."' ".(!empty($template['ca_fav']) ? "checked" : "").">";
+	}
 
 	if (!empty($template['Removable']) && empty($template['DockerInfo']) && empty($template['Installed']) && empty($template['Blacklist'])) {
 		return "<input class='ca_multiselect' title='".tr("Check off to select multiple reinstalls")."' type='checkbox' data-name='".caHtml((string)$previousAppName)."' data-humanName='".caHtml($name)."' data-type='{$type}' data-deletepath='".caHtml((string)($template['InstallPath'] ?? ""))."' {$checked}>";

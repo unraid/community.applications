@@ -160,10 +160,11 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 			<input type='button' class='multi_deleteButton' style='display:none' value='<?tr("Remove");?>'>
 		</div>
 	</div>
-	<!-- Shown by caUpdateAllResults() during a search, one button at a time. -->
+	<!-- Shown by caUpdateAllResults(): one of the first two during a search, the last when favourites were ticked or unticked. -->
 	<div class='caAllResultsBar ca_hide'>
 		<div class='caShowAllResults caButton'><?tr("More Results");?></div>
 		<div class='caLimitResults caButton ca_hide'><?tr("Limit Results");?></div>
+		<div class='caChangeFavourites caButton ca_hide'></div>
 	</div>
 </div>
 <!-- CA's own scroll controls — visibility & click are handled in
@@ -284,7 +285,7 @@ $caMemoryActions = implode(", ", array_unique(array_filter(array_column($caMemor
 					</ul>
 				</li>
 				<li class='caMenuItem sectionMenu caPinnedMenu onlyShowWithFeed' data-category='pinned_apps'><?tr("Pinned Apps");?></li>
-				<li class='caMenuItem favouriteRepo onlyShowWithFeed'><?tr("Favourite Repo");?></li>
+				<li class='caMenuItem sectionMenu favouriteRepo onlyShowWithFeed' data-category='favourite_repos'><?tr("Favourite Repo");?></li>
 				<li class='caMenuItem sectionMenu actionCentre onlyShowWithFeed' data-category='action_centre'><?tr("Action Centre");?></li>
 				<li><hr class='onlyShowWithFeed'/></li>
 			</ul>

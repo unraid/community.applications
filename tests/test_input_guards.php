@@ -40,7 +40,6 @@ caTestLoadFunctions("include/helpers.php", [
 	"caDownloadLandedOnPublicUrl",
 	"caPluginInstallUrlInFeed",
 	"caLanguageSelectionAllowed",
-	"caSettingsValueIsSingleLine",
 	"caIniScalar",
 	"write_ini_file",
 ]);
@@ -102,8 +101,6 @@ try {
 	rmdir($root);
 }
 
-ok("repository name is one line", caSettingsValueIsSingleLine("bob/repo"));
-ok("repository newline is refused", !caSettingsValueIsSingleLine("Bob\"\r\ndev=\"yes"));
 write_ini_file("/tmp/ca-input-guards.ini", [
 	"dev" => "no",
 	"favourite" => "Bob\"\r\ndev=\"yes",

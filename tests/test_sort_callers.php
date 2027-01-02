@@ -23,15 +23,17 @@ function readJsonFile($file, $default = []) { return is_file($file) ? json_decod
 function writeJsonFile($file, $value) { return file_put_contents($file, json_encode($value)); }
 function postReturn($value) { $GLOBALS['response'] = $value; }
 function getPostArray($name) { return $_POST[$name]; }
-$GLOBALS['caSettings'] = ['favourite'=>'none'];
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
+caTestLoadFunctions('include/exec.php', ['caSortRepositories','caSortDisplayedRepositories']);
 caTestLoadFunctions('include/helpers.php', ['mySort','caPinKey','caPinnedApps']);
 preg_match('/^function changeSortOrder\(.*?^\}/ms', file_get_contents("$plugin/include/exec.php"), $source);
 eval(str_replace('__DIR__', var_export("$plugin/include", true), $source[0]));
 
 $apps = array_map(fn($name) => ['SortName'=>$name], ['delta','Alpha','charlie','Bravo']);
-$repositories = [['SortName'=>'d'], ['SortName'=>'c','bio'=>'x'], ['SortName'=>'b'], ['SortName'=>'a','bio'=>'x']];
+$repositories = [['SortName'=>'e','RepoName'=>'e'], ['SortName'=>'d'], ['SortName'=>'c','bio'=>'x'], ['SortName'=>'b'], ['SortName'=>'a','bio'=>'x']];
 foreach ($repositories as &$repository) $repository += ['bio'=>null];
 unset($repository);
+$favourites = ['e'];
 foreach (['Up'=>['Alpha','Bravo','charlie','delta'], 'Down'=>['delta','charlie','Bravo','Alpha']] as $direction => $expected) {
 	writeJsonFile(CA_PATHS['community-templates-displayed'], ['community'=>$apps]);
 	writeJsonFile(CA_PATHS['community-templates-catSearchResults'], ['community'=>$apps]);
@@ -43,7 +45,7 @@ foreach (['Up'=>['Alpha','Bravo','charlie','delta'], 'Down'=>['delta','charlie',
 	eq("$direction: the apps on screen", $expected, $names('community-templates-displayed'));
 	eq("$direction: search results in a category", $expected, $names('community-templates-catSearchResults'));
 	eq("$direction: each section of the search results", $direction == 'Up' ? ['Alpha','delta','Bravo','charlie'] : ['delta','Alpha','charlie','Bravo'], $names('community-templates-allSearchResults'));
-	eq("$direction: repositories with a bio stay first", $direction == 'Up' ? ['a','c','b','d'] : ['c','a','d','b'], $names('repositoriesDisplayed'));
+	eq("$direction: favourite repositories stay first, then those with a bio", $direction == 'Up' ? ['e','a','c','b','d'] : ['e','c','a','d','b'], $names('repositoriesDisplayed'));
 }
 eq('the page is told it worked', ['status'=>'ok'], $response);
 array_map('unlink', glob("$folder/*"));

@@ -324,7 +324,7 @@ function caInitializeClickHandlers() {
 			mqCaMenuMobile.addListener(caMenuMqHandler);
 		}
 	}
-	$(".mainArea").on("click", ".actionsButton,.ca_multiselect", function() {
+	$(".mainArea").on("click", ".actionsButton,.ca_multiselect,.ca_favouriteCheck", function() {
 		data.actions = true;
 	});
 	$(".searchButton").on("mousedown", function(e) {
@@ -395,21 +395,9 @@ function caInitializeClickHandlers() {
 	   button gets relocated into .popupCloseAreaButtons (sibling of
 	   #sidenavContent, not descendant) by caRelocatePopupActions(). */
 	$("body").on("click", ".pinPopup", function() { pinApp(this, $(this).data("repository"), $(this).data("name")); });
-	/**
-	 * Click the "favourite repository" star: clear all favourite/holder marks
-	 * across the grid, swap the clicked icon to non-favourite, refresh the
-	 * tooltip, and persist via POST `toggleFavourite`.
-	 */
-	$(".mainArea").on("click", ".ca_favouriteRepo", function() {
-		$(".ca_fav").removeClass("ca_favouriteRepo").addClass("ca_non_favouriteRepo");
-		$(".ca_holderFav").removeClass("ca_holderFav");
-		$(this).removeClass("ca_favouriteRepo").addClass("ca_non_favouriteRepo");
-		setToolTipForFavourite();
-		/* No transient banner — see setFavourite() in Apps.page. The icon swap
-		   and tooltip update give the user visible confirmation. */
-		post({ action: "toggleFavourite", repository: "" }, function() {
-			setFavRepoSearch();
-		});
+	$(".mainArea").on("click", ".ca_favouriteCheck", function() {
+		data.favouriteChanges[$(this).attr("data-repository")] = this.checked;
+		caUpdateAllResults();
 	});
 	$("body").on("click", ".fav,.nonfav", function() { setFavourite(this); });
 	/**
@@ -421,27 +409,6 @@ function caInitializeClickHandlers() {
 		var repo = $(this).data("repository");
 		caSearchWithSortOrder(function() { doSearch(false, repo); });
 	});
-	/**
-	 * Sidebar "Favourite Repo" menu item click: search for the stored
-	 * repository, enabling the default sort if no sort icon is active.
-	 */
-	$(".favouriteRepo").on("click", function() {
-		if ($(this).hasClass("caMenuDisabled")) return;
-		var repo = $(this).attr("data-repository");
-		/* Same as the section-menu items — wipe the search input + close
-		   any open suggestion strip before launching the repo search,
-		   so we don't show stale chips from the prior query. doSearch
-		   below re-populates #searchBox with the repo name. */
-		if (typeof clearSearchBox === "function") clearSearchBox();
-		if (typeof inlineSearchAwesomplete !== "undefined" && inlineSearchAwesomplete) {
-			try { inlineSearchAwesomplete.close(); } catch (e) { /* no-op */ }
-		}
-		if (typeof searchBoxAwesomplete !== "undefined" && searchBoxAwesomplete) {
-			try { searchBoxAwesomplete.close(); } catch (e) { /* no-op */ }
-		}
-		caSearchWithSortOrder(function() { doSearch(false, repo); });
-	});
-
 	$("body").on("click", ".templateSearch", function() {
 		/* The Apps button is the one thing that leaves Docker Hub mode. Clear
 		   data.docker first so the doSearch sticky docker intercept does not keep
@@ -500,6 +467,7 @@ function caInitializeClickHandlers() {
 		closeSidebar();
 		post({ action: "getRepoDuplicates", repository: repository }, function(result) {
 			if (result && result.display_data) {
+				hideMultiInstall();
 				updateDisplay(result.display_data);
 			}
 		});
@@ -713,7 +681,7 @@ function caInitializeClickHandlers() {
 		}
 	});
 	/**
-	 * Section-menu click (Installed/Previous/Pinned/Action Centre): dispatch
+	 * Section-menu click (Installed/Previous/Pinned/Favourites/Action Centre): dispatch
 	 * to the corresponding section renderer, keyed on the element's
 	 * `data-category` attribute.
 	 */
@@ -745,6 +713,7 @@ function caInitializeClickHandlers() {
 			case "prev_plugins": previousApps(false, true, "plugins"); break;
 			case "action_centre": actionCentre(); break;
 			case "pinned_apps": pinnedApps(); break;
+			case "favourite_repos": pinnedApps("favouriteApps"); break;
 		}
 	});
 	/**
@@ -823,6 +792,13 @@ function caInitializeClickHandlers() {
 	 */
 	$("body").on("click", ".caShowAllResults", function() { caSearchAgain(true); });
 	$("body").on("click", ".caLimitResults", function() { caSearchAgain(false); });
+	$("body").on("click", ".caChangeFavourites", function() {
+		var request = data.listRequest;
+		/* The favourites are first in the list, so it has a new order. */
+		caPostFavourites(caFavouriteChanges(), function(saved) {
+			if (saved && data.listRequest === request) caReloadInPlace();
+		}, true);
+	});
 	$(".multi_installClear").click(function() { clearMultiInstall(); });
 	$(".multi_deleteButton").click(function() { deleteMulti(); });
 	$(".multi_uninstallButton").click(function() { uninstallMulti(); });
@@ -1676,7 +1652,7 @@ function caInitializeEventHandlers() {
 			}
 			/* Reconcile the visible inline input every tick, NOT only when sb
 			   changed since last tick. A clearSearchBox()+doSearch() pair (e.g.
-			   re-clicking Favourite Repo) drives #searchBox value -> "" -> value
+			   re-clicking a repository link) drives #searchBox value -> "" -> value
 			   within one synchronous turn, so the interval never observes the
 			   intermediate "". Gating the inline reconcile on sb !== lastMirror
 			   then skipped it, leaving the box blank while clearSearchBox had

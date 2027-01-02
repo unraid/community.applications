@@ -19,7 +19,7 @@ ok("an empty search finds nothing",! filterMatch("",["Plex"]));
 ok("an image name",filterMatch("example/my-app",["example/my-app:latest"]));
 ok("empty fields are skipped",filterMatch("my-app",[null,"","My App"]));
 
-$GLOBALS['caSettings']['favourite'] = "none";
+function caFavouriteRepos(): array { return $GLOBALS['favourites'] ?? []; }
 $bucket = function(string $name, string $typed): string {
 	$found = [];
 	$template = ["Name"=>$name,"SortName"=>str_replace("-"," ",$name),"Category"=>"Tools:","RepoName"=>"A's Repository","Repository"=>"a/b"];

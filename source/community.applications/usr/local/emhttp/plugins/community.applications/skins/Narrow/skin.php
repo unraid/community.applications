@@ -213,7 +213,7 @@ function displayPopup($template) {
 	$FirstSeen = $FirstSeen ?? 0;
 	$FirstSeen = ($FirstSeen < 1433649600) ? 1433000000 : $FirstSeen;
 	$DateAdded = tr(date("M j, Y", $FirstSeen), 0);
-	$favRepoClass = (($GLOBALS['caSettings']['favourite'] ?? null) == $Repo) ? "fav" : "nonfav";
+	$favRepoClass = in_array($Repo, caFavouriteRepos(), true) ? "fav" : "nonfav";
 
 	$requiresFileNotMet = false;
 	if (is_string($RequiresFile ?? null) && trim($RequiresFile) !== "" && !is_file($RequiresFile)) {
@@ -1045,6 +1045,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 
 	$repositories = readJsonFile(CA_PATHS['repositoryList']);
 	$pinnedApps = caPinnedApps();
+	$favourites = caFavouriteRepos();
 
 	$ct = "";
 	$cardsArray = [];
@@ -1068,7 +1069,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 				$template['bio'] = strip_tags(markdown($template['bio']));
 				$template['Description'] = $template['bio'];
 			}
-			$template['ca_fav'] = $GLOBALS['caSettings']['favourite'] && ($GLOBALS['caSettings']['favourite'] == $template['RepoName']);
+			$template['ca_fav'] = in_array($template['RepoName'], $favourites, true);
 
 			$cardHtml = displayCard($template);
 			$cardsArray[] = $cardHtml;
@@ -1103,7 +1104,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 
 		$template['actionsContext'] = $actionsContext;
 
-		$template['ca_fav'] = $GLOBALS['caSettings']['favourite'] && ($GLOBALS['caSettings']['favourite'] == $template['RepoName']);
+		$template['ca_fav'] = in_array($template['RepoName'], $favourites, true);
 		$template['Pinned'] = $pinnedApps[caPinKey($template['Repository'], $template['SortName'])] ?? false;
 
 		if (isset($template['Repo'])) {
@@ -1176,6 +1177,7 @@ function my_display_apps($file,$pageNumber=1,$selectedApps=false,$startup=false,
 			'cards' => $cardsArray,
 			'scripts' => $navScript,
 			'totalApps' => count($file),
+			'favourites' => $favourites,
 			'pageNumber' => (int)$pageNumber,
 		];
 	}
@@ -1271,7 +1273,7 @@ function getPopupDescriptionSkin($appNumber) {
 	   decides whether the container still exists, as it does for the buttons. */
 	$template['Running'] = $selected === true ? caTemplateContainerRunning($template, $info) : null;
 	$template['Pinned'] = isset($pinnedApps[caPinKey($template['Repository'], $template['SortName'])]);
-	$template['ca_fav'] = ! empty($GLOBALS['caSettings']['favourite']) && $GLOBALS['caSettings']['favourite'] == $template['RepoName'];
+	$template['ca_fav'] = in_array($template['RepoName'], caFavouriteRepos(), true);
 
 	$template['display_ovr'] = caFormatOverview($template);
 
@@ -1372,7 +1374,7 @@ function getRepoDescriptionSkin($repository) {
 		? "<img class='popupIcon caIconOpensGallery' src='{$safeIconUrl}' referrerpolicy='no-referrer'>"
 		: "<i class='popupIcon caLogoIcon' aria-hidden='true'></i>";
 	$repoBio = isset($repo['bio']) ? markdown($repo['bio']) : "<br><center>".tr("No description present");
-	$favRepoClass = ($GLOBALS['caSettings']['favourite'] == $repository) ? "fav" : "nonfav";
+	$favRepoClass = in_array($repository, caFavouriteRepos(), true) ? "fav" : "nonfav";
 	$encodedRepository = htmlentities($repository, ENT_QUOTES);
 
 	$totals = caSummarizeRepositoryTemplates($templates, $repository);
