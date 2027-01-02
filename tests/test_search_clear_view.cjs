@@ -47,7 +47,9 @@ function openPage() {
 	const nodes = MENU.map(([name, classes, category, sub]) => Object.assign(node(name, classes, { 'data-category': category, 'data-des': classes.includes('caHomeSectionItem') ? name : undefined, 'data-cat': 'All', 'data-sortby': 'FirstSeen' }), { sub }));
 	const menu = nodes.slice();
 	nodes.push(node('sort by name', 'sortIcons enabledIcon'), node('sort by date', 'sortIcons'), node('searchBox', ''), node('caInlineSearchBox', ''),
-		node('clear', 'caInlineSearchClear'), node('link', 'ca_repoSearchPopUp', { 'data-repository': 'radarr' }), node('hub link', 'ca_searchDockerHub', { 'data-search': 'plex' }), node('hub install', 'ca_dockerInstall', { 'data-repo': 'me/app', 'data-description': '{"a":1}' }), node('Search', 'searchModalQueryBtn'), node('modal clear', 'searchModalClearBtn'), node('body', ''));
+		node('clear', 'caInlineSearchClear'), node('link', 'ca_repoSearchPopUp', { 'data-repository': 'radarr' }), node('hub link', 'ca_searchDockerHub', { 'data-search': 'plex' }), node('hub install', 'ca_dockerInstall', { 'data-repo': 'me/app', 'data-description': '{"a":1}' }), node('Search', 'searchModalQueryBtn'), node('modal clear', 'searchModalClearBtn'), node('body', ''),
+		node('alert', ''), node('diff', 'ca_hide'), node('sidebar', 'sidenav'), node('mobile menu', 'mobileMenu'));
+	nodes.find(n => n.name === 'diff').id = 'caDiffView';
 	nodes[menu.length].id = 'defaultSort';
 	for (const name of ['searchBox', 'caInlineSearchBox']) nodes.find(n => n.name === name).id = name;
 	nodes.find(n => n.name === 'Favourite').attrs['data-repository'] = 'radarr';
@@ -61,7 +63,7 @@ function openPage() {
 		return names.length > 0 && names.every(name => name[0] === '#' ? n.id === name.slice(1) : n.classes.has(name.slice(1)));
 	});
 	const handlers = [];
-	let timer = null, screen = 'Home', running = [], searches = [];
+	let timer = null, focused = null, screen = 'Home', running = [], searches = [];
 	const wrap = list => {
 		const set = {
 			length: list.length,
@@ -79,7 +81,7 @@ function openPage() {
 			filter: test => wrap(list.filter(n => typeof test === 'function' ? test.call(n) : matches(n, test))),
 			not: selector => wrap(list.filter(n => !matches(n, selector))),
 			next: selector => wrap(list.filter(n => PARENTS[n.name] && selector === '.subCategory').map(n => ({ name: 'submenu', classes: new Set(['subCategory']), attrs: {} }))),
-			is: () => false,
+			is: test => test === ':focus' && list.includes(focused),
 			text: () => '',
 			on(events, selector, callback) {
 				if (typeof selector === 'function') events.split(' ').forEach(event => handlers.push({ event, on: list, callback: selector }));
@@ -96,6 +98,7 @@ function openPage() {
 	/* As in the browser: handlers of the element itself come first, then those of the menu, then those of the page, until one stops the event. */
 	function fire(n, event, extra) {
 		let stopped = false;
+		if (event === 'focus') focused = n;
 		const e = Object.assign({ type: event, target: n, preventDefault() {}, stopPropagation() { stopped = true; } }, extra);
 		const hits = handlers.filter(h => h.event === event && (h.on ? h.on.includes(n) : matches(n, h.selector)));
 		for (const level of [h => h.on, h => !h.on && h.inMenu, h => !h.on && !h.inMenu])
@@ -190,6 +193,39 @@ for (const view of ['Home', 'Installed', 'Installed Docker', 'Pinned', 'Photos',
 			}
 		}
 	}
+}
+/* ESC does what the clear X does while the cursor is in the box, and nothing otherwise. */
+for (const view of ['Home', 'Installed', 'Backup']) {
+	const escape = opened => { opened.fire(opened.named('body'), 'keydown', { which: 27 }); return opened; };
+	const opened = openPage();
+	if (view !== 'Home') opened.open(view);
+	opened.type('plex').finish();
+	assert.equal(escape(opened).finish().screen(), 'results for plex', 'ESC leaves the results alone when the cursor is not in the box');
+	opened.fire(opened.named('caInlineSearchBox'), 'focus');
+	assert.deepEqual(state(escape(opened).finish()), cleared(view), `ESC in the box brings back ${view}`);
+	escape(opened);
+	assert.equal(opened.running.length, 0, 'ESC in the empty box loads nothing');
+	escape(opened.write('sonarr')).wait().finish();
+	assert.deepEqual([opened.searches, opened.boxes()], [['plex'], ','], 'a term cleared with ESC right after typing is not searched');
+}
+/* Whatever is open on top of the page takes ESC first. */
+for (const [what, name, on, off] of [['an alert', 'alert', 'showSweetAlert'], ['the diff view', 'diff', '', 'ca_hide'], ['the sidebar', 'sidebar', 'sidenavShow'], ['the mobile menu', 'mobile menu', 'menuShowing']]) {
+	const opened = openPage().type('plex').finish();
+	opened.fire(opened.named('caInlineSearchBox'), 'focus');
+	const classes = opened.named(name).classes;
+	if (on) classes.add(on);
+	if (off) classes.delete(off);
+	opened.fire(opened.named('body'), 'keydown', { which: 27 });
+	assert.deepEqual([opened.finish().screen(), opened.boxes()], ['results for plex', 'plex,plex'], `ESC leaves the search alone while ${what} is open`);
+}
+/* Only spaces is an empty box, and has no clear X. */
+{
+	const opened = openPage().open('Installed').type('plex').finish();
+	opened.context.initDockerSearch();
+	opened.finish().type('   ');
+	opened.fire(opened.named('caInlineSearchBox'), 'focus');
+	opened.fire(opened.named('body'), 'keydown', { which: 27 });
+	assert.equal(opened.finish().screen(), 'Docker Hub for plex', 'ESC does not leave Docker Hub when the box has only spaces');
 }
 /* Emptying the box by hand does the same. */
 {

@@ -112,7 +112,7 @@ async function checks(html) {
 	// Safari draws the Unraid header and tabs taller than Chrome.
 	for (const layout of ["nav-top", "sidebar", "nav-top tall", "sidebar tall"]) {
 		// The last two are phones on their side.
-		for (const [width, height] of [...[1400, 1281, 1280, 1025, 1024, 800, 767, 700, 390, 320].map((w) => [w, 700]), [844, 390], [667, 375]]) {
+		for (const [width, height] of [...[1400, 1281, 1280, 1025, 1024, 800, 768, 767, 700, 390, 320].map((w) => [w, 700]), [844, 390], [667, 375]]) {
 			for (const font of [56.25, 62.5, 68.75]) {
 				const frame = document.createElement("iframe");
 				frame.style.cssText = `width:${width}px;height:${height}px;border:0`;
@@ -258,6 +258,11 @@ async function checks(html) {
 
 				// The search row.
 				const search = phone ? "#searchFilter .searchButton" : ".caDesktopSearchInline";
+				// The box of the phone search is off screen. On a desktop its focus goes to the visible box, so Tab
+				// has to skip it there. On a phone Tab opens the search with it.
+				get("#searchBox").focus();
+				check((doc.activeElement === get("#searchBox") && get("#searchBox").tabIndex >= 0) === phone, `the off-screen search box ${phone ? "cannot" : "can"} take the focus`);
+				get("#searchBox").blur();
 				// Phones have no room for the logs icon. The Info sidebar has a button for it.
 				check((style(".caInstallLogs").display === "none") === phone, `the logs icon is ${phone ? "shown" : "hidden"}`);
 				const icons = [...(phone ? [] : [".caInstallLogs"]), ".caCreditsInfo", ".caSettingsGear"];
